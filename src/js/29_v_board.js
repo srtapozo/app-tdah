@@ -1,0 +1,319 @@
+// ===== js/views/board.js =====
+const m_views_board = (() => {
+const { store } = m_store;
+const { esc, today, addDays, fmtDate, fmtShort, cap, plural, diffDays } = m_utils;
+const { itemsForDate } = m_core;
+const { reg, regChange, openSheet, closeSheet, toast, field, empty, confirmSheet, compressImage } = m_ui;
+const { icon, svg } = m_icons;
+const { itemRow } = m_views_agenda;
+// Avisos (tablón de lo que viene dentro de 8 a 30 días) y Perfil (nombre, icono o foto).
+
+const BOARD_KINDS = ['task', 'step', 'event', 'cal', 'exam', 'plan', 'notice'];
+const boardPays = () => (globalThis.__modOn?.('gastos') && globalThis.__eris?.pays()) || [];
+const linked = () => store.settings.linkBoard !== false;
+const noticeItem = (n) => ({ key: `n-${n.id}`, kind: 'notice', title: n.title, time: n.time || null, duration: null, important: false, ref: n, emoji: '📢' });
+
+// «Ver en Radar» manda; en automático, las tareas solo si son importantes o de burocracia
+const onRadar = (x) => {
+  const v = x.ref?.radar;
+  if (v === 'no') return false;
+  if (x.kind === 'task') return v === 'si' || !!(x.ref.important || x.ref.buro);
+  return v === 'si' || (x.kind !== 'step' && BOARD_KINDS.includes(x.kind)) || (x.kind === 'health' && x.ref.sched === 'once');
+};
+// Lo que hay en cada día, de «from» a «to» días vista
+function boardDays(from = 8, to = 30) {
+  const out = [], pays = boardPays();
+  for (let i = from; i <= (from === 8 ? 90 : to); i++) {
+    const d = addDays(today(), i);
+    let items;
+    if (linked()) items = itemsForDate(d).filter((x) => !x.done && x.kind !== 'gente' && onRadar(x));
+    else items = store.all('notices', (n) => n.date === d).map(noticeItem);
+    items.push(...(globalThis.__gente?.board(d) || []));
+    for (const h of store.all('health', (h) => h.refill && h.active !== false)) {
+      const a = addDays(h.refill, -(h.rBefore ?? 10)), z = addDays(h.refill, h.rAfter ?? 10), t = today();
+      if (d === (a > t ? a : t) && z >= t) items.push({ key: `rf-${h.id}`, kind: 'health', title: `Recoger medicación: ${h.title} (hasta el ${z.slice(8, 10)}/${z.slice(5, 7)})`, time: null, ref: h, emoji: '💊' });
+    }
+    // Los pagos salen aquí según tu recordatorio: el día o la semana, arriba; el mensual, abajo
+    for (const p of pays) if (p.date === d && (from === 0 ? !p.monthly : (p.monthly || i > 7))) items.push(payItem(p));
+    if (from === 8 && i > to) items = items.filter((x) => rdOf(x) === 'buro');
+    if (items.length) out.push({ d, items });
+  }
+  return out;
+}
+const payItem = (p) => ({ key: `pay-${p.id}`, kind: 'payment', title: p.title, time: null, important: false, ref: p, emoji: '💶' });
+const erisAsks = () => (globalThis.__modOn?.('gastos') && globalThis.__eris?.questions()) || [];
+const boardCount = () => erisAsks().length + boardDays().reduce((a, x) => a + x.items.length, 0) + boardDays(0, 7).reduce((a, x) => a + x.items.filter((i) => i.kind === 'gente' || (i.kind === 'payment' && !i.ref.done && !i.ref.daily && i.ref.due <= today())).length, 0);
+// Pagos con recordatorio mensual: se ven todos juntos aunque toquen antes de 8 días
+const monthlyPays = () => boardPays().filter((p) => p.monthly && p.date <= addDays(today(), 7));
+// Cada pago lleva su «Hecho»; los diarios se quedan fijos y se vuelven a marcar al día siguiente
+const payDone = (p) => (p.done ? `<div class="ck-ask"><button type="button" class="btn ghost sm" data-act="pay.undo" data-id="${esc(p.id)}">✓ Hecho hoy</button></div>` : `<div class="ck-ask"><button type="button" class="btn soft sm" data-act="pay.ok" data-id="${esc(p.id)}" aria-label="${esc(`Hecho: ${p.title}`)}">Hecho</button></div>`);
+// «¿Repasamos el presupuesto?» a principios de mes y «¿Has hecho este pago?» el último día
+const askItem = (q) => (q.review
+  ? { k: 'dinero', t: `¿Confirmamos el presupuesto de ${globalThis.__eris.monthName(q.key)}?`, w: '', act: 'data-act="nav" data-href="#/gastos/control"', extra: `<div class="ck-ask"><button type="button" class="btn soft sm" data-act="nav" data-href="#/gastos/control">Abrir ${globalThis.__eris.on() ? 'Control' : 'el resumen'}</button></div>` }
+  : { k: 'dinero', t: `¿Has hecho este pago? ${globalThis.__eris.nameOf(q.i)}, ${globalThis.__eris.money(q.i.unit)}`, w: '', act: `data-act="pay.edit" data-id="${esc(q.i.id)}"`, extra: `<div class="ck-ask">${globalThis.__eris.askBtns(q.i)}</div>` });
+
+function openNotice(n = null, def = {}) {
+  const v = n || { title: '', date: addDays(today(), 10), time: '', notes: '', ...def };
+  openSheet({
+    title: n ? 'Editar aviso' : 'Nuevo aviso',
+    body: `
+      ${field('¿Qué quieres tener en el radar?', `<input name="title" required value="${esc(v.title)}" placeholder="Ej.: renovar el DNI, cumpleaños de Ana" ${n ? '' : 'autofocus'}>`)}
+      <div class="grid2">
+        ${field('Día', `<input type="date" name="date" required value="${esc(v.date || '')}">`)}
+        ${field('Hora (opcional)', `<input type="time" name="time" value="${esc(v.time || '')}">`)}
+      </div>
+      ${field('Categoría', `<select name="cat">${rdOptions(v.cat || 'carta')}</select>`)}
+      ${field('Notas', `<textarea name="notes" rows="2" placeholder="Opcional">${esc(v.notes || '')}</textarea>`)}
+      <p class="muted small">Te lo recordaré una semana antes y el día anterior.</p>`,
+    footer: n ? '<button type="button" class="btn ghost danger-text" data-act="notice.del">Borrar</button>' : '',
+    onAction(act) {
+      if (act === 'notice.del') {
+        const snap = store.snapshot('notices', n.id);
+        store.del('notices', n.id); closeSheet();
+        toast('Aviso borrado.', { undo: () => store.restore('notices', snap) });
+        return true;
+      }
+      return false;
+    },
+    onSubmit(o) {
+      if (!o.title || !o.date) { toast('Falta el nombre o el día.'); return false; }
+      store.put('notices', { ...(n || {}), title: o.title, date: o.date, time: o.time || null, notes: o.notes || '', cat: o.cat || 'carta' });
+      toast(n ? 'Cambios guardados.' : 'Aviso guardado.', { emoji: '📢' });
+    },
+  });
+}
+
+const CHANGELOG = [
+  ['V2.45.0.0', 'Reparto compartido corregido · Módulos activos al instalar · Este mes no y Cambiar tipo · Ahorro mensual · Recoger medicación · Destinos y misiones espaciales'],
+  ['V2.44.0.0', 'Botón «Añadir producto» · Rollos de papel · Modificar y confirmar presupuesto · Lo previsto, solo del año y por grupos'],
+  ['V2.43.0.0', 'Academia de astronautas · Subir Excel · Peso, nivel y prioridad de cada tema'],
+  ['V2.42.0.1', 'Corregido el error al abrir la app'],
+  ['V2.42.0.0', 'Los tickets aprenden tus correcciones y cotejan la lista · Diseño espacial de Bodega de víveres'],
+  ['V2.41.0.0', 'Compra en 3 pestañas · Comparación de precios · Comidas hechas fuera del menú · Ciclo solo con su botón'],
+  ['V2.40.0.0', 'Menú con autocompletado · Recetas por categorías · Despensa por sitios, con buscador'],
+  ['V2.39.0.0', 'Categorías en avisos · Burocracia en la clásica · El puntito solo sale con novedades · Avisos a las 15h y 21h'],
+  ['V2.38.0.0', 'Burocracia avisa en el Radar con 3 meses'],
+  ['V2.37.0.0', 'Burocracia en el Radar · «Ver en Radar» en tareas y eventos · Las tareas importantes entran solas'],
+  ['V2.36.0.0', 'Radar con categorías de colores, filtro y palabra clave en cada punto'],
+  ['V2.35.0.0', 'Agenda con el mes arriba y lista, horas o semana debajo · Radar con puntos que se tocan'],
+  ['V2.34.0.0', 'Carta de navegación y Radar con diseño espacial · Ciclo menstrual y relaciones en la vista mensual'],
+  ['V2.33.0.0', 'Temática espacial: Puente de mando con tu nave, barra nueva y Mi Nave'],
+  ['V2.32.0.0', 'Mi espacio espacial · Entrenamiento de astronauta en su propia zona · Ciclo menstrual · Una toma marcada no vuelve a avisar · Tu símbolo privado queda predeterminado'],
+  ['V2.31.0.0', 'Salud ordenada: lo de hoy primero y el resto en tarjetas · Ciclo con sus síntomas, aparte de los demás · Enfermería en la temática espacial'],
+  ['V2.30.0.0', 'Temática clásica o espacial en Configuración · Ejercicio: lista en la clásica, Entrenamiento de astronauta en la espacial'],
+  ['V2.29.0.0', 'Ejercicio vive ahora dentro de Salud'],
+  ['V2.28.0.0', 'Simulador: aplica los cambios solo a este mes o también a los siguientes'],
+  ['V2.27.0.0', 'Simulador: juega con tus presupuestos y mira el gráfico antes de guardar'],
+  ['V2.26.0.0', 'El Radar te propone apartar poquito a poco para los pagos que no son de cada mes'],
+  ['V2.25.0.0', 'Los presupuestos anuales aparecen cuando empiezan a contar · Nuevo icono de la Estación en Misión ERIS'],
+  ['V2.24.0.0', 'Qué significa Misión ERIS · Cubrir un presupuesto con combustible · Lo que ya había en el bote · Nombres y avatares en la Estación'],
+  ['V2.23.0.0', 'Misión ERIS: Gravedad con su agujero negro · Nuevo Hangar para personalizar tu nave'],
+  ['V2.22.0.0', 'Misión ERIS: la Estación estrena diseño, con su base espacial y el fondo común'],
+  ['V2.21.0.0', 'Misión ERIS: Radar con pantalla de seguimiento · Misiones con planetas, cohetes y tu galaxia conquistada'],
+  ['V2.20.0.0', 'Misión ERIS: la Bitácora estrena diseño espacial'],
+  ['V2.19.0.0', 'Tu mes empieza cuando tú elijas · Presupuestos anuales · Energía solar · Escudo protector · Facturas compartidas'],
+  ['V2.18.0.0', 'Misión ERIS: Centro de Control con cielo estrellado, nave y anillo de combustible · Barra propia de Misión ERIS'],
+  ['V2.17.0.0', 'Despensa editable · Bandeja en ventana · Notas desde la tarea · Spotify en el cronómetro · Recetas compartidas · Medicación · Sin productos repetidos'],
+  ['V2.16.0.0 MISIÓN ERIS COMPLETA', 'Seis pantallas: Control, Bitácora, Radar, Misiones, La Estación y Gravedad (con el tema apagado, «Mi dinero») · Pagos que se repiten cada día, semana, quincena o mes, con «Hecho» en Avisos · «¿Repasamos el presupuesto?» y «¿Has hecho este pago?» · Al leer un ticket eliges si reflejarlo entero o en parte · Misiones unidas a Objetivos y Proyectos · Todo se añade desde el botón +'],
+  ['V2.15.0.0 MISIÓN ERIS 1', 'Centro de Control con tus gastos y presupuestos variables · Tema Misión ERIS o «Mi dinero»'],
+  ['V2.14.0.0 RECUPERADO', '«¿Cada cuánto?» unificado en Hogar y Salud · Desprogramar tareas de casa · Compartir pide los dos nombres y las tareas muestran cada persona'],
+  ['V2.13.0.0 ESTADÍSTICAS DE DESPENSA', 'Lo que más compras, cuánto te dura, gasto y caducados · «Toca reponer» en Hoy, Compra y Despensa cuando se acerca el día'],
+  ['V2.12.0.0 TICKET DE COMPRA', '«Comprar hoy» crea un ticket para guardar o compartir · La lista de la compra con forma de cuaderno · Monedas por hábitos a los 7, 30 y 100 días'],
+  ['V2.11.0.0 NEVERA Y COLORES', 'La nevera: nuevo nombre para menú, recetas, despensa y compra · Cuatro fondos para el menú y tres para la app (en Configuración) · Colores por categoría en Hoy, Agenda y Avisos'],
+  ['V2.10.1.0 CUADERNO', 'La nota mantiene forma de cuaderno mientras escribes · Etiquetas propias para las notas · Índice en forma de cuaderno · El + grande del Cuaderno crea una nota'],
+  ['V2.10.0.0 MONEDAS', 'Las monedas llegan a quien hizo la tarea aunque la marque otra persona · Menú, recetas, despensa y compra editables también desde tu lado de Compartido'],
+  ['V2.9.0.0 TURNOS', 'Al hacer una tarea de casa se confirma quién, cuánto tardó y cuánto costó · Turnos en equipo · Quién hace qué y sugerencia de reasignar cada 6 meses'],
+  ['V2.8.0.0 AGENDA Y MENÚ', 'Etiquetas de recetas, varios platos por comida y varios días a la vez · Tarea o evento en el + de Agenda · Semana desde hoy · Notas ligadas a tareas y con forma de cuaderno · Botón Atrás'],
+  ['V2.7.0.0 CORCHO', 'Tablón y Avisos en un corcho, con etiqueta y color por tipo (toca una para filtrar) y las notas arriba'],
+  ['V2.6.10.0 CUADERNO', 'Las notas se comparten solo una a una, eligiendo con quién · Fuera «Elegir uno a uno» · Quien edita elige cada cuánto se repite una tarea nueva'],
+  ['V2.6.9.0 TABLÓN', 'Tablón compartido al estilo de Avisos · Marcar comidas como hechas y descontar de la despensa · Cantidad con unidades · Quien edita puede crear notas y tareas'],
+  ['V2.6.8.0 COMPARTIR', 'Compartido con pestañas (Tablón, Menú y despensa, Recetas, Lista de la compra, Gastos, Cuaderno) y Ajustes desplegable con todos los interruptores · Ocio en minutos · Menú desde hoy hasta el mismo día de la semana que viene'],
+  ['V2.6.7.0 OCIO', 'Estadísticas de Ocio por mes o año: cine o casa, plataformas, lo terminado y lo mejor valorado · En Hogar puedes abrir y modificar las tareas de hoy desde Próximas'],
+  ['V2.6.6.0 CASA Y GASTOS', 'Tareas del hogar con pasos, desglosados en Hogar, Hoy y Agenda · «¿Quién la hace?»: yo, otra persona o En equipo · Gastos: categorías nuevas con emoji, fuera las etiquetas, «Domiciliado», gastos sueltos sin presupuesto y monedero solo con Ahorro · Ajustes con el mismo diseño en todos los módulos'],
+  ['V2.6.0.0 AVISOS Y MI GENTE', 'Avisos tiene una zona «Esta semana» (los 10 primeros en grande) y debajo de 8 a 30 días, con los pagos según tu recordatorio · Módulo «Mi gente»: cumpleaños, cosas que quieres tener presentes y «me gustaría llamar o escribir», en Hoy, calendario y Avisos, sin notificaciones · Actívalo en Configuración'],
+  ['V2.5.5.0 GASTOS Y CASA', 'El botón «Hecho» de las notificaciones ya sale y marca la tarea, el paso o el recordatorio de salud · Gastos compartidos: con quién, cómo se reparte, quién ha pagado y pestaña «Cuentas» con lo que debes y te deben · Tipo de pago, etiquetas y «Cada cuánto» en chips · Si un gasto termina, se crea la tarea «Anular» · Hogar: «Próximas tareas de casa» y «Todas las tareas de casa»'],
+  ['V2.4.7.0 COMPARTIR', 'Mi espacio → Compartido: crea un espacio con un código de editor y otro de lector · Comparte notas y tareas del hogar una a una, y la compra y la despensa enteras · Estilo sobrio repasado'],
+  ['V2.4.6.1 DIFICULTAD Y MONEDAS', '«¿Cuánto te cuesta?» (Poco, Algo, Mucho, Muchísimo) sustituye a la dificultad y a «Auto» · Las monedas suman el tiempo dedicado y lo que te cuesta · 100 monedas = 1 diamante (solo de monedas a diamantes) · Cumpleaños: 1 diamante · Proyectos y objetivos: 10 monedas por tarea o hito'],
+  ['V2.4.6.0 SINCRONIZAR', 'Bienvenida con tres puntos de partida (Lo mínimo, A mi ritmo, Quiero todo) · Cuatro rutinas pequeñas con 5 pasos cada una que se desbloquean de uno en uno (cuando cumples 5 de los últimos 7 días, te pregunto «¿Añadimos algo nuevo?»; el primer paso nunca se salta, los demás se pueden cambiar) · Una rutina te enseña las tareas esenciales y otra te pide, durante 5 a 7 días, una cosa para tu Anclaje · «Hoy solo el primer paso» y «Saltar hoy» · Al terminar el día: «¡Enhorabuena por construir una rutina!» y monedas (tantas como pasos tengan tus rutinas activas, una vez al día, sin avisar antes) · En «A mi ritmo», cada semana se te ofrece un módulo nuevo, descartable · Ajustes en Configuración > Rutinas pequeñas'],
+  ['V2.4.3.4 SOBRIO Y GESTOS', 'Agenda con gestos: desliza a izquierda o derecha para pasar al día, la semana o el mes siguiente o anterior (en Lista y Horas, de día en día; en Semana, de semana en semana; en Mes, de mes en mes), con las flechas del teclado en el ordenador · Estilo más sobrio en todos los módulos: botones de cabecera suaves, hora «Sin hora» más discreta, formularios cuidados y sin textos de versión sueltos'],
+  ['V2.4.3.3 LÍNEAS EN TODAS PARTES', 'Los iconos de línea son lo predeterminado en toda la app: se quitan los emojis de pestañas, categorías, títulos y pantallas vacías (se mantienen las caras de ánimo, los avatares y las monedas) · Se puede volver a los emojis en Configuración > Apariencia · En Mi espacio, «Crecer» pasa a llamarse «Construir»'],
+  ['V2.4.3.2 MI ESPACIO', 'Mi espacio reorganizado: accesos rápidos arriba (Bandeja, Cronómetro, Archivo), un resumen de una línea de lo pendiente y los módulos en tres bloques («Día a día», «Crecer» y «Para mí») con filas compactas que muestran su estado real'],
+  ['V2.4.3.1 DISEÑO SOBRIO', 'Barra superior más limpia (el nombre se oculta en pantallas estrechas y los botones se compactan) · Iconos de línea por defecto, y se quitan los emojis sueltos de botones, avisos y títulos (los de ánimo se mantienen) · Títulos más ligeros y grandes, más aire entre tarjetas, sombras y bordes más suaves, avisos en tono neutro con una barra de color · Se puede volver a los emojis en Configuración > Apariencia'],
+  ['V2.4.3.0 ENERGÍA Y RESCATE', 'La app gira en torno a tu energía: Alta (todo en una lista), Media (urgentes y esenciales primero, el resto plegado, con semáforo) y Ahorro de batería (solo esenciales, calendario, comidas de hoy y cosas amables, con botón de salida siempre visible) · Botón de energía y de Rescate en la barra superior de todas las pantallas · Al subir de energía te pregunto cómo estás (y lo guardo) · Tarea nueva para hoy: «¿urgente o puede esperar a mañana?» · Si olvidaste cerrar el día, las tareas atrasadas pasan a la Bandeja con aviso · «Más» pasa a llamarse «Mi espacio» · Rescate nuevo: Descanso sin culpa (temporizador de 10 min, suma 1 moneda y puntos de descanso), Vaciar la cabeza (al Cuaderno, con etiqueta para el psicólogo/psiquiatra), Palabras de ánimo (30 frases) · Notas: etiqueta y casilla «compartible» · Ayuda y mejoras en Configuración'],
+  ['V2.4.2.3 AGENDA: LISTA, MES Y URGENTE', 'Interruptor «Urgente 🚨» en las tareas (sale primero en el semáforo, donde solo se confirma) · Los pasos con fecha salen siempre en Hoy («Pasos de hoy»), Lista, Horas, Semana y Mes, aunque la tarjeta no tenga fecha · Un solo interruptor de avisos de pasos por tarjeta · En Lista, lo hecho baja a un desplegable («Hoy has hecho X cosas») donde se puede desmarcar · Botón 📋 para copiar una tarea a otros días · «Todos activos» para los módulos en Configuración · Vista Mes con botones para elegir qué mostrar (Todo, Esenciales, Eventos, Bloques, Tareas, Hábitos; combinables salvo Todo)'],
+  ['V2.4.2.2 AGENDA: PASOS', 'Pasos sugeridos por palabras clave (16 reglas editables, con las tuyas y interruptores en Ajustes de Agenda; sin coincidencia, ideas generales) · Añadir sugerencias uno a uno o todos de golpe · Pasos con casilla y programables (día, hora y aviso opcional); los programados salen en la Agenda a su hora · En Lista, chip «☑ 1/4 pasos» que despliega los pasos dentro de la tarjeta con campo «Añadir un paso…» · «¿Sugerir pasos?» en modo enfoque · Corregido: al editar una tarea ya no se pierde el día asignado a cada paso'],
+  ['V2.4.2.1 RECETARIO Y CUADERNO DE NOTAS', 'Recetas conectadas con Menú, Despensa y Compra (al añadir una receta al menú, lo que falta o no alcanza pasa solo a la compra) · Compra con supermercados editables, precio aproximado y recuerdo del súper y precio habituales de cada producto · Menú con Desayuno, Almuerzo, Comida, Merienda y Cena · Despensa por ubicación (nevera, alacena, congelador) con traslados confirmados, reparto de raciones al cocinar y «Quizás también quieras comprar…» · tarea semanal para tirar lo caducado (sin avisos diarios) · Cuaderno de notas en Bandeja: texto y listas, enlaces, recordatorio para revisar, nota fijada, índice alfabético, búsqueda, relación con proyectos, objetivos y bloqueos de días, y descarga en .txt'],
+  ['V2.4.2 MISCELÁNEA', 'Gamificación activada por defecto con regalos de bienvenida (+10 monedas por instalar, +10 por rellenar el perfil y +15 por hacer tus 3 primeras tareas) · +12 diamantes el día de tu cumpleaños · «Mi espacio de juego» ya no muestra la tabla de lo que se paga y se quita «Espacio exterior» · Novedades en Avisos como desplegable con las 3 últimas'],
+  ['V2.4.1.9 CONFIGURACIÓN Y MODO AHORRO', '«Ajustes» pasa a llamarse «Configuración» (con botón para activar o quitar cada módulo; por defecto solo Agenda y Gamificación) · los ajustes de cada módulo van abajo en su pantalla · modo ahorro: el día se reinicia a la hora de inicio del día, no a las 00:00 · en modo básico se ven los eventos, citas y exámenes de hoy · en modo ahorro sigue el aviso de «Terminar el día» pero no el de «Inicio del día» · perfil: fecha de nacimiento en vez de edad y avatar Foto / Icono / Ambos'],
+  ['V2.4.1.8 HOY Y MODO BÁSICO', 'Inicio del día: energía y «¿Has descansado bien?» · Terminar el día: 5 caras con su emoción, comida (8 respuestas) y «¿Estás muy cansada ahora?» · quitadas las preguntas sí/no personalizadas · el modo básico es ahora una sola pantalla (como Inicio) con acceso solo a Agenda (esenciales y eventos), Salud (recordatorios), Cronómetro, Anclaje, Ejercicio anual y Tienda · al activarlo te ofrezco un anclaje · con más de 3 esenciales sugiero «Lo urgente manda» · en modo básico solo suenan los avisos de salud, eventos y esenciales.'],
+  ['V2.4.1.7 HOY', 'Quitados «¿Cómo vas hoy?» y «¿Dormiste bien?» de la pantalla de Hoy (ahora viven en los botones de inicio y fin del día) · «Inicio del día»: energía, preguntas del día (sueño…) y «¿Estás muy cansada ahora?» · «Terminar el día»: 5 caras con emoción, descanso y «¿Has comido bien hoy?» · Estadísticas: añadir a mano los días que se pasaron, ánimo en 5 caras y patrones con cansancio y comidas · recordatorios de iniciar y terminar el día con hora y ON/OFF en Ajustes.'],
+  ['V2.4.1.6 HOY', 'Botón «Inicio del día» (eliges tu energía) y botón «Terminar el día» (cómo ha ido, si has descansado bien y ánimo con 5 caras, con la emoción predominante de cada valoración) · el cierre del modo básico y el de los días de Rescate usan el mismo formulario.'],
+  ['V2.4.1.5 RESCATE', 'Houston: la tarea se propone y el cronómetro solo arranca al pulsar «Empezar» (así puedes cambiarla sin que cuente el tiempo) · Ahorro de batería: la app pasa al modo básico, muestra solo tus mínimos esenciales y, al terminarlos, sugiere anclaje o terminar el día por hoy.'],
+  ['V2.4.1.4 AGENDA', 'Copiar bloques fijos y huecos útiles desde uno ya hecho (📋 Copiar) · el hueco útil ya no lleva textura de puntos · la fecha de arriba a la izquierda en Agenda es un poco más grande.'],
+  ['V2.4.1.3 AGENDA', 'Los bloques pasan a llamarse «Bloque fijo» (trabajo, sin tareas) y «Hueco útil» (trayectos, con tareas) · en tareas de varios días puedes mover cada paso a otro día con ◀ ▶ · las tareas de varios días ya hechas se ven en todos sus días.'],
+  ['V2.4.1.2 AGENDA', 'Selector de fecha más pequeño · Ajustes de Agenda con más espacio y vistas a la derecha · ciclo y relaciones solo en el calendario menstrual · fecha de inicio en bloques · tareas de varios días visibles cada día con sus pasos · puntos de textura más separados.'],
+  ['V2.4.1.1 AGENDA', 'Navegación con símbolos (< HOY > >> >>> >>>> >>>>>) · prioridad +1 al cambiar de día · fecha de fin en tareas y eventos · Ajustes de Agenda desplegables con vistas activables · Semana según tu día de inicio · bloques con calendario para fechas, transporte automático de ida y vuelta y textura de puntos en Horas · asignar tareas y proyectos a bloques utilizables.'],
+  ['V2.4.1', 'Novedades en Avisos · Agenda con Ayer, Mañana, Próxima semana, Próximo mes y Próximo año · máximo 4 tareas por vista con «Ver más» · reordenar tareas arrastrando · bloqueo de días (mudanza, viaje, examen, descanso) con desplazamiento automático · planificación automática de viajes (se activa en Ajustes).'],
+  ['V2.4', 'Gastos: botón «Gasto del día» siempre visible · gestor de categorías · gráfico en Personal y Hogar · ingresos con fecha · monederos con movimientos de 3 meses, fecha por mes o día y vínculo con casilla.'],
+  ['V2.3', 'Gastos: categorías con colores, monedas por categoría y gastos de fecha variable.'],
+  ['V2.2', 'Gastos: Planificación, confirmación de movimientos, monederos de ahorro y números rojos.'],
+];
+const linkedNow = () => store.settings.linkBoard !== false;
+globalThis.__avisosSet = () => { const linked = linkedNow; return globalThis.__setSec('Avisos y Agenda', `<label class="toggle board-switch"><input type="checkbox" data-change="board.link" ${linked() ? 'checked' : ''}><span class="switch"></span>
+        <span class="toggle-text">Avisos y Agenda se reflejan<small>${linked() ? 'Aquí ves también lo de tu agenda, y tus avisos aparecen en ella.' : 'Separados: aquí solo ves tus avisos y la agenda no los muestra.'}</small></span></label>`) + globalThis.__setSec('Radar', `<label class="toggle"><input type="checkbox" data-change="rd.notif" ${store.settings.rdNotify !== false ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Notificaciones a las 15h y 21h<small>Si hay avisos nuevos sin mirar. Necesita las notificaciones permitidas y la app abierta o en segundo plano.</small></span></label>`) + globalThis.__setSec('Con la app cerrada', `<p class="small muted">Avisos con la app cerrada: <strong>${store.getLocal('push') ? 'activados en este móvil' : 'sin activar'}</strong>${store.getLocal('pushErr') ? ` · ${esc(store.getLocal('pushErr'))}` : ''}</p>
+      <button class="btn primary sm" data-act="set.push">${store.getLocal('push') ? 'Volver a conectar' : 'Activar avisos con la app cerrada'}</button>`); };
+const novedades = () => `<details class="card" ${globalThis.__newsOpen ? 'open' : ''} ontoggle="globalThis.__newsOpen=this.open"><summary class="section-title">🆕 Novedades</summary>${CHANGELOG.slice(0, 3).map(([v, t], i) => `<details ${i === 0 ? 'open' : ''}><summary><strong>${v}</strong></summary><p class="small">${esc(t)}</p></details>`).join('')}</details>`;
+const catOf = (kind, ref) => {
+  if (kind === 'task' || kind === 'step') return { hogar: 'hogar', estudio: 'estudio', salud: 'salud', ocio: 'plan' }[ref?.area] || 'tarea';
+  return { chore: 'hogar', event: 'evento', cal: 'evento', shared: 'evento', study: 'estudio', exam: 'estudio', review: 'estudio', health: 'salud', payment: 'pago', plan: 'plan', notice: 'aviso', gente: ref?.cumple ? 'cumple' : 'gente' }[kind] || 'aviso';
+};
+const CK = { buro: ['Burocracia', '#8c6d46'], hogar: ['Hogar', '#b4573c'], estudio: ['Estudio', '#4f46b8'], tarea: ['Tarea', '#3f8f63'], evento: ['Evento', '#3f73c4'], plan: ['Ocio', '#8560bd'], pago: ['Pago', '#d08a1e'], cumple: ['Cumple', '#d35d8c'], salud: ['Salud', '#23959a'], gente: ['Gente', '#8a6d3b'], aviso: ['Aviso', '#6b7280'], nota: ['Nota', '#c2a011'], get dinero() { return [globalThis.__eris.name(), '#5b47d6']; } };
+let ckF = '';
+globalThis.__cat = (kind, ref) => { const k = catOf(kind, ref); return `--cat:${CK[k][1]}`; };
+globalThis.__catName = (kind, ref) => CK[catOf(kind, ref)][0];
+globalThis.__cork = (secs) => {
+  const types = [...new Set(secs.flatMap((x) => x.items.map((i) => i.k)))], f = types.includes(ckF) ? ckF : '';
+  const card = (i) => `<div class="ck-n ${i.k === 'nota' ? 'post' : ''}" style="--c:${CK[i.k][1]}"><${i.act ? `button type="button" ${i.act}` : 'div'} class="ck-b"><span class="ck-t">${CK[i.k][0]}</span>${i.w ? `<span class="ck-w">${esc(i.w)}</span>` : ''}<strong>${esc(i.t)}</strong></${i.act ? 'button' : 'div'}>${i.extra || ''}</div>`;
+  const body = secs.map((x) => { const l = x.items.filter((i) => !f || i.k === f); return l.length ? `<section class="ck-sec"><h3>${x.h}</h3><div class="ck-grid ${x.small ? 'sm' : ''}">${l.map(card).join('')}</div></section>` : ''; }).join('');
+  return `<div class="ck-tags">${types.map((k) => `<button type="button" class="${f === k ? 'on' : ''}" aria-pressed="${f === k}" style="--c:${CK[k][1]}" data-act="cork.f" data-v="${k}"><i></i>${CK[k][0]}</button>`).join('')}</div><div class="ck">${body || '<section class="ck-sec"><h3>Todo despejado</h3></section>'}</div>`;
+};
+reg({ 'cork.f'(el) { ckF = ckF === el.dataset.v ? '' : el.dataset.v; store.emit({ ui: true }); } });
+const corkItem = ({ d, i }) => ({
+  k: rdSet(i) ? { eris: 'pago', estudio: 'estudio', carta: 'evento', trip: 'gente', salud: 'salud', ocio: 'plan', buro: 'buro' }[rdSet(i)] : catOf(i.kind, i.ref),
+  t: i.title, w: `${i.ref?.late ? `Desde el ${fmtShort(i.ref.due)}` : d === today() ? 'Hoy' : d === addDays(today(), 1) ? 'Mañana' : cap(fmtShort(d))}${i.time ? ` · ${i.time}` : ''}${i.ref?.rep && i.kind === 'payment' ? ` · ${i.ref.rep}` : ''}`,
+  extra: i.kind === 'payment' && (i.ref.daily || i.ref.due <= addDays(today(), 7)) ? payDone(i.ref) : '',
+  act: i.kind === 'payment' ? `data-act="pay.edit" data-id="${esc(i.ref.id)}"` : i.kind === 'gente' ? `data-act="nav" data-href="#/gente/${i.ref.id}"` : i.kind === 'task' || i.kind === 'step' ? `data-act="task.edit" data-id="${i.ref.id}"` : i.kind === 'event' ? `data-act="event.edit" data-id="${i.ref.id}"` : i.kind === 'notice' ? `data-act="notice.edit" data-id="${i.ref.id}"` : 'data-act="nav" data-href="#/agenda"',
+});
+let rdSel = '';
+reg({ 'rd.sel'(el) { rdSel = rdSel === el.dataset.k ? '' : el.dataset.k; store.emit({ ui: true }); } });
+const rdRow = (c) => `<div class="rd-row" ${c.c ? `style="border-left:4px solid ${c.c};padding-left:10px"` : ''}><${c.act ? `button type="button" ${c.act}` : 'div'} class="rd-b">${c.w || c.n ? `<small>${esc([c.n, c.w].filter(Boolean).join(', '))}</small>` : ''}<strong>${esc(c.t)}</strong></${c.act ? 'button' : 'div'}>${c.extra || ''}</div>`;
+let rdCat = '';
+const RD = [['eris', 'Misión ERIS', '#ffc24d', 'gastos'], ['estudio', 'Academia de astronautas', '#6fe3ff', 'estudio'], ['carta', 'Carta de navegación', '#a98bff', 'agenda'], ['trip', 'Tripulación', '#ff79b4', 'gente'], ['salud', 'Enfermería', '#6ff0a5', 'salud'], ['buro', 'Burocracia', '#e3c9a3', 'agenda'], ['ocio', 'Ocio', '#ff8a5c', 'ocio']];
+const rdSet = (i) => (i.kind === 'notice' ? i.ref?.cat : store.settings.rdCats?.[rdKey(i)]) || (i.ref?.buro ? 'buro' : '');
+const rdOf = (i) => rdSet(i) || ({ payment: 'eris', study: 'estudio', exam: 'estudio', review: 'estudio', gente: 'trip', health: 'salud', plan: 'ocio' }[i.kind] || 'carta');
+const rdKey = (i) => `${i.kind}:${i.ref?.id || i.title}`;
+const rdWord = (i) => store.settings.rdKw?.[rdKey(i)] || (String(i.title).split(/\s+/).find((w) => w.length > 3 && !/^(para|con|del|una|unos|cita|tengo)$/i.test(w)) || String(i.title)).slice(0, 10);
+const RD_PLAIN = { eris: 'Gastos', estudio: 'Estudio', carta: 'Agenda', trip: 'Mi gente', salud: 'Salud' };
+const rdName = (c) => (globalThis.__space() ? c[1] : RD_PLAIN[c[0]] || c[1]);
+const rdOptions = (cur) => RD.filter((c) => c[0] === cur || c[0] === 'buro' || globalThis.__modOn(c[3])).map((c) => `<option value="${c[0]}" ${c[0] === cur ? 'selected' : ''}>${rdName(c)}</option>`).join('');
+const rdSelect = (i) => `<label class="rd-kw">Categoría <select data-change="rd.setcat" data-kind="${i.kind}" data-id="${esc(i.ref?.id || '')}" data-k="${esc(rdKey(i))}">${rdOptions(rdOf(i))}</select></label>`;
+const rdCard = (x) => { const c = corkItem(x); return { ...c, extra: (c.extra || '') + rdSelect(x.i) }; };
+const rdTint = (i, c) => { const r = RD.find((k) => k[0] === c); return { ...i, c: r[2], n: rdName(r) }; };
+regChange({ 'rd.setcat'(el) { const d = el.dataset; if (d.kind === 'notice') store.patch('notices', d.id, { cat: el.value }); else store.setSettings({ rdCats: { ...(store.settings.rdCats || {}), [d.k]: el.value } }); toast('Categoría cambiada.'); }, 'rd.notif'(el) { store.setSettings({ rdNotify: el.checked }); } });
+// Puntito: solo si hay algo a 7 días o menos que aún no has visto
+const rdLoad = () => { try { return JSON.parse(localStorage.getItem('tdah.rdSeen')) || {}; } catch { return {}; } };
+function rdState(active) {
+  const now = Date.now(), old = rdLoad(), map = {};
+  const keys = [...boardDays(0, 7).flatMap(({ d, items }) => items.filter((i) => !i.done && !i.ref?.done).map((i) => `${rdKey(i)}:${d}`)), ...monthlyPays().filter((p) => !p.done).map((p) => `payment:${p.id}:${p.date}`), ...erisAsks().map((q) => `ask:${q.review ? q.key : q.i.id}`)];
+  keys.forEach((k) => { map[k] = old[k] || { t: now }; if (active === 'avisos') map[k].v = 1; });
+  try { localStorage.setItem('tdah.rdSeen', JSON.stringify(map)); } catch {}
+  return map;
+}
+globalThis.__rdDot = (active) => Object.values(rdState(active)).some((x) => !x.v);
+// Notificaciones de lo que sigue sin ver: a las 15h y a las 21h
+globalThis.__rdTick = async () => {
+  const map = rdState(location.hash.startsWith('#/avisos') && !document.hidden ? 'avisos' : ''), h = new Date().getHours();
+  if (h < 15 || store.settings.rdNotify === false || globalThis.Notification?.permission !== 'granted') return;
+  const slot = h >= 21 ? 'b' : 'a', limit = new Date().setHours(h >= 21 ? 21 : 15, 0, 0, 0);
+  const due = Object.values(map).filter((x) => !x.v && !x[slot] && x.t < limit);
+  if (!due.length) return;
+  due.forEach((x) => { x[slot] = 1; });
+  try { localStorage.setItem('tdah.rdSeen', JSON.stringify(map)); } catch {}
+  const title = globalThis.__space() ? '📡 Radar' : 'Avisos', opts = { body: `Tienes ${plural(due.length, 'aviso nuevo', 'avisos nuevos')} sin mirar.`, tag: 'radar', data: { url: '#/avisos' } };
+  try { const r = await navigator.serviceWorker?.getRegistration(); if (r) await r.showNotification(title, opts); else new Notification(title, opts).onclick = () => { window.focus(); location.hash = '#/avisos'; }; } catch {}
+};
+reg({ 'rd.cat'(el) { rdCat = el.dataset.v; rdSel = ''; store.emit({ ui: true }); } });
+regChange({ 'rd.kw'(el) { store.setSettings({ rdKw: { ...(store.settings.rdKw || {}), [el.dataset.k]: el.value.trim().slice(0, 14) } }); } });
+function radarSpace(week, days, month) {
+  const cats = RD.filter((c) => globalThis.__modOn(c[3])), ok = (k) => !rdCat || k === rdCat;
+  const id = (x) => `${rdKey(x.i)}:${x.d}`, shown = week.filter((x) => ok(rdOf(x.i))), sel = shown.find((x) => id(x) === rdSel);
+  const col = (i) => RD.find((c) => c[0] === rdOf(i))[2];
+  const dots = shown.map((x, n) => { const r = 8 + Math.max(0, Math.min(7, Math.round((new Date(x.d) - new Date(today())) / 864e5))) * 4.6, a = n * 2.4; return `<button type="button" class="${x === sel ? 'on' : ''}" data-act="rd.sel" data-k="${esc(id(x))}" aria-label="${esc(x.i.title)}" aria-pressed="${x === sel}" style="--cat:${col(x.i)};left:${50 + r * Math.cos(a)}%;top:${50 + r * Math.sin(a)}%"><span>${esc(rdWord(x.i))}</span></button>`; }).join('');
+  const sec = (h, l) => (l.length ? `<section class="rd-sec"><h3>${h}</h3>${l.map(rdRow).join('')}</section>` : '');
+  const paid = new Set(week.filter((x) => x.i.kind === 'payment').map((x) => x.i.ref.id));
+  const tabsRd = [['', 'Todo', '#f3f1ff'], ...cats].map(([k, l, c]) => `<button type="button" class="chip-btn ${rdCat === k ? 'on' : ''}" data-act="rd.cat" data-v="${k}" aria-pressed="${rdCat === k}"><i style="background:${c}"></i>${l}</button>`).join('');
+  return `<figure class="rd"><div class="rd-scope">${dots}</div><figcaption>${shown.length ? (sel ? '' : 'Toca un punto para ver qué es. Los del centro llegan antes.') : 'Sin señales en los próximos 7 días.'}</figcaption></figure>
+    <div class="chips rd-tabs" role="group" aria-label="Categorías">${tabsRd}</div>
+    <div aria-live="polite">${sel ? `<div class="rd-pick">${rdRow(corkItem(sel))}${rdSelect(sel.i)}<label class="rd-kw">Palabra en el radar <input data-change="rd.kw" data-k="${esc(rdKey(sel.i))}" value="${esc(rdWord(sel.i))}" maxlength="14"></label></div>` : ''}</div>
+    ${ok('eris') ? sec('Te pregunto', erisAsks().map((q) => rdTint(askItem(q), 'eris'))) + sec('Pagos del mes', month.filter((p) => !paid.has(p.id)).map((p) => rdTint(corkItem({ d: p.date, i: payItem(p) }), rdOf(payItem(p))))) : ''}${sec('Más adelante', days.flatMap((x) => x.items.filter((i) => ok(rdOf(i))).map((i) => rdTint(corkItem({ d: x.d, i }), rdOf(i)))))}`;
+}
+const Avisos = {
+  title: 'Avisos',
+  render() {
+    const week = boardDays(0, 7).flatMap(({ d, items }) => items.map((i) => ({ d, i })));
+    const days = boardDays();
+    const month = monthlyPays();
+    return `
+      <header class="page-head">
+        <div><p class="eyebrow">Del ${fmtShort(today())} al ${fmtShort(addDays(today(), 30))}</p><h1>${icon('avisos')} Avisos</h1></div>
+        <button class="btn soft sm" data-act="notice.new">+ Aviso</button>
+      </header>
+      ${globalThis.__space() ? radarSpace(week, days, month) : globalThis.__cork([
+        { h: 'Te pregunto', items: erisAsks().map(askItem) },
+        { h: 'Esta semana', items: week.map(rdCard) },
+        { h: 'Pagos del mes', small: true, items: month.map((p) => rdCard({ d: p.date, i: payItem(p) })) },
+        { h: 'Más adelante', small: true, items: days.flatMap((x) => x.items.map((i) => rdCard({ d: x.d, i }))) },
+      ])}
+      ${novedades()}
+`;
+  },
+};
+
+// ---------- Perfil ----------
+const AVATARS = ['🙂', '😊', '🦊', '🐱', '🐶', '🦉', '🌸', '🌿', '🌙', '⭐', '🔥', '🎧'];
+const photo = () => { try { return localStorage.getItem('tdah.avatar'); } catch { return null; } };
+function avatarHTML(cls = '') {
+  const p = photo();
+  const s = store.settings;
+  const mode = (s.avatarMode || 'auto') === 'auto' ? (p ? 'photo' : 'icon') : s.avatarMode;
+  const emo = esc(s.avatar || '🙂');
+  if (mode === 'both' && p) return `<span class="avatar-combo"><img class="avatar-img ${cls}" src="${p}" alt=""><span class="avatar-badge">${emo}</span></span>`;
+  if (mode !== 'icon' && p) return `<img class="avatar-img ${cls}" src="${p}" alt="">`;
+  return `<span class="avatar-emo ${cls}">${emo}</span>`;
+}
+
+const Perfil = {
+  title: 'Perfil',
+  render() {
+    const s = store.settings;
+    return `
+      <header class="page-head"><div><p class="eyebrow">${globalThis.__space() ? 'Ficha de tripulante' : 'Tu espacio'}</p><h1>${globalThis.__space() ? '🧑‍🚀 ' : ''}Perfil</h1></div></header>
+      <section class="card profile-card">
+        <div class="profile-avatar">${avatarHTML('xl')}</div>
+        <div class="field"><label for="prof-name">¿Cómo te llamo?</label>
+          <input id="prof-name" value="${esc(s.name)}" data-change="set.field" data-k="name" placeholder="Tu nombre"></div>
+        <p class="label">Tu icono</p>
+        <div class="avatar-grid">${AVATARS.map((a) => `<button type="button" class="avatar-opt ${(s.avatar || '🙂') === a ? 'on' : ''}" data-act="prof.emoji" data-v="${a}" aria-label="Icono ${a}">${a}</button>`).join('')}</div>
+        <div class="quick-row">
+          <label class="btn soft sm file-btn">Usar una foto<input type="file" accept="image/*" hidden data-change="prof.photo"></label>
+          ${photo() ? '<button type="button" class="btn ghost sm" data-act="prof.photoDel">Quitar la foto</button>' : ''}
+        </div>
+        <p class="muted small">La foto se queda solo en este dispositivo.</p>
+      </section>
+      ${m_views_health.aboutCard()}
+      <div class="stack"><a class="btn" href="#/ajustes">${svg('ajustes')} Ir a Configuración</a></div>`;
+  },
+};
+
+reg({
+  'notice.new'(el) { openNotice(null, el?.dataset?.date ? { date: el.dataset.date } : {}); },
+  'notice.edit'(el) { const n = store.get('notices', el.dataset.id); if (n) openNotice(n); },
+  'prof.emoji'(el) { try { localStorage.removeItem('tdah.avatar'); } catch {} store.setSettings({ avatar: el.dataset.v }); },
+  'prof.photoDel'() { try { localStorage.removeItem('tdah.avatar'); } catch {} store.emit({ local: 'avatar' }); },
+});
+regChange({
+  'board.link'(el) { store.setSettings({ linkBoard: el.checked }); },
+  async 'prof.photo'(el) {
+    const f = el.files?.[0];
+    if (!f) return;
+    try {
+      const data = await compressImage(f, 256, 0.85);
+      try { localStorage.setItem('tdah.avatar', data); } catch { toast('La imagen es demasiado grande.'); return; }
+      store.emit({ local: 'avatar' });
+      toast('Foto guardada.', { emoji: '📷' });
+    } catch { toast('No se pudo leer la imagen.'); }
+  },
+});
+return { Avisos, Perfil, boardCount, avatarHTML };
+})();
+

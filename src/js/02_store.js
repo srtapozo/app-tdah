@@ -1,0 +1,251 @@
+// ===== js/store.js =====
+const m_store = (() => {
+const { uid, debounce } = m_utils;
+// Almacén local-first. Cada colección guarda registros {id, ..., updatedAt, deleted?}.
+// Los cambios se marcan como "pendientes" para la sincronización (last-write-wins por registro).
+
+
+const KEY = 'tdah.data.v1';
+const LOCAL_KEY = 'tdah.local.v1';
+
+// ¿Deja este navegador guardar datos? (algunos lo bloquean en modo privado o al abrir archivos sueltos)
+const storageOK = (() => {
+  try { localStorage.setItem('tdah.test', '1'); localStorage.removeItem('tdah.test'); return true; } catch { return false; }
+})();
+
+const COLLECTIONS = [
+  'tasks', 'events', 'days', 'followups',
+  'chores', 'subjects', 'topics', 'reviews', 'mocks',
+  'menus', 'pantry', 'shopping', 'months', 'recipes', 'notes', 'prodmem',
+  'health', 'hlog', 'projects', 'media', 'plans', 'goals',
+  'blocks', 'notices', 'calSources', 'calCache', 'settings', 'periods', 'symptoms', 'intim',
+  'sky', 'monthsCasa', 'plan', 'wallets', 'cats', 'dayblocks', 'gpay', 'people',
+];
+
+const DEFAULT_SETTINGS = {
+  id: 'main',
+  name: '',
+  theme: 'calma',
+  bg: 'degradado',
+  iconStyle: 'line',
+  avatar: '🙂',
+  avatarMode: 'auto',
+  bio: '',
+  gamify: true,
+  coins: 0,
+  diamonds: 0,
+  rewardLog: [],
+  readMin10: 0,
+  linkBoard: true,
+  fontScale: 1,
+  reduceMotion: false,
+  dayStart: '08:00',
+  dayEnd: '23:00',
+  defaultHour: '09:00',
+  batteryHour: '09:00',
+  remStartOn: true,
+  remStartAt: '08:30',
+  remEndOn: true,
+  remEndAt: '21:30',
+  defaultReminders: [1440, 60, 10],
+  paymentReminders: [4320, 1440, 0],
+  studyReminders: [30, 5],
+  moduleEmoji: {},
+  anchor: [
+    { id: 'a1', emoji: '🌬️', text: 'Respirar despacio 1 minuto', kind: 'breath' },
+    { id: 'a2', emoji: '🖐️', text: 'Ejercicio 5-4-3-2-1 (volver al presente)', kind: 'grounding' },
+    { id: 'a3', emoji: '💧', text: 'Beber un vaso de agua fresca' },
+    { id: 'a4', emoji: '🎵', text: 'Poner una canción que me guste' },
+    { id: 'a5', emoji: '🧘', text: 'Estirarme 2 minutos' },
+    { id: 'a6', emoji: '🚶', text: 'Caminar 5 minutos, aunque sea por casa' },
+    { id: 'a7', emoji: '🪟', text: 'Mirar por la ventana y nombrar 3 colores' },
+    { id: 'a8', emoji: '🧊', text: 'Lavarme la cara con agua fría' },
+    { id: 'a9', emoji: '🍫', text: 'Un tentempié que me guste' },
+    { id: 'a10', emoji: '🧹', text: 'Ordenar UNA sola superficie pequeña' },
+  ],
+};
+
+class Store {
+  constructor() {
+    this.data = {};
+    this.dirty = {}; // 'coll/id' -> updatedAt
+    this.listeners = new Set();
+    this.local = {};
+    this._save = debounce(() => this.saveNow(), 250);
+    this._emitQueued = false;
+    this.load();
+  }
+
+  load() {
+    let raw = {};
+    try { raw = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { raw = {}; }
+    this.data = {};
+    for (const c of COLLECTIONS) this.data[c] = raw.data?.[c] || {};
+    this.dirty = raw.dirty || {};
+    try { this.local = JSON.parse(localStorage.getItem(LOCAL_KEY) || '{}'); } catch { this.local = {}; }
+    if (!this.local.deviceId) { this.local.deviceId = uid(); this.saveLocal(); }
+  }
+
+  saveNow() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ data: this.data, dirty: this.dirty }));
+    } catch (e) {
+      console.error('No se pudo guardar', e);
+    }
+  }
+  saveLocal() { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(this.local)); } catch {} }
+
+  // Datos solo de este dispositivo (sesión de enfoque, cronómetro, config. de sync...)
+  getLocal(key, def) { return this.local[key] ?? def; }
+  setLocal(key, val, { silent = false } = {}) {
+    if (val === undefined) delete this.local[key]; else this.local[key] = val;
+    this.saveLocal();
+    if (!silent) this.emit({ local: key });
+  }
+
+  on(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
+  // Agrupa los cambios de un mismo instante en una sola notificación: {data, remote, local, ui}
+  emit(info = {}) {
+    const p = (this._pend ||= {});
+    if (info.coll || info.import) p.data = true;
+    if (info.remote) p.remote = true;
+    if (info.local) p.local = true;
+    if (info.ui) p.ui = true;
+    if (this._emitQueued) return;
+    this._emitQueued = true;
+    queueMicrotask(() => {
+      this._emitQueued = false;
+      const x = this._pend || {};
+      this._pend = null;
+      for (const fn of this.listeners) { try { fn(x); } catch (e) { console.error(e); } }
+    });
+  }
+
+  // ---------- Lectura ----------
+  all(coll, filter) {
+    const out = [];
+    for (const r of Object.values(this.data[coll] || {})) {
+      if (r.deleted) continue;
+      if (!filter || filter(r)) out.push(r);
+    }
+    return out;
+  }
+  get(coll, id) {
+    const r = this.data[coll]?.[id];
+    return r && !r.deleted ? r : null;
+  }
+  count(coll, filter) { return this.all(coll, filter).length; }
+
+  // ---------- Escritura ----------
+  _stamp(coll, id) {
+    const prev = this.data[coll]?.[id]?.updatedAt || 0;
+    return Math.max(Date.now(), prev + 1);
+  }
+  put(coll, rec) {
+    if (!rec.id) rec.id = uid();
+    const prev = this.data[coll][rec.id];
+    const r = { ...rec, createdAt: rec.createdAt || prev?.createdAt || Date.now(), updatedAt: this._stamp(coll, rec.id) };
+    delete r.deleted;
+    this.data[coll][r.id] = r;
+    this.dirty[`${coll}/${r.id}`] = r.updatedAt;
+    this._save();
+    this.emit({ coll, id: r.id });
+    return r;
+  }
+  patch(coll, id, changes) {
+    const cur = this.get(coll, id);
+    if (!cur) return null;
+    return this.put(coll, { ...cur, ...changes });
+  }
+  del(coll, id) {
+    if (!this.data[coll][id]) return;
+    const r = { id, deleted: true, updatedAt: this._stamp(coll, id) };
+    this.data[coll][id] = r;
+    this.dirty[`${coll}/${id}`] = r.updatedAt;
+    this._save();
+    this.emit({ coll, id });
+  }
+  // Copia profunda para poder deshacer
+  snapshot(coll, id) {
+    const r = this.data[coll]?.[id];
+    return r ? JSON.parse(JSON.stringify(r)) : null;
+  }
+  restore(coll, snap) {
+    if (!snap) return;
+    if (snap.deleted) this.del(coll, snap.id); else this.put(coll, snap);
+  }
+
+  // ---------- Ajustes (sincronizados) ----------
+  get settings() {
+    const s = this.data.settings.main;
+    return { ...DEFAULT_SETTINGS, ...(s && !s.deleted ? s : {}) };
+  }
+  setSettings(patch) {
+    this.put('settings', { ...this.settings, ...patch, id: 'main' });
+  }
+
+  // ---------- Sincronización ----------
+  pendingChanges() {
+    const out = [];
+    for (const key of Object.keys(this.dirty)) {
+      const [c, ...rest] = key.split('/');
+      const id = rest.join('/');
+      const r = this.data[c]?.[id];
+      if (r) out.push({ c, id, u: r.updatedAt, r });
+    }
+    return out;
+  }
+  markSynced(changes) {
+    for (const ch of changes) {
+      const key = `${ch.c}/${ch.id}`;
+      if (this.dirty[key] === ch.u) delete this.dirty[key];
+    }
+    this._save();
+  }
+  applyRemote(records) {
+    let changed = 0;
+    for (const { c, id, u, r } of records) {
+      if (!this.data[c]) continue;
+      const cur = this.data[c][id];
+      if (!cur || u > (cur.updatedAt || 0)) {
+        this.data[c][id] = { ...r, updatedAt: u };
+        delete this.dirty[`${c}/${id}`];
+        changed++;
+      }
+    }
+    if (changed) { this._save(); this.emit({ remote: true }); }
+    return changed;
+  }
+
+  // ---------- Copia de seguridad ----------
+  exportJSON() {
+    return { app: 'App TDAH', version: 1, appVersion: 'V2.44.0.0', exportedAt: new Date().toISOString(), data: this.data };
+  }
+  importJSON(obj) {
+    if (!obj?.data) throw new Error('Archivo no válido');
+    for (const c of COLLECTIONS) {
+      for (const r of Object.values(obj.data[c] || {})) {
+        const cur = this.data[c][r.id];
+        if (!cur || (r.updatedAt || 0) >= (cur.updatedAt || 0)) {
+          this.data[c][r.id] = r;
+          this.dirty[`${c}/${r.id}`] = r.updatedAt;
+        }
+      }
+    }
+    this.saveNow();
+    this.emit({ import: true });
+  }
+  resetAll() {
+    for (const c of COLLECTIONS) {
+      for (const id of Object.keys(this.data[c])) {
+        if (!this.data[c][id].deleted) this.del(c, id);
+      }
+    }
+    this.saveNow();
+  }
+}
+
+const store = new Store();
+return { storageOK, COLLECTIONS, DEFAULT_SETTINGS, store };
+})();
+

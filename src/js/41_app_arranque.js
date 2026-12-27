@@ -1,0 +1,301 @@
+const m_app = (() => {
+const { store } = m_store;
+const { actions, changes, submits, sheetHandles, closeSheet, isSheetOpen, formData, toast } = m_ui;
+const { icon, svg } = m_icons;
+const { ensureGenerated } = m_core;
+const { applyAppearance } = m_theme;
+const { ONE_FILE, fmtClock, today, esc } = m_utils;
+const notify = m_notify;
+const sync = m_sync;
+const { refreshAll } = m_calendar;
+const Today = m_views_today.default;
+const Inbox = m_views_inbox.default;
+const Focus = m_views_focus.default;
+const { checkFocus } = m_views_focus;
+const Stopwatch = m_views_stopwatch.default;
+const Agenda = m_views_agenda.default;
+for (const [V, name] of [[Agenda, 'Carta de navegación'], [m_views_board.Avisos, 'Radar'], [m_views_food.default, 'Bodega de víveres']]) {
+  const r0 = V.render;
+  V.render = function (r) { const h = r0.call(this, r); return globalThis.__space() && !globalThis.__isBasic?.() ? h.replace(/<h1>[\s\S]*?<\/h1>/, `<h1>${name}</h1>`) : h; };
+}
+const Rescue = m_views_rescue.default;
+const Life = m_views_life.default;
+const Study = m_views_study.default;
+const Home = m_views_home.default;
+const Food = m_views_food.default;
+const Money = m_views_money.default;
+const Health = m_views_health.default;
+const { Projects, Leisure, Goals } = m_views_personal;
+const Archive = m_views_archive.default;
+const Settings = m_views_settings.default;
+const Extra = m_extra;
+const { Avisos, Perfil, boardCount, avatarHTML } = m_views_board;
+// Arranque de la app: rutas, delegación de eventos, ciclo de render, avisos y sincronización.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+const ROUTES = {
+  hoy: Today, bandeja: Inbox, enfoque: Focus, crono: Stopwatch, agenda: Agenda, rescate: Rescue, inicio: Life, vida: Life, avisos: Avisos, perfil: Perfil,
+  estudio: Study, hogar: Home, cocina: Food, gastos: Money, salud: Health, proyectos: Projects, ocio: Leisure,
+  objetivos: Goals, archivo: Archive, ajustes: Settings, gente: m_gente.View, ejercicio: Extra.Exercise, juego: Extra.Game, compartido: m_share.View,
+};
+const NAV = [['hoy', 'Hoy'], ['agenda', 'Agenda'], ['avisos', 'Avisos'], ['inicio', 'Mi espacio']];
+const NAV_OF = { gente: 'inicio', compartido: 'inicio', bandeja: 'hoy', enfoque: 'hoy', crono: 'hoy', vida: 'inicio', estudio: 'inicio', hogar: 'inicio', cocina: 'inicio', gastos: 'inicio', salud: 'inicio', proyectos: 'inicio', ocio: 'inicio', objetivos: 'inicio', archivo: 'inicio', ejercicio: 'inicio', juego: 'inicio' };
+
+function parseRoute() {
+  const h = location.hash.replace(/^#\/?/, '');
+  const [path, query] = h.split('?');
+  const parts = path.split('/').filter(Boolean).map(decodeURIComponent);
+  return { name: ROUTES[parts[0]] ? parts[0] : 'hoy', params: parts.slice(1), query: new URLSearchParams(query || '') };
+}
+
+let current = null;
+let lastKey = '';
+function render(fresh = false) {
+  const r = parseRoute();
+  if (!globalThis.__modOn(r.name)) { toast('Ese módulo está desactivado. Puedes activarlo en Configuración.', { emoji: '⚙️' }); location.hash = '#/ajustes'; return; }
+  if (globalThis.__isBasic?.() && !globalThis.__basicAllowed(r)) { globalThis.__basicBlocked?.(); location.hash = '#/hoy'; return; }
+  const view = ROUTES[r.name];
+  const root = document.getElementById('view');
+  const key = location.hash;
+  const routeChanged = key !== lastKey;
+  lastKey = key;
+  // Conserva el texto y el foco de un campo que estés escribiendo
+  const ae = document.activeElement;
+  const keep = ae && root.contains(ae) && ae.id && 'value' in ae ? { id: ae.id, v: ae.value, s: ae.selectionStart, e: ae.selectionEnd } : null;
+  try { current?.unmount?.(); } catch (e) { console.error(e); }
+  current = view;
+  try {
+    root.innerHTML = (['hoy', 'agenda', 'avisos', 'inicio'].includes(r.name) && !r.params.length ? '' : '<button type="button" class="btn ghost sm" data-act="go.back">← Atrás</button>') + view.render({ ...r, fresh: fresh || routeChanged }) + (window.__sharedFor?.(r.name) || '') + (globalThis.__modSetBtn?.(r) || '');
+    view.mount?.(root, r);
+  } catch (e) {
+    console.error(e);
+    root.innerHTML = `<div class="empty"><div class="empty-emoji">🫠</div><p>Algo se ha liado al mostrar esta pantalla. No es culpa tuya.</p><pre class="small muted">${esc(e.message)}</pre><a class="btn" href="#/hoy">Volver a Hoy</a></div>`;
+  }
+  if (keep) {
+    const el = document.getElementById(keep.id);
+    if (el) { el.value = keep.v; el.focus({ preventScroll: true }); try { el.setSelectionRange(keep.s, keep.e); } catch {} }
+  }
+  if (routeChanged) { window.scrollTo(0, 0); root.focus?.({ preventScroll: true }); }
+  renderNav(NAV_OF[r.name] || r.name);
+  document.body.classList.toggle('basic-mode', !!globalThis.__isBasic?.());
+  document.body.classList.toggle('sp-sky', !!globalThis.__space?.() && ['objetivos', 'proyectos'].includes(r.name));
+  renderTop(r.name);
+  document.getElementById('fab').hidden = ['enfoque', 'ajustes', 'perfil'].includes(r.name) || !!globalThis.__isBasic?.();
+  document.title = `${view.title || 'Hoy'} · App TDAH`;
+  updatePill();
+}
+
+const EMO_RE = /^\s*(?:\p{Extended_Pictographic}\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*)\s*/u;
+const SKIP = '.icon-btn, .chip-btn, .energy-btn, .avatar-btn, .day-pick, .face-grid, textarea, input, select';
+const KEEP_CHIP = 'input[name="mood"], input[name="emo"], input[name^="avatar"], input[name="emoji"], input[name="icon"]';
+function stripEmojis(root) {
+  if (store.settings.iconStyle !== 'line' || !root?.querySelectorAll) return;
+  root.querySelectorAll('.empty-emoji').forEach((e) => { if (e.dataset.ln) return; e.dataset.ln = 1; e.innerHTML = svg('sparkle'); e.classList.add('empty-line'); });
+  root.querySelectorAll('label, small, span, a, button, h1, h2, h3, h4, p, summary, strong, b, .btn, .hint-card, .hint-card a, .hint-card .link, .section-title, .eyebrow, .toggle-text, .lead, .settings-sec > h2, .settings-sec > summary, .rc-sub, .mc-sub').forEach((el) => {
+    if (el.closest(SKIP) || el.dataset.noemo !== undefined) return;
+    if (el.closest('label')?.querySelector(KEEP_CHIP) || el.matches('.avatar-emo, .ico-emoji, .empty-emoji') || el.closest('.row, .note-card, .now-card, .wallet-chip, [class*=wallet], [class*=shop], [class*=coin], .reward, .avatar-btn')) return;
+    if (/^#\/(juego|perfil)/.test(location.hash)) return;
+    const n = el.firstChild;
+    if (!n || n.nodeType !== 3) return;
+    const m = n.nodeValue.match(EMO_RE);
+    if (!m || !m[0].trim()) return;
+    const rest = n.nodeValue.slice(m[0].length);
+    if (rest.trim() || el.textContent.length > m[0].length + 1) n.nodeValue = rest;
+  });
+}
+{
+  const mo = new MutationObserver((list) => { for (const r of list) r.addedNodes.forEach((x) => x.nodeType === 1 && stripEmojis(x)); });
+  const go = () => { ['view', 'sheet-root', 'toast'].forEach((id) => { const e = document.getElementById(id); if (e) mo.observe(e, { childList: true, subtree: true }); }); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+}
+try { if (!store.getLocal('lineMig')) { store.setLocal('lineMig', 1, { silent: true }); if (store.settings.iconStyle !== 'line') store.setSettings({ iconStyle: 'line' }); } } catch {}
+function renderNav(active) {
+  const nav = document.getElementById('nav');
+  const space = globalThis.__erisNav?.();
+  if (space) { nav.innerHTML = space; return; }
+  const alert = globalThis.__rdDot(active);
+  const sp = globalThis.__space(), SN = { hoy: ['🛰️', 'Puente'], agenda: ['🗺️', 'Carta'], avisos: ['📡', 'Radar'], inicio: ['🚀', 'Mi Nave'] };
+  if (sp) document.querySelectorAll('#view .eyebrow a[href="#/inicio"]').forEach((a) => { a.textContent = 'Mi Nave'; });
+  nav.innerHTML = NAV.filter(([id]) => globalThis.__modOn(id) && !(id === 'avisos' && globalThis.__isBasic?.())).map(([id, label]) => `<a href="#/${id}" class="nav-item ${id === 'rescate' ? 'nav-rescue' : ''} ${id === 'avisos' && alert ? 'nav-alert' : ''} ${active === id ? 'on' : ''}" ${active === id ? 'aria-current="page"' : ''}>
+    <span class="nav-ico">${sp ? `<span aria-hidden="true">${SN[id][0]}</span>` : icon(id)}${id === 'avisos' && alert ? '<i class="nav-dot" title="Hay avisos nuevos"></i>' : ''}</span><span class="nav-label">${sp ? SN[id][1] : label}</span></a>`).join('');
+}
+
+// Cabecera fija: Ajustes y Perfil (con tu icono o foto) siempre a mano arriba a la derecha
+function renderTop(name) {
+  const top = document.getElementById('top');
+  const hide = name === 'enfoque';
+  top.hidden = hide;
+  document.body.classList.toggle('no-top', hide);
+  if (hide) return;
+  top.innerHTML = `<a class="brand" href="#/hoy"><span class="brand-dot"></span><span class="brand-name">App TDAH</span></a>
+    <div class="top-actions">${globalThis.__energyChip ? globalThis.__energyChip() : ''}<a class="icon-btn rescue-btn ${name === 'rescate' ? 'on' : ''}" href="#/rescate" aria-label="Rescate" title="Rescate">${icon('rescate')}</a>${globalThis.__walletChip ? globalThis.__walletChip() : ''}
+      <a class="icon-btn ${name === 'ajustes' ? 'on' : ''}" href="#/ajustes" aria-label="Configuración" title="Configuración">${svg('ajustes')}</a>
+      <a class="avatar-btn ${name === 'perfil' ? 'on' : ''}" href="#/perfil" aria-label="Perfil" title="Perfil">${avatarHTML()}</a>
+    </div>`;
+}
+
+// Pastilla flotante con el temporizador en marcha (para no perder la noción del tiempo)
+function updatePill() {
+  const pill = document.getElementById('pill');
+  const f = store.getLocal('focus', null);
+  const w = store.getLocal('stopwatch', null);
+  const r = parseRoute();
+  if (f && !f.pending && r.name !== 'enfoque') {
+    const t = store.get('tasks', f.taskId);
+    const rem = f.endsAt ? f.endsAt - Date.now() : f.left;
+    pill.innerHTML = `<a href="#/enfoque/${f.taskId}">⏱ ${f.ended ? '¡Tiempo!' : fmtClock(Math.max(0, rem))}${f.endsAt ? '' : f.ended ? '' : ' (pausa)'} · ${esc(t?.title || 'Enfoque')}</a>`;
+    pill.hidden = false;
+  } else if (w?.since && r.name !== 'crono') {
+    pill.innerHTML = `<a href="#/crono">⏱ ${fmtClock(w.acc + Date.now() - w.since)} · Cronómetro</a>`;
+    pill.hidden = false;
+  } else {
+    const x = globalThis.__pillExtra ? globalThis.__pillExtra(r) : null;
+    if (x) { pill.innerHTML = x; pill.hidden = false; } else pill.hidden = true;
+  }
+  document.body.classList.toggle('has-pill', !pill.hidden);
+}
+
+actions['go.back'] = () => { if (history.length > 1) history.back(); else location.hash = '#/inicio'; };
+
+// ---------- Delegación de eventos ----------
+document.addEventListener('click', (ev) => {
+  const el = ev.target.closest('[data-act]');
+  if (!el) return;
+  const act = el.dataset.act;
+  if (el.tagName === 'A' && !el.getAttribute('href')) ev.preventDefault();
+  if (sheetHandles(act, el, ev)) return;
+  if (act === 'sheet.close') { closeSheet(); return; }
+  if (act === 'nav') { closeSheet(); location.hash = el.dataset.href; return; }
+  const fn = actions[act];
+  if (fn) { ev.preventDefault(); try { fn(el, ev); } catch (e) { console.error(e); toast('Ups, algo falló. Inténtalo de nuevo.'); } }
+});
+document.addEventListener('change', (ev) => {
+  const el = ev.target.closest('[data-change]');
+  if (el && changes[el.dataset.change]) changes[el.dataset.change](el, ev);
+});
+document.addEventListener('submit', (ev) => {
+  const form = ev.target.closest('form[data-submit]');
+  if (!form) return;
+  ev.preventDefault();
+  const fn = submits[form.dataset.submit];
+  if (fn) fn(formData(form), form);
+});
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape' && isSheetOpen()) closeSheet();
+});
+document.getElementById('fab').addEventListener('click', () => actions['quick.capture']());
+
+// ---------- Ciclo ----------
+// Redibuja en el siguiente fotograma; si el navegador congela los fotogramas
+// (pestaña tapada, app en segundo plano), lo hace igualmente a los 150 ms.
+let scheduled = false;
+const flush = () => { if (!scheduled) return; scheduled = false; render(); };
+store.on((info) => {
+  if (info.data || info.remote) {
+    applyAppearance();
+    notify.uploadSchedule();
+  }
+  if (scheduled) return;
+  scheduled = true;
+  requestAnimationFrame(flush);
+  setTimeout(flush, 150);
+});
+window.addEventListener('hashchange', () => { closeSheet(); render(true); });
+
+let lastDay = today();
+setInterval(() => {
+  checkFocus();
+  updatePill();
+}, 1000);
+setInterval(() => {
+  if (today() !== lastDay) { lastDay = today(); ensureGenerated(); render(); }
+  notify.tick();
+  globalThis.__rdTick();
+  if (document.querySelector('.nav-alert') && !globalThis.__rdDot('')) render();
+}, 30000);
+
+// ---------- Instalación PWA ----------
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__installPrompt = e; });
+window.addEventListener('appinstalled', () => { window.__installPrompt = null; toast('¡App instalada! Ya la tienes en tu pantalla de inicio.', { emoji: '📲' }); });
+
+if (!ONE_FILE && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').then((reg) => {
+    reg.addEventListener('updatefound', () => {
+      const nw = reg.installing;
+      nw?.addEventListener('statechange', () => {
+        if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+          toast('Hay una versión nueva. Se aplicará al recargar.', { ms: 6000, emoji: '✨' });
+        }
+      });
+    });
+  }).catch((e) => console.warn('SW', e));
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.data?.type === 'navigate' && e.data.url) location.hash = e.data.url.replace(/^.*#/, '#');
+  });
+}
+
+// ---------- «Hecho» desde una notificación ----------
+function notifDone(key) {
+  const [kind, id, a, ...rest] = String(key || '').split('|')[0].split(':');
+  let ok = false;
+  if (kind === 't') { const t = store.get('tasks', id); if (t && t.status !== 'done') { m_core.completeTask(id); ok = true; } }
+  else if (kind === 'sp') { const t = store.get('tasks', id); if (t?.steps?.some((x) => x.id === a && !x.done)) { store.patch('tasks', id, { steps: t.steps.map((x) => (x.id === a ? { ...x, done: true } : x)) }); ok = true; } }
+  else if (kind === 'h') { const hid = m_core.hlogId(id, a, rest.join(':')); if (!store.get('hlog', hid)) { store.put('hlog', { id: hid, done: true }); ok = true; } globalThis.__dose?.(id, a, rest.join(':')); }
+  else if (kind === 'p') { globalThis.__eris.payDone(String(key).split('|')[0]); return; }
+  if (ok) { toast('Marcado como hecho.', { emoji: '✅' }); render(true); }
+}
+function doneFromUrl() {
+  const [path, query] = location.hash.split('?');
+  const key = new URLSearchParams(query || '').get('done');
+  if (!key) return;
+  try { history.replaceState(null, '', path); } catch {}
+  notifDone(key);
+}
+window.addEventListener('hashchange', doneFromUrl);
+navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.done) notifDone(e.data.done); });
+window.__notifDone = notifDone;
+
+// ---------- Inicio ----------
+applyAppearance();
+ensureGenerated();
+if (!location.hash) { try { history.replaceState(null, '', '#/hoy'); } catch { location.hash = '#/hoy'; } }
+render(true);
+doneFromUrl();
+notify.tick();
+if (ONE_FILE && globalThis.__TDAH_SYNC) sync.startAutoSync();
+if (ONE_FILE && location.protocol === 'https:' && notify.permission() === 'granted') notify.subscribePush();
+if (!ONE_FILE) {
+  sync.startAutoSync();
+  if (notify.permission() === 'granted') notify.subscribePush();
+  refreshAll({ onlyStale: true }).catch(() => {});
+}
+
+// Para depurar desde la consola
+window.__app = { store, notify, sync };
+return {  };
+})();

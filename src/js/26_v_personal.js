@@ -1,0 +1,417 @@
+// ===== js/views/personal.js =====
+const m_views_personal = (() => {
+const { store } = m_store;
+const { esc, today, relDay, fmtShort, num, clamp, uid, plural, fmtMonth, addMonths } = m_utils;
+const { isOpen, newTask } = m_core;
+const { reg, regChange, regSubmit, openSheet, closeSheet, toast, tabs, field, chips, bar, empty, confirmSheet } = m_ui;
+const { icon, svg } = m_icons;
+const { taskRow } = m_editors;
+// Proyectos, Ocio (series/libros/pelis y planes) y Objetivos anuales.
+
+
+
+
+
+
+
+// ======================= PROYECTOS =======================
+const PSTATUS = { activo: '🟢 Activo', pausa: '⏸️ En pausa', hecho: '✅ Terminado' };
+
+function projectEditor(p = null) {
+  const v = p || { name: '', emoji: '🗂️', description: '', status: 'activo' };
+  openSheet({
+    title: p ? 'Editar proyecto' : 'Nuevo proyecto',
+    body: `<div class="grid-emoji">${field('Emoji', `<input name="emoji" class="emoji-input" maxlength="4" value="${esc(v.emoji)}">`)}
+      ${field('Nombre', `<input name="name" required value="${esc(v.name)}" placeholder="Ej.: gestión de la asociación" ${p ? '' : 'autofocus'}>`)}</div>
+      ${field('¿De qué va?', `<textarea name="description" rows="3">${esc(v.description || '')}</textarea>`)}
+      ${field('Estado', chips('status', Object.entries(PSTATUS).map(([k, l]) => ({ v: k, l })), v.status))}`,
+    footer: p ? '<button type="button" class="btn ghost danger-text" data-act="proj.del">Borrar</button>' : '',
+    async onAction(act) {
+      if (act === 'proj.del') {
+        closeSheet();
+        if (await confirmSheet(`¿Borrar «${p.name}» y sus pasos?`, { ok: 'Borrar', danger: true })) {
+          store.all('tasks', (t) => t.projectId === p.id).forEach((t) => store.del('tasks', t.id));
+          store.del('projects', p.id);
+          location.hash = '#/proyectos';
+        }
+      }
+      return false;
+    },
+    onSubmit(o) {
+      if (!o.name) return false;
+      const r = store.put('projects', { ...(p || {}), name: o.name, emoji: o.emoji || '🗂️', description: o.description, status: o.status || 'activo' });
+      if (!p) location.hash = `#/proyectos/${r.id}`;
+    },
+  });
+}
+
+const Projects = {
+  title: 'Proyectos',
+  render({ params }) {
+    const p = params[0] && store.get('projects', params[0]);
+    if (p) {
+      const steps = store.all('tasks', (t) => t.projectId === p.id && isOpen(t)).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      const done = store.all('tasks', (t) => t.projectId === p.id && t.status === 'done').sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+      const next = steps.find((t) => !t.date) || steps[0];
+      return `
+        <header class="page-head"><div><p class="eyebrow"><a href="#/proyectos">Proyectos</a></p><h1>${esc(p.emoji)} ${esc(p.name)}</h1></div>
+          <button class="icon-btn" data-act="proj.edit" data-id="${p.id}" aria-label="Editar">${svg('edit')}</button></header>
+        <p class="pill">${PSTATUS[p.status]}</p>
+        ${p.description ? `<p class="muted">${esc(p.description)}</p>` : ''}
+        ${globalThis.__erisLink?.(`p:${p.id}`, p.name) || ''}
+        ${next ? `<section class="card next-step"><p class="eyebrow">Siguiente paso</p><h3>${esc(next.title)}</h3>
+          <div class="quick-row"><button class="btn primary sm" data-act="task.today" data-id="${next.id}">Hacerlo hoy</button><button class="btn soft sm" data-act="task.done" data-id="${next.id}">✓ Hecho</button></div></section>` : ''}
+        <form class="capture slim" data-submit="proj.step" data-id="${p.id}"><input id="proj-step" name="title" placeholder="Añadir un paso pequeño…" autocomplete="off"><button class="btn soft" type="submit">${svg('plus')}</button></form>
+        ${steps.length ? `<div class="list">${steps.map((t) => taskRow(t, { showDate: true, actions: t.date ? '' : `<button class="btn ghost sm" data-act="task.today" data-id="${t.id}">Hoy</button>` })).join('')}</div>` : '<p class="muted">Sin pasos pendientes. ¿Cuál sería el más pequeño posible?</p>'}
+        ${done.length ? `<details class="block"><summary>✅ ${plural(done.length, 'paso hecho', 'pasos hechos')}</summary><ul class="done-list">${done.map((t) => `<li>✓ ${esc(t.title)}</li>`).join('')}</ul></details>` : ''}`;
+    }
+    const list = store.all('projects').sort((a, b) => Object.keys(PSTATUS).indexOf(a.status) - Object.keys(PSTATUS).indexOf(b.status));
+    return `
+      <header class="page-head"><div><p class="eyebrow"><a href="#/inicio">Mi espacio</a></p><h1>${icon('proyectos')} Proyectos</h1></div>
+        <button class="btn primary sm" data-act="proj.new">+ Proyecto</button></header>
+      <p class="muted">Para iniciativas largas. Cada proyecto avanza paso a paso, sin prisa.</p>
+      ${list.length ? `<div class="list cards">${list.map((p) => {
+        const open = store.count('tasks', (t) => t.projectId === p.id && isOpen(t));
+        const done = store.count('tasks', (t) => t.projectId === p.id && t.status === 'done');
+        return `<a class="card proj-card" href="#/proyectos/${p.id}"><strong>${esc(p.emoji)} ${esc(p.name)}</strong>
+          <span class="small muted">${PSTATUS[p.status]} · ${open} pendientes · ${done} hechos</span></a>`;
+      }).join('')}</div>` : empty('🗂️', 'Aún no hay proyectos. Escritura, asociación, algo creativo…', '<button class="btn primary" data-act="proj.new">+ Proyecto</button>')}`;
+  },
+};
+
+reg({
+  'proj.new'() { projectEditor(); },
+  'proj.edit'(el) { projectEditor(store.get('projects', el.dataset.id)); },
+});
+regSubmit({
+  'proj.step'(o, form) {
+    if (!o.title) return;
+    newTask({ title: o.title, date: null, projectId: form.dataset.id, area: 'proyecto' });
+    form.reset();
+  },
+});
+
+// ======================= OCIO =======================
+const MTYPE = { serie: '📺 Serie', libro: '📖 Libro', peli: '🎬 Película' };
+const MSTATUS = { pendiente: 'Pendiente', encurso: 'En curso', visto: 'Terminado' };
+const PLATFORMS = ['Netflix', 'Prime Video', 'Disney+', 'Max', 'Filmin'];
+const WHERE = { cine: '🍿 Cine', casa: '🛋️ Casa' };
+const platformsNow = () => [...new Set([...PLATFORMS, ...store.all('media').map((m) => m.platform).filter(Boolean)])];
+const ui = { mtype: 'todos' };
+
+// ---- Ocio V2.1: fechas, avance y previsión de fin ----
+const { diffDays: _dd, addDays: _ad, fmtDur: _fd } = m_utils;
+const f1n = (n) => (Math.round(n * 10) / 10).toString().replace('.', ',');
+function mediaForecast(m) {
+  const book = m.type === 'libro';
+  const k = book ? 1 : 60, total = Math.round(num(m.total) * k), used = Math.round(num(m.used) * k);
+  const f = { book, unit: book ? 'págs' : 'min', total, used, remaining: Math.max(0, total - used) };
+  if (!total) return f;
+  if (m.startDate && used > 0) {
+    const days = Math.max(1, _dd(m.startDate, today()) + 1);
+    f.rate = used / days;
+    if (f.remaining > 0) { f.left = Math.ceil(f.remaining / f.rate); f.eta = _ad(today(), f.left); }
+  }
+  if (book) { f.p10 = num(store.settings.readMin10); if (f.p10) f.remMin = Math.round(f.remaining / 10 * f.p10); }
+  if (m.endDate && f.remaining > 0) { f.dl = _dd(today(), m.endDate); if (f.dl > 0) f.need = f.remaining / f.dl; }
+  return f;
+}
+function mediaLines(m) {
+  const f = mediaForecast(m), L = [];
+  if (m.status === 'visto' && m.startDate && m.endDate) L.push(`Lo terminaste en ${plural(Math.max(1, _dd(m.startDate, m.endDate) + 1), 'día', 'días')}.`);
+  if (!f.total) return L;
+  L.push(`Llevas ${f1n(f.used)} de ${f1n(f.total)} ${f.unit} (${Math.round(clamp(f.used / f.total * 100, 0, 100))}%)`);
+  if (f.remaining <= 0) { L.push('¡Completado!'); return L; }
+  if (f.rate) L.push(`Ritmo: ${f1n(f.rate)} ${f.unit}/día desde el ${fmtShort(m.startDate)}`);
+  if (f.eta) L.push(`A este ritmo, unos ${plural(f.left, 'día', 'días')} más (hacia el ${fmtShort(f.eta)})`);
+  else L.push(m.startDate ? 'Registra tu avance para calcular el ritmo.' : 'Pon una fecha de inicio y registra avance para calcular el ritmo.');
+  if (f.remMin != null) L.push(`Lectura restante: ~${_fd(f.remMin)} (a ${f1n(f.p10)} min por 10 págs)`);
+  if (m.endDate) {
+    if (f.dl > 0) L.push(`Para el ${fmtShort(m.endDate)} necesitarías ~${f1n(f.need)} ${f.unit}/día${f.rate ? (f.rate >= f.need ? ' · vas con margen ✓' : ' · algo por encima de tu ritmo; puedes mover la fecha sin culpa') : ''}`);
+    else L.push(`La fecha prevista (${fmtShort(m.endDate)}) ya pasó: puedes moverla cuando quieras.`);
+  }
+  return L;
+}
+globalThis.__mediaLines = mediaLines;
+function forecastCard() {
+  const list = store.all('media', (m) => m.status === 'encurso');
+  if (!list.length) return '';
+  return `<section class="block"><h3 class="section-title">⏳ Previsión según tu ritmo</h3>
+    ${list.map((m) => { const L = mediaLines(m); return `<div class="card"><strong>${MTYPE[m.type].split(' ')[0]} ${esc(m.title)}</strong>
+      ${L.length ? `<ul class="small">${L.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="small muted">Añade total, fecha de inicio y avance (✏️) para calcular cuánto te queda.</p>'}
+      <div class="quick-row"><button class="btn soft sm" data-act="media.log" data-id="${m.id}">+ Registrar avance</button><button class="btn ghost sm" data-act="media.edit" data-id="${m.id}">✏️ Editar</button></div></div>`; }).join('')}</section>`;
+}
+
+function mediaEditor(m = null) {
+  const v = m || { type: 'serie', title: '', status: 'pendiente', rating: 0, notes: '', startDate: '', endDate: '', total: '', used: '' };
+  const rm = store.settings.readMin10 || '';
+  openSheet({
+    title: m ? 'Editar' : 'Añadir a mi lista',
+    body: `${field('Tipo', chips('type', Object.entries(MTYPE).map(([k, l]) => ({ v: k, l })), v.type))}
+      ${field('Título', `<input name="title" required value="${esc(v.title)}" ${m ? '' : 'autofocus'}>`)}
+      ${field('Estado', chips('status', Object.entries(MSTATUS).map(([k, l]) => ({ v: k, l })), v.status))}
+      <div class="grid2">${field('Fecha de inicio', `<input type="date" name="startDate" value="${esc(v.startDate || '')}">`)}${field('Fecha final (prevista o real)', `<input type="date" name="endDate" value="${esc(v.endDate || '')}">`)}</div>
+      <div class="grid2 ocio-video">${field('Minutos totales', `<input name="totalH" inputmode="numeric" value="${v.type !== 'libro' && v.total ? Math.round(num(v.total) * 60) : ''}" placeholder="Ej.: 120">`)}${field('Minutos ya vistos', `<input name="usedH" inputmode="numeric" value="${v.type !== 'libro' && v.used ? Math.round(num(v.used) * 60) : ''}" placeholder="Ej.: 45">`)}</div>
+      <div class="ocio-libro"><div class="grid2">${field('Páginas totales', `<input name="totalP" inputmode="numeric" value="${v.type === 'libro' ? esc(v.total || '') : ''}" placeholder="Ej.: 320">`)}${field('Páginas leídas', `<input name="usedP" inputmode="numeric" value="${v.type === 'libro' ? esc(v.used || '') : ''}" placeholder="Ej.: 80">`)}</div>
+      ${field('Minutos que tardo en leer 10 páginas', `<input name="min10" inputmode="decimal" value="${esc(rm)}" placeholder="Ej.: 15">`, 'Se guarda para todos tus libros.')}</div>
+      <div class="ocio-where">${field('¿Dónde?', chips('where', Object.entries(WHERE).map(([k, l]) => ({ v: k, l })), v.where || ''))}
+      <div class="ocio-platform">${field('Plataforma', chips('platform', platformsNow().map((x) => ({ v: x, l: esc(x) })), v.platform || '') + '<input name="platformOther" maxlength="30" placeholder="Otra plataforma" autocomplete="off">')}</div></div>
+      ${m ? `<div class="hint-card calm" id="ocio-prev">${mediaLines(m).map((x) => esc(x)).join('<br>') || 'Rellena total, inicio y avance para ver la previsión.'}</div>` : ''}
+      ${field('Valoración', chips('rating', [0, 1, 2, 3, 4, 5].map((n) => ({ v: n, l: n ? '★'.repeat(n) : '—' })), v.rating || 0))}
+      ${field('Notas', `<input name="notes" value="${esc(v.notes || '')}" placeholder="Temporada, dónde verla, quién la recomendó…">`)}`,
+    footer: m ? '<button type="button" class="btn ghost danger-text" data-act="media.del">Quitar</button>' : '',
+    onAction(act) { if (act === 'media.del') { store.del('media', m.id); closeSheet(); return true; } return false; },
+    onOpen(form) {
+      const sync = () => {
+        const book = form.querySelector('[name=type]:checked')?.value === 'libro';
+        form.querySelector('.ocio-libro').hidden = !book;
+        form.querySelector('.ocio-video').hidden = book;
+        form.querySelector('.ocio-where').hidden = book;
+        form.querySelector('.ocio-platform').hidden = form.querySelector('[name=where]:checked')?.value === 'cine';
+      };
+      form.addEventListener('change', sync);
+      sync();
+    },
+    onSubmit(o) {
+      if (!o.title) return false;
+      const book = (o.type || 'serie') === 'libro';
+      if (book && num(o.min10)) store.setSettings({ readMin10: num(o.min10) });
+      const where = book ? '' : o.where || '';
+      const typed = String(o.platformOther || '').replace(/[<>"`]/g, '').trim().slice(0, 30);
+      const platform = book || where === 'cine' ? '' : typed || o.platform || '';
+      const justDone = o.status === 'visto' && m?.status !== 'visto';
+      store.put('media', {
+        ...(m || {}), type: o.type || 'serie', title: o.title, status: o.status || 'pendiente', rating: Number(o.rating) || 0, notes: o.notes,
+        where: where || (platform ? 'casa' : ''), platform,
+        startDate: o.startDate || null, endDate: o.endDate || (justDone ? today() : null),
+        total: book ? num(o.totalP) || '' : num(o.totalH) / 60 || '', used: book ? num(o.usedP) || '' : num(o.usedH) / 60 || '',
+      });
+    },
+  });
+}
+reg({
+  'media.log'(el) {
+    const m = store.get('media', el.dataset.id);
+    if (!m) return;
+    const book = m.type === 'libro';
+    openSheet({
+      title: `Avance: ${m.title}`,
+      size: 'compact',
+      body: `${field(book ? 'Páginas leídas hoy' : 'Minutos vistos hoy', '<input name="add" inputmode="decimal" required autofocus>')}<p class="small muted">Se suma a lo que ya llevas (${book ? `${f1n(num(m.used))} págs` : `${Math.round(num(m.used) * 60)} min`}).</p>`,
+      submit: 'Sumar',
+      onSubmit(o) {
+        const add = num(o.add);
+        if (!add) return false;
+        store.patch('media', m.id, { used: num(m.used) + (book ? add : add / 60), startDate: m.startDate || today() });
+        toast('Avance apuntado.', { emoji: '📈' });
+      },
+    });
+  },
+});
+
+function planEditor(p = null) {
+  const v = p || { title: '', date: '', time: '', notes: '' };
+  openSheet({
+    title: p ? 'Editar plan' : 'Nuevo plan',
+    body: `${field('Plan', `<input name="title" required value="${esc(v.title)}" placeholder="Ej.: ir a la playa, cena con amigos" ${p ? '' : 'autofocus'}>`)}
+      <div class="grid2">${field('Día (opcional)', `<input type="date" name="date" value="${esc(v.date || '')}">`)}${field('Hora', `<input type="time" name="time" value="${esc(v.time || '')}">`)}</div>
+      <small class="hint">Sin día queda como idea para más adelante.</small>
+      ${field('Notas', `<input name="notes" value="${esc(v.notes || '')}">`)}`,
+    footer: p ? '<button type="button" class="btn ghost danger-text" data-act="plan.del">Quitar</button>' : '',
+    onAction(act) { if (act === 'plan.del') { store.del('plans', p.id); closeSheet(); return true; } return false; },
+    onSubmit(o) {
+      if (!o.title) return false;
+      store.put('plans', { ...(p || {}), title: o.title, date: o.date || null, time: o.date ? o.time || null : null, notes: o.notes, done: p?.done || false });
+    },
+  });
+}
+
+// ---------- Estadísticas de Ocio ----------
+const ost = { by: 'mes', at: '' };
+function leisureStats() {
+  const at = ost.at || today().slice(0, 7), key = ost.by === 'mes' ? at : at.slice(0, 4);
+  const dayOf = (m) => m.endDate || new Date(m.createdAt || Date.now()).toLocaleDateString('sv-SE');
+  const all = store.all('media');
+  const done = all.filter((m) => m.status === 'visto' && dayOf(m).startsWith(key));
+  const active = today().startsWith(key) ? all.filter((m) => m.status === 'encurso') : [];
+  const seen = [...done, ...active].filter((m) => m.type !== 'libro');
+  const hours = (l) => Math.round(l.reduce((a, m) => a + num(m.used), 0) * 60);
+  const label = ost.by === 'mes' ? fmtMonth(at) : at.slice(0, 4);
+  const bar = (name, l, max) => `<div class="row"><span class="row-main"><span class="row-title">${esc(name)}</span><progress max="${max}" value="${l.length}" style="width:100%"></progress><span class="row-meta">${plural(l.length, 'título', 'títulos')} · ${hours(l)} min</span></span></div>`;
+  const places = Object.entries(WHERE).map(([k, l]) => [l, seen.filter((m) => m.type === 'peli' && m.where === k)]);
+  const noPlace = seen.filter((m) => m.type === 'peli' && !m.where).length;
+  const byPlat = {};
+  for (const m of seen) if (m.platform) (byPlat[m.platform] ||= []).push(m);
+  const plats = Object.entries(byPlat).sort((a, b) => b[1].length - a[1].length);
+  const unused = platformsNow().filter((x) => !byPlat[x] && all.some((m) => m.platform === x));
+  const best = done.filter((m) => m.rating >= 4).sort((a, b) => b.rating - a.rating).slice(0, 5);
+  const count = (t) => done.filter((m) => m.type === t);
+  const sec = (t, body) => `<section class="block"><h3 class="section-title">${t}</h3>${body}</section>`;
+  const none = (t) => `<p class="muted small">${t}</p>`;
+  return `<div class="seg small">${[['mes', 'Por mes'], ['año', 'Por año']].map(([k, l]) => `<button type="button" class="${ost.by === k ? 'on' : ''}" data-act="ocio.by" data-v="${k}">${l}</button>`).join('')}</div>
+    <div class="week-nav"><button type="button" class="icon-btn" data-act="ocio.move" data-v="-1" aria-label="Anterior">‹</button><strong>${label}</strong><button type="button" class="icon-btn" data-act="ocio.move" data-v="1" aria-label="Siguiente">›</button></div>
+    ${sec('Terminado', `<div class="list"><div class="row"><span class="row-main">📺 Series</span><strong>${count('serie').length} · ${hours(count('serie'))} min</strong></div><div class="row"><span class="row-main">🎬 Películas</span><strong>${count('peli').length} · ${hours(count('peli'))} min</strong></div><div class="row"><span class="row-main">📖 Libros</span><strong>${count('libro').length} · ${f1n(count('libro').reduce((a, m) => a + num(m.used), 0))} págs</strong></div></div>`)}
+    ${sec('Pelis: cine o casa', places.some(([, l]) => l.length) ? `<div class="list">${places.map(([n, l]) => bar(n, l, Math.max(1, ...places.map((x) => x[1].length)))).join('')}</div>` : none('Marca «¿Dónde?» en tus pelis para verlo aquí.'))}
+    ${noPlace ? none(`${plural(noPlace, 'peli sin', 'pelis sin')} indicar dónde.`) : ''}
+    ${sec('Plataformas', plats.length ? `<div class="list">${plats.map(([n, l]) => bar(n, l, plats[0][1].length)).join('')}</div>` : none('Elige la plataforma al apuntar una serie o peli.'))}
+    ${plats.length && unused.length ? none(`Sin usar en este periodo: ${esc(unused.join(', '))}.`) : ''}
+    ${sec('Lo mejor valorado', best.length ? `<div class="list">${best.map((m) => `<div class="row"><span class="row-main">${MTYPE[m.type].split(' ')[0]} ${esc(m.title)}</span><span>${'★'.repeat(m.rating)}</span></div>`).join('')}</div>` : none('Aún no hay nada con 4 o 5 estrellas en este periodo.'))}
+    ${none('Los minutos y páginas cuentan en la fecha en que terminas cada título; lo que está en curso suma en el periodo actual.')}`;
+}
+reg({
+  'ocio.by'(el) { ost.by = el.dataset.v; store.emit({ ui: true }); },
+  'ocio.move'(el) { ost.at = addMonths(ost.at || today().slice(0, 7), Number(el.dataset.v) * (ost.by === 'mes' ? 1 : 12)); store.emit({ ui: true }); },
+});
+
+const Leisure = {
+  title: 'Ocio',
+  render({ params }) {
+    const tab = params[0] || 'cultura';
+    let body = '';
+    if (tab === 'stats') {
+      body = leisureStats();
+    } else if (tab === 'planes') {
+      const plans = store.all('plans');
+      const dated = plans.filter((p) => p.date && !p.done).sort((a, b) => a.date.localeCompare(b.date));
+      const ideas = plans.filter((p) => !p.date && !p.done);
+      const done = plans.filter((p) => p.done);
+      const row = (p) => `<div class="row"><label class="check-wrap"><input type="checkbox" data-change="plan.done" data-id="${p.id}" ${p.done ? 'checked' : ''} aria-label="Hecho"><span class="check ${p.done ? 'on' : ''}"></span></label>
+        <button class="row-main" data-act="plan.edit" data-id="${p.id}"><span class="row-title">${esc(p.title)}</span>${p.date ? `<span class="row-meta">${relDay(p.date)}${p.time ? ` · ${p.time}` : ''}</span>` : ''}</button></div>`;
+      body = `<button class="btn primary sm" data-act="plan.new">+ Plan</button>
+        <h3 class="section-title">📅 Agendados</h3>${dated.length ? `<div class="list">${dated.map(row).join('')}</div>` : '<p class="muted small">Ninguno con fecha.</p>'}
+        <h3 class="section-title">💭 Ideas para algún día</h3>${ideas.length ? `<div class="list">${ideas.map(row).join('')}</div>` : '<p class="muted small">Apunta aquí planes que te apetezcan.</p>'}
+        ${done.length ? `<details class="block"><summary>✅ Hechos (${done.length})</summary><div class="list">${done.map(row).join('')}</div></details>` : ''}`;
+    } else {
+      const all = store.all('media', (m) => ui.mtype === 'todos' || m.type === ui.mtype);
+      body = `<div class="quick-row"><button class="btn primary sm" data-act="media.new">+ Añadir</button>
+        ${chipsFilter()}</div>
+        ${Object.entries(MSTATUS).map(([k, l]) => {
+          const list = all.filter((m) => m.status === k);
+          return `<h3 class="section-title">${l} <span class="muted small">(${list.length})</span></h3>
+          ${list.length ? `<div class="list">${list.map((m) => `<div class="row">
+            <button class="row-main" data-act="media.edit" data-id="${m.id}"><span class="row-title">${MTYPE[m.type].split(' ')[0]} ${esc(m.title)}</span>
+            <span class="row-meta">${MTYPE[m.type].split(' ')[1]}${m.rating ? ` · ${'★'.repeat(m.rating)}` : ''}${m.notes ? ` · ${esc(m.notes)}` : ''}</span></button>
+            ${k !== 'visto' ? `<button class="btn ghost sm" data-act="media.next" data-id="${m.id}">${k === 'pendiente' ? '▶ Empezar' : '✓ Terminar'}</button>` : ''}</div>`).join('')}</div>` : ''}`;
+        }).join('')}`;
+    }
+    return `
+      <header class="page-head"><div><p class="eyebrow"><a href="#/inicio">Mi espacio</a></p><h1>${icon('ocio')} Ocio</h1></div></header>
+      ${tabs([{ id: 'cultura', label: 'Series, libros y pelis' }, { id: 'planes', label: 'Planes' }, { id: 'stats', label: 'Estadísticas' }], tab, 'ocio.tab')}
+      <div class="tab-body">${body}</div>${tab === 'cultura' ? forecastCard() : ''}`;
+  },
+};
+function chipsFilter() {
+  return `<div class="seg small">${[['todos', 'Todo'], ['serie', 'Series'], ['libro', 'Libros'], ['peli', 'Pelis']].map(([k, l]) => `<button type="button" class="${ui.mtype === k ? 'on' : ''}" data-act="media.filter" data-v="${k}">${l}</button>`).join('')}</div>`;
+}
+
+reg({
+  'ocio.tab'(el) { location.hash = `#/ocio/${el.dataset.v}`; },
+  'media.new'() { mediaEditor(); },
+  'media.edit'(el) { mediaEditor(store.get('media', el.dataset.id)); },
+  'media.filter'(el) { ui.mtype = el.dataset.v; store.emit({ ui: true }); },
+  'media.next'(el) {
+    const m = store.get('media', el.dataset.id);
+    store.patch('media', m.id, { status: m.status === 'pendiente' ? 'encurso' : 'visto', ...(m.status === 'pendiente' ? { startDate: m.startDate || today() } : { endDate: today(), ...(num(m.total) ? { used: num(m.total) } : {}) }) });
+    if (m.status === 'encurso') toast('¡Terminado! ¿Qué te pareció? Puedes valorarlo.', { emoji: '🎬' });
+  },
+  'plan.new'() { planEditor(); },
+  'plan.edit'(el) { planEditor(store.get('plans', el.dataset.id)); },
+});
+regChange({
+  'plan.done'(el) { store.patch('plans', el.dataset.id, { done: el.checked }); if (el.checked) toast('¡Disfrutado! Eso también es importante.', { emoji: '🎉' }); },
+});
+
+// ======================= OBJETIVOS ANUALES =======================
+const gui = { year: new Date().getFullYear() };
+let msForm = null;
+const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+const msRow = (m) => `<div class="ms-row" data-id="${m.id || ''}"><b></b><input type="checkbox" class="ms-done" ${m.done ? 'checked' : ''} aria-label="Cumplido"><input class="ms-text" value="${esc(m.text)}" placeholder="Nuevo hito" aria-label="Hito"><div class="ms-tools"><select aria-label="Mes"><option value="0">Sin mes</option>${MESES.map((x, n) => `<option value="${n + 1}" ${m.month === n + 1 ? 'selected' : ''}>${x}</option>`).join('')}</select><button type="button" data-ms-do="up" aria-label="Subir">↑</button><button type="button" data-ms-do="down" aria-label="Bajar">↓</button><button type="button" data-ms-do="del" aria-label="Borrar">×</button></div></div>`;
+function msView(g) {
+  const now = Number(today().slice(5, 7)), thisYear = String(g.year) === today().slice(0, 4);
+  const at = (m) => (m.month && thisYear && !m.done && m.month < now ? now : m.month || 0);
+  const li = (m) => `<li value="${g.milestones.indexOf(m) + 1}"><label class="check-line"><input type="checkbox" data-change="goal.ms" data-id="${g.id}" data-ms="${m.id}" ${m.done ? 'checked' : ''}> <span>${esc(m.text)}${at(m) !== (m.month || 0) ? ` <small class="muted">(de ${MESES[m.month - 1].toLowerCase()})</small>` : ''}</span></label></li>`;
+  return [...new Set(g.milestones.map(at))].sort((a, b) => a - b).map((n) => {
+    const list = `<ol class="milestones ms-num">${g.milestones.filter((m) => at(m) === n).map(li).join('')}</ol>`;
+    return n ? `<details ${n === now || !thisYear ? 'open' : ''}><summary>${MESES[n - 1]}</summary>${list}</details>` : list;
+  }).join('');
+}
+// Con hitos cuentan los hitos; sin ellos, la misión de ahorro que tenga unida o el avance a mano
+const goalProgress = (g) => (g.milestones?.length ? Math.round((g.milestones.filter((m) => m.done).length / g.milestones.length) * 100) : globalThis.__erisPct?.(`g:${g.id}`) ?? (Number(g.progress) || 0));
+
+function goalEditor(g = null, preset = null) {
+  const v = g || { title: '', year: gui.year, progress: 0, milestones: [], why: '', ...(preset || {}) };
+  openSheet({
+    title: g ? 'Editar objetivo' : 'Nuevo objetivo',
+    body: `${field('Objetivo', `<input name="title" required value="${esc(v.title)}" placeholder="Ej.: leer 12 libros" ${g ? '' : 'autofocus'}>`)}
+      ${field('¿Por qué me importa?', `<input name="why" value="${esc(v.why || '')}" placeholder="Opcional, pero ayuda a recordarlo">`)}
+      <p class="label">Hitos</p><div id="ms-list">${(g ? v.milestones || [] : ['Decidir cómo sabré que lo he conseguido', 'Dar el primer paso', 'Revisar cómo voy'].map((text) => ({ text }))).concat({ text: '' }).map(msRow).join('')}</div>
+      ${field(`Avance manual: <output id="gp-out">${v.progress || 0}</output>%`, `<input type="range" name="progress" min="0" max="100" step="5" value="${v.progress || 0}" oninput="document.getElementById('gp-out').textContent=this.value">`, 'Solo se usa si no hay hitos.')}`,
+    footer: g ? '<button type="button" class="btn ghost danger-text" data-act="goal.del">Quitar</button>' : '',
+    onAction(act) { if (act === 'goal.del') { store.del('goals', g.id); closeSheet(); return true; } return false; },
+    onOpen(form) {
+      msForm = form;
+      const list = form.querySelector('#ms-list');
+      const number = () => [...list.children].forEach((r, n) => { r.querySelector('b').textContent = `${n + 1}.`; });
+      const blank = () => { if (list.lastElementChild?.querySelector('.ms-text').value.trim() || !list.children.length) list.insertAdjacentHTML('beforeend', msRow({ text: '' })); number(); };
+      list.addEventListener('input', blank);
+      list.addEventListener('click', (e) => {
+        const bt = e.target.closest('[data-ms-do]'); if (!bt) return;
+        const r = bt.closest('.ms-row'), what = bt.dataset.msDo;
+        if (what === 'del') r.remove();
+        else if (what === 'up' && r.previousElementSibling) list.insertBefore(r, r.previousElementSibling);
+        else if (what === 'down' && r.nextElementSibling) list.insertBefore(r.nextElementSibling, r);
+        blank();
+      });
+      number();
+    },
+    onSubmit(o) {
+      if (!o.title) return false;
+      const milestones = [...msForm.querySelectorAll('.ms-row')].map((r) => ({ id: r.dataset.id || uid(), text: r.querySelector('.ms-text').value.trim(), done: r.querySelector('.ms-done').checked, month: Number(r.querySelector('select').value) || 0 })).filter((m) => m.text);
+      store.put('goals', { ...(g || {}), title: o.title, why: o.why, year: g?.year || gui.year, progress: clamp(num(o.progress), 0, 100), milestones });
+    },
+  });
+}
+
+const Goals = {
+  title: 'Objetivos',
+  render() {
+    const goals = store.all('goals', (g) => Number(g.year) === gui.year);
+    return `
+      <header class="page-head"><div><p class="eyebrow"><a href="#/inicio">Mi espacio</a></p><h1>${icon('objetivos')} Objetivos ${gui.year}</h1></div>
+        <button class="btn primary sm" data-act="goal.new">+ Objetivo</button></header>
+      <div class="week-nav"><button class="icon-btn" data-act="goal.year" data-v="-1" aria-label="Año anterior">${svg('left')}</button><strong>${gui.year}</strong><button class="icon-btn" data-act="goal.year" data-v="1" aria-label="Año siguiente">${svg('right')}</button></div>
+      ${goals.length ? `<div class="list cards">${goals.map((g) => {
+        const pct = goalProgress(g);
+        return `<div class="card goal-card">
+          <button class="row-main" data-act="goal.edit" data-id="${g.id}"><strong>${esc(g.title)}</strong>${g.why ? `<span class="small muted">${esc(g.why)}</span>` : ''}</button>
+          ${bar(pct)}<span class="small">${pct}%</span>
+          ${globalThis.__erisLink?.(`g:${g.id}`, g.title) || ''}
+          ${g.milestones?.length ? msView(g)
+            : globalThis.__erisPct?.(`g:${g.id}`) != null ? '' : `<div class="quick-row"><button class="btn ghost sm" data-act="goal.step" data-id="${g.id}" data-v="-10">−10%</button><button class="btn soft sm" data-act="goal.step" data-id="${g.id}" data-v="10">+10%</button></div>`}
+        </div>`;
+      }).join('')}</div>` : empty('🎯', 'Pocas metas y con avance sencillo. Sin presión: es una brújula, no un examen.', '<button class="btn primary" data-act="goal.new">+ Objetivo</button>')}`;
+  },
+};
+
+reg({
+  'goal.new'() { globalThis.__goalTemplates((p) => goalEditor(null, p)); },
+  'goal.edit'(el) { goalEditor(store.get('goals', el.dataset.id)); },
+  'goal.year'(el) { gui.year += Number(el.dataset.v); store.emit({ ui: true }); },
+  'goal.step'(el) {
+    const g = store.get('goals', el.dataset.id);
+    const p = clamp((Number(g.progress) || 0) + Number(el.dataset.v), 0, 100);
+    store.patch('goals', g.id, { progress: p });
+    if (p === 100) toast('¡Objetivo cumplido! 🎉 Celébralo de verdad.', { emoji: '🏆' });
+  },
+});
+regChange({
+  'goal.ms'(el) {
+    const g = store.get('goals', el.dataset.id);
+    const milestones = g.milestones.map((m) => (m.id === el.dataset.ms ? { ...m, done: el.checked } : m));
+    store.patch('goals', g.id, { milestones });
+    if (el.checked) toast('¡Hito conseguido!', { emoji: '🎯' });
+  },
+});
+return { fmtShort, today, Projects, Leisure, Goals, goalProgress };
+})();
+

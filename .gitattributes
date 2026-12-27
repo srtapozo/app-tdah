@@ -1,0 +1,6 @@
+# Los archivos se suben byte a byte: la huella de cada pieza (?v=) tiene que coincidir
+* -text
+# Generados por tools/construir.mjs: GitHub los pliega al comparar versiones
+/index.html linguist-generated
+/sw.js linguist-generated
+/web/** linguist-generated

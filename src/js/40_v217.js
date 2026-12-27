@@ -1,0 +1,100 @@
+const m_v217 = (() => {
+const { store } = m_store;
+const { esc, today, norm } = m_utils;
+const { actions, reg, regSubmit, openSheet, closeSheet, toast, field, confirmSheet } = m_ui;
+const { newTask, inboxTasks, addToShopping, guessSection, hlogId } = m_core;
+globalThis.__more = (q, add) => {
+  const re = /^\s*(\d+(?:[.,]\d+)?)\s*(.*)$/, a = String(q || '').match(re), b = String(add || '1').match(re);
+  if (!q) return String(add || '2');
+  if (a && b && (!add || a[2].trim() === b[2].trim())) return `${Number(a[1].replace(',', '.')) + Number(b[1].replace(',', '.'))} ${a[2]}`.trim();
+  return `${q} + ${add || 1}`;
+};
+const same = (coll, name, f = () => true) => store.all(coll, (x) => norm(x.name) === norm(name) && f(x))[0];
+regSubmit({
+  async 'shop.add'(o, form) {
+    if (!o.name) return;
+    form.reset();
+    const d = same('shopping', o.name, (x) => !x.bought);
+    if (d) { const q = globalThis.__more(d.qty); store.patch('shopping', d.id, { qty: q, price: globalThis.__total(globalThis.__one(d.price, d.qty), q) }); toast('Ya estaba en la lista: he sumado uno.'); return; }
+    if (same('pantry', o.name) && !(await confirmSheet(`Ya tienes «${o.name}» en la despensa. ¿Lo apunto igualmente?`, { ok: 'Apuntar' }))) return;
+    addToShopping(o.name, { price: o.price, store: o.store });
+  },
+  'pantry.add'(o, form) {
+    if (!o.name) return;
+    const qty = o.qty ? `${o.qty} ${o.unit || ''}`.trim() : '', d = same('pantry', o.name, (x) => !x.loc || x.loc === o.loc), sec = guessSection(o.name);
+    const extra = { ...(o.price ? { price: o.price } : {}), ...(o.store ? { store: o.store } : {}), ...(o.expiry ? { expiry: o.expiry } : {}) };
+    if (d) { store.patch('pantry', d.id, { ...extra, qty: globalThis.__more(d.qty, qty) }); toast('Ya estaba en la despensa: he sumado la cantidad.'); }
+    else store.put('pantry', { name: o.name, qty, expiry: null, section: sec, loc: o.loc, addedAt: today(), ...extra });
+    form.reset();
+  },
+});
+reg({ 'pantry.edit'(el) {
+  const p = store.get('pantry', el.dataset.id); if (!p) return;
+  const f = (l, n, t = 'text') => field(l, `<input type="${t}" name="${n}" value="${esc(p[n] || '')}">`);
+  openSheet({ title: 'Editar producto', submit: 'Guardar', body: f('Nombre', 'name') + f('Cantidad', 'qty') + f('Precio (€)', 'price') + f('Supermercado', 'store') + f('Caducidad', 'expiry', 'date'),
+    onSubmit(o) { if (!o.name) return false; store.patch('pantry', p.id, { ...o, expiry: o.expiry || null }); } });
+} });
+
+// Bandeja en ventana
+// El cinturón: las 8 primeras ideas giran; todas salen además en la lista
+function belt(l) {
+  const rocks = l.slice(0, 8).map((t, i, a) => { const g = (i / a.length) * 2 * Math.PI, full = t.kw || t.title, name = full.length > 14 ? `${full.slice(0, 13)}…` : full;
+    return `<button type="button" class="sp-ast" style="left:${50 + 38 * Math.cos(g)}%;top:${50 + 38 * Math.sin(g)}%" data-act="ibx.pick" data-id="${t.id}" aria-label="${esc(t.title)}"><span class="sp-up"><i class="sp-rock"></i><small>${esc(name)}</small></span></button>`; }).join('');
+  const dust = Array.from({ length: 36 }, (_, i) => { const g = i * 0.698, d = 31 + ((i * 7) % 15); return `<i class="sp-dust" style="left:${50 + d * Math.cos(g)}%;top:${50 + d * Math.sin(g)}%"></i>`; }).join('');
+  return `<div class="sp-radar"><div class="sp-spin">${dust}${rocks}</div><span class="sp-ship" aria-hidden="true">🚀</span></div><div class="sp-pick" aria-live="polite"><p class="small">${l.length ? 'Toca un asteroide' : ''}</p></div>`;
+}
+function inbox() {
+  const l = inboxTasks(), sp = !!globalThis.__space();
+  openSheet({ title: sp ? 'Cinturón de asteroides' : 'Bandeja', submit: sp ? 'Lanzar' : 'Guardar idea',
+    body: `<div class="${sp ? 'sp-belt' : ''}">${sp ? `<p class="small">Ideas en órbita, sin prisa.</p>${belt(l)}` : ''}${sp ? '<input name="kw" maxlength="14" placeholder="Palabra clave (opcional)" aria-label="Palabra clave">' : ''}<input name="title" placeholder="${sp ? 'Lanzar una idea' : 'Apunta algo sin fecha'}" aria-label="Nueva idea"><div class="list">${l.map((t) => `<div class="row">${sp ? '<span class="sp-rock" aria-hidden="true"></span>' : ''}<button type="button" class="row-main" data-act="task.edit" data-id="${t.id}"><span class="row-title">${esc(t.title)}</span></button><button type="button" class="btn soft sm" data-act="ibx.today" data-id="${t.id}">${sp ? 'Traer a órbita' : 'Hoy'}</button><button type="button" class="btn ghost sm" data-act="inbox.more" data-id="${t.id}">Más</button></div>`).join('') || `<p class="muted">${sp ? 'Cinturón despejado. Lo que se te ocurra, lánzalo aquí.' : 'No hay nada en la Bandeja.'}</p>`}</div></div>`,
+    onAction(act, el) { if (act === 'ibx.pick') { const box = el.closest('.sp-belt'), t = l.find((x) => String(x.id) === el.dataset.id); box.querySelectorAll('.sp-ast').forEach((x) => x.classList.toggle('on', x === el)); box.querySelector('.sp-radar').classList.add('paused'); box.querySelector('.sp-pick').innerHTML = `<p><b>${esc(t.title)}</b></p><button type="button" class="btn primary sm" data-act="ibx.today" data-id="${t.id}">Traer a órbita</button> <button type="button" class="btn ghost sm" data-act="task.edit" data-id="${t.id}">Editar</button> <button type="button" class="btn ghost sm" data-act="inbox.more" data-id="${t.id}">Más</button><div class="sp-kw"><input name="kwedit" maxlength="14" value="${esc(t.kw || '')}" placeholder="Palabra clave" aria-label="Palabra clave de esta idea"><button type="button" class="btn soft sm" data-act="ibx.kw" data-id="${t.id}">Guardar palabra</button></div>`; return true; } if (act === 'ibx.kw') { store.patch('tasks', el.dataset.id, { kw: el.closest('.sp-kw').querySelector('input').value.trim() }); inbox(); return true; } if (act === 'ibx.today') { const go = () => { store.patch('tasks', el.dataset.id, { date: today() }); inbox(); }; if (sp) { el.disabled = true; el.closest('.row')?.classList.add('sp-fly'); const r = el.closest('.sp-belt')?.querySelector(`.sp-ast[data-id="${el.dataset.id}"]`); if (r) { r.style.left = r.style.top = '50%'; r.classList.add('sp-go'); } setTimeout(go, 700); } else go(); return true; } if (act === 'task.edit') closeSheet(); return false; },
+    onSubmit(o) { if (o.title) { newTask({ title: o.title, date: null }); if (o.kw) { const t = inboxTasks().filter((x) => x.title === o.title.trim() && !x.kw).pop(); if (t) store.patch('tasks', t.id, { kw: o.kw.trim() }); } inbox(); } return false; } });
+}
+document.addEventListener('click', (e) => { if (e.target.closest?.('a[href="#/bandeja"]')) { e.preventDefault(); inbox(); } }, true);
+
+// Notas de una tarea
+globalThis.__noteLink = (t) => {
+  const ids = [...new Set([...(t?.noteIds || []), ...(t ? store.all('notes', (n) => n.taskId === t.id).map((n) => n.id) : [])])];
+  return `<input type="hidden" name="noteIds" value="${ids.join(',')}"><button type="button" class="btn soft" data-act="nl.open">📓 Relacionar con una nota (<span data-nl-n>${ids.length}</span>)</button>`;
+};
+reg({ 'nl.open'(el) {
+  const form = el.closest('form'), hid = form.querySelector('[name=noteIds]'), sel = new Set(hid.value.split(',').filter(Boolean));
+  const box = document.createElement('div'); box.id = 'gx-ask';
+  box.innerHTML = `<div class="gx-card"><h3>Cuaderno</h3><input type="search" placeholder="Buscar por título" aria-label="Buscar nota">${store.all('notes').map((n) => `<label class="check-line"><input type="checkbox" value="${n.id}" ${sel.has(n.id) ? 'checked' : ''}> <span>${esc(n.title || 'Sin título')}</span></label>`).join('') || '<p class="muted">Aún no tienes notas.</p>'}<button type="button" class="btn primary wide">Listo</button></div>`;
+  box.querySelector('[type=search]').addEventListener('input', (e) => box.querySelectorAll('label').forEach((l) => { l.hidden = !norm(l.textContent).includes(norm(e.target.value)); }));
+  box.querySelector('button').addEventListener('click', () => { const v = [...box.querySelectorAll(':checked')].map((i) => i.value); hid.value = v.join(','); el.querySelector('[data-nl-n]').textContent = v.length; box.remove(); });
+  document.body.appendChild(box);
+} });
+
+// ¿Te lo has tomado todo?
+const prevLog = actions['health.log'];
+reg({ 'health.log'(el) {
+  const { hid, time } = el.dataset, id = hlogId(hid, el.dataset.date || today(), time), was = !!store.get('hlog', id), h = store.get('health', hid);
+  prevLog(el);
+  globalThis.__dose?.(hid, el.dataset.date || today(), time);
+  if (was || h?.kind !== 'medicacion') return;
+  const meds = h.meds?.length ? h.meds : [h.title];
+  openSheet({ title: '¿Te lo has tomado todo?', submit: 'Guardar', body: `<p class="muted">Desmarca lo que te haya faltado.</p>${meds.map((m) => `<label class="check-line"><input type="checkbox" name="took[]" value="${esc(m)}" checked> <span>${esc(m)}</span></label>`).join('')}`,
+    onSubmit(o) { const missed = meds.filter((m) => !(o.took || []).includes(m)); store.put('hlog', { id, done: true, missed }); if (missed.length) toast('Apuntado lo que ha faltado.'); } });
+} });
+
+// Spotify: fuera de la pantalla para que no se corte al cambiar
+function player() {
+  document.getElementById('spot')?.remove();
+  const src = store.getLocal('spotify', ''); if (!src) return;
+  const d = document.createElement('div'); d.id = 'spot';
+  d.style.cssText = 'position:fixed;left:8px;right:90px;bottom:calc(var(--nav-h) + 8px + var(--safe-b));z-index:19;display:flex;gap:4px;max-width:520px';
+  d.innerHTML = `<iframe src="${esc(src)}" height="80" style="flex:1;min-width:0;border:0;border-radius:12px" allow="autoplay; encrypted-media" title="Spotify"></iframe><button type="button" class="icon-btn sm" data-act="spot.off" aria-label="Quitar reproductor">✕</button>`;
+  document.body.appendChild(d);
+}
+reg({
+  'spot.off'() { store.setLocal('spotify', undefined); player(); },
+  'spot.set'() {
+    openSheet({ title: 'Lista de Spotify', submit: 'Poner', body: field('Pega el enlace de Spotify', '<input name="url" placeholder="https://open.spotify.com/playlist/…">'),
+      onSubmit(o) { const m = String(o.url).match(/(playlist|album|track|show|episode)[/:]([A-Za-z0-9]+)/); if (!m) { toast('Ese enlace no me vale.'); return false; } store.setLocal('spotify', `https://open.spotify.com/embed/${m[1]}/${m[2]}`); player(); } });
+  },
+});
+player();
+return {};
+})();
+
