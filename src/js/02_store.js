@@ -20,6 +20,7 @@ const COLLECTIONS = [
   'health', 'hlog', 'projects', 'media', 'plans', 'goals',
   'blocks', 'notices', 'calSources', 'calCache', 'settings', 'periods', 'symptoms', 'intim',
   'sky', 'monthsCasa', 'plan', 'wallets', 'cats', 'dayblocks', 'gpay', 'people',
+  'notebooks', 'sections', 'dates',
 ];
 
 const DEFAULT_SETTINGS = {

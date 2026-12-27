@@ -34,6 +34,7 @@ summary { min-height:44px; align-content:center; }
 .row.mini { min-height:48px; padding:var(--e2) var(--e3); }
 .list { gap:var(--e2); }
 .section-title { margin-bottom:var(--e3); }
+:is(.btn,.list,p.muted) + .section-title { margin-top:var(--e4); }
 .block, .space-group { margin-top:var(--e5); }
 :is(input,select,textarea):not([type=checkbox]):not([type=radio]):not([type=range]) { border-radius:var(--r-item); min-height:48px; }
 
@@ -53,7 +54,7 @@ summary { min-height:44px; align-content:center; }
 .page-head h1, .focus-top h1, .er-top h1 { font-size:var(--t5); }
 .head-add { background:var(--primary); color:var(--primary-ink); }
 .head-add:hover { background:var(--primary); color:var(--primary-ink); }
-.page-head > .icon-btn:not(.head-add) { background:var(--surface); border:1px solid var(--border); color:var(--text); }
+.page-head > .icon-btn:not(.head-add), .page-head > .quick-row > .icon-btn { background:var(--surface); border:1px solid var(--border); color:var(--text); }
 
 /* Ventanas: todas iguales */
 .sheet { border-radius:var(--e5) var(--e5) 0 0; }
@@ -85,11 +86,11 @@ body.eris-space :is(.m-agenda,.m-crono) { --planet:#8fb8ff; } body.eris-space :i
 body.eris-space .tool-row.quick .tool .sp-badge { width:38px; height:38px; }
 
 /* Sobre un fondo con dibujo (Jardín, y Hojas, Acuarela o Mi imagen en la clásica) los rótulos llevan etiqueta de papel */
-:is(.skin-jardin,.skin-clasica:not(.bg-liso)) :is(.view > .section-title,.block > .section-title,.space-group > .section-title,.section-head > .section-title,.view > p.center,.view > .center.small,.view > p.muted) { width:fit-content; max-width:100%; padding:3px 14px; margin-left:-6px; border-radius:999px; background:color-mix(in srgb,var(--surface) 80%,transparent); }
+:is(.skin-jardin,.skin-clasica:not(.bg-liso)) :is(.view > .section-title,.tab-body > .section-title,.block > .section-title,.space-group > .section-title,.section-head > .section-title,.view > p.center,.view > .center.small,.view > p.muted) { width:fit-content; max-width:100%; padding:3px 14px; margin-left:-6px; border-radius:999px; background:color-mix(in srgb,var(--surface) 80%,transparent); }
 :is(.skin-jardin,.skin-clasica:not(.bg-liso)) :is(.view > p.center,.view > .center.small) { margin-left:auto; margin-right:auto; }
-:is(.skin-jardin,.skin-clasica:not(.bg-liso)) .view > p.muted { border-radius:var(--r-item); padding:8px 14px; margin-left:0; color:var(--text); }
+:is(.skin-jardin,.skin-clasica:not(.bg-liso)) :is(.view > p.muted,.tab-body > p.muted,:is(.view,.tab-body) > .block > p.muted) { width:fit-content; max-width:100%; background:color-mix(in srgb,var(--surface) 80%,transparent); border-radius:var(--r-item); padding:8px 14px; margin-left:0; color:var(--text); }
 :is(.skin-jardin,.skin-clasica:not(.bg-liso)) .empty { padding:var(--e5); border-radius:var(--r-card); background:color-mix(in srgb,var(--surface) 86%,transparent); text-shadow:none; }
-.skin-jardin .view > .btn.ghost, .skin-jardin .view > p > .btn.ghost, .skin-jardin .view > :last-child .btn.ghost { background:color-mix(in srgb,var(--surface) 80%,transparent); }
+:is(.skin-jardin,.skin-clasica:not(.bg-liso)) :is(.view > .btn.ghost,.view > p > .btn.ghost,.view > :last-child .btn.ghost,.view > .stack > .btn.ghost) { background:color-mix(in srgb,var(--surface) 80%,transparent); }
 
 /* Agenda: filtros recogidos */
 .ag-fbtn.on { background:var(--primary-soft) !important; color:var(--primary) !important; }
@@ -152,3 +153,6 @@ body.eris-space .set-group { background:rgba(255,255,255,.07); border-color:rgba
 @media (min-width:960px) { body { --nav-h:0px; } .skin-jardin::after { background-position:right -26px top calc(var(--top-h,56px) - 16px),center bottom -10px; } }
 .steps-chip { min-height:44px; } .steps-chip::after { content:none; }
 .rd-scope button::before { content:""; position:absolute; inset:-6px; }
+
+/* Enlaces sueltos dentro de un texto: mismo dibujo, zona táctil de 44 px */
+:is(.hint-card,.small.muted,.row-main) > a { position:relative; } :is(.hint-card,.small.muted,.row-main) > a::after { content:""; position:absolute; left:-4px; right:-4px; top:50%; height:44px; transform:translateY(-50%); }

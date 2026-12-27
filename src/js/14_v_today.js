@@ -58,11 +58,11 @@ const KIND = { event: 'Evento', cal: 'Calendario', study: 'Estudio', exam: 'Exam
 function dayRow(i) {
   const check = i.kind === 'step' ? `<button class="check" data-act="ag.stepCheck" data-id="${i.ref.id}" data-step="${i.step.id}" aria-label="Paso hecho"></button>`
     : i.shared ? `<button class="check" data-act="${i.shared.step ? 'sh.chorestep' : 'sh.done'}" data-s="${i.shared.sid}" data-id="${i.shared.id}" data-step="${i.shared.step || ''}" aria-label="Hecho"></button>` : '';
-  const meta = [i.time && `🕒 ${i.time}${i.duration ? `–${fromMin(toMin(i.time) + i.duration)}` : ''}`, i.kind === 'step' ? `de «${esc(i.ref.title)}»` : i.shared ? (i.sub ? `de «${esc(i.sub)}»` : 'En casa') : KIND[i.kind] || ''].filter(Boolean).join(' · ');
+  const meta = [i.time && `🕒 ${i.time}${i.duration ? `–${fromMin(toMin(i.time) + i.duration)}` : ''}`, i.kind === 'step' ? `de «${esc(i.ref.title)}»` : i.shared ? (i.sub ? `de «${esc(i.sub)}»` : 'En casa') : i.kind === 'shared' ? `Con ${esc(i.source)}` : i.kind === 'plan' && i.ref.pair ? 'Cita' : KIND[i.kind] || ''].filter(Boolean).join(' · ');
   const soon = i.time && at(today(), i.time) > Date.now() ? `<span class="countdown" data-at="${at(today(), i.time)}">${fmtUntil(at(today(), i.time) - Date.now())}</span>` : '';
   const inner = `<span class="row-title">${i.emoji && !check ? `${i.emoji} ` : ''}${esc(i.title)}</span><span class="row-meta">${meta}</span>`;
-  const edit = { step: 'task.edit', event: 'event.edit', notice: 'notice.edit' }[i.kind];
-  return `<div class="row cat" style="${globalThis.__cat(i.kind, i.ref)}">${check}${edit && !i.shared ? `<button class="row-main" data-act="${edit}" data-id="${i.ref.id}">${inner}</button>` : `<span class="row-main">${inner}</span>`}${soon}</div>`;
+  const edit = { step: 'task.edit', event: 'event.edit', notice: 'notice.edit', plan: 'plan.edit', shared: i.ref?.can && 'sh.item2' }[i.kind];
+  return `<div class="row cat" style="${globalThis.__cat(i.kind, i.ref)}">${check}${edit && !i.shared ? `<button class="row-main" data-act="${edit}" data-id="${i.ref.id}" data-s="${i.ref.sid || ''}" data-c="${i.ref.c || ''}">${inner}</button>` : `<span class="row-main">${inner}</span>`}${soon}</div>`;
 }
 
 const __default = {

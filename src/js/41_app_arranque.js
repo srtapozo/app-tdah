@@ -75,17 +75,18 @@ let lastKey = '';
 // ---------- Volver: a la pantalla anterior de verdad (cambiar de pestaña no cuenta como pantalla) ----------
 const TOP = ['hoy', 'agenda', 'avisos', 'inicio', 'vida'];
 const DETAIL = ['estudio', 'proyectos', 'rescate', 'gente', 'compartido', 'enfoque'];
-const isDetail = (r) => DETAIL.includes(r.name) && !!r.params[0];
+const inBook = (r) => r.name === 'bandeja' && r.params[0] === 'cuaderno'; // la estantería, un cuaderno y una nota son pantallas distintas
+const isDetail = (r) => (DETAIL.includes(r.name) && !!r.params[0] && r.params[0] !== 'pareja') || (inBook(r) && !!r.params[1]);
 const trail = [];
 function track(r) {
-  const key = r.name + (isDetail(r) ? `/${r.params[0]}` : ''), hash = location.hash || '#/hoy';
+  const key = r.name + (inBook(r) ? `/${r.params.join('/')}` : isDetail(r) ? `/${r.params[0]}` : ''), hash = location.hash || '#/hoy';
   if (trail.at(-1)?.key === key) trail.at(-1).hash = hash;
   else if (trail.at(-2)?.key === key) { trail.pop(); trail.at(-1).hash = hash; }
   else { trail.push({ key, hash }); if (trail.length > 40) trail.shift(); }
 }
 function goBack() {
   const r = parseRoute(), prev = trail.at(-2);
-  location.hash = prev ? prev.hash : isDetail(r) ? `#/${r.name}` : `#/${NAV_OF[r.name] || 'inicio'}`;
+  location.hash = prev ? prev.hash : inBook(r) && r.params[1] ? `#/${[r.name, ...r.params.slice(0, -1)].join('/')}` : isDetail(r) ? `#/${r.name}` : `#/${NAV_OF[r.name] || 'inicio'}`;
 }
 
 // ---------- Cabecera única: botón atrás circular, título y, a la derecha, la acción de la pantalla ----------
@@ -142,7 +143,9 @@ function render(fresh = false) {
   try { current?.unmount?.(); } catch (e) { console.error(e); }
   current = view;
   try {
-    root.innerHTML = view.render({ ...r, fresh: fresh || routeChanged }) + (window.__sharedFor?.(r.name) || '') + (globalThis.__modSetBtn?.(r) || '');
+    root.innerHTML = view.render({ ...r, fresh: fresh || routeChanged }) + (globalThis.__modSetBtn?.(r) || '');
+    const zone = globalThis.__sharedZone?.(r), spot = zone && (root.querySelector('.tab-body') || root.querySelector('.gx-tabs')?.nextElementSibling);
+    if (zone) { if (spot) spot.insertAdjacentHTML('beforebegin', zone); else root.insertAdjacentHTML('beforeend', zone); }
     unifyHead(root, r);
     view.mount?.(root, r);
   } catch (e) {
@@ -158,7 +161,7 @@ function render(fresh = false) {
   document.body.classList.toggle('basic-mode', !!globalThis.__isBasic?.());
   renderTop(r.name);
   document.getElementById('fab').hidden = ['enfoque', 'ajustes', 'perfil'].includes(r.name) || !!globalThis.__isBasic?.();
-  document.title = `${m_names.name(r.name === 'vida' ? 'inicio' : r.name) || view.title || 'Hoy'} · App TDAH`;
+  document.title = `${m_names.name(pageId(r)) || view.title || 'Hoy'} · App TDAH`;
   updatePill();
 }
 

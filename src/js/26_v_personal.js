@@ -276,7 +276,7 @@ const Leisure = {
       const ideas = plans.filter((p) => !p.date && !p.done);
       const done = plans.filter((p) => p.done);
       const row = (p) => `<div class="row"><label class="check-wrap"><input type="checkbox" data-change="plan.done" data-id="${p.id}" ${p.done ? 'checked' : ''} aria-label="Hecho"><span class="check ${p.done ? 'on' : ''}"></span></label>
-        <button class="row-main" data-act="plan.edit" data-id="${p.id}"><span class="row-title">${esc(p.title)}</span>${p.date ? `<span class="row-meta">${relDay(p.date)}${p.time ? ` · ${p.time}` : ''}</span>` : ''}</button></div>`;
+        <button class="row-main" data-act="plan.edit" data-id="${p.id}"><span class="row-title">${esc(p.title)}</span>${p.date || p.pair ? `<span class="row-meta">${[p.date && relDay(p.date), p.time, p.pair && 'En pareja'].filter(Boolean).join(' · ')}</span>` : ''}</button></div>`;
       body = `<button class="btn primary sm" data-act="plan.new">+ Plan</button>
         <h3 class="section-title">📅 Agendados</h3>${dated.length ? `<div class="list">${dated.map(row).join('')}</div>` : '<p class="muted small">Ninguno con fecha.</p>'}
         <h3 class="section-title">💭 Ideas para algún día</h3>${ideas.length ? `<div class="list">${ideas.map(row).join('')}</div>` : '<p class="muted small">Apunta aquí planes que te apetezcan.</p>'}

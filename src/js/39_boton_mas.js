@@ -66,6 +66,7 @@ const E = {
   salud: ['Recordatorio de salud', () => icon('salud'), () => openKind('salud')],
   sesion: ['Sesión', () => icon('ejercicio'), () => run('ex.new')],
   persona: ['Persona', () => icon('gente'), () => run('gt.new')],
+  cita: ['Idea para dos', () => svg('heart'), () => run('pair.new')],
   espacio: ['Espacio compartido', () => svg('send'), () => run('sh.new')],
 };
 // Todo lo de dinero: gastos, ingresos, pagos, previstos, presupuestos, misiones y deudas
@@ -85,6 +86,7 @@ const third = (r) => {
   if (r === 'proyectos') return a && document.getElementById('proj-step') ? 'paso' : 'proyectos';
   if (r === 'ocio') return a === 'planes' ? 'plan' : 'media';
   if (r === 'bandeja' && a === 'cuaderno') return 'nota';
+  if (r === 'gente' && a === 'pareja') return 'cita';
   return MAIN[r] || 'idea';
 };
 const boxIds = (r, th) => ['planificar', 'aviso', 'bloque', 'dias', 'nota', 'hogar', 'salud', 'gastos', 'compra', 'cocina', 'estudio', 'proyectos', 'objetivos', 'media', 'plan']

@@ -53,14 +53,14 @@ function itemRowBase(i, d) {
   const act = i.kind === 'task' ? `data-act="task.edit" data-id="${i.ref.id}"`
     : i.kind === 'step' ? `data-act="task.edit" data-id="${i.ref.id}"`
     : i.kind === 'event' ? `data-act="event.edit" data-id="${i.ref.id}"`
-    : i.kind === 'shared' ? (i.ref.can ? `data-act="sh.item2" data-s="${i.ref.sid}" data-c="events" data-id="${i.ref.id}"` : '')
+    : i.kind === 'shared' ? (i.ref.can ? `data-act="sh.item2" data-s="${i.ref.sid}" data-c="${i.ref.c || 'events'}" data-id="${i.ref.id}"` : '')
     : i.kind === 'cal' ? `data-act="ag.calInfo" data-key="${esc(i.key)}" data-d="${d}"`
     : i.kind === 'study' || i.kind === 'exam' ? `data-act="nav" data-href="#/estudio/${i.ref.id}"`
     : i.kind === 'review' ? `data-act="nav" data-href="#/estudio/${i.ref.subjectId}"`
     : i.kind === 'chore' ? 'data-act="nav" data-href="#/hogar"'
     : i.kind === 'health' ? 'data-act="nav" data-href="#/salud"'
     : i.kind === 'payment' ? `data-act="nav" data-href="#/gastos/${i.ref.month}"`
-    : i.kind === 'plan' ? 'data-act="nav" data-href="#/ocio/planes"'
+    : i.kind === 'plan' ? `data-act="plan.edit" data-id="${i.ref.id}"`
     : i.kind === 'gente' ? `data-act="nav" data-href="#/gente/${i.ref.id}"`
     : i.kind === 'cycle' ? 'data-act="nav" data-href="#/salud"'
     : i.kind === 'notice' ? `data-act="notice.edit" data-id="${i.ref.id}"` : '';
@@ -72,7 +72,7 @@ function itemRowBase(i, d) {
     ${check}
     <button class="row-main" ${act}>
       <span class="row-title">${i.emoji} ${esc(i.title)}${i.important ? ' <span class="star">★</span>' : ''}${i.kind === 'task' && i.ref.urgent ? ' 🚨' : ''}</span>
-      <span class="row-meta">${i.sub ? `Paso de «${esc(i.sub)}» · Hogar` : i.kind === 'step' ? `Paso de «${esc(i.ref.title)}»` : (i.kind === 'task' && globalThis.__areaLabel?.(i.ref)) || KIND_LABEL[i.kind] || 'Compartido'}${dur ? ` · ${dur}` : ''}${i.source ? ` · ${esc(i.source)}` : ''}${i.kind !== 'cal' && i.ref?.endDate ? ` · hasta ${fmtShort(i.ref.endDate)}` : ''}</span>
+      <span class="row-meta">${i.sub ? `Paso de «${esc(i.sub)}» · Hogar` : i.kind === 'step' ? `Paso de «${esc(i.ref.title)}»` : (i.kind === 'task' && globalThis.__areaLabel?.(i.ref)) || KIND_LABEL[i.kind] || `Compartido con ${esc(i.source || 'alguien')}`}${dur ? ` · ${dur}` : ''}${i.source && i.kind !== 'shared' ? ` · ${esc(i.source)}` : ''}${i.kind !== 'cal' && i.ref?.endDate ? ` · hasta ${fmtShort(i.ref.endDate)}` : ''}</span>
     </button>
     ${i.kind === 'task' && !i.done ? `<button class="btn ghost sm" data-act="task.start" data-id="${i.ref.id}" aria-label="Empezar con el cronómetro" title="Empezar con el cronómetro">${m_icons.svg('play')}</button>` : ''}
     ${i.kind === 'task' ? `<button class="btn ghost sm" data-act="task.copy" data-id="${i.ref.id}" aria-label="Copiar a otros días" title="Copiar a otros días">${svg('list')}</button>` : ''}

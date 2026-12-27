@@ -65,7 +65,7 @@ return { applyAppearance, skin, palette, autoPalette, back, gardenNight };
 const m_names = (() => {
 const N = {
   hoy: ['Hoy', 'Órbita', 'Cosecha'], agenda: ['Agenda', 'Carta', 'Agenda'], avisos: ['Avisos', 'Radar', 'Avisos'], inicio: ['Mi espacio', 'Puente de mando', 'Mi jardín'],
-  bandeja: ['Bandeja', 'Cinturón de asteroides', 'Cesta de semillas'], cuaderno: ['Cuaderno', 'Bitácora de a bordo', 'Cuaderno'],
+  bandeja: ['Bandeja', 'Cinturón de asteroides', 'Cesta de semillas'], cuaderno: ['Cuadernos', 'Bitácora de a bordo', 'Cuadernos'],
   crono: ['Cronómetro', 'Reloj de a bordo', 'Reloj de sol'], archivo: ['Archivo', 'Caja negra', 'Archivo'],
   hogar: ['Hogar', 'Hábitat', 'La casita'], cocina: ['La nevera', 'Bodega de víveres', 'La cocina'], gastos: ['Mi dinero', 'Misión ERIS', 'El huerto'], salud: ['Salud', 'Enfermería', 'El manantial'],
   estudio: ['Estudio', 'Academia espacial', 'La academia botánica'], proyectos: ['Proyectos', 'Expediciones', 'Semilleros'], objetivos: ['Objetivos del año', 'Destinos', 'Árboles'],
@@ -74,7 +74,7 @@ const N = {
   compartido: ['Compartido', 'Canal abierto', 'Compartido'],
 };
 // Nombre de siempre, en pequeño, bajo el nombre de la temática
-const P = { bandeja: 'Bandeja', cuaderno: 'Cuaderno', crono: 'Cronómetro', hogar: 'Hogar', cocina: 'Cocina', gastos: 'Dinero', salud: 'Salud', estudio: 'Estudio', proyectos: 'Proyectos', objetivos: 'Objetivos', gente: 'Mi gente', ocio: 'Ocio', ejercicio: 'Ejercicio', rescate: 'Rescate', ajustes: 'Configuración', perfil: 'Perfil', agenda: 'Agenda', avisos: 'Avisos', inicio: 'Mi espacio', archivo: 'Archivo', compartido: 'Compartido' };
+const P = { bandeja: 'Bandeja', cuaderno: 'Cuadernos', crono: 'Cronómetro', hogar: 'Hogar', cocina: 'Cocina', gastos: 'Dinero', salud: 'Salud', estudio: 'Estudio', proyectos: 'Proyectos', objetivos: 'Objetivos', gente: 'Mi gente', ocio: 'Ocio', ejercicio: 'Ejercicio', rescate: 'Rescate', ajustes: 'Configuración', perfil: 'Perfil', agenda: 'Agenda', avisos: 'Avisos', inicio: 'Mi espacio', archivo: 'Archivo', compartido: 'Compartido' };
 const at = { clasica: 0, espacial: 1, jardin: 2 };
 const name = (id) => N[id]?.[at[globalThis.__skin()]] || N[id]?.[0] || '';
 const plain = (id) => { const n = name(id); return globalThis.__skin() === 'clasica' || !P[id] || n.toLowerCase().includes(P[id].toLowerCase()) ? '' : P[id]; };

@@ -238,7 +238,7 @@ globalThis.__askWho = (c, { taskId, sid, id }) => {
 function collect() {
   if (store.settings.gamify === false || !String(store.settings.name || '').trim()) return;
   const got = store.settings.paidHist || [];
-  const chores = [...store.all('chores'), ...(window.__gx?.spaces() || []).filter((sp) => sp.role !== 'owner').flatMap((sp) => window.__gx.listOf(sp.sid, 'chores'))];
+  const chores = [...store.all('chores'), ...(window.__gx?.spaces() || []).filter((sp) => sp.role !== 'owner').flatMap((sp) => window.__gx.seen(sp.sid, 'chores'))];
   for (const c of chores) for (const h of c.hist || []) {
     if (!h.give || !h.id || !same(h.by, me()) || got.includes(h.id)) continue;
     const coins = (h.min <= 15 ? 1 : h.min <= 45 ? 3 : h.min <= 90 ? 5 : 8) + h.diff * 2;

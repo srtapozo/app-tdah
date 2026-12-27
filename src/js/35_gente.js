@@ -2,7 +2,7 @@
 const m_gente = (() => {
 const { store } = m_store;
 const { esc, uid, today, addDays, diffDays, fmtShort, fmtDate, cap, plural } = m_utils;
-const { reg, openSheet, closeSheet, toast, field, chips, empty, confirmSheet } = m_ui;
+const { reg, openSheet, closeSheet, toast, field, chips, empty, confirmSheet, tabs } = m_ui;
 const { icon, svg } = m_icons;
 
 const on = () => !!globalThis.__modOn?.('gente');
@@ -54,9 +54,9 @@ const wishRow = ({ p, w }) => `<div class="row gt-row"><a class="row-main" href=
 // ---------- tarjeta en Hoy ----------
 function todayCard() {
   if (!on() || !cfg().hoy) return '';
-  const dated = weekItems(), soft = softWishes();
-  if (!dated.length && !soft.length) return '';
-  return `<section class="block gt-today"><h3 class="section-title">💛 Esta semana con tu gente</h3><div class="list">${dated.map(itemRow).join('')}${soft.slice(0, 3).map(wishRow).join('')}</div></section>`;
+  const dated = weekItems(), soft = softWishes(), pair = m_pair.todayRow();
+  if (!dated.length && !soft.length && !pair) return '';
+  return `<section class="block gt-today"><h3 class="section-title">💛 Esta semana con tu gente</h3><div class="list">${dated.map(itemRow).join('')}${soft.slice(0, 3).map(wishRow).join('')}${pair}</div></section>`;
 }
 
 // ---------- editores ----------
@@ -126,17 +126,20 @@ const View = {
   render({ params }) {
     const p = params[0] && store.get('people', params[0]);
     if (p) return detail(p);
+    const two = m_pair.on(), tab = two && params[0] === 'pareja' ? 'pareja' : 'gente', bar = two ? tabs([{ id: 'gente', label: 'Personas' }, { id: 'pareja', label: 'Pareja' }], tab, 'gt.tab') : '';
+    if (tab === 'pareja') return `${head('💛 Mi gente', '#/inicio', 'Mi espacio', '')}${bar}<div class="tab-body">${m_pair.view()}</div>`;
     const week = weekItems(), soft = softWishes(), ids = new Set(week.map((x) => x.pid + x.date + x.title));
     const later = between(8, 60).filter((x) => !ids.has(x.pid + x.date + x.title));
     const list = people();
-    return `${head('💛 Mi gente', '#/inicio', 'Mi espacio', '<button class="btn primary sm" data-act="gt.new">+ Persona</button>')}
-      ${week.length || soft.length ? `<section class="block"><h3 class="section-title">Esta semana</h3><div class="list">${week.map(itemRow).join('')}${soft.map(wishRow).join('')}</div></section>` : ''}
+    return `${head('💛 Mi gente', '#/inicio', 'Mi espacio', '<button class="btn primary sm" data-act="gt.new">+ Persona</button>')}${bar}
+      ${week.length || soft.length || m_pair.todayRow() ? `<section class="block"><h3 class="section-title">Esta semana</h3><div class="list">${week.map(itemRow).join('')}${soft.map(wishRow).join('')}${m_pair.todayRow()}</div></section>` : ''}
       ${later.length ? `<section class="block"><h3 class="section-title">Más adelante</h3><div class="list">${later.slice(0, 12).map(itemRow).join('')}</div></section>` : ''}
-      ${list.length ? `<section class="block"><h3 class="section-title">Personas</h3><div class="chips">${list.map((x) => `<a class="chip-btn" href="#/gente/${x.id}">${esc(x.name)}</a>`).join('')}</div></section>` : empty('💛', 'Un sitio para cuidar a tu gente: cumpleaños, cosas que quieres preguntar y ganas de llamar.', '<button class="btn primary" data-act="gt.new">Añadir a alguien</button>')}`;
+      ${list.length ? `<section class="block"><h3 class="section-title">Personas</h3><div class="chips">${list.map((x) => `<a class="chip-btn" href="#/gente/${x.id}">${esc(x.name)}</a>`).join('')}</div></section>` : empty('💛', 'Un sitio para cuidar a tu gente: cumpleaños, cosas que quieres preguntar y ganas de llamar.', '<button class="btn primary" data-act="gt.new">Añadir a alguien</button>')}${m_pair.offer()}`;
   },
 };
 
 reg({
+  'gt.tab'(el) { location.hash = el.dataset.v === 'pareja' ? '#/gente/pareja' : '#/gente'; },
   'gt.new'() { personEditor(); },
   'gt.edit'(el) { personEditor(store.get('people', el.dataset.id)); },
   'gt.thing'(el) { thingEditor(el.dataset.id, el.dataset.t); },
@@ -152,7 +155,8 @@ reg({
 const settingsHTML = () => {
   const c = cfg(), chip = (k, l, onv, v = '') => `<button type="button" class="chip-btn ${onv ? 'on' : ''}" aria-pressed="${onv}" data-act="gt.cfg" data-k="${k}" data-v="${v}">${l}</button>`;
   return globalThis.__setSec('Dónde quiero verlo', `<div class="chips">${chip('hoy', 'En Hoy', c.hoy)}${chip('cal', 'En el calendario', c.cal)}${chip('avisos', 'En Avisos', c.avisos)}${chip('bat', 'Cumpleaños en ahorro de batería', c.bat)}</div>`)
-    + globalThis.__setSec('Cumpleaños: avisarme con', `<div class="chips">${[7, 14, 30].map((n) => chip('days', `${n} días`, c.days === n, n)).join('')}</div>`);
+    + globalThis.__setSec('Cumpleaños: avisarme con', `<div class="chips">${[7, 14, 30].map((n) => chip('days', `${n} días`, c.days === n, n)).join('')}</div>`)
+    + m_pair.settingsHTML();
 };
 
 // Para el calendario, los Avisos y el modo ahorro
@@ -164,6 +168,6 @@ globalThis.__gente = {
 };
 const agendaItem = (x, i) => ({ key: `g-${x.pid}-${x.date}-${i}`, kind: 'gente', title: x.title, time: null, duration: null, important: x.kind === 'cumple', ref: { id: x.pid, cumple: x.kind === 'cumple' }, emoji: x.kind === 'cumple' ? '🎂' : '💛' });
 
-return { View, settingsHTML };
+return { View, settingsHTML, cfg, setCfg };
 })();
 

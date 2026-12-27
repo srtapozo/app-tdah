@@ -25,14 +25,21 @@ async function syncNow({ quiet = true } = {}) {
   running = true;
   try {
     const c = cfg();
-    const changes = store.pendingChanges();
-    const res = await fetch(`${apiBase()}/api/sync`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ space: c.code.trim(), since: c.lastSeq || 0, device: store.local.deviceId, changes }),
-    });
-    if (!res.ok) throw new Error(res.status === 404 ? 'El servidor no tiene sincronización (¿usas el servidor de Node?)' : `Error ${res.status}`);
-    const data = await res.json();
+    const post = async (since, changes) => {
+      const res = await fetch(`${apiBase()}/api/sync`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ space: c.code.trim(), since, device: store.local.deviceId, changes }),
+      });
+      if (!res.ok) throw new Error(res.status === 404 ? 'El servidor no tiene sincronización (¿usas el servidor de Node?)' : `Error ${res.status}`);
+      return res.json();
+    };
+    // Lo nuevo de la V2.48 va en un segundo envío: si un servidor antiguo no lo admite, el resto se sincroniza igual
+    const all = store.pendingChanges(), extra = all.filter((x) => ['notebooks', 'sections', 'dates'].includes(x.c));
+    let changes = all.filter((x) => !extra.includes(x)), data = await post(c.lastSeq || 0, changes);
+    if (extra.length) {
+      try { const more = await post(data.seq, extra); data = { ...more, records: [...(data.records || []), ...(more.records || [])] }; changes = all; } catch (e) { console.warn('Cuadernos y Pareja, sin sincronizar:', e.message); }
+    }
     store.markSynced(changes);
     const n = store.applyRemote(data.records || []);
     setCfg({ lastSeq: data.seq, lastSync: Date.now(), status: 'ok' });
