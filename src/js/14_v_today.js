@@ -50,7 +50,7 @@ function welcome() {
       <button class="btn soft" data-act="quick.capture">📥 Empezar apuntando algo</button>
       <button class="btn ghost" data-act="welcome.notif">🔔 Activar avisos</button>
     </div>
-    ${ONE_FILE ? `<p class="small muted">${storageOK ? '🔒 Versión de prueba: lo que apuntes se guarda solo en este navegador.' : '⚠️ Este navegador no deja guardar datos: al cerrar la pestaña se perderá lo que apuntes.'}</p>` : ''}
+    ${ONE_FILE ? `<p class="small muted">${storageOK ? '🔒 Lo que apuntes se guarda en este navegador.' : '⚠️ Este navegador no deja guardar datos: al cerrar la pestaña se perderá lo que apuntes.'}</p>` : ''}
   </section>`;
 }
 

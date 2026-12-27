@@ -127,7 +127,7 @@ const __default = {
           <div class="row mini"><label class="toggle" style="margin:0"><input type="checkbox" data-change="set.bool" data-k="remEndOn" ${s.remEndOn !== false ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Recordar terminar el día</span></label><input type="time" value="${s.remEndAt || '21:30'}" data-change="set.field" data-k="remEndAt" aria-label="Hora del recordatorio de cierre"></div>
         </div>
         ${nextNotifs.length ? `<details><summary class="small">Próximos avisos (48 h)</summary><ul class="small">${nextNotifs.map((n) => `<li>${new Date(n.at).toLocaleString('es-ES', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} — ${esc(n.title)}</li>`).join('')}</ul></details>` : ''}
-        <p class="small muted">Cada tarea, evento, sesión, recordatorio de salud o pago admite hasta 5 avisos. ${ONE_FILE ? 'En esta versión de prueba, los avisos llegan mientras la pestaña está abierta.' : srv ? '' : 'Sin el servidor de Node, los avisos llegan mientras la app está abierta o en segundo plano reciente.'}</p>
+        <p class="small muted">Cada tarea, evento, sesión, recordatorio de salud o pago admite hasta 5 avisos. ${ONE_FILE ? (store.getLocal('push') ? '' : 'Para que lleguen también con la app cerrada, activa los avisos en este móvil.') : srv ? '' : 'Sin el servidor de Node, los avisos llegan mientras la app está abierta o en segundo plano reciente.'}</p>
       `)}`)}
       ${group('mods', 'grid', 'Módulos', 'Qué partes de la app quieres ver', `
       ${section('', `<p class="small muted">Activa solo lo que vayas a usar. Lo que quites se oculta, pero tus datos se guardan.</p><label class="toggle"><input type="checkbox" data-change="set.modall" ${(globalThis.__MODS_LIST || []).every(([id]) => globalThis.__modOn(id)) ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Todos activos<small>Enciende o apaga todos los módulos a la vez (Agenda siempre se queda)</small></span></label>${(globalThis.__MODS_LIST || []).map(([id, l]) => `<label class=\"toggle\"><input type=\"checkbox\" data-change=\"set.mod\" data-k=\"${id}\" ${globalThis.__modOn(id) ? 'checked' : ''}><span class=\"switch\"></span><span class=\"toggle-text\">${l}</span></label>`).join('')}`)}`)}
@@ -144,8 +144,7 @@ const __default = {
           <button class="btn soft sm" data-act="sync.setup">Configurar sincronización</button>`}
       `) : ''}
       ${ONE_FILE ? section('Dónde se guardan', `
-        <p class="small">Toda la app va en este único archivo. ${storageOK ? 'Lo que apuntes se guarda <strong>solo en este navegador</strong>: no se envía a ningún sitio y puedes cerrarla y volver cuando quieras.' : '⚠️ <strong>Este navegador no deja guardar datos</strong>: al cerrar la pestaña se perderá lo que apuntes.'}</p>
-        <p class="small muted">La versión completa además se instala como app, se sincroniza entre móvil, tablet y PC, conecta con Google Calendar y avisa aunque esté cerrada.</p>`) : `
+        <p class="small">${storageOK ? 'Lo que apuntes se guarda <strong>en este navegador</strong> y puedes cerrarla y volver cuando quieras. Solo sale de aquí lo que tú decidas: si sincronizas tus dispositivos, si compartes algo con alguien o si activas los avisos con la app cerrada.' : '⚠️ <strong>Este navegador no deja guardar datos</strong>: al cerrar la pestaña se perderá lo que apuntes.'}</p>`) : `
       ${section('Sincronizar entre dispositivos', `
         <p class="small">Servidor: <strong>${srv === 'checking' ? 'comprobando…' : srv ? `✅ disponible${srv.version ? ` (v${esc(srv.version)})` : ''}` : '❌ no disponible'}</strong>${isConfigured() ? ` · Código: <strong>${esc(sc.code)}</strong>` : ''}</p>
         ${isConfigured() ? `<p class="small muted">Última sincronización: ${sc.lastSync ? new Date(sc.lastSync).toLocaleString('es-ES') : 'nunca'}${sc.status && sc.status !== 'ok' ? ` · ⚠️ ${esc(sc.status)}` : ''}</p>
@@ -217,14 +216,14 @@ reg({
     if (!(await confirmSheet('¿Quitar este calendario? Sus eventos desaparecerán de la Agenda.', { ok: 'Quitar' }))) return;
     store.del('calCache', el.dataset.id); store.del('calSources', el.dataset.id);
   },
-  'sync.setup'() {
-    const sc = cfg();
+  'sync.setup'(el) {
+    const sc = cfg(), have = el?.dataset?.have;
     openSheet({
-      title: 'Sincronización',
-      body: `<p class="small muted">Inventa un código largo y difícil de adivinar (es como una contraseña) y escríbelo igual en todos tus dispositivos.</p>
+      title: have ? 'Tengo mi código' : 'Sincronización',
+      body: `<p class="small muted">${have ? 'Escribe el mismo código que pusiste en el otro sitio, tal cual.' : 'Inventa un código largo y difícil de adivinar (es como una contraseña) y escríbelo igual en todos tus dispositivos.'}</p>
         ${field('Código de sincronización', `<input name="code" required minlength="10" value="${esc(sc.code || '')}" placeholder="ej.: luna-cafe-tortuga-73" autocomplete="off" autocapitalize="off" spellcheck="false">`)}
-        ${field('Servidor (opcional)', `<input name="server" type="url" value="${esc(sc.server || '')}" placeholder="Vacío = este mismo servidor">`, 'Si abres la app desde la dirección de tu servidor, déjalo vacío. Si abres el archivo .html, escribe aquí la dirección (https://…).')}`,
-      submit: 'Guardar y sincronizar',
+        ${location.protocol === 'https:' && !sc.server ? '' : field('Servidor (opcional)', `<input name="server" type="url" value="${esc(sc.server || '')}" placeholder="Vacío = este mismo servidor">`, 'Si abres la app desde la dirección de tu servidor, déjalo vacío. Si abres el archivo .html, escribe aquí la dirección (https://…).')}`,
+      submit: have ? 'Traer mis cosas' : 'Guardar y sincronizar',
       async onSubmit(o) {
         if (!o.code || o.code.length < 10) { toast('Usa al menos 10 caracteres.'); return false; }
         setupSync(o.code, o.server);
@@ -286,6 +285,7 @@ regChange({
     if (!f) return;
     try {
       store.importJSON(JSON.parse(await readFileText(f)));
+      closeSheet();
       toast('Copia importada y combinada con tus datos.', { emoji: '💾' });
     } catch (e) { toast(`No se pudo importar: ${e.message}`); }
   },

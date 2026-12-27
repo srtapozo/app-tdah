@@ -80,8 +80,8 @@ class Store {
   load() {
     let raw = {};
     try { raw = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { raw = {}; }
-    this.data = {};
-    for (const c of COLLECTIONS) this.data[c] = raw.data?.[c] || {};
+    this.data = { ...raw.data }; // también lo que no conozca: si alguna vez se vuelve a una versión anterior, no se pierde
+    for (const c of COLLECTIONS) this.data[c] ||= {};
     this.dirty = raw.dirty || {};
     try { this.local = JSON.parse(localStorage.getItem(LOCAL_KEY) || '{}'); } catch { this.local = {}; }
     if (!this.local.deviceId) { this.local.deviceId = uid(); this.saveLocal(); }
@@ -218,21 +218,37 @@ class Store {
     return changed;
   }
 
+  // Juntar por primera vez dos sitios: una copia, o un código que ya tenía cosas.
+  // En lo que existe en los dos (los ajustes, sobre todo) manda el que tiene mucha más vida: si no, un móvil recién
+  // estrenado pisaría los ajustes de siempre. Si están parecidos, lo más reciente. Los espacios compartidos se suman.
+  meet(records) {
+    const live = (r) => r && !r.deleted && !r.starter, shares = (r) => (live(r) && Array.isArray(r.shares) ? r.shares : []);
+    const mine = Object.entries(this.data).reduce((n, [c, recs]) => n + (c === 'settings' ? 0 : Object.values(recs).filter(live).length), 0);
+    const theirs = records.filter((x) => x.c !== 'settings' && live(x.r)).length;
+    const known = [...shares(this.data.settings.main), ...shares(records.find((x) => x.c === 'settings' && x.id === 'main')?.r)];
+    const isNew = theirs > mine * 4, isMain = mine > theirs * 4;
+    if (isNew) for (const t of Object.values(this.data.tasks)) if (t.starter && t.status === 'todo') { delete this.data.tasks[t.id]; delete this.dirty[`tasks/${t.id}`]; }
+    for (const { c, id, u } of records) {
+      const cur = this.data[c]?.[id];
+      if (!cur) continue;
+      if (isNew) cur.updatedAt = Math.min(cur.updatedAt || 0, u - 1);
+      else if (isMain) { cur.updatedAt = Math.max(cur.updatedAt || 0, u + 1); this.dirty[`${c}/${id}`] = cur.updatedAt; }
+    }
+    const n = this.applyRemote(records), now = shares(this.settings);
+    const lost = known.filter((s, i) => ![...now, ...known.slice(0, i)].some((x) => x.sid === s.sid));
+    if (lost.length) this.setSettings({ shares: [...now, ...lost] });
+    return n;
+  }
+
   // ---------- Copia de seguridad ----------
   exportJSON() {
     return { app: 'App TDAH', version: 1, appVersion: 'V__VERSION__', exportedAt: new Date().toISOString(), data: this.data };
   }
   importJSON(obj) {
     if (!obj?.data) throw new Error('Archivo no válido');
-    for (const c of COLLECTIONS) {
-      for (const r of Object.values(obj.data[c] || {})) {
-        const cur = this.data[c][r.id];
-        if (!cur || (r.updatedAt || 0) >= (cur.updatedAt || 0)) {
-          this.data[c][r.id] = r;
-          this.dirty[`${c}/${r.id}`] = r.updatedAt;
-        }
-      }
-    }
+    const recs = COLLECTIONS.flatMap((c) => Object.values(obj.data[c] || {}).map((r) => ({ c, id: r.id, u: r.updatedAt || 0, r })));
+    this.meet(recs);
+    for (const { c, id, u } of recs) if (this.data[c][id]?.updatedAt === u) this.dirty[`${c}/${id}`] = u;
     this.saveNow();
     this.emit({ import: true });
   }

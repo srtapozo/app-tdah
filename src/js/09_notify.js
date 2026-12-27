@@ -159,7 +159,7 @@ async function subscribePush() {
     if (!supported() || !('serviceWorker' in navigator)) return fail('Este navegador no admite avisos. Usa Chrome.');
     if (permission() !== 'granted' && (await Notification.requestPermission()) !== 'granted') return fail('Falta el permiso de notificaciones en Chrome.');
     step = 'instalar el receptor';
-    if (ONE_FILE) await navigator.serviceWorker.register('/sw.js');
+    if (ONE_FILE) await navigator.serviceWorker.register('sw.js');
     const reg = await navigator.serviceWorker.ready;
     if (!reg.pushManager) return fail('Este navegador no admite avisos con la app cerrada.');
     step = 'pedir la clave';

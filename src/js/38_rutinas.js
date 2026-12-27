@@ -111,7 +111,16 @@ function openWelcome() {
       ${card('minimo', 'heart', 'Lo mínimo', 'Con una rutina pequeña')}
       ${card('ritmo', 'plus', 'A mi ritmo', 'Voy sumando cosas poco a poco (sugerido)', true)}
       ${card('todo', 'list', 'Quiero todo', 'Todos los módulos activos desde ya')}
-      <div class="stack"><button type="button" class="btn ghost" data-act="rt.later">Decidirlo más tarde</button></div>`,
+      <div class="stack"><button type="button" class="btn ghost" data-act="rt.bring">Ya la uso en otro sitio</button><button type="button" class="btn ghost" data-act="rt.later">Decidirlo más tarde</button></div>`,
+  });
+}
+// Estrenar otro móvil, u otra dirección de la app, sin empezar de cero
+function openBring() {
+  openSheet({
+    title: 'Traer mis cosas',
+    body: `<p>En el sitio donde ya la usas, entra en <strong>Configuración › Datos y ayuda › Sincronizar</strong> y pon un código. Escribe aquí el mismo y aparecerá todo, con tus ajustes.</p>
+      <div class="stack"><button type="button" class="btn primary" data-act="sync.setup" data-have="1">Tengo mi código</button>
+      <label class="btn soft file-btn">${svg('upload')} Tengo una copia guardada<input type="file" accept="application/json,.json" data-change="backup.import" hidden></label></div>`,
   });
 }
 function startAreas(ids) {
@@ -130,6 +139,7 @@ reg({
     toast('Listo. Empezamos con una rutina pequeña.', { emoji: '🌱' }); location.hash = '#/hoy';
   },
   'rt.later'() { closeSheet(); setRt({ mode: 'later', start: today() }); },
+  'rt.bring'() { closeSheet(); setTimeout(openBring, 60); },
   'rt.check'(el) { const a = A(el.dataset.a), i = Number(el.dataset.i); markDone(a.id, i, !isDone(a, i)); },
   'rt.first'() { actives().forEach((a) => { if (shown(a).includes(0)) markDone(a.id, 0, true); }); toast('Con eso ya cuenta. Lo demás es un extra.', { emoji: '🌱' }); },
   'rt.skip'() { setRt({ skips: { ...(rt()?.skips || {}), [today()]: true } }); toast('Hoy descansa la rutina. Mañana seguimos.', { emoji: '🌱' }); },

@@ -1,2 +1,12 @@
+# La app en un solo archivo: se genera al construir, para abrirla con doble clic
 /App-TDAH.html
+
+# Copias de partida, solo en el ordenador. En GitHub son la versión v2.45.0.0
+/original/
+/servidor TDAH.txt
+
+# De cada ordenador
+/.claude/settings.local.json
 node_modules/
+.DS_Store
+Thumbs.db

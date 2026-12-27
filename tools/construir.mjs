@@ -1,13 +1,28 @@
-// Junta src/ en un solo HTML: node tools/construir.mjs
-import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import vm from 'node:vm';
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), src = path.join(root, 'src');
-const read = (d) => fs.readdirSync(path.join(src, d)).sort().map((f) => fs.readFileSync(path.join(src, d, f), 'utf8')).join('');
-// Las acuarelas de src/img/ van dentro del CSS: url(img/nombre.webp)
-const css = read('css').replace(/url\(img\/([a-z_]+)\.webp\)/g, (_, n) => `url(data:image/webp;base64,${fs.readFileSync(path.join(src, 'img', `${n}.webp`)).toString('base64')})`), js = read('js'), v = fs.readFileSync(path.join(src, 'version.txt'), 'utf8').trim();
-new vm.Script(js, { filename: 'app.js' }); // comprueba la sintaxis
-const html = fs.readFileSync(path.join(src, 'plantilla.html'), 'utf8').replace('/*__CSS__*/\n', () => css).replace('/*__JS__*/\n', () => js).replaceAll('__VERSION__', v);
-const out = process.argv[2] || path.join(root, 'App-TDAH.html');
-const bytes = Buffer.byteLength(html);
-fs.writeFileSync(out, html); console.log(`${path.basename(out)} · V${v} · ${(bytes / 1e6).toFixed(2)} MB`);
-// La web está en Cloudflare: su base de datos (D1) no admite piezas de más de 2.000.000 bytes
-if (bytes > 1.95e6) console.log('OJO: pasa de 1,95 MB y puede que la web no lo admita. Aligerar src/img.');
+// Construye la app a partir de src/: node tools/construir.mjs
+//   index.html, web/ y sw.js   lo que publica GitHub: código, estilos, letra e imágenes por separado
+//   App-TDAH.html              la misma app en un solo archivo, para abrirla con doble clic (no se sube)
+import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'; import { createHash } from 'node:crypto'; import { fileURLToPath } from 'node:url';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), src = path.join(root, 'src'), web = path.join(root, 'web');
+const bytes = (f) => fs.readFileSync(path.join(src, f)), text = (f) => bytes(f).toString('utf8');
+const all = (dir) => fs.readdirSync(path.join(src, dir)).sort().map((f) => text(`${dir}/${f}`)).join('');
+const version = text('version.txt').trim(), server = text('servidor.txt').trim();
+const fill = (s) => s.replaceAll('__VERSION__', version).replaceAll('__SERVER__', server);
+const page = fill(text('plantilla.html')), css = all('css'), js = fill(all('js')), sw = fill(text('sw.js'));
+for (const [name, code] of [['app.js', js], ['sw.js', sw]]) new vm.Script(code, { filename: name }); // comprueba la sintaxis
+const swap = (s, a, b) => { if (s.split(a).length !== 2) throw new Error(`No encuentro ${a} en la plantilla`); return s.replace(a, () => b); };
+
+// Imágenes y letra que nombra el CSS: url(img/nombre.webp) y url(letra.woff2)
+const PIECE = /url\(((?:img\/)?[a-z_]+\.(webp|woff2))\)/g, MIME = { webp: 'image/webp', woff2: 'font/woff2' };
+
+// 1) La web. La huella (?v=) solo cambia si cambia el archivo: el móvil descarga únicamente lo nuevo
+fs.rmSync(web, { recursive: true, force: true });
+const put = (f, body) => { const to = path.join(web, f); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, body); return `${f}?v=${createHash('sha256').update(body).digest('hex').slice(0, 10)}`; };
+const cssUrl = put('app.css', css.replace(PIECE, (_, f) => `url(${put(f, bytes(f))})`)), jsUrl = put('app.js', js);
+const oops = "document.querySelector('.loading').textContent='No he podido abrir la app. Mira la conexión y vuelve a cargar la página. Tus cosas siguen guardadas en este móvil.'";
+fs.writeFileSync(path.join(root, 'index.html'), swap(swap(page, '<style>\n/*__CSS__*/\n</style>', `<link rel="stylesheet" href="web/${cssUrl}">`), '<script>\n/*__JS__*/\n</script>', `<script src="web/${jsUrl}" onerror="${oops}"></script>`));
+fs.writeFileSync(path.join(root, 'sw.js'), sw);
+
+// 2) Un solo archivo
+const one = swap(swap(page, '/*__CSS__*/\n', css.replace(PIECE, (_, f, ext) => `url(data:${MIME[ext]};base64,${bytes(f).toString('base64')})`)), '/*__JS__*/\n', js);
+fs.writeFileSync(path.join(root, 'App-TDAH.html'), one);
+console.log(`V${version} · web: ${fs.readdirSync(web, { recursive: true }).filter((f) => /\./.test(f)).length + 2} archivos · en uno solo: ${(Buffer.byteLength(one) / 1e6).toFixed(2)} MB`);

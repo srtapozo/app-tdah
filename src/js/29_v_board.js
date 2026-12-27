@@ -84,6 +84,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.48.1.0', 'Al estrenar otro móvil puedes traer tus cosas desde la bienvenida, con tu código o con una copia: se conservan tus ajustes y tus espacios compartidos · La app se actualiza sola'],
   ['V2.48.0.0 CUADERNOS Y PAREJA', 'Notas en cuadernos con nombre, divididos en apartados; se puede compartir el cuaderno entero, un apartado o una sola nota · Pareja, dentro de Mi gente: ideas para citas, un sorteo por precio, tipo, sitio y tiempo, y lo elegido va a Planes y a la Agenda · Lo que comparten contigo sale en su sitio: la compra en Compra, los planes en Planes, las notas en Cuadernos'],
   ['V2.47.0.0 LLEGA LA PRIMAVERA', 'El Jardín, en toda la app y con un fondo nuevo: prado en flor, cerezo y cielo de acuarela (puedes dejarlo liso) · Espacial: Puente de mando, asteroides de roca en la Bandeja y un planeta para cada pantalla · Nueva tarea más corta: qué, cuándo y cuánto; el resto, en «Más detalles» · Un solo interruptor «Avisarme» para toda la tarea, también para sus pasos · Agenda con los filtros recogidos · Hogar sin tareas repetidas · Configuración en cinco grupos · Botones, tarjetas, pestañas y ventanas iguales en todas partes'],
   ['V2.46.0.0', 'Tres temáticas: clásica, espacial y la nueva Jardín · Paletas Bosque, Lavanda y Noche, con modo oscuro automático · En Hoy, todo lo del día · Cocina día a día · El botón + abre lo de cada pantalla · Botón atrás igual en toda la app'],

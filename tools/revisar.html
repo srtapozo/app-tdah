@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><title>Revisar pantallas</title>
+<!-- Varias pantallas de la app a la vez, a tamaño de móvil: ?r=hoy,inicio,cocina&s=0.5&y=0 (usa los datos de pruebas de este navegador) -->
+<style>body{margin:0;background:#888;display:flex;flex-wrap:wrap;gap:8px}figure{margin:0;overflow:hidden;position:relative}iframe{border:0;transform-origin:0 0;position:absolute;left:0;top:0}</style>
+<body><script src="comprobar.js"></script><script>
+const q = new URLSearchParams(location.search), s = +q.get('s') || 0.5, w = +q.get('w') || 390, h = +q.get('h') || 844;
+for (const r of q.get('r').split(',')) { const f = document.createElement('figure'), i = document.createElement('iframe'); f.style.cssText = `width:${w * s}px;height:${h * s}px`; i.width = w; i.height = h; i.style.transform = `scale(${s})`; i.src = `../index.html?t=${Date.now()}#/${r}`; i.onload = () => setTimeout(() => { i.contentDocument.querySelectorAll('.g-petals').forEach((x) => x.remove()); i.contentWindow.scrollTo(0, +q.get('y') || 0); }, 700); f.append(i); document.body.append(f); }
+</script>
