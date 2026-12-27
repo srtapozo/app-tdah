@@ -24,6 +24,8 @@ async function estado() {
   say(h.ok && h.db, 'el servidor de sincronizar, compartir y avisos funciona');
   say(h.version === mine, h.version === mine ? `el servidor de Cloudflare es el último (${mine})` : `poner en Cloudflare el servidor nuevo, servidor/worker.txt (${mine}; ahora está ${h.version || '¿?'})`);
   const usual = home.body.toString('utf8'); say(mark(usual) === want, mark(usual) === want ? `la dirección de siempre enseña la V${version}` : `la dirección de siempre enseña todavía la V${shown(usual)}`);
+  const solo = git('status', '--porcelain', '--ignored').split('\n').filter((l) => l.startsWith('!!')).map((l) => l.slice(3).replace(/^"|"$/g, '')).filter((f) => !/^(App-TDAH\.html|original\/|servidor TDAH\.txt)$|node_modules/.test(f));
+  if (solo.length) console.log(`      solo en este ordenador, no se sube: ${solo.join(', ')}`);
   console.log(falta.length ? `${falta.length} COSAS POR AJUSTAR` : 'TODO AL DÍA'); return falta;
 }
 if (process.argv[2] === '--estado') process.exit((await estado()).length ? 1 : 0);
@@ -37,7 +39,7 @@ const built = await node('construir.mjs'); console.log(built.out.trim()); if (bu
 for (const t of await Promise.all(['probar_datos.mjs', 'probar_worker.mjs'].map(node))) { console.log(`${t.f}: ${t.out.trim().split('\n').pop()}`); if (t.c) { console.log(t.out); stop('una prueba falla'); } }
 git('add', '-A');
 // El repositorio es público: ni claves, ni correos personales, ni archivos que GitHub no admite
-const PRIVATE = [[/-----BEGIN [A-Z ]*PRIVATE KEY-----/, 'una clave privada'], [/\bgh[pousr]_[A-Za-z0-9]{30,}|\bgithub_pat_\w{30,}/, 'un acceso de GitHub'], [/"d"\s*:\s*"[\w-]{40,}"/, 'la clave de los avisos'], [/[\w.+-]+@(gmail|hotmail|outlook|yahoo|icloud|live|proton)\w*\.\w+/i, 'un correo personal']];
+const PRIVATE = [[/-----BEGIN [A-Z ]*PRIVATE KEY-----/, 'una clave privada'], [/\bgh[pousr]_[A-Za-z0-9]{30,}|\bgithub_pat_\w{30,}/, 'un acceso de GitHub'], [/"d"\s*:\s*"[\w-]{40,}"/, 'la clave de los avisos'], [/[\w.+-]+@(gmail|hotmail|outlook|yahoo|icloud|live|proton)\w*\.\w+/i, 'un correo personal'], [/"app":\s*"App TDAH"[^{}]{0,120}"exportedAt"/, 'una copia de los datos de alguien']];
 for (const f of git('-c', 'core.quotepath=off', 'diff', '--cached', '--name-only', '--diff-filter=ACMR').split('\n').filter(Boolean)) {
   const full = path.join(root, f), size = fs.statSync(full).size, why = size > 50e6 ? `pesa ${Math.round(size / 1e6)} MB (GitHub avisa desde 50 y rechaza desde 100)` : /\.(webp|png|jpe?g|woff2|mp[34]|webm)$/.test(f) ? '' : PRIVATE.find(([re]) => re.test(fs.readFileSync(full, 'utf8')))?.[1];
   if (why) { git('reset', '--quiet'); stop(`${f}: ${why}. No se ha subido nada`); }

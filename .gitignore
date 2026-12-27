@@ -1,12 +1,17 @@
-# La app en un solo archivo: se genera al construir, para abrirla con doble clic
-/App-TDAH.html
-
-# Copias de partida, solo en el ordenador. En GitHub son la versión v2.45.0.0
-/original/
-/servidor TDAH.txt
-
-# De cada ordenador
-/.claude/settings.local.json
+# El repositorio es público: solo se sube lo de esta lista.
+# Cualquier otra cosa que haya en la carpeta (copias, capturas, notas, datos exportados) se queda en el ordenador.
+/*
+!/.gitattributes
+!/.gitignore
+!/.nojekyll
+!/CLAUDE.md
+!/README.md
+!/index.html
+!/sw.js
+!/src/
+!/tools/
+!/web/
+!/servidor/
+/servidor/*
+!/servidor/worker.txt
 node_modules/
-.DS_Store
-Thumbs.db

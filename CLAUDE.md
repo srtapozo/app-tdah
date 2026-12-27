@@ -16,13 +16,14 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Los archivos de `src/css` y `src/js` se juntan por orden de nombre. `__VERSION__` y `__SERVER__` salen de `version.txt` y `servidor.txt`.
 - Probar en el navegador integrado a 390 × 844 (móvil, lo principal) y a 1280 × 800. Datos de ejemplo: `m_sample.loadSample()`.
 - Español, breve, en listas. Decir siempre que las pruebas no juzgan la sensación de uso.
-- `original/` y `servidor TDAH.txt` son copias de partida, solo en el ordenador: no tocar. En GitHub son la etiqueta `v2.45.0.0`.
+- `.gitignore` es una lista de lo que **sí** se sube. Lo demás que haya en la carpeta (copias, capturas, datos exportados) se queda en el ordenador; `publicar.mjs` lo nombra. Un archivo nuevo de la app va dentro de `src/`, `tools/` o `web/`.
+- `original/` y las copias del servidor antiguo (`servidor TDAH.txt`, `copia seguridad cloudflare OLD.txt`) son solo del ordenador: no tocar. En GitHub son la etiqueta `v2.45.0.0`.
 
 ## La web y el servidor
 - **La web**: GitHub Pages desde `main` (raíz), `https://srtapozo.github.io/app-tdah/`. Solo sirve archivos: no guarda datos ni manda avisos.
 - **El servidor**: Worker de Cloudflare `agenda-tdah`, `https://agenda-tdah.pozocomunicacion.workers.dev`, con una base de datos D1 (`DB`) y dos secretos (`SETUP_CODE`, `VAPID_JWK`). Sincroniza (`/api/sync`), comparte (`/api/share`) y avisa (`/api/push/*`).
 - Desde GitHub, la app llama a ese servidor (`HOME` en `08_sync.js`). En cualquier otra dirección, al de la propia dirección.
-- `servidor/worker.txt` (`cf-2.2`): además, la dirección de siempre enseña lo que haya en GitHub, para que los móviles que ya la usan no pierdan datos ni avisos (los datos del navegador van por dirección). Si GitHub no contesta, lo dice; no enseña una versión antigua. Se pega a mano en Cloudflare: si cambia, avisar.
+- `servidor/worker.txt` (`cf-2.2`): además, la dirección de siempre enseña lo que haya en GitHub, para que los móviles que ya la usan no pierdan datos ni avisos (los datos del navegador van por dirección). Si GitHub no contesta, lo dice; no enseña una versión antigua. Puesto en Cloudflare el 27-dic-2026. Se pega a mano: si cambia, avisar.
 - Los móviles guardan cada pieza con su huella (`?v=`). GitHub hace guardar todo 10 minutos: una versión nueva puede tardar eso en verse.
 - Nunca probar contra el servidor real: solo leer (`/api/health`).
 - GitHub admite archivos de hasta 100 MB y una web de hasta 1 GB. Lo que escribe cada persona no va ahí: va al servidor, con piezas de hasta 2 MB.
@@ -73,4 +74,4 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Fotos en las notas: cuando haya un servidor mejor (GitHub guarda la app, no lo que escribe cada persona).
 - Ideas sin decidir: abrir la app sin internet, e instalarla con su icono (ahora hay archivos sueltos donde ponerlo).
 - Gamificación, cerrada por ahora.
-- Sin probar: móvil de verdad, avisos reales y sincronización con el servidor real.
+- Sin probar: móvil de verdad, avisos reales y sincronización con el servidor real. La web y el servidor, comprobados en sus direcciones reales el 27-dic-2026 (solo mirando).
