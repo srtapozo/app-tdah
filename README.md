@@ -26,7 +26,13 @@ node tools/publicar.mjs "Qué cambia"   construye, prueba, sube y comprueba que 
 node tools/publicar.mjs --estado  dice si está todo al día
 ```
 
-Hace falta Node 24. No hay nada que instalar.
+Hace falta Git y Node 24; nada más que instalar.
+
+## Seguir trabajando en ella con Claude
+
+1. Pide a quien lleva la cuenta `srtapozo` que te invite al repositorio (Settings › Collaborators) y acepta la invitación. Sin ella puedes descargar la app y probarla, pero no publicar.
+2. En Claude Code, escribe: «Descarga https://github.com/srtapozo/app-tdah en una carpeta nueva, lee entero su CLAUDE.md y dime en qué punto está, sin cambiar nada todavía».
+3. A partir de ahí, abre siempre esa carpeta. Las normas, las decisiones tomadas y lo pendiente están en [CLAUDE.md](CLAUDE.md).
 
 ## Créditos
 

@@ -4,7 +4,7 @@
 import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'; import { createHash } from 'node:crypto'; import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), src = path.join(root, 'src'), web = path.join(root, 'web');
 const bytes = (f) => fs.readFileSync(path.join(src, f)), text = (f) => bytes(f).toString('utf8');
-const all = (dir) => fs.readdirSync(path.join(src, dir)).sort().map((f) => text(`${dir}/${f}`)).join('');
+const all = (dir) => fs.readdirSync(path.join(src, dir)).filter((f) => /^\d\w*\.(css|js)$/.test(f)).sort().map((f) => text(`${dir}/${f}`)).join('');
 const version = text('version.txt').trim(), server = text('servidor.txt').trim();
 const fill = (s) => s.replaceAll('__VERSION__', version).replaceAll('__SERVER__', server);
 const page = fill(text('plantilla.html')), css = all('css'), js = fill(all('js')), sw = fill(text('sw.js'));

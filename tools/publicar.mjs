@@ -24,6 +24,7 @@ async function estado() {
   say(h.ok && h.db, 'el servidor de sincronizar, compartir y avisos funciona');
   say(h.version === mine, h.version === mine ? `el servidor de Cloudflare es el último (${mine})` : `poner en Cloudflare el servidor nuevo, servidor/worker.txt (${mine}; ahora está ${h.version || '¿?'})`);
   const usual = home.body.toString('utf8'); say(mark(usual) === want, mark(usual) === want ? `la dirección de siempre enseña la V${version}` : `la dirección de siempre enseña todavía la V${shown(usual)}`);
+  const tags = !changed && ahead === '0' && tryGit('ls-remote', '--tags', 'origin'); if (tags) say(tags.includes(`refs/tags/v${version}\n`) || tags.endsWith(`refs/tags/v${version}`), tags.includes(`refs/tags/v${version}`) ? `la V${version} está guardada con su etiqueta` : `la V${version} no tiene etiqueta en GitHub (la pone la próxima publicación desde un ordenador)`);
   const solo = git('status', '--porcelain', '--ignored').split('\n').filter((l) => l.startsWith('!!')).map((l) => l.slice(3).replace(/^"|"$/g, '')).filter((f) => !/^(App-TDAH\.html|original\/|servidor TDAH\.txt)$|node_modules/.test(f));
   if (solo.length) console.log(`      solo en este ordenador, no se sube: ${solo.join(', ')}`);
   console.log(falta.length ? `${falta.length} COSAS POR AJUSTAR` : 'TODO AL DÍA'); return falta;
@@ -32,8 +33,12 @@ if (process.argv[2] === '--estado') process.exit((await estado()).length ? 1 : 0
 
 // ---------- Publicar ----------
 const msg = process.argv.slice(2); if (!msg.length) stop('falta decir qué cambia: node tools/publicar.mjs "Qué cambia"');
-if (git('branch', '--show-current') !== 'main') stop('la web sale de la rama main');
-tryGit('fetch', '--quiet', 'origin'); if (+(tryGit('rev-list', '--count', 'HEAD..origin/main') || 0)) stop('en GitHub hay cambios que no están en este ordenador. Primero: git pull --ff-only');
+const branch = tryGit('branch', '--show-current'); if (branch !== 'main') stop(`la web sale de la rama main y esto es «${branch || 'una versión antigua'}». O se pasa a main, o se sube esta rama y se abre una petición de cambios (pull request)`);
+// El repositorio es público: el correo de quien firma cada cambio también se ve
+const hidden = (m) => /@users\.noreply\.github\.com$|^noreply@/i.test(m), HOW = 'git config user.name "usuario" y git config user.email "número+usuario@users.noreply.github.com" (el número sale en https://api.github.com/users/usuario)';
+if (!hidden(tryGit('config', 'user.email'))) stop(`falta decir quién firma los cambios sin enseñar su correo, porque el repositorio es público. Solo en esta carpeta: ${HOW}`);
+if (tryGit('log', '--format=%ae%n%ce', 'origin/main..HEAD').split('\n').some((m) => m && !hidden(m))) stop('hay cambios guardados que enseñarían un correo personal. Volver a firmarlos: git rebase origin/main --exec "git commit --amend --reset-author --no-edit"');
+tryGit('fetch', '--quiet', 'origin'); if (+(tryGit('rev-list', '--count', 'HEAD..origin/main') || 0)) stop('en GitHub hay cambios de otra persona u otro ordenador. Primero: git checkout -- index.html web sw.js (se generan solos), git stash, git pull --ff-only y git stash pop. Después, arreglar lo que choque, poner el número de versión siguiente y volver a publicar');
 const node = (f) => new Promise((ok) => { let out = ''; const p = spawn(process.execPath, [`tools/${f}`], { cwd: root }); p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; }); p.on('close', (c) => ok({ f, c, out })); });
 const built = await node('construir.mjs'); console.log(built.out.trim()); if (built.c) stop('no construye');
 for (const t of await Promise.all(['probar_datos.mjs', 'probar_worker.mjs'].map(node))) { console.log(`${t.f}: ${t.out.trim().split('\n').pop()}`); if (t.c) { console.log(t.out); stop('una prueba falla'); } }
@@ -44,9 +49,12 @@ for (const f of git('-c', 'core.quotepath=off', 'diff', '--cached', '--name-only
   const full = path.join(root, f), size = fs.statSync(full).size, why = size > 50e6 ? `pesa ${Math.round(size / 1e6)} MB (GitHub avisa desde 50 y rechaza desde 100)` : /\.(webp|png|jpe?g|woff2|mp[34]|webm)$/.test(f) ? '' : PRIVATE.find(([re]) => re.test(fs.readFileSync(full, 'utf8')))?.[1];
   if (why) { git('reset', '--quiet'); stop(`${f}: ${why}. No se ha subido nada`); }
 }
-const tag = `v${read('src/version.txt').trim()}`, isNew = !tryGit('tag', '--list', tag);
-if (git('diff', '--cached', '--name-only')) { if (!isNew && git('diff', '--cached', '--name-only', '--', 'src')) console.log(`OJO: cambia la app y la versión sigue siendo ${tag} (src/version.txt y CHANGELOG)`); git('commit', '--quiet', ...msg.flatMap((m) => ['-m', m])); if (isNew) git('tag', tag); }
-try { git('push', '--quiet', 'origin', 'main', ...(isNew && tryGit('tag', '--list', tag) ? [tag] : [])); } catch (e) { stop(`GitHub no ha aceptado la subida: ${String(e.stderr || e).trim().slice(0, 400)}`); }
+const tag = `v${read('src/version.txt').trim()}`, isNew = !tryGit('ls-remote', '--tags', 'origin', tag);
+if (!isNew && git('diff', '--cached', '--name-only', '--', 'src')) { git('reset', '--quiet'); stop(`cambia la app y la ${tag} ya está publicada. Poner el número siguiente en src/version.txt y contarlo en CHANGELOG (src/js/29_v_board.js)`); }
+if (git('diff', '--cached', '--name-only')) git('commit', '--quiet', ...msg.flatMap((m) => ['-m', m]));
+try { git('push', '--quiet', 'origin', 'main'); } catch (e) { const why = String(e.stderr || e).trim(); stop(`GitHub no ha aceptado la subida${/\b403\b|denied/i.test(why) ? `: esta cuenta no tiene permiso. Quien lleva la cuenta ${owner} tiene que invitarla (en el repositorio: Settings › Collaborators › Add people) y hay que aceptar la invitación` : ''}. Los cambios están guardados en este ordenador.\n${why.slice(0, 400)}`); }
 console.log(`Subido a GitHub: ${git('log', '-1', '--format=%h %s')}`);
-for (let i = 0; i < (process.env.ESPERA ?? 24) && mark((await get(WEB)).body.toString('utf8')) !== mark(read('index.html')); i++) await W(10000); // GitHub tarda uno o dos minutos
+// La etiqueta va aparte: Claude en la nube puede subir ramas, pero no etiquetas
+if (isNew) { git('tag', '--force', tag, git('log', '-1', '--format=%H', '--', 'src')); try { git('push', '--quiet', 'origin', tag); } catch { console.log(`OJO: la etiqueta ${tag} no se puede subir desde aquí; la pondrá la próxima publicación desde un ordenador`); } }
+for (let i = 0, bad = 0; i < (process.env.ESPERA ?? 24) && bad < 3; i++) { const r = await get(WEB); if (r.status === 200 && mark(r.body.toString('utf8')) === mark(read('index.html'))) break; bad = r.status === 200 || r.status === 404 ? 0 : bad + 1; await W(10000); } // GitHub tarda uno o dos minutos
 await estado();

@@ -3,13 +3,22 @@
 App web «segundo cerebro» para el día a día, sobre todo para personas con TDAH: clara, simple, siempre positiva, sin culpa. El repositorio es **público**: aquí no se escriben nombres, correos, códigos ni claves de nadie.
 
 ## Sincronizar con GitHub (norma pedida el 27-dic-2026)
-- Repositorio `srtapozo/app-tdah`, rama `main`. Cuenta distinta de la de otros proyectos de este ordenador: la dirección remota lleva el usuario dentro y la autoría es solo de esta carpeta.
+- Repositorio `srtapozo/app-tdah`, rama `main`: el mismo para todas las personas y ordenadores.
 - **Al empezar**: `git pull --ff-only` y `node tools/publicar.mjs --estado`. Si falta algún ajuste, decirlo.
-- **Al terminar cada petición que cambie algo**: subir la versión (`src/version.txt` y `CHANGELOG` en `29_v_board.js`), actualizar estas notas si hace falta y `node tools/publicar.mjs "Qué cambia" "<línea de coautoría>"`, sin pedir permiso cada vez. Construye, prueba, mira que no se cuele nada privado, sube con su etiqueta y espera a verlo en la web. Contar lo que diga que falta.
-- En `main` solo va lo que funciona: cada subida sale en la web en uno o dos minutos.
+- **Al terminar cada petición que cambie algo**: subir la versión si cambia la app (`src/version.txt` y `CHANGELOG` en `29_v_board.js`), actualizar estas notas si hace falta y `node tools/publicar.mjs "Qué cambia" "<línea de coautoría>"`, sin pedir permiso cada vez. Construye, prueba, mira que no se cuele nada privado, sube con su etiqueta y espera a verlo en la web. Contar lo que diga que falta.
+- En `main` solo va lo que funciona: cada subida sale en uno o dos minutos en la web que usa todo el mundo.
 - El inicio de sesión de GitHub lo hace la persona en su ventana, una vez por ordenador. Claude nunca escribe contraseñas ni claves.
-- En otro ordenador: clonar con `https://srtapozo@github.com/srtapozo/app-tdah.git` y poner la autoría de la cuenta solo en esa carpeta (`git config user.name` y `user.email`, los de `git log`).
+- **Si alguien ha subido algo mientras tanto**, `publicar.mjs` se para. Entonces: `git checkout -- index.html web sw.js` (se generan solos), `git stash`, `git pull --ff-only`, `git stash pop`, arreglar lo que choque sin perder lo de nadie, poner el número de versión siguiente y publicar.
 - Volver a una versión: `git revert`, o traer los archivos de su etiqueta (`git checkout v2.48.1.0 -- src`), y publicar como versión nueva. Nunca reescribir `main`.
+
+## Quien llega nuevo (otra persona u otro ordenador)
+- Hace falta Git y Node 24, nada más. Clonar `https://github.com/srtapozo/app-tdah.git` en una carpeta propia y abrir **esa carpeta** como proyecto: así estas notas se leen solas en cada sesión.
+- Con el enlace ya se puede leer, construir y probar. Para **publicar** hace falta permiso: quien lleva la cuenta `srtapozo` invita a ese usuario de GitHub (en el repositorio: Settings › Collaborators › Add people) y esa persona acepta la invitación. Cada cual entra con su cuenta; la contraseña no se comparte.
+- La autoría, solo en esa carpeta: `git config user.name "<usuario>"` y `git config user.email "<número>+<usuario>@users.noreply.github.com"` (el número sale en `https://api.github.com/users/<usuario>`). El correo de cada cambio es público: con cualquier otro, `publicar.mjs` se para.
+- Si en el ordenador hay varias cuentas de GitHub, decir cuál usa esa carpeta: `git config credential.https://github.com.username <usuario>`.
+- Antes de la primera subida de una persona nueva, contarle que publicar cambia la web de todo el mundo y esperar su sí. Después, como siempre.
+- En Claude en la nube: Node 24 está en `/opt/node24/bin` (va primero en `PATH`). Se trabaja en una rama: construir, pasar `probar_datos.mjs` y `probar_worker.mjs`, subir la rama y abrir una petición de cambios (pull request); la web cambia cuando se acepta en `main`. La nube no puede subir etiquetas: la pone la siguiente publicación desde un ordenador (`--estado` avisa si falta). Para que `--estado` vea la web y el servidor, permitir sus dos direcciones en el entorno.
+- No está en GitHub: la cuenta de Cloudflare (solo quien la lleva puede poner un servidor nuevo), los datos de cada persona ni `original/`.
 
 ## Cómo se trabaja
 - Editar `src/` y construir con `node tools/construir.mjs`. Genera `index.html`, `web/` y `sw.js` (lo que se publica, por piezas) y `App-TDAH.html` (todo en un archivo, no se sube). Los generados no se editan.
@@ -17,13 +26,13 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Probar en el navegador integrado a 390 × 844 (móvil, lo principal) y a 1280 × 800. Datos de ejemplo: `m_sample.loadSample()`.
 - Español, breve, en listas. Decir siempre que las pruebas no juzgan la sensación de uso.
 - `.gitignore` es una lista de lo que **sí** se sube. Lo demás que haya en la carpeta (copias, capturas, datos exportados) se queda en el ordenador; `publicar.mjs` lo nombra. Un archivo nuevo de la app va dentro de `src/`, `tools/` o `web/`.
-- `original/` y las copias del servidor antiguo (`servidor TDAH.txt`, `copia seguridad cloudflare OLD.txt`) son solo del ordenador: no tocar. En GitHub son la etiqueta `v2.45.0.0`.
+- `original/` y las copias del servidor antiguo (`servidor TDAH.txt`, `copia seguridad cloudflare OLD.txt`) son solo del ordenador donde empezó el proyecto: no tocar. En GitHub son la etiqueta `v2.45.0.0`.
 
 ## La web y el servidor
 - **La web**: GitHub Pages desde `main` (raíz), `https://srtapozo.github.io/app-tdah/`. Solo sirve archivos: no guarda datos ni manda avisos.
 - **El servidor**: Worker de Cloudflare `agenda-tdah`, `https://agenda-tdah.pozocomunicacion.workers.dev`, con una base de datos D1 (`DB`) y dos secretos (`SETUP_CODE`, `VAPID_JWK`). Sincroniza (`/api/sync`), comparte (`/api/share`) y avisa (`/api/push/*`).
 - Desde GitHub, la app llama a ese servidor (`HOME` en `08_sync.js`). En cualquier otra dirección, al de la propia dirección.
-- `servidor/worker.txt` (`cf-2.2`): además, la dirección de siempre enseña lo que haya en GitHub, para que los móviles que ya la usan no pierdan datos ni avisos (los datos del navegador van por dirección). Si GitHub no contesta, lo dice; no enseña una versión antigua. Puesto en Cloudflare el 27-dic-2026. Se pega a mano: si cambia, avisar.
+- `servidor/worker.txt` (`cf-2.2`): además, la dirección de siempre enseña lo que haya en GitHub, para que los móviles que ya la usan no pierdan datos ni avisos (los datos del navegador van por dirección). Si GitHub no contesta, lo dice; no enseña una versión antigua. Puesto en Cloudflare el 27-dic-2026. Se pega a mano, con la cuenta de Cloudflare: si cambia, avisar.
 - Los móviles guardan cada pieza con su huella (`?v=`). GitHub hace guardar todo 10 minutos: una versión nueva puede tardar eso en verse.
 - Nunca probar contra el servidor real: solo leer (`/api/health`).
 - GitHub admite archivos de hasta 100 MB y una web de hasta 1 GB. Lo que escribe cada persona no va ahí: va al servidor, con piezas de hasta 2 MB.
