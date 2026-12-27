@@ -30,10 +30,10 @@ const __default = {
     const soon = store.count('pantry', (p) => p.expiry && diffDays(today(), p.expiry) <= 3 && diffDays(today(), p.expiry) >= 0);
     const cards = [
       ['estudio', 'Estudio', studyLine()],
-      ['hogar', globalThis.__space() ? 'Hábitat' : 'Hogar', choresToday ? `${plural(choresToday, 'tarea toca', 'tareas tocan')} hoy` : 'Tareas que vuelven solas'],
+      ['hogar', 'Hogar', choresToday ? `${plural(choresToday, 'tarea toca', 'tareas tocan')} hoy` : 'Tareas que vuelven solas'],
       ['cocina', 'La nevera', shop ? `${plural(shop, 'cosa', 'cosas')} en la lista${soon ? ` · ${soon} caduca pronto` : ''}` : 'Menú semanal y lista'],
-      ['gastos', globalThis.__eris.name(), globalThis.__eris.fuel()],
-      ['salud', globalThis.__space() ? 'Enfermería' : 'Salud', h ? `${plural(h, 'recordatorio', 'recordatorios')} hoy` : 'Medicación, citas, hábitos'],
+      ['gastos', 'Dinero', globalThis.__eris.fuel()],
+      ['salud', 'Salud', h ? `${plural(h, 'recordatorio', 'recordatorios')} hoy` : 'Medicación, citas, hábitos'],
       ['ejercicio', 'Ejercicio', globalThis.__exLine ? globalThis.__exLine() : 'Tu cielo de estrellas'],
       ['proyectos', 'Proyectos', proj ? plural(proj, 'proyecto activo', 'proyectos activos') : 'Iniciativas largas'],
       ['ocio', 'Ocio', media ? `${media} en curso` : 'Series, libros, pelis y planes'],
@@ -41,21 +41,25 @@ const __default = {
       ['objetivos', 'Objetivos del año', goals.length ? `${gAvg}% de media` : 'Metas con avance simple'],
     ];
     const tools = [['bandeja', 'Bandeja', inboxTasks().length], ['cuaderno', 'Cuaderno', 0], ['crono', 'Cronómetro', 0], ['archivo', 'Archivo', 0]];
-    const space = globalThis.__space();
-    const SPACE = { hogar: 'La Estación', cocina: 'Bodega de víveres', estudio: 'Academia espacial', proyectos: 'Misiones y expediciones', objetivos: 'Destinos', ocio: 'Cubierta de recreo', gente: 'Tripulación' };
-    const PLAIN = { salud: 'Salud', gastos: 'Mi dinero' };
-    const info = Object.fromEntries(cards.map(([id, t, s]) => [id, space && SPACE[id] ? [SPACE[id], `${t} · ${s}`] : space && PLAIN[id] ? [t, `${PLAIN[id]} · ${s}`] : [t, s]]));
+    const { name, plain } = m_names, garden = globalThis.__garden();
+    const info = Object.fromEntries(cards.map(([id, , s]) => [id, [name(id), plain(id) ? `${plain(id)} · ${s}` : s]]));
+    info.compartido = [name('compartido'), plain('compartido') ? 'Compartido · Notas, hogar y compra' : 'Notas, hogar, compra y despensa'];
     const GROUPS = [['Día a día', ['hogar', 'cocina', 'gastos', 'salud']], ['Construir', ['estudio', 'proyectos', 'objetivos']], ['Para mí', ['gente', 'ocio']]];
-    const pend = [h && plural(h, 'recordatorio de salud', 'recordatorios de salud'), shop && `${plural(shop, 'cosa', 'cosas')} en la compra`, choresToday && plural(choresToday, `tarea de ${(globalThis.__space?.() ? 'Hábitat' : 'Hogar')}`, `tareas de ${(globalThis.__space?.() ? 'Hábitat' : 'Hogar')}`)].filter(Boolean);
-    const row = (id) => `<a class="space-row m-${id}" href="#/${id}"><span class="sr-ico">${icon(id)}</span><span class="sr-main"><strong>${info[id][0]}</strong><small>${info[id][1]}</small></span><span class="sr-go">${svg('right')}</span></a>`;
+    const pend = [h && plural(h, 'recordatorio de salud', 'recordatorios de salud'), shop && `${plural(shop, 'cosa', 'cosas')} en la compra`, choresToday && plural(choresToday, 'tarea de casa', 'tareas de casa')].filter(Boolean);
+    const calm = garden ? 'Todo tranquilo en tu jardín.' : 'Nada urgente en tus módulos.';
+    // En el Jardín cada módulo es un sobre de semillas; en las otras temáticas, una fila
+    const row = (id) => garden
+      ? `<a class="packet m-${id}" href="#/${id}"><span class="pk-art">${m_garden.art(id)}</span><strong>${info[id][0]}</strong><small>${info[id][1]}</small></a>`
+      : `<a class="space-row m-${id}" href="#/${id}"><span class="sr-ico">${id === 'compartido' ? svg('send') : icon(id)}</span><span class="sr-main"><strong>${info[id][0]}</strong><small>${info[id][1]}</small></span><span class="sr-go">${svg('right')}</span></a>`;
+    const box = garden ? 'packets' : 'space-list';
     const groups = GROUPS.map(([g, ids]) => [g, ids.filter((id) => globalThis.__modOn(id))]).filter(([, ids]) => ids.length);
     const qt = tools.filter(([id]) => globalThis.__modOn(id));
     return `
-      <header class="page-head"><div><p class="eyebrow">${space ? 'Tu nave' : 'Tu espacio'}</p><h1>${icon('inicio')} ${space ? 'Mi Nave' : 'Mi espacio'}</h1>
-        <p class="space-sum">${pend.length ? `Hoy: ${pend.join(' · ')}.` : 'Nada urgente en tus módulos.'}</p></div></header>
-      ${qt.length ? `<div class="tool-row quick">${qt.map(([id, t, n]) => `<a class="tool" href="#/${id === 'cuaderno' ? 'bandeja/cuaderno' : id}">${icon(id)}<span>${space && id === 'cuaderno' ? 'Bitácora de a bordo' : t}</span>${n ? `<b class="tool-n">${n}</b>` : ''}</a>`).join('')}</div>` : ''}
-      ${groups.map(([g, ids]) => `<section class="space-group"><h3 class="section-title">${g}</h3><div class="space-list">${ids.map(row).join('')}</div></section>`).join('')}
-      <section class="space-group"><h3 class="section-title">Con otras personas</h3><div class="space-list"><a class="space-row" href="#/compartido"><span class="sr-ico">${svg('send')}</span><span class="sr-main"><strong>Compartido</strong><small>Notas, hogar, compra y despensa</small></span><span class="sr-go">${svg('right')}</span></a></div></section>
+      <header class="page-head"><div><p class="eyebrow">${garden ? 'Tu rincón' : globalThis.__space() ? 'Tu nave' : 'Tu espacio'}</p><h1>${icon('inicio')} ${name('inicio')}</h1>
+        <p class="space-sum">${pend.length ? `Hoy: ${pend.join(' · ')}.` : calm}</p></div></header>
+      ${qt.length ? `<div class="tool-row quick">${qt.map(([id, t, n]) => `<a class="tool" href="#/${id === 'cuaderno' ? 'bandeja/cuaderno' : id}">${garden ? m_garden.art(id) : globalThis.__space() ? globalThis.__badge(id) : icon(id)}<span>${name(id) || t}</span>${n ? `<b class="tool-n">${n}</b>` : ''}</a>`).join('')}</div>` : ''}
+      ${groups.map(([g, ids]) => `<section class="space-group"><h3 class="section-title">${g}</h3><div class="${box}">${ids.map(row).join('')}</div></section>`).join('')}
+      <section class="space-group"><h3 class="section-title">Con otras personas</h3><div class="${box}">${row('compartido')}</div></section>
       ${!groups.length ? '<p class="muted">Aún no tienes módulos activos. Puedes activarlos en Configuración.</p>' : ''}
     `;
   },

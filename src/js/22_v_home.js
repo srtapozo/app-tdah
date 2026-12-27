@@ -5,7 +5,7 @@ const { esc, today, addDays, relDay, weekday, fmtDur, plural, num } = m_utils;
 const { freqLabel, nextChoreDate, isOpen, completeTask, ensureGenerated, inboxTasks, choreMine, refreshChore } = m_core;
 const { stepsEditor, readSteps } = m_ui;
 const { openTaskEditor } = m_editors;
-const { repeatField, reg, openSheet, closeSheet, toast, field, chips, weekdayPicker, toggle, empty, confirmSheet, tabs } = m_ui;
+const { repeatField, reg, actions, openSheet, closeSheet, toast, field, chips, weekdayPicker, toggle, empty, confirmSheet, tabs } = m_ui;
 const { icon, svg } = m_icons;
 const hui = { tab: 'next' };
 // Hogar: tareas recurrentes que reaparecen solas, carga rápida y archivo recuperable.
@@ -91,7 +91,22 @@ function choreEditor(c = null) {
 function archiveChore(id) {
   store.patch('chores', id, { archived: true });
   store.all('tasks', (t) => t.choreId === id && isOpen(t)).forEach((t) => store.del('tasks', t.id));
-  toast('Desprogramada. Puedes volver a ponerla desde «Todas las tareas de casa».', { emoji: '🏠' });
+  toast('Desprogramada. Puedes volver a ponerla desde «Todas».', { emoji: '🏠' });
+}
+
+const turn = (c) => (c.rota ? `Turno de ${globalThis.__turnOf(c, c.nextDue)}` : whoLabel(c.who));
+const choreMain = (c, meta) => `<button type="button" class="row-main" data-act="chore.edit" data-id="${c.id}" aria-label="Modificar ${esc(c.title)}"><span class="row-title">${c.emoji || '🏠'} ${esc(c.title)}</span><span class="row-meta">${esc(meta.filter(Boolean).join(' · '))}</span></button>
+          <button type="button" class="icon-btn" data-act="chore.menu" data-id="${c.id}" aria-label="Más opciones de ${esc(c.title)}">${svg('more')}</button>`;
+// Todo lo que no se usa a diario, en un menú por tarea
+function choreMenu(c) {
+  if (!c) return;
+  const t = store.all('tasks', (x) => x.choreId === c.id && isOpen(x))[0];
+  const o = (act, ico, l, sub, id = c.id) => `<button type="button" class="row menu-opt" data-act="${act}" data-id="${id}">${svg(ico)}<span class="row-main"><span class="row-title">${l}</span>${sub ? `<span class="row-meta">${sub}</span>` : ''}</span></button>`;
+  openSheet({
+    title: `${c.emoji || '🏠'} ${c.title}`, size: 'compact',
+    body: `<div class="list">${t ? o('task.postpone', 'agenda', 'Dejarla para otro día', '', t.id) : o('chore.doneNow', 'check', 'La he hecho ahora', 'Volverá cuando toque')}${o('chore.edit', 'edit', 'Modificar', 'Cada cuánto, quién, pasos…')}${o('chore.unplan', 'x', 'Desprogramar', 'Deja de aparecer. La recuperas en «Todas»')}</div>`,
+    onAction(act, el) { if (!['task.postpone', 'chore.doneNow', 'chore.edit', 'chore.unplan'].includes(act)) return false; closeSheet(); setTimeout(() => actions[act]?.(el), 60); return true; },
+  });
 }
 
 const __default = {
@@ -101,40 +116,25 @@ const __default = {
     const archived = store.all('chores', (c) => c.archived).sort((a, b) => a.title.localeCompare(b.title));
     const openOf = (c) => store.all('tasks', (t) => t.choreId === c.id && isOpen(t))[0];
     const due = active.filter((c) => openOf(c) || (c.nextDue && c.nextDue <= today()));
+    const later = active.filter((c) => !due.includes(c));
     return `
       <header class="page-head"><div><p class="eyebrow"><a href="#/inicio">Mi espacio</a></p><h1>${icon('hogar')} ${globalThis.__space() ? 'Hábitat' : 'Hogar'}</h1></div>
         <div class="quick-row"><a class="icon-btn" href="#/compartido" aria-label="Compartir" title="Compartir">${svg('send')}</a><button class="btn primary sm" data-act="chore.new">+ Tarea</button></div></header>
 
-      <div class="ag-modes gx-tabs">${tabs([{ id: 'next', label: 'Próximas tareas de casa' }, { id: 'all', label: 'Todas las tareas de casa' }], hui.tab, 'chore.tab')}</div>
+      <div class="ag-modes gx-tabs">${tabs([{ id: 'next', label: 'Próximas' }, { id: 'all', label: 'Todas' }], hui.tab, 'chore.tab')}</div>
       ${hui.tab === 'all' ? allChores() : `
-      ${due.length ? `<section class="block"><h3 class="section-title">Toca hoy</h3><div class="list">${due.map((c) => {
+      ${!active.length ? empty('🏠', 'Aquí verás las tareas de casa que elijas. Empieza por una o dos.', '<button class="btn primary" data-act="chore.tab" data-v="all">Elegir tareas</button>') : `
+      <section class="block"><h3 class="section-title">Toca hoy</h3>${due.length ? `<div class="list">${due.map((c) => {
         const t = openOf(c);
         return `<div class="row">
           <button class="check" data-act="${t ? 'task.done' : 'chore.doneNow'}" data-id="${t ? t.id : c.id}" aria-label="Hecha"></button>
-          <button type="button" class="row-main" data-act="chore.edit" data-id="${c.id}" aria-label="Modificar ${esc(c.title)}"><span class="row-title">${c.emoji || '🏠'} ${esc(c.title)}</span><span class="row-meta">${esc(whoLabel(c.who))}${c.duration ? ` · ${fmtDur(c.duration)}` : ''} · toca para modificar</span></button>
-          ${t ? `<button class="btn ghost sm" data-act="task.postpone" data-id="${t.id}">Otro día</button>` : ''}
-          <button class="btn ghost sm" data-act="chore.unplan" data-id="${c.id}">Desprogramar</button>
+          ${choreMain(c, [turn(c), c.duration ? fmtDur(c.duration) : '', freqLabel(c)])}
           ${stepList(c, t)}</div>`;
-      }).join('')}</div></section>` : ''}
-
-      <section class="block">
-        <div class="section-head"><h3 class="section-title">Tareas que vuelven solas</h3>
-          <button class="btn soft sm" data-act="chore.quick">⚡ Carga rápida</button></div>
-        ${active.length ? `<div class="list">${active.map((c) => {
-          const open = store.all('tasks', (t) => t.choreId === c.id && isOpen(t))[0];
-          const isDue = open || (c.nextDue && c.nextDue <= today());
-          return `<div class="row">
-            <button class="row-main" data-act="chore.edit" data-id="${c.id}">
-              <span class="row-title">${c.emoji || '🏠'} ${esc(c.title)}</span>
-              <span class="row-meta">${c.rota ? `🔁 Turno de ${esc(globalThis.__turnOf(c, c.nextDue))}` : esc(whoLabel(c.who))} · ${freqLabel(c)} · ${isDue ? 'Toca hoy' : `Próxima: ${relDay(c.nextDue).toLowerCase()}`}${c.lastDone ? ` · última: ${relDay(c.lastDone).toLowerCase()}` : ''}</span>
-            </button>
-            ${open ? '' : `<button class="btn ghost sm" data-act="chore.doneNow" data-id="${c.id}" title="La hice ahora">✓ Hecha</button>`}
-            <button class="btn ghost sm" data-act="chore.unplan" data-id="${c.id}">Desprogramar</button>
-            ${isDue ? '' : stepList(c, null, true)}
-          </div>`;
-        }).join('')}</div>` : empty('🏠', 'Sin tareas del hogar. Elige en «Todas las tareas de casa» las que quieras ver aquí.', '<button class="btn primary" data-act="chore.tab" data-v="all">Elegir tareas</button>')}
-      </section>
-
+      }).join('')}</div>` : '<p class="card">Por hoy la casa está al día. A otra cosa ✨</p>'}</section>
+      ${later.length ? `<section class="block"><h3 class="section-title">Más adelante</h3><div class="list">${later.map((c) => `<div class="row">
+          ${choreMain(c, [relDay(c.nextDue), turn(c), freqLabel(c)])}
+          ${stepList(c, null, true)}</div>`).join('')}</div></section>` : ''}`}
+      <div class="stack"><button type="button" class="btn ghost" data-act="chore.quick">${svg('plus')} Añadir varias de golpe</button></div>
 `}`;
   },
 };
@@ -220,6 +220,7 @@ reg({
   },
   'chore.edit'(el) { choreEditor(store.get('chores', el.dataset.id)); },
   'chore.unplan'(el) { archiveChore(el.dataset.id); },
+  'chore.menu'(el) { choreMenu(store.get('chores', el.dataset.id)); },
   'chore.doneNow'(el) {
     const c = store.get('chores', el.dataset.id);
     const snap = store.snapshot('chores', c.id);

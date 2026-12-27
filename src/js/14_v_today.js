@@ -54,60 +54,45 @@ function welcome() {
   </section>`;
 }
 
+const KIND = { event: 'Evento', cal: 'Calendario', study: 'Estudio', exam: 'Examen', notice: 'Aviso', plan: 'Plan', review: 'Repaso', chore: 'Hogar' };
+function dayRow(i) {
+  const check = i.kind === 'step' ? `<button class="check" data-act="ag.stepCheck" data-id="${i.ref.id}" data-step="${i.step.id}" aria-label="Paso hecho"></button>`
+    : i.shared ? `<button class="check" data-act="${i.shared.step ? 'sh.chorestep' : 'sh.done'}" data-s="${i.shared.sid}" data-id="${i.shared.id}" data-step="${i.shared.step || ''}" aria-label="Hecho"></button>` : '';
+  const meta = [i.time && `🕒 ${i.time}${i.duration ? `–${fromMin(toMin(i.time) + i.duration)}` : ''}`, i.kind === 'step' ? `de «${esc(i.ref.title)}»` : i.shared ? (i.sub ? `de «${esc(i.sub)}»` : 'En casa') : KIND[i.kind] || ''].filter(Boolean).join(' · ');
+  const soon = i.time && at(today(), i.time) > Date.now() ? `<span class="countdown" data-at="${at(today(), i.time)}">${fmtUntil(at(today(), i.time) - Date.now())}</span>` : '';
+  const inner = `<span class="row-title">${i.emoji && !check ? `${i.emoji} ` : ''}${esc(i.title)}</span><span class="row-meta">${meta}</span>`;
+  const edit = { step: 'task.edit', event: 'event.edit', notice: 'notice.edit' }[i.kind];
+  return `<div class="row cat" style="${globalThis.__cat(i.kind, i.ref)}">${check}${edit && !i.shared ? `<button class="row-main" data-act="${edit}" data-id="${i.ref.id}">${inner}</button>` : `<span class="row-main">${inner}</span>`}${soon}</div>`;
+}
+
 const __default = {
   title: 'Hoy',
   render() {
     const s = store.settings;
     const { now, rest, day: dd } = todayPlan();
     const lv = globalThis.__lvl?.(dd);
-    const limit = lv === 'alta' ? 999 : (dd.battery ? 1 : 3);
-    const after = rest.slice(0, limit);
-    const hiddenN = rest.length - after.length;
     const overdue = overdueTasks();
     const inbox = inboxTasks();
     const done = doneOn(today());
-    // Salud: solo la próxima toma pendiente de cada recordatorio (para no saturar)
     const healthAll = healthToday();
-    const health = [];
-    for (const x of healthAll) if (!x.done && !health.some((y) => y.h.id === x.h.id)) health.push(x);
+    const health = healthAll.filter((x) => !x.done);
     const healthDone = healthAll.filter((x) => x.done).length;
     const pays = upcomingPayments(3);
     const nm = nowMin();
-    const stepsHoy = itemsForDate(today()).filter((i) => i.kind === 'step' && !i.done);
-    const sharedHome = itemsForDate(today()).filter((i) => i.shared && !i.done);
-    const timed = itemsForDate(today()).filter((i) => i.time && !['task', 'health', 'step'].includes(i.kind) && !i.shared && !i.done && toMin(i.time) + (i.duration || 0) >= nm);
+    // Todo lo de hoy, sin ocultar nada: lo que tiene hora, en orden, y lo que se puede hacer en cualquier momento
+    const shownTasks = new Set([now, ...rest].filter(Boolean).map((t) => t.id));
+    const ends = ['event', 'cal', 'study', 'exam'];
+    const extra = itemsForDate(today()).filter((i) => !i.done && !['task', 'health', 'payment'].includes(i.kind)
+      && !(i.kind === 'step' && !i.time && shownTasks.has(i.ref.id))
+      && !(ends.includes(i.kind) && i.time && toMin(i.time) + (i.duration || 0) < nm));
+    const dayItems = [...rest.map((t) => ({ time: t.time || null, html: taskRow(t, { actions: `<button class="icon-btn sm" data-act="task.start" data-id="${t.id}" aria-label="Empezar">${svg('play')}</button>` }) })),
+      ...extra.map((i) => ({ time: i.time || null, html: dayRow(i) }))];
+    const withTime = dayItems.filter((x) => x.time).sort((x, y) => toMin(x.time) - toMin(y.time)), anyTime = dayItems.filter((x) => !x.time);
     const prog = dayProgress();
     const isFresh = !store.all('tasks').length && !store.getLocal('welcomed');
     const saving = !!dd.battery; // En modo ahorro se oculta todo lo que no es esencial
     if (saving && globalThis.__basicHub) return globalThis.__basicHub(); // Modo básico: una sola pantalla
     const follow = store.all('followups', (f) => !f.done && f.date <= today())[0];
-    // Modo básico: los mínimos de hoy son las tareas «Esencial» y las elegidas al activar el ahorro.
-    // Directriz pendiente de ajustes propios: cuando existan configuraciones de mínimos, saldrán aquí solas.
-    const isEss = (t) => t.basic || (dd.keep || []).includes(t.id);
-    const essPend = [now, ...rest].filter((t) => t && isEss(t));
-    const essDone = done.filter(isEss);
-    const essTotal = essPend.length + essDone.length;
-    const basicCard = !saving ? '' : dd.closed ? `<section class="now-card is-empty basic-card">
-        <p class="eyebrow">Día cerrado por hoy</p>
-        <h2 class="now-title">Hoy ya has hecho bastante</h2>
-        <p class="muted">Descansar también es parte del plan. Mañana lo retomamos con calma.</p>
-        ${dd.end ? `<p class="small">${endSummary(dd)}</p>` : `<div class="now-actions"><button class="btn soft" data-act="day.end">Contar cómo ha ido el día</button></div>`}
-        <div class="now-actions"><button class="btn ghost sm" data-act="basic.reopen">Reabrir el día</button></div>
-      </section>` : essPend.length ? `<section class="now-card basic-card">
-        <p class="eyebrow">🔋 Modo básico · ${essDone.length} de ${essTotal} mínimos hechos</p>
-        <h2 class="now-title">Solo lo esencial de hoy</h2>
-        <div class="list">${essPend.map((t) => taskRow(t, { actions: `<button class="icon-btn sm" data-act="task.start" data-id="${t.id}" aria-label="Empezar">${svg('play')}</button>` })).join('')}</div>
-        <p class="muted small">Cuando termines estos mínimos te propongo un anclaje o cerrar el día. Lo demás puede esperar.</p>
-      </section>` : `<section class="now-card is-empty basic-card">
-        <p class="eyebrow">🔋 Modo básico${essDone.length ? ' · mínimos hechos 💛' : ''}</p>
-        <h2 class="now-title">${essDone.length ? 'Has terminado lo esencial' : 'Hoy basta con cuidarte'}</h2>
-        <p class="muted">${essDone.length ? 'Ya has cumplido con lo mínimo. Ahora toca cuidarte: un anclaje o cerrar el día por hoy.' : 'Aún no tienes mínimos definidos. Marca tareas como «Esencial 🔋» (o elígelas al activar el ahorro) y saldrán aquí. Mientras, puedes anclarte o cerrar el día.'}</p>
-        <div class="now-actions">
-          <a class="btn primary" href="#/rescate/ancla">⚓ Hacer un anclaje</a>
-          <button class="btn soft" data-act="basic.finish">🌙 Terminar el día por hoy</button>
-        </div>
-      </section>`;
-
     const nowCard = now ? (() => {
       const step = (now.steps || []).find((x) => !x.done);
       const meta = [];
@@ -141,83 +126,48 @@ const __default = {
       <header class="page-head">
         <div>
           <p class="eyebrow">${cap(fmtDate(today()))}</p>
-          <h1>${globalThis.__space() ? 'Puente de mando' : `${greeting()}${s.name ? `, ${esc(s.name)}` : ''}`}</h1>
+          <h1>${globalThis.__space() ? 'Órbita de hoy' : `${greeting()}${s.name ? `, ${esc(s.name)}` : ''}`}</h1>
           ${globalThis.__space() ? `<p class="muted pm-hi">${greeting()}${s.name ? `, ${esc(s.name)}` : ''}</p>` : ''}
         </div>
         <div class="head-stack"><a class="icon-btn badge-btn" href="#/bandeja" aria-label="Bandeja: ${inbox.length} pendientes">${icon('bandeja')}${inbox.length ? `<span class="badge">${inbox.length}</span>` : ''}</a><a class="icon-btn badge-btn" href="#/bandeja/cuaderno" aria-label="Cuaderno" title="Cuaderno">${icon('cuaderno')}</a></div>
       </header>
 
-      ${globalThis.__space() ? globalThis.__bridgeShip() : ''}
-      <section class="daybar" aria-label="Paso del tiempo">
-        <div class="daybar-top"><span id="clock" class="clock">${fromMin(nm)}</span><span class="muted small" id="dayleft">${prog.txt}</span></div>
-        ${bar(prog.pct, 'thin time')}
-      </section>
-
-      ${globalThis.__gente?.todayCard() || ''}
-      <section class="block" aria-label="Inicio y final del día">
+      <section class="day-block" aria-label="Inicio y final del día">
         <div class="day-ctl">
-          <button type="button" class="btn ${dd.started ? 'soft' : 'primary'}" data-act="day.start">${svg('sun')} ${dd.started ? `Día iniciado${dd.energy ? ` · ${(ENERGY.find((x) => x.v === dd.energy) || {}).l || ''}` : ''}` : 'Inicio del día'}</button>
-          <button type="button" class="btn ${dd.end ? 'soft' : 'ghost'}" data-act="day.end">${svg('moon')} ${dd.end ? 'Día terminado' : 'Terminar el día'}</button>
+          <button type="button" class="btn ${dd.started ? 'soft' : 'primary'}" data-act="day.start">${svg('sun')} ${dd.started ? `Día iniciado${dd.energy ? ` · ${(ENERGY.find((x) => x.v === dd.energy) || {}).l || ''}` : ''}` : 'Iniciar el día'}</button>
+          <button type="button" class="btn ${dd.end ? 'soft' : ''}" data-act="day.end">${svg('moon')} ${dd.end ? 'Día terminado' : 'Terminar el día'}</button>
         </div>
         ${dd.end ? `<p class="small muted day-sum">${endSummary(dd)}</p>` : ''}
       </section>
 
-      ${isFresh ? welcome() : ''}
-
-      ${follow && !saving ? `<div class="hint-card calm">🔋 Hace poco activaste el ahorro de batería y moví ${plural(follow.taskIds.length, 'tarea', 'tareas')}. Cuando quieras, <a href="#/rescate/urgente?src=bateria">las reorganizamos con calma</a> · <button class="link" data-act="followup.done" data-id="${follow.id}">Ahora no</button></div>` : ''}
-
-      <section class="block">
-        ${!lv ? '<div class="hint-card">⚡ ¿Con qué energía vas hoy? <button class="link" data-act="energy.open">Elegir mi energía</button></div>' : ''}
-        ${lv === 'media' && !dd.semOk && (rest.length || now) ? '<div class="hint-card">🙂 Energía media: primero lo urgente y lo esencial. <a href="#/rescate/urgente?src=dia">🚦 Confírmalo con el semáforo</a></div>' : ''}
-        ${lv === 'alta' ? '<div class="hint-card calm">⚡ Energía alta: tienes todo a la vista. <a href="#/rescate/urgente?src=dia">🚦 Semáforo</a></div>' : ''}
-        ${dd.rest === 'no' && lv !== 'ahorro' ? '<div class="hint-card">🥱 Si no has descansado, hoy puedes ir con lo justo. <button class="link" data-act="energy.open">Cambiar mi energía</button></div>' : ''}
-        ${globalThis.__lateHint?.() || ''}
+      <section class="daybar" aria-label="Paso del tiempo">
+        ${globalThis.__garden() ? m_garden.scene({ pct: prog.pct, done: done.length, left: [now, ...rest].filter(Boolean) }) : ''}
+        <div class="daybar-top"><span id="clock" class="clock">${fromMin(nm)}</span><span class="day-side">${globalThis.__garden() ? `<strong>${m_garden.capOf(done.length, done.length + rest.length + (now ? 1 : 0))}</strong>` : ''}<span class="muted small" id="dayleft">${prog.txt}</span></span></div>
+        ${globalThis.__garden() ? '' : bar(prog.pct, 'thin time')}
       </section>
-      ${globalThis.__routineCard?.() || ''}
-      ${saving ? '' : globalThis.__restock?.() || ''}
-      ${saving ? '' : globalThis.__paper?.() || ''}
 
-      ${globalThis.__eveningCard && !dd.closed ? globalThis.__eveningCard() : ''}
-      ${saving ? basicCard : nowCard}
+      ${isFresh ? welcome() : nowCard}
 
-      ${after.length && !saving ? `<section class="block">
-        <h3 class="section-title">Después</h3>
-        <div class="list">${after.map((t) => taskRow(t, { actions: `<button class="icon-btn sm" data-act="task.start" data-id="${t.id}" aria-label="Empezar">${svg('play')}</button>` })).join('')}</div>
-        ${hiddenN > 0 ? `<p class="muted small more-note">Hay ${plural(hiddenN, 'cosa más', 'cosas más')} para hoy. No hace falta verlas ahora. <button class="link" data-act="today.all">Verlas igualmente</button></p>` : ''}
-      </section>` : ''}
-
-      ${stepsHoy.length && !saving ? `<section class="block">
-        <h3 class="section-title">👣 Pasos de hoy</h3>
-        <div class="list compact">${stepsHoy.map((i) => `<div class="row mini cat" style="${globalThis.__cat(i.kind, i.ref)}"><button class="check" data-act="ag.stepCheck" data-id="${i.ref.id}" data-step="${i.step.id}" aria-label="Paso hecho"></button><span class="time-pill ${i.time ? '' : 'none'}">${i.time || 'Sin hora'}</span><button class="row-main" data-act="task.edit" data-id="${i.ref.id}"><span class="row-title">${esc(i.title)}</span><span class="row-meta">de «${esc(i.ref.title)}»</span></button></div>`).join('')}</div>
-      </section>` : ''}
-
-      ${sharedHome.length && !saving ? `<section class="block">
-        <h3 class="section-title">🤝 En casa hoy</h3>
-        <div class="list compact">${sharedHome.map((i) => `<div class="row mini cat" style="${globalThis.__cat(i.kind, i.ref)}"><button class="check" data-act="${i.shared.step ? 'sh.chorestep' : 'sh.done'}" data-s="${i.shared.sid}" data-id="${i.shared.id}" data-step="${i.shared.step || ''}" aria-label="Hecho"></button><span class="time-pill ${i.time ? '' : 'none'}">${i.time || 'Sin hora'}</span><span class="row-main"><span class="row-title">${esc(i.title)}</span><span class="row-meta">${i.sub ? `de «${esc(i.sub)}»` : 'Hogar'}</span></span></div>`).join('')}</div>
-      </section>` : ''}
-
-      ${timed.length && !saving ? `<section class="block">
-        <h3 class="section-title">Con hora hoy</h3>
-        <div class="list compact">${timed.slice(0, 3).map((i, idx) => `<div class="row mini cat" style="${globalThis.__cat(i.kind, i.ref)}">
-          <span class="time-pill">${i.time}</span><span class="row-title">${i.emoji} ${esc(i.title)}</span>
-          ${idx === 0 ? `<span class="countdown" data-at="${at(today(), i.time)}">${fmtUntil(at(today(), i.time) - Date.now())}</span>` : ''}
-        </div>`).join('')}</div>
-      </section>` : ''}
+      ${withTime.length ? `<section class="block"><h3 class="section-title">Hoy, con hora</h3><div class="list">${withTime.map((x) => x.html).join('')}</div></section>` : ''}
+      ${anyTime.length ? `<section class="block"><h3 class="section-title">Hoy, cuando puedas</h3><div class="list">${anyTime.map((x) => x.html).join('')}</div></section>` : ''}
+      ${now && rest.length ? '<p class="small pick-now"><button class="link" data-act="today.all">Elegir otra para «Ahora toca»</button></p>' : ''}
 
       ${health.length ? `<section class="block">
         <h3 class="section-title">Cuidarte hoy</h3>
-        <div class="chips">${health.map((x) => `<button class="chip-btn health ${x.done ? 'on' : ''}" data-act="health.log" data-hid="${x.h.id}" data-time="${x.time}" aria-pressed="${x.done}">
+        <div class="chips">${health.map((x) => `<button class="chip-btn health" data-act="health.log" data-hid="${x.h.id}" data-time="${x.time}" aria-pressed="false">
           ${HEALTH_KINDS[x.h.kind]?.e || '💚'} ${x.time} · ${esc(x.h.title)}</button>`).join('')}</div>
         <p class="small muted">${healthDone ? `${healthDone} de ${healthAll.length} hechos hoy. ` : ''}Toca cuando lo hagas. <a href="#/salud">Ver todo</a></p>
       </section>` : ''}
+      ${globalThis.__routineCard?.() || ''}
+      ${globalThis.__gente?.todayCard() || ''}
 
-      ${pays.length && !saving ? `<section class="block">
+      ${pays.length ? `<section class="block">
         <h3 class="section-title">Pagos cerca</h3>
         <div class="list compact">${pays.map((p) => `<div class="row mini cat" style="${globalThis.__cat('payment', p)}"><span class="row-title">💶 ${esc(p.name)} · ${fmtMoney(p.amount)}</span><span class="muted small">${relDay(p.date).toLowerCase()}</span>
           <button class="btn soft sm" data-act="pay.ok" data-id="${esc(p.id)}">Hecho</button></div>`).join('')}</div>
       </section>` : ''}
 
-      ${overdue.length && !saving ? `<section class="block leftover">
+      ${overdue.length ? `<section class="block leftover">
         <h3 class="section-title">Lo que quedó de otros días</h3>
         <p class="muted small">${msg('overdue')}</p>
         <div class="list">${overdue.slice(0, 3).map((t) => taskRow(t, {
@@ -226,6 +176,17 @@ const __default = {
         })).join('')}</div>
         ${overdue.length > 3 ? `<p class="small more-note">Y ${plural(overdue.length - 3, 'más', 'más')}. <a href="#/rescate/urgente?src=overdue">Ordenarlas una a una</a> · <button class="link" data-act="overdue.allInbox">Todo a la Bandeja</button></p>` : ''}
       </section>` : ''}
+
+      ${globalThis.__eveningCard && !dd.closed ? globalThis.__eveningCard() : ''}
+      ${follow ? `<div class="hint-card calm">🔋 Hace poco activaste el ahorro de batería y moví ${plural(follow.taskIds.length, 'tarea', 'tareas')}. Cuando quieras, <a href="#/rescate/urgente?src=bateria">las reorganizamos con calma</a> · <button class="link" data-act="followup.done" data-id="${follow.id}">Ahora no</button></div>` : ''}
+      ${!lv ? '<div class="hint-card">⚡ ¿Con qué energía vas hoy? <button class="link" data-act="energy.open">Elegir mi energía</button></div>' : ''}
+      ${lv === 'media' && !dd.semOk && (rest.length || now) ? '<div class="hint-card">🙂 Energía media: primero lo urgente y lo esencial. <a href="#/rescate/urgente?src=dia">🚦 Confírmalo con el semáforo</a></div>' : ''}
+      ${lv === 'alta' && rest.length ? '<div class="hint-card calm">⚡ Con energía alta, si quieres ordenar el día, tienes el <a href="#/rescate/urgente?src=dia">🚦 Semáforo</a></div>' : ''}
+      ${dd.rest === 'no' && lv !== 'ahorro' ? '<div class="hint-card">🥱 Si no has descansado, hoy puedes ir con lo justo. <button class="link" data-act="energy.open">Cambiar mi energía</button></div>' : ''}
+      ${globalThis.__lateHint?.() || ''}
+      ${globalThis.__restock?.() || ''}
+      ${globalThis.__paper?.() || ''}
+      ${globalThis.__space() ? globalThis.__bridgeShip() : ''}
 
       <section class="block tools">
         <a class="tool" href="#/crono">${icon('crono')}<span>Cronómetro libre</span></a>
@@ -276,7 +237,7 @@ const FOOD = [
   ['f5', 'He comido 2 comidas en mal horario', 2],
   ['f6', 'No he comido', 1],
   ['f7', 'Me he dado un atracón', 1],
-  ['f8', 'Estoy enferma', null], // no se tiene en cuenta en los cálculos
+  ['f8', 'Me encuentro mal', null], // no se tiene en cuenta en los cálculos
 ];
 const ynChips = (name, cur) => [[1, 'Sí'], [0, 'No']].map(([v, l]) => `<label class="chip"><input type="radio" name="${name}" value="${v}" ${cur != null && cur === !!v ? 'checked' : ''}><span>${l}</span></label>`).join('');
 const ynRow = (label, name, cur) => `<div class="row mini"><span class="row-main">${esc(label)}</span><span class="chips">${ynChips(name, cur)}</span></div>`;
@@ -324,7 +285,7 @@ function openDayEnd({ close = false } = {}) {
   openSheet({
     title: 'Terminar el día',
     submit: close ? 'Cerrar el día' : 'Terminar el día',
-    body: `${facesHtml(e)}${foodHtml(e.food)}${ynRow('¿Estás muy cansada ahora?', 'tired', dd.tired)}`,
+    body: `${facesHtml(e)}${foodHtml(e.food)}${ynRow('¿Sientes mucho cansancio ahora?', 'tired', dd.tired)}`,
     onOpen(form) { bindEmos(form, e.emo || ''); },
     onSubmit(o) {
       const m = Number(o.mood);
@@ -341,9 +302,9 @@ function openDayManual() {
     title: '📝 Añadir un día que se me pasó',
     submit: 'Guardar el día',
     body: `<div class="field"><label>¿Qué día?</label><input type="date" name="date" max="${today()}" value="${addDays(today(), -1)}" required></div>
-      <p class="muted small">Solo se guarda lo que rellenes; lo que ya hubiera ese día no se borra. El ánimo es lo único obligatorio.</p>
+      <p class="muted small">Solo se guarda lo que rellenes; lo que ya hubiera ese día no se borra. Con marcar el ánimo basta.</p>
       <p class="label">Energía al empezar (opcional)</p>${energyHtml('')}${restHtml('')}
-      ${facesHtml({})}${foodHtml('')}${ynRow('¿Estás muy cansada ahora?', 'tired', null)}`,
+      ${facesHtml({})}${foodHtml('')}${ynRow('¿Sientes mucho cansancio ahora?', 'tired', null)}`,
     onOpen(form) { bindEmos(form, ''); },
     onSubmit(o) {
       if (!o.date || o.date > today()) { toast('Elige un día que ya haya pasado (o hoy).', { emoji: '📝' }); return false; }

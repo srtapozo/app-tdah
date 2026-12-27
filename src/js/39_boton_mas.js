@@ -36,74 +36,87 @@ function openKind(kind, title = '') {
     head.insertAdjacentElement('afterend', d);
   }, 40);
 }
-// ---- Entradas ----
+// ---- Entradas: [nombre, icono, qué abre] ----
+const parts = () => location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
+const focusIn = (id, hash) => { if (!document.getElementById(id) && hash) location.hash = hash; setTimeout(() => document.getElementById(id)?.focus(), 120); };
 const E = {
-  tarev: ['Tarea o evento', () => icon('agenda'), () => askKind()],
+  tareahoy: ['Tarea para hoy', () => svg('check'), () => { ctx.date = today(); openKind('tarea'); }],
+  tarev: ['Tarea o evento', () => icon('agenda'), () => openKind('tarea')],
   idea: ['Idea rápida', () => svg('sparkle'), () => ideaSheet()],
-  mas: ['Más opciones', () => svg('plus'), () => openBox()],
-  planificar: ['Planificar', () => svg('plus'), () => openKind('tarea')],
-  aviso: ['Aviso', () => icon('avisos'), () => run('notice.new')],
+  mas: ['Más opciones', () => svg('more'), () => openBox()],
+  planificar: ['Tarea o evento', () => svg('check'), () => openKind('tarea')],
+  aviso: ['Aviso', () => icon('avisos'), () => actions['notice.new']?.({ dataset: ctx.route === 'agenda' && ctx.date ? { date: ctx.date } : {} })],
   bloque: ['Bloque', () => icon('agenda'), () => globalThis.__blockEditor?.(null, 'block')],
+  dias: ['Bloquear días', () => icon('agenda'), () => run('day.block')],
   nota: ['Nota', () => svg('notes'), () => run('note.new')],
-  estudio: ['Estudio', () => icon('estudio'), () => run('subj.new')],
-  gastos: ['Gastos', () => icon('gastos'), () => globalThis.__eris.add('gasto')],
+  estudio: ['Asignatura', () => icon('estudio'), () => run('subj.new')],
+  tema: ['Tema', () => svg('list'), () => focusIn('topic-in', `#/estudio/${parts()[1]}/temas`)],
+  gastos: ['Gasto', () => icon('gastos'), () => globalThis.__eris.add('gasto')],
   otros: ['Otra cosa', () => svg('more'), () => openBox(true)],
   media: ['Serie, libro o peli', () => icon('ocio'), () => run('media.new')],
-  proyectos: ['Proyectos', () => icon('proyectos'), () => run('proj.new')],
-  cocina: ['La nevera', () => icon('cocina'), () => run('rec.new')],
-  objetivos: ['Objetivos', () => icon('objetivos'), () => run('goal.new')],
-  hogar: ['Hogar', () => icon('hogar'), () => openKind('hogar')],
-  salud: ['Salud', () => icon('salud'), () => openKind('salud')],
+  plan: ['Plan', () => svg('heart'), () => run('plan.new')],
+  proyectos: ['Proyecto', () => icon('proyectos'), () => run('proj.new')],
+  paso: ['Siguiente paso', () => svg('list'), () => focusIn('proj-step')],
+  cocina: ['Receta', () => svg('notes'), () => run('rec.new')],
+  comida: ['Comida', () => icon('cocina'), () => run('menu.next')],
+  producto: ['Producto', () => icon('archivo'), () => { if (document.getElementById('pantry-in')?.closest('form').hidden) run('pa.add'); else focusIn('pantry-in'); }],
+  compra: ['Añadir a la compra', () => svg('compra'), () => { if (parts()[1] !== 'compra' || parts()[0] !== 'cocina') location.hash = '#/cocina/compra'; setTimeout(() => run('shop.focus'), 120); }],
+  objetivos: ['Objetivo', () => icon('objetivos'), () => run('goal.new')],
+  hogar: ['Tarea de casa', () => icon('hogar'), () => openKind('hogar')],
+  salud: ['Recordatorio de salud', () => icon('salud'), () => openKind('salud')],
+  sesion: ['Sesión', () => icon('ejercicio'), () => run('ex.new')],
+  persona: ['Persona', () => icon('gente'), () => run('gt.new')],
+  espacio: ['Espacio compartido', () => svg('send'), () => run('sh.new')],
 };
 // Todo lo de dinero: gastos, ingresos, pagos, previstos, presupuestos, misiones y deudas
 const MONEY = ['gasto', 'ingreso', 'pago', 'previsto', 'presu', 'mision', 'deuda', 'medeben'];
 MONEY.forEach((k) => { E[`m_${k}`] = [() => globalThis.__eris.kinds().find(([x]) => x === k)[1], () => svg(`m_${k}`), () => globalThis.__eris.add(k, /^#\/gastos\/estacion/.test(location.hash) ? { sc: 'casa' } : {})]; });
 const lab = (id) => (typeof E[id][0] === 'function' ? E[id][0]() : E[id][0]);
-// En la pantalla de dinero, el tercer icono cambia con la pestaña
+// El icono grande de arriba es siempre lo propio de la pantalla (y de la pestaña) en la que estás
 const MONEY_TAB = { radar: 'm_pago', misiones: 'm_mision', gravedad: 'm_deuda' };
-const MODOF = { estudio: 'estudio', gastos: 'gastos', media: 'ocio', proyectos: 'proyectos', cocina: 'cocina', objetivos: 'objetivos', hogar: 'hogar', salud: 'salud' };
-const ROUTE_ENTRY = { agenda: 'bloque', estudio: 'estudio', gastos: 'gastos', ocio: 'media', proyectos: 'proyectos', cocina: 'cocina', objetivos: 'objetivos', hogar: 'hogar', salud: 'salud' };
-const third = (r) => { if (r === 'gastos') return MONEY_TAB[location.hash.split('/')[2]] || 'm_gasto'; if (r === 'bandeja' && location.hash.includes('cuaderno')) return 'nota'; const id = ROUTE_ENTRY[r] || 'aviso'; return (!MODOF[id] || on(MODOF[id])) ? id : 'aviso'; };
-const boxIds = (r, th) => ['planificar', 'aviso', 'bloque', 'nota', 'estudio', 'gastos', 'media', 'proyectos', 'cocina', 'objetivos']
-  .filter((id) => id !== th && !(id === 'bloque' && r !== 'agenda') && !(id === 'nota' && r === 'agenda') && (!MODOF[id] || on(MODOF[id])));
+const FOOD_TAB = { recetas: 'cocina', despensa: 'producto', compra: 'compra' };
+const MODOF = { estudio: 'estudio', gastos: 'gastos', media: 'ocio', plan: 'ocio', proyectos: 'proyectos', cocina: 'cocina', objetivos: 'objetivos', hogar: 'hogar', salud: 'salud' };
+const MAIN = { hoy: 'tareahoy', agenda: 'tarev', avisos: 'aviso', objetivos: 'objetivos', hogar: 'hogar', salud: 'salud', ejercicio: 'sesion', gente: 'persona', compartido: 'espacio' };
+const third = (r) => {
+  const [, a] = parts();
+  if (r === 'gastos') return MONEY_TAB[a] || 'm_gasto';
+  if (r === 'cocina') return FOOD_TAB[a] || 'comida';
+  if (r === 'estudio') return a ? 'tema' : 'estudio';
+  if (r === 'proyectos') return a && document.getElementById('proj-step') ? 'paso' : 'proyectos';
+  if (r === 'ocio') return a === 'planes' ? 'plan' : 'media';
+  if (r === 'bandeja' && a === 'cuaderno') return 'nota';
+  return MAIN[r] || 'idea';
+};
+const boxIds = (r, th) => ['planificar', 'aviso', 'bloque', 'dias', 'nota', 'hogar', 'salud', 'gastos', 'compra', 'cocina', 'estudio', 'proyectos', 'objetivos', 'media', 'plan']
+  .filter((id) => id !== th && !(id === 'planificar' && ['tareahoy', 'tarev'].includes(th)) && !(id === 'gastos' && r === 'gastos') && !(id === 'compra' && !on('cocina')) && !(['bloque', 'dias'].includes(id) && r !== 'agenda') && !(id === 'nota' && r === 'agenda') && (!MODOF[id] || on(MODOF[id])));
 // ---- Abanico: solo 3 iconos ----
 let fan = null;
 const closeFan = () => { if (!fan) return; const f = fan; fan = null; document.getElementById('fab')?.classList.remove('open'); f.classList.remove('show'); setTimeout(() => f.remove(), 220); };
 function openAdd(c = {}) {
   if (fan) { closeFan(); return; }
   const r = route();
-  ctx = { date: c.date === 'today' ? today() : (c.date && c.date !== 'none' ? c.date : (r === 'hoy' && c.date !== 'none' ? today() : null)), route: r };
+  ctx = { date: c.date === 'today' ? today() : (c.date && c.date !== 'none' ? c.date : (c.date === 'none' ? null : r === 'hoy' ? today() : r === 'agenda' ? globalThis.__agSel?.() : null)), route: r };
   const th = third(r); ctx.third = th;
-  const ids = ['idea', 'mas', th, ...(r === 'agenda' ? ['tarev'] : [])];
-  const big = (id) => id === th || id === 'tarev';
+  // Tres iconos: a la izquierda, algo rápido; en medio, el resto; arriba y en grande, lo de esta pantalla
+  const ids = [th === 'idea' ? 'tareahoy' : 'idea', 'mas', th];
+  const spot = [[-124, -6], [-92, -84], [0, -142]];
   const fabEl = document.getElementById('fab');
   const rc = fabEl && fabEl.offsetWidth ? fabEl.getBoundingClientRect() : { left: innerWidth - 80, top: innerHeight - 160, width: 60, height: 60 };
   const cx = rc.left + rc.width / 2, cy = rc.top + rc.height / 2;
   const el = document.createElement('div');
-  el.className = 'add-fan'; el.setAttribute('role', 'menu');
-  el.innerHTML = `<div class="af-back"></div><p class="af-cap" aria-live="polite">Toca un icono. Mantén pulsado para ver su nombre.</p>` +
-    ids.map((id, i) => { const four = ids.length > 3, ang = (four ? 2 + 30 * i : 6 + 39 * i) * Math.PI / 180, rad = four ? 132 : 100; const dx = Math.round(-rad * Math.cos(ang)), dy = Math.round(-rad * Math.sin(ang)); const ic = E[id][1], l = lab(id);
-      return `<button type="button" class="af-item ${big(id) ? 'af-main' : ''}" role="menuitem" data-v="${id}" data-l="${l}" aria-label="${l}" style="left:${cx - 22}px;top:${cy - 22}px;--dx:${dx}px;--dy:${dy}px;--d:${i * 30}ms">${ic()}${big(id) ? `<small>${l}</small>` : ''}</button>`; }).join('');
+  el.className = 'add-fan'; el.setAttribute('role', 'menu'); el.setAttribute('aria-label', 'Añadir');
+  el.innerHTML = '<div class="af-back"></div>' + ids.map((id, i) => `<button type="button" class="af-item ${id === th ? 'af-main' : ''}" role="menuitem" data-v="${id}" style="left:${cx}px;top:${cy}px;--dx:${spot[i][0]}px;--dy:${spot[i][1]}px;--d:${i * 30}ms"><i>${E[id][1]()}</i><span>${lab(id)}</span></button>`).join('');
   document.body.appendChild(el); fan = el; fabEl?.classList.add('on-open'); fabEl?.classList.add('open');
   requestAnimationFrame(() => el.classList.add('show'));
-  const cap = el.querySelector('.af-cap'); const hint = cap.textContent;
-  let timer = null, held = false;
-  el.addEventListener('pointerdown', (e) => { const b = e.target.closest('.af-item'); if (!b) return; held = false; timer = setTimeout(() => { held = true; cap.textContent = b.dataset.l; }, 380); });
-  const up = () => { clearTimeout(timer); setTimeout(() => { cap.textContent = hint; }, 900); };
-  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-  el.addEventListener('mouseover', (e) => { const b = e.target.closest('.af-item'); if (b) cap.textContent = b.dataset.l; });
-  el.addEventListener('mouseout', () => { cap.textContent = hint; });
   el.addEventListener('click', (e) => {
     const b = e.target.closest('.af-item');
-    if (!b) { closeFan(); return; }
-    if (held) { held = false; e.preventDefault(); return; }
-    closeFan(); const id = b.dataset.v; setTimeout(() => E[id][2](), 60);
+    closeFan(); if (b) setTimeout(() => E[b.dataset.v][2](), 60);
   });
 }
 // ---- Recuadro con el resto ----
 function openBox(all = false) {
   const r = ctx.route || route();
-  const ids = r === 'gastos' && !all ? [...MONEY.map((k) => `m_${k}`), 'otros'] : boxIds(r, r === 'gastos' ? 'gastos' : ctx.third);
+  const ids = r === 'gastos' && !all ? [...MONEY.map((k) => `m_${k}`).filter((k) => k !== ctx.third), 'otros'] : boxIds(r, ctx.third);
   const el = document.createElement('div');
   el.className = 'add-box';
   el.innerHTML = `<div class="ab-card" role="dialog" aria-label="Añadir"><p class="ab-title">¿Qué quieres añadir?</p><div class="ab-grid many">${ids.map((id) => `<button type="button" data-v="${id}">${E[id][1]()}<span>${lab(id)}</span></button>`).join('')}</div></div>`;
@@ -116,16 +129,12 @@ function openBox(all = false) {
     close(); setTimeout(() => E[bt.dataset.v][2](), 60);
   });
 }
-function askKind() {
-  openSheet({ title: '¿Evento o tarea?', size: 'compact', body: '<div class="stack"><button type="button" class="btn primary" data-act="k.tarea">Tarea</button><button type="button" class="btn soft" data-act="k.evento">Evento</button></div>',
-    onAction(act) { if (!act.startsWith('k.')) return false; closeSheet(); setTimeout(() => openKind(act.slice(2)), 80); return true; } });
-}
 function ideaSheet() {
   openSheet({
     title: 'Idea rápida',
     size: 'compact',
     body: '<p class="muted small">Escríbelo tal cual. Ya decidirás cuándo.</p><input name="title" placeholder="¿Qué tienes en mente?" autofocus aria-label="Idea rápida">',
-    submit: 'A la Bandeja',
+    submit: `Guardar en ${m_names.name('bandeja')}`,
     onSubmit(o) { if (!o.title) return false; newTask({ title: o.title, date: null }); toast(msg('inbox'), { emoji: '📥' }); },
   });
 }

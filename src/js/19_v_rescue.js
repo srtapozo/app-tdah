@@ -42,7 +42,7 @@ function hub() {
       <a class="rescue-card r-bateria" href="#/rescate/bateria">
         <span class="rc-ico">${icon('bateria')}</span>
         <span class="rc-title">Ahorro de batería</span>
-        <span class="rc-sub">Estoy saturado/a o con poca energía. Solo lo básico.</span>
+        <span class="rc-sub">Hoy todo pesa o tengo poca energía. Solo lo básico.</span>
       </a>
       <a class="rescue-card r-ancla" href="#/rescate/ancla">
         <span class="rc-ico">${icon('ancla')}</span>

@@ -68,7 +68,7 @@ function itemRowBase(i, d) {
     : i.kind === 'health' ? `<button class="check ${i.done ? 'on' : ''}" data-act="health.log" data-hid="${i.ref.id}" data-time="${i.time}" data-date="${d}" aria-label="Hecho"></button>`
     : `<span class="kind-dot" style="${i.color ? `background:${esc(i.color)}` : ''}"></span>`;
   return `<div ${i.kind === 'task' && !i.time && !i.important && !i.done ? `draggable="true" data-oid="${i.ref.id}" data-od="${d}"` : ''} style="${globalThis.__cat(i.kind, i.ref)}" class="row cat ag-row ${hasSteps(i) ? 'has-steps' : ''} ${i.done ? 'is-done' : ''} ${i.important ? 'is-important' : ''}">
-    <span class="time-pill ${i.time ? '' : 'none'}">${i.time || 'Sin hora'}</span>
+    ${i.time ? `<span class="time-pill">${i.time}</span>` : ''}
     ${check}
     <button class="row-main" ${act}>
       <span class="row-title">${i.emoji} ${esc(i.title)}${i.important ? ' <span class="star">★</span>' : ''}${i.kind === 'task' && i.ref.urgent ? ' 🚨' : ''}</span>
@@ -218,7 +218,8 @@ function cyPanel(d) {
   const logs = (p ? row('cy.edit', p.id, '🩸 Regla') : '') + sy.map((x) => row('sy.edit', x.id, `🩺 ${x.list.length} ${x.list.length === 1 ? 'síntoma' : 'síntomas'}`)).join('') + it.map((x) => row('in.edit', x.id, `${esc(x.ico || '🔒')} Relación`)).join('');
   return `<section class="card cy-panel"><strong>Ciclo de este día</strong>${logs ? `<div class="chips">${logs}</div>` : '<p class="muted small">Nada apuntado.</p>'}<div class="quick-row">${on ? add('cy.new', '+ Regla') + add('sy.cycle', '+ Síntomas') : ''}${add('in.new', '+ Relación sexual')}</div>${on ? '' : '<p class="muted small">Para apuntar regla y síntomas, actívalo en <a href="#/perfil">Perfil</a>.</p>'}</section>`;
 }
-reg({ 'ag.cy'() { ui.cy = !ui.cy; store.emit({ ui: true }); } });
+globalThis.__agSel = () => ui.sel || today();
+reg({ 'ag.fopen'() { ui.fOpen = !ui.fOpen; store.emit({ ui: true }); }, 'ag.cy'() { ui.cy = !ui.cy; store.emit({ ui: true }); } });
 function monthBody(sel, below) {
   const key = monthKey(sel);
   const lead = (weekday(`${key}-01`) + 6) % 7;
@@ -230,7 +231,10 @@ function monthBody(sel, below) {
     const imp = items.some((i) => i.important);
     cells.push(`<button type="button" class="mo-cell ${d === today() ? 'is-today' : ''} ${d === sel ? 'on' : ''} ${[0, 6].includes(weekday(d)) ? 'weekend' : ''}" data-act="ag.sel" data-d="${d}" aria-label="${esc(cap(fmtDate(d)))}: ${items.length + nb} cosas"><span class="mo-n">${k}${isBlocked(d) ? '🚫' : ''}</span><span class="mo-dots">${items.slice(0, 3).map((i) => `<i style="${globalThis.__cat(i.kind, i.ref)}"></i>`).join('')}${'<i></i>'.repeat(Math.max(0, Math.min(nb, 3 - items.length)))}${imp ? '<b>★</b>' : ''}</span>${cyMarks(d)}</button>`);
   }
-  const fbar = `<div class="chips mo-filter" role="group" aria-label="Qué mostrar">${MF.map(([k, l]) => `<button type="button" class="chip-btn ${ui.mf.has(k) ? 'on' : ''}" data-act="ag.mf" data-k="${k}" aria-pressed="${ui.mf.has(k)}">${l}</button>`).join('')}${m_core.cycleOn() ? `<button type="button" class="chip-btn ${ui.cy ? 'on' : ''}" data-act="ag.cy" aria-pressed="${!!ui.cy}">Ciclo</button>` : ''}</div>`;
+  const fchips = `<div class="chips mo-filter" id="ag-filter" role="group" aria-label="Qué mostrar">${MF.map(([k, l]) => `<button type="button" class="chip-btn ${ui.mf.has(k) ? 'on' : ''}" data-act="ag.mf" data-k="${k}" aria-pressed="${ui.mf.has(k)}">${l}</button>`).join('')}${m_core.cycleOn() ? `<button type="button" class="chip-btn ${ui.cy ? 'on' : ''}" data-act="ag.cy" aria-pressed="${!!ui.cy}">Ciclo</button>` : ''}</div>`;
+  // Los filtros van recogidos; si hay alguno puesto, se dice cuál y se quita de un toque
+  const act = ui.mf.has('todo') ? '' : MF.filter(([k]) => ui.mf.has(k)).map(([, l]) => l).join(', ');
+  const fbar = ui.fOpen ? fchips : act ? `<p class="ag-filtered"><span>Viendo solo: <strong>${act}</strong></span><button type="button" class="link" data-act="ag.mf" data-k="todo">Ver todo</button></p>` : '';
   return `${fbar}<div class="mo-head">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((x) => `<span>${x}</span>`).join('')}</div>
     <div class="mo-grid">${cells.join('')}</div>
     ${cyPanel(sel)}
@@ -340,7 +344,7 @@ function copyTaskTo(t, d) {
   const delta = t.date ? dd(d, t.date) : null;
   const rec = {
     title: t.title, notes: t.notes || '', date: d, time: t.time || null, duration: t.duration || null, important: !!t.important, urgent: !!t.urgent, basic: !!t.basic,
-    difficulty: t.difficulty || '', emoji: t.emoji, area: t.area || 'general', reminders: [...(t.reminders || [])], alertSteps: !!t.alertSteps,
+    difficulty: t.difficulty || '', emoji: t.emoji, area: t.area || 'general', reminders: [...(t.reminders || [])], alertSteps: !!t.alertSteps, ...(t.avisos === undefined ? {} : { avisos: t.avisos }),
     steps: (t.steps || []).map((x) => { const s = { id: uid(), text: x.text, done: false }; if (x.time) s.time = x.time; if (x.day && delta !== null) s.day = addDays(x.day, delta); return s; }),
   };
   const end = t.endDate && t.date ? addDays(d, dd(t.endDate, t.date)) : null;
@@ -434,18 +438,11 @@ const __default = {
     const ws = wkStartOf(d);
     const below = ui.mode === 'semana' ? weekBody(d) : `
       <div class="day-head"><h2>${isBlocked(d) ? '🚫 ' : ''}${cap(fmtDate(d))}</h2></div>
-      <div class="quick-row">
-        <button class="btn soft sm" data-act="task.new" data-date="${d}">+ Tarea</button>
-        <button class="btn soft sm" data-act="event.new" data-date="${d}">+ Evento</button>
-        <button class="btn soft sm" data-act="ag.blockNew">+ Bloque</button>
-        <button class="btn ghost sm" data-act="notice.new" data-date="${d}">+ Aviso</button>
-        <button class="btn ghost sm" data-act="day.block">🚫 Bloquear días</button>
-      </div>
       ${ui.mode === 'horas' ? hourView(d) : dayList(d, true)}${ui.mode !== 'horas' && d === addDays(today(), -1) ? yesterdayExtra(d) : ''}`;
     return `
       <header class="page-head">
         <div><p class="eyebrow ag-eyebrow">${fmtMonth(monthKey(d))}</p><h1>${icon('agenda')} Agenda</h1></div>
-        
+        <button type="button" class="icon-btn ag-fbtn ${ui.mf.has('todo') ? '' : 'on'}" data-act="ag.fopen" aria-expanded="${!!ui.fOpen}" aria-controls="ag-filter" aria-label="Filtrar lo que se ve" title="Filtrar">${svg('filter')}</button>
       </header>
       <div class="ag-nav symnav" role="group" aria-label="Moverse en el tiempo">${navSym()}<input type="date" value="${d}" data-change="ag.goto" aria-label="Ir a una fecha"></div>
       ${monthBody(d, `<div class="ag-modes">${tabs(subs, ui.mode, 'ag.mode')}</div>${below}`)}

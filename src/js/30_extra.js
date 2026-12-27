@@ -327,7 +327,7 @@ function supportCards() {
   return `<section class="block"><h3 class="section-title">💛 Por si te ayuda esta semana</h3>
     <p class="muted small">Llevas unos días con Rescate y el ánimo no termina de remontar. No es un fallo: a veces ayuda apoyarse en alguien.</p>
     <div class="rescue-grid">
-      <button class="rescue-card r-ancla" data-act="sup.friend"><span class="rc-ico">💬</span><span class="rc-title">Hablar con una amiga</span><span class="rc-sub">Te dejo mensajes listos para enviar.</span></button>
+      <button class="rescue-card r-ancla" data-act="sup.friend"><span class="rc-ico">💬</span><span class="rc-title">Hablar con alguien de confianza</span><span class="rc-sub">Te dejo mensajes listos para enviar.</span></button>
       <button class="rescue-card r-bateria" data-act="sup.specialist"><span class="rc-ico">🩺</span><span class="rc-title">Adelantar cita con el especialista</span><span class="rc-sub">Pedir ayuda antes también es cuidarte.</span></button>
     </div></section>`;
 }
@@ -348,7 +348,7 @@ const FRIEND_MSGS = [
 reg({
   'sup.friend'() {
     openSheet({
-      title: 'Hablar con una amiga',
+      title: 'Hablar con alguien de confianza',
       body: `<p class="muted">Escribir el primer mensaje es lo más difícil. Elige uno, ajústalo si quieres y envíalo.</p>
         <div class="list">${FRIEND_MSGS.map((m, i) => `<div class="card"><p>${esc(m)}</p><div class="quick-row">
           <button type="button" class="btn soft sm" data-act="sup.copy" data-i="${i}">📋 Copiar</button>
@@ -631,7 +631,7 @@ function genTrip(b) {
 }
 reg({ 'day.block'() {
   openSheet({ title: 'Bloquear días', body: `${field('Motivo', chips('type', Object.entries(BT).map(([v, l]) => ({ v, l })), 'viaje'))}
-    <div class="grid2">${field('Desde', `<input type="date" name="from" value="${today()}" required>`)}${field('Hasta', '<input type="date" name="to">')}</div>
+    <div class="grid2">${field('Desde', `<input type="date" name="from" value="${/^#\/agenda/.test(location.hash) ? globalThis.__agSel() : today()}" required>`)}${field('Hasta', '<input type="date" name="to">')}</div>
     ${field('Destino (viajes)', '<input name="dest" placeholder="Ej.: Londres">', store.getLocal('tripAuto', false) ? 'Se crearán las tareas de preparación.' : 'Activa la planificación de viajes en Ajustes para crear tareas.')}`,
     onSubmit(o) {
       if (!o.from) return false;

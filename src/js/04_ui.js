@@ -97,14 +97,14 @@ function buzz(pattern = 18) { try { navigator.vibrate?.(pattern); } catch {} }
 
 // ---------- Piezas pequeñas ----------
 const empty = (emoji, text, extra = '') =>
-  `<div class="empty"><div class="empty-emoji">${emoji}</div><p>${esc(text)}</p>${extra}</div>`;
+  `<div class="empty"><div class="empty-art" aria-hidden="true">${globalThis.__emptyArt?.() || emoji}</div><p>${esc(text)}</p>${extra}</div>`;
 
 const bar = (pct, cls = '') =>
   `<div class="bar ${cls}" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${clamp(pct, 0, 100)}%"></span></div>`;
 
 function tabs(items, active, act) {
   return `<div class="seg" role="tablist">${items.map((t) =>
-    `<button type="button" role="tab" class="${t.id === active ? 'on' : ''}" aria-selected="${t.id === active}" data-act="${act}" data-v="${t.id}">${t.label}</button>`).join('')}</div>`;
+    `<button type="button" role="tab" class="${t.id === active ? 'on' : ''}" aria-selected="${t.id === active}" data-act="${act}" data-v="${t.id}">${String(t.label).replace(/^[^\p{L}\p{N}<]+/u, '')}</button>`).join('')}</div>`;
 }
 
 // Chips tipo radio (una opción) o checkbox (varias si multi)
@@ -244,11 +244,10 @@ function stepRow(s) {
       <input type="date" name="stepDay[]" value="${esc(s.day || '')}" aria-label="Día del paso"><input type="time" name="stepTime[]" value="${esc(s.time || '')}" aria-label="Hora del paso">
     </div></div>`;
 }
-function stepsEditor(steps = [], title = '', alertSteps = false) {
+function stepsEditor(steps = [], title = '') {
   return `<div class="field"><label>Micropasos <small class="muted">(pasos tan pequeños que den risa)</small></label>
     <div class="steps-editor">${steps.map(stepRow).join('')}
       <button type="button" class="btn ghost sm" data-act="step.add">+ Añadir paso</button>
-      <label class="toggle"><input type="checkbox" name="alertSteps" ${alertSteps ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">🔔 Avisarme de los pasos con hora<small>Un solo interruptor para toda la tarjeta</small></span></label>
       <div class="ideas-wrap">${ideasHtml(title, steps.map((x) => x.text))}</div>
     </div></div>`;
 }

@@ -3,7 +3,7 @@ const m_views_food = (() => {
 const { store } = m_store;
 const { esc, today, addDays, weekStart, fmtShort, fmtDate, cap, DAYS_LONG, WEEK_ORDER, diffDays, fmtMoney, num, norm, plural, relDay } = m_utils;
 const { SECTIONS, guessSection, addToShopping, inPantry } = m_core;
-const { reg, regChange, regSubmit, openSheet, closeSheet, toast, tabs, field, empty, confirmSheet } = m_ui;
+const { actions, reg, regChange, regSubmit, openSheet, closeSheet, toast, tabs, field, empty, confirmSheet } = m_ui;
 const { icon, svg } = m_icons;
 // Menú semanal, Despensa y Compra conectados entre sí.
 
@@ -32,39 +32,46 @@ function dishHistory() {
 }
 
 const menuDates = () => Array.from({ length: 8 }, (_, n) => addDays(today(), (ui.off || 0) + n));
-globalThis.__menuWrap = (html) => {
+globalThis.__menuWrap = (html, head = 'Menú de la semana') => {
   const m = globalThis.__space() ? 'clasico' : store.settings.menuStyle || 'clasico';
   if (m === 'clasico') return html;
   const deco = m === 'nevera' ? '<div class="fridge-top" aria-hidden="true"><i>🍋</i><i>🍓</i><i>🥑</i></div>' : '';
-  const title = { pizarra: 'Menú de la semana', carta: 'MENÚ', nevera: 'Menú de la semana', mantel: 'Menú de la semana' }[m];
+  const title = m === 'carta' ? 'MENÚ' : head;
   return `<div class="mst mst-${m}">${deco}<div class="mst-in"><h2 class="mst-title">${title}</h2>${html}</div></div>`;
 };
+const mealBtn = (m, d) => `data-act="menu.edit" data-w="${weekStart(d)}" data-i="${diffDays(weekStart(d), d)}" data-k="${m}"`;
+const dayMeals = (d) => menuRec(weekStart(d)).days?.[diffDays(weekStart(d), d)] || {};
+// El día de hoy, comida a comida
+function todayMenu() {
+  const d = today(), day = dayMeals(d);
+  return `<section class="menu-day is-today menu-today"><div class="md-head">Hoy <span class="muted small">${cap(fmtDate(d))}</span></div>
+    ${MEALS.map(([k, l]) => { const meal = day[k], has = !!meal?.name;
+      return `<div class="meal-row ${has ? '' : 'is-free'} ${meal?.done ? 'is-done' : ''}"><button type="button" class="meal-main" ${mealBtn(k, d)}><span class="meal-k">${l}</span><span class="meal-n">${has ? esc(meal.name) : '+ Añadir'}</span>${has && meal.ing?.length ? `<span class="meal-i">${esc(meal.ing.join(', '))}</span>` : ''}</button>
+        ${has ? meal.done ? '<span class="meal-ok">✓ Hecha</span>' : `<button type="button" class="check" data-act="meal.done" data-w="${weekStart(d)}" data-i="${diffDays(weekStart(d), d)}" data-k="${k}" aria-label="Marcar ${esc(meal.name)} como hecha"></button>` : ''}</div>`; }).join('')}</section>`;
+}
+// Cada día de la semana: lo que hay puesto y, en pequeño, lo que se puede añadir
+function weekDay(d) {
+  const day = dayMeals(d), set = MEALS.filter(([k]) => day[k]?.name && !day[k].done), free = MEALS.filter(([k]) => !day[k]?.name);
+  return `<div class="menu-day"><div class="md-head">${cap(DAYS_LONG[WEEK_ORDER[diffDays(weekStart(d), d)]])} <span class="muted small">${fmtShort(d)}</span></div>
+    ${set.map(([k, l]) => `<button type="button" class="meal" ${mealBtn(k, d)}><span class="meal-k">${l}</span><span class="meal-n">${esc(day[k].name)}</span>${day[k].ing?.length ? `<span class="meal-i">${esc(day[k].ing.join(', '))}</span>` : ''}</button>`).join('')}
+    ${free.length ? `<div class="meal-free">${free.map(([k, l]) => `<button type="button" class="chip-btn" ${mealBtn(k, d)}>+ ${l.replace(/^\S+\s/, '')}</button>`).join('')}</div>` : ''}</div>`;
+}
 function menuTab() {
-  const start = addDays(today(), ui.off || 0);
+  const start = addDays(today(), ui.off || 0), days = menuDates().filter((d) => d !== today());
+  const planned = days.filter((d) => MEALS.some(([k]) => dayMeals(d)[k]?.name)).length;
   return `
-    <div class="week-nav">
+    ${globalThis.__menuWrap(`<div class="menu-one">${todayMenu()}</div>`, 'Menú de hoy')}
+    <button type="button" class="fold-btn" data-act="menu.fold" aria-expanded="${!!ui.week}">${svg('agenda')}<span><strong>La semana</strong><small>${planned ? `${plural(planned, 'día', 'días')} con algo pensado` : 'Aún por pensar, sin prisa'}</small></span>${svg(ui.week ? 'x' : 'right')}</button>
+    ${ui.week ? `<div class="week-nav">
       <button class="icon-btn" data-act="menu.week" data-v="-7" aria-label="7 días antes">${svg('left')}</button>
       <strong>${fmtShort(start)} – ${fmtShort(addDays(start, 7))}</strong>
       <button class="icon-btn" data-act="menu.week" data-v="7" aria-label="7 días después">${svg('right')}</button>
     </div>
+    ${globalThis.__menuWrap(`<div class="menu-grid">${days.map(weekDay).join('')}</div>`)}` : ''}
     <div class="quick-row">
-      <button class="btn primary sm" data-act="menu.toShop">🛒 Ingredientes a la compra</button>
-      <button class="btn soft sm" data-act="menu.copyPrev">📋 Repetir los 7 días anteriores</button>
-    </div>
-    ${globalThis.__menuWrap(`<div class="menu-grid">${menuDates().map((d) => {
-      const ws = weekStart(d), i = diffDays(ws, d), wd = WEEK_ORDER[i];
-      const day = menuRec(ws).days?.[i] || {};
-      return `<div class="menu-day ${d === today() ? 'is-today' : ''}">
-        <div class="md-head">${cap(DAYS_LONG[wd])} <span class="muted small">${fmtShort(d)}</span></div>
-        ${MEALS.map(([k, l]) => {
-          const meal = day[k];
-          if (meal?.done) return '';
-          return `<button class="meal ${meal?.name ? '' : 'empty'}" data-act="menu.edit" data-w="${ws}" data-i="${i}" data-k="${k}">
-            <span class="meal-k">${l}</span><span class="meal-n">${meal?.name ? esc(meal.name) : '+ Añadir'}</span>
-            ${meal?.ing?.length ? `<span class="meal-i">${esc(meal.ing.join(', '))}</span>` : ''}</button>${meal?.name && d <= today() ? `<button class="btn ghost sm" data-act="meal.done" data-w="${ws}" data-i="${i}" data-k="${k}" ${meal.done ? 'disabled' : ''}>${meal.done ? '✓ Hecha' : 'Marcar hecha'}</button>` : ''}`;
-        }).join('')}
-      </div>`;
-    }).join('')}</div>`)}`;
+      <button class="btn soft" data-act="menu.toShop">🛒 Ingredientes a la compra</button>
+      ${ui.week ? '<button class="btn soft" data-act="menu.copyPrev">📋 Repetir los 7 días anteriores</button>' : ''}
+    </div>`;
 }
 
 const LOCS = [['nevera', '🧊 Nevera'], ['alacena', '🗄️ Alacena'], ['congelador', '❄️ Congelador'], ['bano', '🛁 Baño']];
@@ -167,7 +174,9 @@ function pantryCards(items, groups) {
 }
 regChange({ 'pantry.set'(el) { const f = el.dataset.f; store.patch('pantry', el.dataset.id, { [f]: el.value || (f === 'expiry' ? null : '') }); } });
 let paAdd = false;
-reg({ 'pa.add'() { paAdd = !paAdd; store.emit({ ui: true }); if (paAdd) setTimeout(() => document.getElementById('pantry-in')?.focus(), 80); } });
+// Lleva el cursor al campo en cuanto la pantalla lo muestre
+function focusSoon(id) { let n = 0; const t = setInterval(() => { const e = document.getElementById(id); if (e?.offsetParent) { e.focus(); clearInterval(t); } else if (++n > 24) clearInterval(t); }, 40); }
+reg({ 'pa.add'() { paAdd = !paAdd; store.emit({ ui: true }); if (paAdd) focusSoon('pantry-in'); } });
 
 // ---------- Papel higiénico: preguntar cuántos rollos quedan y aprender el ritmo ----------
 // Primer mes: cada 10 días. Después solo cuando toca comprar; si se gasta mucho más rápido, 2 semanas preguntando cada 7 días
@@ -383,11 +392,10 @@ function shopTab() {
     <datalist id="shop-names">${names.map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
     <div class="chips shop-tabs">${[['need', 'Necesito'], ['today', 'Comprar hoy'], ['ticket', 'Subir ticket']].map(([v, l]) => `<button type="button" class="chip-btn ${(ui.sub || 'need') === v ? 'on' : ''}" data-act="shop.sub" data-v="${v}">${l}</button>`).join('')}</div>
     ${ui.sub === 'today' ? `<button type="button" class="btn primary wide" data-act="shop.today">🧾 ${globalThis.__space() ? 'Crear lista de víveres' : 'Crear lista de la compra'}</button>` : ui.sub === 'ticket' ? ticketBtn : `${restockCard()}
-    <form class="add-form" data-submit="shop.add">
-      <input id="shop-in" name="name" list="shop-names" oninput="globalThis.__shopFill(this)" placeholder="Añadir a la lista…" required aria-label="Producto">
-      <input name="price" inputmode="decimal" placeholder="€ aprox." class="xs-input" aria-label="Precio aproximado (opcional)">
-      ${storeSel('store', '')}
-      <button class="btn soft" type="submit">${svg('plus')}</button>
+    <form class="add-form add-one" data-submit="shop.add">
+      <input id="shop-in" name="name" list="shop-names" oninput="globalThis.__shopFill(this)" placeholder="¿Qué hace falta?" required aria-label="Producto" autocomplete="off">
+      <button class="btn primary" type="submit" aria-label="Añadir a la lista">${svg('plus')}</button>
+      <details class="add-more"><summary>Precio y supermercado (opcional)</summary><div><input name="price" inputmode="decimal" placeholder="€ aprox." class="xs-input" aria-label="Precio aproximado (opcional)">${storeSel('store', '')}</div></details>
     </form>
     <div class="quick-row"><button class="chip-btn ${!bySuper ? 'on' : ''}" data-act="shop.by" data-v="seccion">Por sección</button><button class="chip-btn ${bySuper ? 'on' : ''}" data-act="shop.by" data-v="super">Por supermercado</button><button class="btn ghost sm" data-act="shop.stores">🏪 Mis supermercados</button></div>
     ${items.length ? `
@@ -429,6 +437,7 @@ const __default = {
     const shopN = store.count('shopping', (s) => !s.bought);
     return `
       <header class="page-head"><div><p class="eyebrow"><a href="#/inicio">Mi espacio</a></p><h1>${icon('cocina')} La nevera</h1></div><a class="icon-btn" href="#/compartido" aria-label="Compartir" title="Compartir">${svg('send')}</a></header>
+      ${globalThis.__garden() ? m_garden.header('cocina') : ''}
       ${tabs([{ id: 'menu', label: '🍽️ Menú' }, { id: 'recetas', label: '📖 Recetas' }, { id: 'despensa', label: '🥫 Despensa' }, { id: 'compra', label: `🛒 Compra${shopN ? ` (${shopN})` : ''}` }], tab, 'food.tab')}
       <div class="tab-body">${tab === 'despensa' ? pantryTab() : tab === 'compra' ? shopTab() : tab === 'recetas' ? recetasTab() : menuTab()}</div>`;
   },
@@ -436,6 +445,14 @@ const __default = {
 
 reg({
   'food.tab'(el) { location.hash = `#/cocina/${el.dataset.v}`; },
+  'menu.fold'() { ui.week = !ui.week; if (!ui.week) ui.off = 0; store.emit({ ui: true }); },
+  // Del botón «+»: abre la siguiente comida de hoy que esté libre
+  'menu.next'() {
+    const d = today(), h = new Date().getHours(), from = h < 10 ? 0 : h < 13 ? 1 : h < 16 ? 2 : h < 19 ? 3 : 4, day = dayMeals(d);
+    const k = [...MEALS.slice(from), ...MEALS.slice(0, from)].map(([x]) => x).find((x) => !day[x]?.name) || MEALS[from][0];
+    actions['menu.edit']({ dataset: { w: weekStart(d), i: String(diffDays(weekStart(d), d)), k } });
+  },
+  'shop.focus'() { if ((ui.sub || 'need') !== 'need') { ui.sub = 'need'; store.emit({ ui: true }); } focusSoon('shop-in'); },
   'menu.week'(el) { ui.off = (ui.off || 0) + Number(el.dataset.v); store.emit({ ui: true }); },
   'menu.edit'(el) {
     const i = el.dataset.i, k = el.dataset.k;

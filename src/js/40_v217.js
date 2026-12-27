@@ -35,22 +35,28 @@ reg({ 'pantry.edit'(el) {
     onSubmit(o) { if (!o.name) return false; store.patch('pantry', p.id, { ...o, expiry: o.expiry || null }); } });
 } });
 
-// Bandeja en ventana
-// El cinturón: las 8 primeras ideas giran; todas salen además en la lista
-function belt(l) {
+// Bandeja espacial: el cinturón va arriba en la página de la Bandeja. Las 8 primeras ideas giran; todas salen además en la lista
+globalThis.__belt = (l) => {
   const rocks = l.slice(0, 8).map((t, i, a) => { const g = (i / a.length) * 2 * Math.PI, full = t.kw || t.title, name = full.length > 14 ? `${full.slice(0, 13)}…` : full;
-    return `<button type="button" class="sp-ast" style="left:${50 + 38 * Math.cos(g)}%;top:${50 + 38 * Math.sin(g)}%" data-act="ibx.pick" data-id="${t.id}" aria-label="${esc(t.title)}"><span class="sp-up"><i class="sp-rock"></i><small>${esc(name)}</small></span></button>`; }).join('');
+    return `<button type="button" class="sp-ast" style="left:${50 + 35 * Math.cos(g)}%;top:${50 + 37 * Math.sin(g)}%" data-act="ibx.pick" data-id="${t.id}" aria-label="${esc(t.title)}"><span class="sp-up"><i class="sp-rock"></i><small>${esc(name)}</small></span></button>`; }).join('');
   const dust = Array.from({ length: 36 }, (_, i) => { const g = i * 0.698, d = 31 + ((i * 7) % 15); return `<i class="sp-dust" style="left:${50 + d * Math.cos(g)}%;top:${50 + d * Math.sin(g)}%"></i>`; }).join('');
-  return `<div class="sp-radar"><div class="sp-spin">${dust}${rocks}</div><span class="sp-ship" aria-hidden="true">🚀</span></div><div class="sp-pick" aria-live="polite"><p class="small">${l.length ? 'Toca un asteroide' : ''}</p></div>`;
-}
-function inbox() {
-  const l = inboxTasks(), sp = !!globalThis.__space();
-  openSheet({ title: sp ? 'Cinturón de asteroides' : 'Bandeja', submit: sp ? 'Lanzar' : 'Guardar idea',
-    body: `<div class="${sp ? 'sp-belt' : ''}">${sp ? `<p class="small">Ideas en órbita, sin prisa.</p>${belt(l)}` : ''}${sp ? '<input name="kw" maxlength="14" placeholder="Palabra clave (opcional)" aria-label="Palabra clave">' : ''}<input name="title" placeholder="${sp ? 'Lanzar una idea' : 'Apunta algo sin fecha'}" aria-label="Nueva idea"><div class="list">${l.map((t) => `<div class="row">${sp ? '<span class="sp-rock" aria-hidden="true"></span>' : ''}<button type="button" class="row-main" data-act="task.edit" data-id="${t.id}"><span class="row-title">${esc(t.title)}</span></button><button type="button" class="btn soft sm" data-act="ibx.today" data-id="${t.id}">${sp ? 'Traer a órbita' : 'Hoy'}</button><button type="button" class="btn ghost sm" data-act="inbox.more" data-id="${t.id}">Más</button></div>`).join('') || `<p class="muted">${sp ? 'Cinturón despejado. Lo que se te ocurra, lánzalo aquí.' : 'No hay nada en la Bandeja.'}</p>`}</div></div>`,
-    onAction(act, el) { if (act === 'ibx.pick') { const box = el.closest('.sp-belt'), t = l.find((x) => String(x.id) === el.dataset.id); box.querySelectorAll('.sp-ast').forEach((x) => x.classList.toggle('on', x === el)); box.querySelector('.sp-radar').classList.add('paused'); box.querySelector('.sp-pick').innerHTML = `<p><b>${esc(t.title)}</b></p><button type="button" class="btn primary sm" data-act="ibx.today" data-id="${t.id}">Traer a órbita</button> <button type="button" class="btn ghost sm" data-act="task.edit" data-id="${t.id}">Editar</button> <button type="button" class="btn ghost sm" data-act="inbox.more" data-id="${t.id}">Más</button><div class="sp-kw"><input name="kwedit" maxlength="14" value="${esc(t.kw || '')}" placeholder="Palabra clave" aria-label="Palabra clave de esta idea"><button type="button" class="btn soft sm" data-act="ibx.kw" data-id="${t.id}">Guardar palabra</button></div>`; return true; } if (act === 'ibx.kw') { store.patch('tasks', el.dataset.id, { kw: el.closest('.sp-kw').querySelector('input').value.trim() }); inbox(); return true; } if (act === 'ibx.today') { const go = () => { store.patch('tasks', el.dataset.id, { date: today() }); inbox(); }; if (sp) { el.disabled = true; el.closest('.row')?.classList.add('sp-fly'); const r = el.closest('.sp-belt')?.querySelector(`.sp-ast[data-id="${el.dataset.id}"]`); if (r) { r.style.left = r.style.top = '50%'; r.classList.add('sp-go'); } setTimeout(go, 700); } else go(); return true; } if (act === 'task.edit') closeSheet(); return false; },
-    onSubmit(o) { if (o.title) { newTask({ title: o.title, date: null }); if (o.kw) { const t = inboxTasks().filter((x) => x.title === o.title.trim() && !x.kw).pop(); if (t) store.patch('tasks', t.id, { kw: o.kw.trim() }); } inbox(); } return false; } });
-}
-document.addEventListener('click', (e) => { if (e.target.closest?.('a[href="#/bandeja"]')) { e.preventDefault(); inbox(); } }, true);
+  return `<section class="sp-belt" aria-label="Tus ideas, en el cinturón de asteroides"><div class="sp-radar"><div class="sp-spin">${dust}${rocks}</div><span class="sp-ship" aria-hidden="true">🚀</span></div><div class="sp-pick" aria-live="polite"><p class="small">${l.length ? 'Toca un asteroide' : 'Cinturón despejado'}</p></div></section>`;
+};
+reg({
+  'ibx.pick'(el) {
+    const box = el.closest('.sp-belt'), t = store.get('tasks', el.dataset.id); if (!t) return;
+    box.querySelectorAll('.sp-ast').forEach((x) => x.classList.toggle('on', x === el));
+    box.querySelector('.sp-radar').classList.add('paused');
+    box.querySelector('.sp-pick').innerHTML = `<p><b>${esc(t.title)}</b></p><button type="button" class="btn primary sm" data-act="ibx.today" data-id="${t.id}">Traer a órbita</button> <button type="button" class="btn ghost sm" data-act="task.edit" data-id="${t.id}">Editar</button> <button type="button" class="btn ghost sm" data-act="inbox.more" data-id="${t.id}">Más</button><div class="sp-kw"><input name="kwedit" maxlength="14" value="${esc(t.kw || '')}" placeholder="Palabra clave" aria-label="Palabra clave de esta idea"><button type="button" class="btn soft sm" data-act="ibx.kw" data-id="${t.id}">Guardar</button></div>`;
+  },
+  'ibx.kw'(el) { store.patch('tasks', el.dataset.id, { kw: el.closest('.sp-kw').querySelector('input').value.trim() }); },
+  // El asteroide viaja hasta la nave y la idea pasa a hoy
+  'ibx.today'(el) {
+    const id = el.dataset.id, r = document.querySelector(`.sp-ast[data-id="${id}"]`), go = () => { store.patch('tasks', id, { date: today() }); toast('En órbita: la tienes en Hoy.', { emoji: '🚀' }); };
+    el.disabled = true; if (!r) { go(); return; }
+    r.style.left = r.style.top = '50%'; r.classList.add('sp-go'); setTimeout(go, 700);
+  },
+});
 
 // Notas de una tarea
 globalThis.__noteLink = (t) => {

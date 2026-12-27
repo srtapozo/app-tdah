@@ -84,6 +84,8 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.47.0.0 LLEGA LA PRIMAVERA', 'El Jardín, en toda la app y con un fondo nuevo: prado en flor, cerezo y cielo de acuarela (puedes dejarlo liso) · Espacial: Puente de mando, asteroides de roca en la Bandeja y un planeta para cada pantalla · Nueva tarea más corta: qué, cuándo y cuánto; el resto, en «Más detalles» · Un solo interruptor «Avisarme» para toda la tarea, también para sus pasos · Agenda con los filtros recogidos · Hogar sin tareas repetidas · Configuración en cinco grupos · Botones, tarjetas, pestañas y ventanas iguales en todas partes'],
+  ['V2.46.0.0', 'Tres temáticas: clásica, espacial y la nueva Jardín · Paletas Bosque, Lavanda y Noche, con modo oscuro automático · En Hoy, todo lo del día · Cocina día a día · El botón + abre lo de cada pantalla · Botón atrás igual en toda la app'],
   ['V2.45.0.0', 'Reparto compartido corregido · Módulos activos al instalar · Este mes no y Cambiar tipo · Ahorro mensual · Recoger medicación · Destinos y misiones espaciales'],
   ['V2.44.0.0', 'Botón «Añadir producto» · Rollos de papel · Modificar y confirmar presupuesto · Lo previsto, solo del año y por grupos'],
   ['V2.43.0.0', 'Academia de astronautas · Subir Excel · Peso, nivel y prioridad de cada tema'],
@@ -188,11 +190,11 @@ let rdSel = '';
 reg({ 'rd.sel'(el) { rdSel = rdSel === el.dataset.k ? '' : el.dataset.k; store.emit({ ui: true }); } });
 const rdRow = (c) => `<div class="rd-row" ${c.c ? `style="border-left:4px solid ${c.c};padding-left:10px"` : ''}><${c.act ? `button type="button" ${c.act}` : 'div'} class="rd-b">${c.w || c.n ? `<small>${esc([c.n, c.w].filter(Boolean).join(', '))}</small>` : ''}<strong>${esc(c.t)}</strong></${c.act ? 'button' : 'div'}>${c.extra || ''}</div>`;
 let rdCat = '';
-const RD = [['eris', 'Misión ERIS', '#ffc24d', 'gastos'], ['estudio', 'Academia de astronautas', '#6fe3ff', 'estudio'], ['carta', 'Carta de navegación', '#a98bff', 'agenda'], ['trip', 'Tripulación', '#ff79b4', 'gente'], ['salud', 'Enfermería', '#6ff0a5', 'salud'], ['buro', 'Burocracia', '#e3c9a3', 'agenda'], ['ocio', 'Ocio', '#ff8a5c', 'ocio']];
+const RD = [['eris', 'Misión ERIS', '#ffc24d', 'gastos'], ['estudio', 'Academia espacial', '#6fe3ff', 'estudio'], ['carta', 'Carta', '#a98bff', 'agenda'], ['trip', 'Tripulación', '#ff79b4', 'gente'], ['salud', 'Enfermería', '#6ff0a5', 'salud'], ['buro', 'Burocracia', '#e3c9a3', 'agenda'], ['ocio', 'Ocio', '#ff8a5c', 'ocio']];
 const rdSet = (i) => (i.kind === 'notice' ? i.ref?.cat : store.settings.rdCats?.[rdKey(i)]) || (i.ref?.buro ? 'buro' : '');
 const rdOf = (i) => rdSet(i) || ({ payment: 'eris', study: 'estudio', exam: 'estudio', review: 'estudio', gente: 'trip', health: 'salud', plan: 'ocio' }[i.kind] || 'carta');
 const rdKey = (i) => `${i.kind}:${i.ref?.id || i.title}`;
-const rdWord = (i) => store.settings.rdKw?.[rdKey(i)] || (String(i.title).split(/\s+/).find((w) => w.length > 3 && !/^(para|con|del|una|unos|cita|tengo)$/i.test(w)) || String(i.title)).slice(0, 10);
+const rdWord = (i) => store.settings.rdKw?.[rdKey(i)] || (String(i.title).replace(/\([^)]*\)/g, '').split(/\s+/).find((w) => w.length > 3 && !/^(para|con|del|una|unos|cita|tengo)$/i.test(w)) || String(i.title).replace(/\s*\([^)]*\)/g, '')).slice(0, 10);
 const RD_PLAIN = { eris: 'Gastos', estudio: 'Estudio', carta: 'Agenda', trip: 'Mi gente', salud: 'Salud' };
 const rdName = (c) => (globalThis.__space() ? c[1] : RD_PLAIN[c[0]] || c[1]);
 const rdOptions = (cur) => RD.filter((c) => c[0] === cur || c[0] === 'buro' || globalThis.__modOn(c[3])).map((c) => `<option value="${c[0]}" ${c[0] === cur ? 'selected' : ''}>${rdName(c)}</option>`).join('');
@@ -277,7 +279,7 @@ const Perfil = {
   render() {
     const s = store.settings;
     return `
-      <header class="page-head"><div><p class="eyebrow">${globalThis.__space() ? 'Ficha de tripulante' : 'Tu espacio'}</p><h1>${globalThis.__space() ? '🧑‍🚀 ' : ''}Perfil</h1></div></header>
+      <header class="page-head"><div><h1>Perfil</h1></div><a class="icon-btn" href="#/ajustes" aria-label="Configuración" title="Configuración">${svg('ajustes')}</a></header>
       <section class="card profile-card">
         <div class="profile-avatar">${avatarHTML('xl')}</div>
         <div class="field"><label for="prof-name">¿Cómo te llamo?</label>

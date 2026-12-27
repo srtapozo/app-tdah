@@ -21,23 +21,26 @@ const { applyAppearance } = m_theme;
 
 
 const THEMES = [
-  { id: 'calma', l: 'Calma', c: ['#eef4fb', '#4f7cc9'] },
-  { id: 'bosque', l: 'Bosque', c: ['#eef4ee', '#4c8a63'] },
-  { id: 'atardecer', l: 'Atardecer', c: ['#fbf1ea', '#d9785a'] },
-  { id: 'lavanda', l: 'Lavanda', c: ['#f3effa', '#8a6cc9'] },
-  { id: 'arena', l: 'Arena (suave)', c: ['#f6f1e7', '#9a7b4f'] },
+  { id: 'bosque', l: 'Bosque', c: ['#eef4ee', '#3f7a55'] },
+  { id: 'lavanda', l: 'Lavanda', c: ['#f3effa', '#7655b8'] },
   { id: 'noche', l: 'Noche', c: ['#151a24', '#7fa7ff'] },
-  { id: 'contraste', l: 'Alto contraste', c: ['#000000', '#ffd400'] },
 ];
-const BGS = [
-  { id: 'liso', l: 'Liso' }, { id: 'degradado', l: 'Degradado' }, { id: 'puntos', l: 'Puntos' },
-  { id: 'hojas', l: '🍃 Hojas' }, { id: 'acuarela', l: '🎨 Acuarela' }, { id: 'cielo', l: '⛰️ Cielo y colinas' }, { id: 'ondas', l: 'Ondas' }, { id: 'burbujas', l: 'Burbujas' }, { id: 'imagen', l: 'Mi imagen' },
-];
+const BGS = [{ id: 'liso', l: 'Liso' }, { id: 'hojas', l: 'Hojas' }, { id: 'acuarela', l: 'Acuarela' }, { id: 'imagen', l: 'Mi imagen' }];
+// Miniaturas de las tres temáticas (también en la bienvenida)
+const SKIN_ART = {
+  clasica: '<rect width="96" height="60" fill="#eef4ee"/><rect x="10" y="10" width="44" height="6" rx="3" fill="#1e2b22"/><rect x="10" y="23" width="76" height="12" rx="5" fill="#fff" stroke="#d5e3d7"/><rect x="10" y="40" width="54" height="12" rx="5" fill="#fff" stroke="#d5e3d7"/><circle cx="78" cy="46" r="7" fill="#b5522f"/>',
+  espacial: '<rect width="96" height="60" fill="#1a1545"/><circle cx="72" cy="17" r="11" fill="#a98bff"/><ellipse cx="72" cy="17" rx="18" ry="4" fill="none" stroke="#ffd9a0" stroke-width="1.6" transform="rotate(-18 72 17)"/><g fill="#fff"><circle cx="14" cy="12" r="1.1"/><circle cx="33" cy="22" r=".9"/><circle cx="48" cy="9" r="1.2"/><circle cx="88" cy="38" r="1"/></g><path d="M28 27c5 4 7 9 7 15l-3 5h-8l-3-5c0-6 2-11 7-15z" fill="#f3f1ff"/><circle cx="28" cy="38" r="2.6" fill="#4fd0dd"/><path d="M25 48h6l-3 7z" fill="#ff8a5c"/>',
+  jardin: '<rect width="96" height="60" fill="#d6e8f4"/><rect width="96" height="34" y="14" fill="#fbe9dd"/><circle cx="70" cy="22" r="9" fill="#fff6d8"/><path d="M0 40q20-9 46-5t50-5v30H0z" fill="#cfdfc0"/><path d="M0 47q28-7 52-2t44-3v18H0z" fill="#a9c78f"/><path d="M0 7q18 8 38 1M16 12q6 5 13 5" fill="none" stroke="#a4705a" stroke-width="1.6" stroke-linecap="round"/><circle cx="7" cy="7.6" r="2.2" fill="#f3a9bd"/><circle cx="9.280000000000001" cy="9.25" r="2.2" fill="#f3a9bd"/><circle cx="8.41" cy="11.95" r="2.2" fill="#f3a9bd"/><circle cx="5.59" cy="11.95" r="2.2" fill="#f3a9bd"/><circle cx="4.72" cy="9.25" r="2.2" fill="#f3a9bd"/><circle cx="7" cy="10" r="1.5" fill="#fff3c4"/><circle cx="17" cy="10.6" r="2.2" fill="#f3a9bd"/><circle cx="19.28" cy="12.25" r="2.2" fill="#f3a9bd"/><circle cx="18.41" cy="14.95" r="2.2" fill="#f3a9bd"/><circle cx="15.59" cy="14.95" r="2.2" fill="#f3a9bd"/><circle cx="14.719999999999999" cy="12.25" r="2.2" fill="#f3a9bd"/><circle cx="17" cy="13" r="1.5" fill="#fff3c4"/><circle cx="27" cy="13.6" r="2.2" fill="#f3a9bd"/><circle cx="29.28" cy="15.25" r="2.2" fill="#f3a9bd"/><circle cx="28.41" cy="17.95" r="2.2" fill="#f3a9bd"/><circle cx="25.59" cy="17.95" r="2.2" fill="#f3a9bd"/><circle cx="24.72" cy="15.25" r="2.2" fill="#f3a9bd"/><circle cx="27" cy="16" r="1.5" fill="#fff3c4"/><circle cx="33" cy="5.6" r="2.2" fill="#f3a9bd"/><circle cx="35.28" cy="7.25" r="2.2" fill="#f3a9bd"/><circle cx="34.41" cy="9.95" r="2.2" fill="#f3a9bd"/><circle cx="31.59" cy="9.95" r="2.2" fill="#f3a9bd"/><circle cx="30.72" cy="7.25" r="2.2" fill="#f3a9bd"/><circle cx="33" cy="8" r="1.5" fill="#fff3c4"/><circle cx="24" cy="5.6" r="2.2" fill="#f3a9bd"/><circle cx="26.28" cy="7.25" r="2.2" fill="#f3a9bd"/><circle cx="25.41" cy="9.95" r="2.2" fill="#f3a9bd"/><circle cx="22.59" cy="9.95" r="2.2" fill="#f3a9bd"/><circle cx="21.72" cy="7.25" r="2.2" fill="#f3a9bd"/><circle cx="24" cy="8" r="1.5" fill="#fff3c4"/><g stroke="#5c8a52" stroke-width="1.3" fill="none"><path d="M16 60q1-8-1-14M33 60q-1-5 1-10M55 60q1-6-1-11M74 60q-1-7 1-13M88 60q0-4 1-8"/></g><circle cx="15.0" cy="42.44" r="2.3" fill="#e9828f"/><circle cx="17.432000000000002" cy="44.2" r="2.3" fill="#e9828f"/><circle cx="16.504" cy="47.08" r="2.3" fill="#e9828f"/><circle cx="13.496" cy="47.08" r="2.3" fill="#e9828f"/><circle cx="12.568" cy="44.2" r="2.3" fill="#e9828f"/><circle cx="15" cy="45" r="1.6" fill="#fff3c4"/><circle cx="34.0" cy="46.44" r="2.3" fill="#b79ad8"/><circle cx="36.432" cy="48.2" r="2.3" fill="#b79ad8"/><circle cx="35.504" cy="51.08" r="2.3" fill="#b79ad8"/><circle cx="32.496" cy="51.08" r="2.3" fill="#b79ad8"/><circle cx="31.567999999999998" cy="48.2" r="2.3" fill="#b79ad8"/><circle cx="34" cy="49" r="1.6" fill="#fff3c4"/><circle cx="54.0" cy="45.44" r="2.3" fill="#f6c453"/><circle cx="56.432" cy="47.2" r="2.3" fill="#f6c453"/><circle cx="55.504" cy="50.08" r="2.3" fill="#f6c453"/><circle cx="52.496" cy="50.08" r="2.3" fill="#f6c453"/><circle cx="51.568" cy="47.2" r="2.3" fill="#f6c453"/><circle cx="54" cy="48" r="1.6" fill="#fff3c4"/><circle cx="75.0" cy="43.44" r="2.3" fill="#ffffff"/><circle cx="77.432" cy="45.2" r="2.3" fill="#ffffff"/><circle cx="76.504" cy="48.08" r="2.3" fill="#ffffff"/><circle cx="73.496" cy="48.08" r="2.3" fill="#ffffff"/><circle cx="72.568" cy="45.2" r="2.3" fill="#ffffff"/><circle cx="75" cy="46" r="1.6" fill="#fff3c4"/><circle cx="89.0" cy="48.44" r="2.3" fill="#e9828f"/><circle cx="91.432" cy="50.2" r="2.3" fill="#e9828f"/><circle cx="90.504" cy="53.08" r="2.3" fill="#e9828f"/><circle cx="87.496" cy="53.08" r="2.3" fill="#e9828f"/><circle cx="86.568" cy="50.2" r="2.3" fill="#e9828f"/><circle cx="89" cy="51" r="1.6" fill="#fff3c4"/>',
+};
+const SKIN_INFO = [['clasica', 'Clásica', 'Sobria y clara'], ['espacial', 'Espacial', 'Tu nave y las estrellas'], ['jardin', 'Jardín', 'Una mañana de primavera']];
+globalThis.__skinCards = (cur) => `<div class="skin-cards" role="group" aria-label="Temática">${SKIN_INFO.map(([v, l, d]) => `<button type="button" class="skin-card ${v === cur ? 'on' : ''}" aria-pressed="${v === cur}" data-act="skin.set" data-v="${v}"><svg viewBox="0 0 96 60" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${SKIN_ART[v]}</svg><strong>${l}</strong><small>${d}</small></button>`).join('')}</div>`;
 const ui = { server: null };
 
-function section(title, body, id = '') {
-  return `<section class="block settings-sec" ${id ? `id="${id}"` : ''}><h3 class="section-title">${title}</h3>${body}</section>`;
-}
+// Cinco grupos plegables; recuerdan si estaban abiertos al volver a pintar
+const open = new Set();
+document.addEventListener('toggle', (e) => { const k = e.target.dataset?.setg; if (k) open[e.target.open ? 'add' : 'delete'](k); }, true);
+const group = (id, ico, title, sub, body) => `<details class="set-group" data-setg="${id}" ${open.has(id) ? 'open' : ''}><summary><span class="set-ico">${svg(ico)}</span><span class="set-t"><strong>${title}</strong><small>${sub}</small></span>${svg('right')}</summary><div class="set-body">${body}</div></details>`;
+const section = (title, body) => `<section class="set-part">${title ? `<h3>${title}</h3>` : ''}${body}</section>`;
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
 const __default = {
@@ -52,27 +55,24 @@ const __default = {
     const srv = ui.server;
 
     return `
-      <header class="page-head"><div><p class="eyebrow">${globalThis.__space() ? 'Sala de máquinas' : 'Hazla tuya'}</p><h1>${icon('ajustes')} Configuración</h1></div></header>
+      <header class="page-head"><div><p class="eyebrow">Hazla tuya</p><h1>${icon('ajustes')} Configuración</h1></div></header>
 
-      ${section('🙂 Sobre ti', `<div class="field"><label for="set-name">¿Cómo te llamo?</label>
-        <input id="set-name" value="${esc(s.name)}" data-change="set.field" data-k="name" placeholder="Opcional"></div>`)}
-
-      ${section('🌱 Rutinas pequeñas', globalThis.__rtSettings ? globalThis.__rtSettings() : '')}
-
-      ${section('🛠️ Ayuda y mejoras', globalThis.__helpBlock ? globalThis.__helpBlock() : '')}
-
-      ${section('🧩 Módulos', `<p class="small muted">Activa solo lo que vayas a usar. Lo que quites se oculta, pero tus datos se guardan.</p><label class="toggle"><input type="checkbox" data-change="set.modall" ${(globalThis.__MODS_LIST || []).every(([id]) => globalThis.__modOn(id)) ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Todos activos<small>Enciende o apaga todos los módulos a la vez (Agenda siempre se queda)</small></span></label>${(globalThis.__MODS_LIST || []).map(([id, l]) => `<label class=\"toggle\"><input type=\"checkbox\" data-change=\"set.mod\" data-k=\"${id}\" ${globalThis.__modOn(id) ? 'checked' : ''}><span class=\"switch\"></span><span class=\"toggle-text\">${l}</span></label>`).join('')}`)}
-
-      ${section('🎨 Apariencia', `
-        <p class="label">Temática</p><div class="chips">${[['off', 'Clásica'], ['on', '🚀 Espacial']].map(([v, l]) => `<button type="button" class="chip-btn ${(v === 'on') === globalThis.__space() ? 'on' : ''}" aria-pressed="${(v === 'on') === globalThis.__space()}" data-act="space.set" data-v="${v}">${l}</button>`).join('')}</div><p class="small muted">La temática espacial va llegando módulo a módulo. De momento: Puente de mando, la barra, Mi Nave, Misión ERIS y Enfermería.</p>
-        <p class="label">Tema</p>
-        <div class="swatches">${THEMES.map((t) => `<button class="swatch ${s.theme === t.id ? 'on' : ''}" data-act="set.theme" data-v="${t.id}" aria-pressed="${s.theme === t.id}" style="--a:${t.c[0]};--b:${t.c[1]}"><span></span>${t.l}</button>`).join('')}</div>
+      ${group('look', 'sparkle', 'Apariencia', 'Temática, colores y tamaño del texto', `
+      ${section('', `
+        ${globalThis.__skinCards(m_theme.skin())}
+        ${m_theme.skin() === 'clasica' ? `<p class="label">Paleta</p>
+        <div class="swatches">${THEMES.map((t) => `<button class="swatch ${m_theme.palette() === t.id ? 'on' : ''}" data-act="set.theme" data-v="${t.id}" aria-pressed="${m_theme.palette() === t.id}" style="--a:${t.c[0]};--b:${t.c[1]}"><span></span>${t.l}</button>`).join('')}</div>
+        <p class="small muted">${m_theme.autoPalette() ? 'Ahora sigue a tu dispositivo: Noche cuando está en modo oscuro y Bosque el resto del tiempo.' : '<button type="button" class="link" data-act="set.theme" data-v="auto">Seguir el modo oscuro de mi dispositivo</button>'}</p>
         <p class="label">Fondo</p>
-        <div class="chips">${BGS.map((b) => `<button class="chip-btn ${s.bg === b.id ? 'on' : ''}" data-act="set.bg" data-v="${b.id}">${b.l}</button>`).join('')}</div>
+        <div class="chips">${BGS.map((b) => `<button class="chip-btn ${m_theme.back() === b.id ? 'on' : ''}" data-act="set.bg" data-v="${b.id}">${b.l}</button>`).join('')}</div>
         ${s.bg === 'imagen' ? `<label class="btn soft sm file-btn">${svg('upload')} Elegir imagen<input type="file" accept="image/*" data-change="set.bgImage" hidden></label>
-          <p class="small muted">La imagen se guarda solo en este dispositivo.</p>` : ''}
-        <p class="label menu-bg">Fondo del menú (La nevera)</p>
-        <div class="chips">${[['clasico', 'Sencillo'], ['pizarra', 'Pizarra'], ['carta', 'Carta'], ['nevera', 'Nevera'], ['mantel', 'Mantel']].map(([v, l]) => `<button class="chip-btn ${(s.menuStyle || 'clasico') === v ? 'on' : ''}" data-act="set.menuStyle" data-v="${v}">${l}</button>`).join('')}</div>
+          <p class="small muted">La imagen se guarda solo en este dispositivo.</p>` : ''}` : ''}
+        ${m_theme.skin() === 'jardin' ? `<p class="label">Luz del jardín</p>
+        <div class="chips">${[['auto', 'Según mi dispositivo'], ['dia', 'De día'], ['noche', 'De noche']].map(([v, l]) => `<button class="chip-btn ${(s.gardenLight || 'auto') === v ? 'on' : ''}" data-act="set.gardenLight" data-v="${v}">${l}</button>`).join('')}</div>
+        <p class="label">Fondo</p>
+        <div class="chips">${[['prado', 'Prado en flor'], ['liso', 'Liso']].map(([v, l]) => `<button class="chip-btn ${(s.gardenBg || 'prado') === v ? 'on' : ''}" data-act="set.gardenBg" data-v="${v}">${l}</button>`).join('')}</div>` : ''}
+        ${m_theme.skin() === 'espacial' ? '' : `<p class="label">Estilo del menú semanal</p>
+        <div class="chips">${[['clasico', 'Sencillo'], ['pizarra', 'Pizarra'], ['carta', 'Carta'], ['nevera', 'Nevera'], ['mantel', 'Mantel']].map(([v, l]) => `<button class="chip-btn ${(s.menuStyle || 'clasico') === v ? 'on' : ''}" data-act="set.menuStyle" data-v="${v}">${l}</button>`).join('')}</div>`}
         <p class="label">Iconos</p>
         <div class="chips">
           <button class="chip-btn ${s.iconStyle !== 'line' ? 'on' : ''}" data-act="set.icons" data-v="emoji">😀 Emoji (color)</button>
@@ -84,34 +84,16 @@ const __default = {
         <p class="label">Tamaño del texto</p>
         <div class="chips">${[[0.92, 'Pequeño'], [1, 'Normal'], [1.12, 'Grande'], [1.25, 'Muy grande']].map(([v, l]) => `<button class="chip-btn ${Number(s.fontScale) === v ? 'on' : ''}" data-act="set.font" data-v="${v}">${l}</button>`).join('')}</div>
         <label class="toggle"><input type="checkbox" data-change="set.bool" data-k="reduceMotion" ${s.reduceMotion ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Reducir animaciones</span></label>
-      `)}
-
-      ${section('🕰️ Mi día', `<div class="grid2">
+      `)}`)}
+      ${group('day', 'hoy', 'Mi día', 'Horario, rutinas y calendario', `
+      ${section('Horario', `<div class="grid2">
         ${field('Empieza', `<input type="time" value="${s.dayStart}" data-change="set.field" data-k="dayStart">`)}
         ${field('Termina', `<input type="time" value="${s.dayEnd}" data-change="set.field" data-k="dayEnd">`)}
         ${field('Hora base para tareas sin hora', `<input type="time" value="${s.defaultHour}" data-change="set.field" data-k="defaultHour">`)}
         ${field('Aviso tras «Ahorro de batería»', `<input type="time" value="${s.batteryHour}" data-change="set.field" data-k="batteryHour">`)}
       </div><p class="small muted">El inicio y fin del día se usan para la barra de tiempo de «Hoy» y la vista por horas. El modo ahorro de batería no se reinicia a las 00:00 sino a la hora de «Empieza».</p>`)}
-
-      ${section('🔔 Avisos', `
-        <p>Estado: <strong>${perm === 'granted' ? '✅ Activados' : perm === 'denied' ? '🚫 Bloqueados en el navegador' : perm === 'unsupported' ? 'No disponible aquí' : 'Sin activar'}</strong>
-        ${store.getLocal('push') ? ' · 📡 también con la app cerrada' : ''}</p>
-        <div class="quick-row">
-          ${perm !== 'granted' ? '<button class="btn primary sm" data-act="set.notif">Activar avisos</button>' : '<button class="btn soft sm" data-act="set.testNotif">Probar un aviso</button>'}
-          ${perm === 'granted' && (srv || location.protocol === 'https:') && !store.getLocal('push') ? '<button class="btn soft sm" data-act="set.push">Avisos con la app cerrada</button>' : ''}
-        </div>
-        <div class="list compact">
-          <div class="row mini"><span class="row-title">Por defecto en tareas</span><span class="small muted">${(s.defaultReminders || []).map(fmtOffset).join(' · ') || '—'}</span><button class="btn ghost sm" data-act="set.rems" data-k="defaultReminders">Cambiar</button></div>
-          <div class="row mini"><span class="row-title">Pagos</span><span class="small muted">${(s.paymentReminders || []).map(fmtOffset).join(' · ')}</span><button class="btn ghost sm" data-act="set.rems" data-k="paymentReminders">Cambiar</button></div>
-          <div class="row mini"><span class="row-title">Sesiones de estudio</span><span class="small muted">${(s.studyReminders || []).map(fmtOffset).join(' · ')}</span><button class="btn ghost sm" data-act="set.rems" data-k="studyReminders">Cambiar</button></div>
-          <div class="row mini"><label class="toggle" style="margin:0"><input type="checkbox" data-change="set.bool" data-k="remStartOn" ${s.remStartOn !== false ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Recordar iniciar el día</span></label><input type="time" value="${s.remStartAt || '08:30'}" data-change="set.field" data-k="remStartAt" aria-label="Hora del recordatorio de inicio"></div>
-          <div class="row mini"><label class="toggle" style="margin:0"><input type="checkbox" data-change="set.bool" data-k="remEndOn" ${s.remEndOn !== false ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Recordar terminar el día</span></label><input type="time" value="${s.remEndAt || '21:30'}" data-change="set.field" data-k="remEndAt" aria-label="Hora del recordatorio de cierre"></div>
-        </div>
-        ${nextNotifs.length ? `<details><summary class="small">Próximos avisos (48 h)</summary><ul class="small">${nextNotifs.map((n) => `<li>${new Date(n.at).toLocaleString('es-ES', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} — ${esc(n.title)}</li>`).join('')}</ul></details>` : ''}
-        <p class="small muted">Cada tarea, evento, sesión, recordatorio de salud o pago admite hasta 5 avisos. ${ONE_FILE ? 'En esta versión de prueba, los avisos llegan mientras la pestaña está abierta.' : srv ? '' : 'Sin el servidor de Node, los avisos llegan mientras la app está abierta o en segundo plano reciente.'}</p>
-      `)}
-
-      ${section('📅 Calendarios de Google (Gmail)', `
+      ${section('Rutinas pequeñas', globalThis.__rtSettings ? globalThis.__rtSettings() : '')}
+      ${section('Calendario de Google', `
         ${sources.length ? `<div class="list">${sources.map((c) => `<div class="row">
           <span class="kind-dot" style="background:${esc(c.color || '#a78bfa')}"></span>
           <span class="row-main"><span class="row-title">${esc(c.name)}</span>
@@ -128,51 +110,70 @@ const __default = {
           <p class="small muted">Es opcional, y el calendario no sale de este navegador.</p></details>` : `<details class="howto"><summary class="small">¿Cómo saco la dirección iCal de Google Calendar?</summary>
           <ol class="small"><li>Abre <strong>calendar.google.com</strong> en un ordenador.</li><li>⚙️ Configuración → en la izquierda, elige tu calendario.</li><li>Baja hasta <strong>«Integrar el calendario»</strong>.</li><li>Copia la <strong>«Dirección secreta en formato iCal»</strong> y pégala aquí.</li></ol>
           <p class="small muted">Es privada: no la compartas. Se actualiza sola cada pocas horas (necesita el servidor de Node). Alternativa sin servidor: Configuración → Importar y exportar → Exportar, y sube aquí el .ics.</p></details>`}
-      `)}
-
-      ${ONE_FILE && globalThis.__TDAH_SYNC ? section('🔄 Sincronizar entre dispositivos', `
+      `)}`)}
+      ${group('notif', 'bell', 'Avisos', 'Cuándo y cómo te aviso', `
+      ${section('', `
+        <p>Estado: <strong>${perm === 'granted' ? '✅ Activados' : perm === 'denied' ? '🚫 Bloqueados en el navegador' : perm === 'unsupported' ? 'No disponible aquí' : 'Sin activar'}</strong>
+        ${store.getLocal('push') ? ' · 📡 también con la app cerrada' : ''}</p>
+        <div class="quick-row">
+          ${perm !== 'granted' ? '<button class="btn primary sm" data-act="set.notif">Activar avisos</button>' : '<button class="btn soft sm" data-act="set.testNotif">Probar un aviso</button>'}
+          ${perm === 'granted' && (srv || location.protocol === 'https:') && !store.getLocal('push') ? '<button class="btn soft sm" data-act="set.push">Avisos con la app cerrada</button>' : ''}
+        </div>
+        <div class="list compact">
+          <div class="row mini"><span class="row-title">Por defecto en tareas</span><span class="small muted">${(s.defaultReminders || []).map(fmtOffset).join(' · ') || '—'}</span><button class="btn ghost sm" data-act="set.rems" data-k="defaultReminders">Cambiar</button></div>
+          <div class="row mini"><span class="row-title">Pagos</span><span class="small muted">${(s.paymentReminders || []).map(fmtOffset).join(' · ')}</span><button class="btn ghost sm" data-act="set.rems" data-k="paymentReminders">Cambiar</button></div>
+          <div class="row mini"><span class="row-title">Sesiones de estudio</span><span class="small muted">${(s.studyReminders || []).map(fmtOffset).join(' · ')}</span><button class="btn ghost sm" data-act="set.rems" data-k="studyReminders">Cambiar</button></div>
+          <div class="row mini"><label class="toggle" style="margin:0"><input type="checkbox" data-change="set.bool" data-k="remStartOn" ${s.remStartOn !== false ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Recordar iniciar el día</span></label><input type="time" value="${s.remStartAt || '08:30'}" data-change="set.field" data-k="remStartAt" aria-label="Hora del recordatorio de inicio"></div>
+          <div class="row mini"><label class="toggle" style="margin:0"><input type="checkbox" data-change="set.bool" data-k="remEndOn" ${s.remEndOn !== false ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Recordar terminar el día</span></label><input type="time" value="${s.remEndAt || '21:30'}" data-change="set.field" data-k="remEndAt" aria-label="Hora del recordatorio de cierre"></div>
+        </div>
+        ${nextNotifs.length ? `<details><summary class="small">Próximos avisos (48 h)</summary><ul class="small">${nextNotifs.map((n) => `<li>${new Date(n.at).toLocaleString('es-ES', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} — ${esc(n.title)}</li>`).join('')}</ul></details>` : ''}
+        <p class="small muted">Cada tarea, evento, sesión, recordatorio de salud o pago admite hasta 5 avisos. ${ONE_FILE ? 'En esta versión de prueba, los avisos llegan mientras la pestaña está abierta.' : srv ? '' : 'Sin el servidor de Node, los avisos llegan mientras la app está abierta o en segundo plano reciente.'}</p>
+      `)}`)}
+      ${group('mods', 'grid', 'Módulos', 'Qué partes de la app quieres ver', `
+      ${section('', `<p class="small muted">Activa solo lo que vayas a usar. Lo que quites se oculta, pero tus datos se guardan.</p><label class="toggle"><input type="checkbox" data-change="set.modall" ${(globalThis.__MODS_LIST || []).every(([id]) => globalThis.__modOn(id)) ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Todos activos<small>Enciende o apaga todos los módulos a la vez (Agenda siempre se queda)</small></span></label>${(globalThis.__MODS_LIST || []).map(([id, l]) => `<label class=\"toggle\"><input type=\"checkbox\" data-change=\"set.mod\" data-k=\"${id}\" ${globalThis.__modOn(id) ? 'checked' : ''}><span class=\"switch\"></span><span class=\"toggle-text\">${l}</span></label>`).join('')}`)}`)}
+      ${group('data', 'download', 'Datos y ayuda', 'Copias, sincronizar y mejoras', `
+      ${section('Copia de seguridad', `<div class="quick-row">
+        <button class="btn soft sm" data-act="backup.export">${svg('download')} Exportar</button>
+        <label class="btn ghost sm file-btn">${svg('upload')} Importar<input type="file" accept="application/json,.json" data-change="backup.import" hidden></label></div>
+        <p class="small muted">Útil también para pasar tus datos a otro dispositivo.</p>`)}
+      ${ONE_FILE && globalThis.__TDAH_SYNC ? section('Sincronizar entre dispositivos', `
         <p class="small">Servidor: <strong>${srv === 'checking' ? 'comprobando…' : srv ? `✅ disponible${srv.version ? ` (v${esc(srv.version)})` : ''}` : '❌ no disponible'}</strong>${isConfigured() ? ` · Código: <strong>${esc(sc.code)}</strong>` : ''}</p>
         ${isConfigured() ? `<p class="small muted">Última sincronización: ${sc.lastSync ? new Date(sc.lastSync).toLocaleString('es-ES') : 'nunca'}${sc.status && sc.status !== 'ok' ? ` · ⚠️ ${esc(sc.status)}` : ''}</p>
           <div class="quick-row"><button class="btn primary sm" data-act="sync.now">${svg('sync')} Sincronizar ahora</button><button class="btn ghost sm" data-act="sync.setup">Cambiar</button><button class="btn ghost sm" data-act="sync.off">Desactivar</button></div>`
         : `<p class="small muted">Usa el mismo <strong>código de sincronización</strong> en tu iPad, tu Android y tu PC para que todo cambio aparezca en los demás.</p>
           <button class="btn soft sm" data-act="sync.setup">Configurar sincronización</button>`}
       `) : ''}
-
-      ${ONE_FILE ? section('🧩 Versión de prueba', `
+      ${ONE_FILE ? section('Dónde se guardan', `
         <p class="small">Toda la app va en este único archivo. ${storageOK ? 'Lo que apuntes se guarda <strong>solo en este navegador</strong>: no se envía a ningún sitio y puedes cerrarla y volver cuando quieras.' : '⚠️ <strong>Este navegador no deja guardar datos</strong>: al cerrar la pestaña se perderá lo que apuntes.'}</p>
         <p class="small muted">La versión completa además se instala como app, se sincroniza entre móvil, tablet y PC, conecta con Google Calendar y avisa aunque esté cerrada.</p>`) : `
-      ${section('🔄 Sincronizar entre dispositivos', `
+      ${section('Sincronizar entre dispositivos', `
         <p class="small">Servidor: <strong>${srv === 'checking' ? 'comprobando…' : srv ? `✅ disponible${srv.version ? ` (v${esc(srv.version)})` : ''}` : '❌ no disponible'}</strong>${isConfigured() ? ` · Código: <strong>${esc(sc.code)}</strong>` : ''}</p>
         ${isConfigured() ? `<p class="small muted">Última sincronización: ${sc.lastSync ? new Date(sc.lastSync).toLocaleString('es-ES') : 'nunca'}${sc.status && sc.status !== 'ok' ? ` · ⚠️ ${esc(sc.status)}` : ''}</p>
           <div class="quick-row"><button class="btn primary sm" data-act="sync.now">${svg('sync')} Sincronizar ahora</button><button class="btn ghost sm" data-act="sync.setup">Cambiar</button><button class="btn ghost sm" data-act="sync.off">Desactivar</button></div>`
         : `<p class="small muted">Usa el mismo <strong>código de sincronización</strong> en tu iPad, tu Android y tu PC para que todo cambio aparezca en los demás.</p>
           <button class="btn soft sm" data-act="sync.setup">Configurar sincronización</button>`}
       `)}
-
-      ${section('📲 Instalar la app', isStandalone() ? '<p>✅ Ya la estás usando instalada.</p>' : `
+      ${section('Instalar la app', isStandalone() ? '<p>✅ Ya la estás usando instalada.</p>' : `
         ${window.__installPrompt ? '<button class="btn primary sm" data-act="app.install">Instalar ahora</button>' : ''}
         <ul class="small">
           <li><strong>iPad / iPhone (Safari):</strong> botón Compartir ⬆️ → «Añadir a pantalla de inicio».</li>
           <li><strong>Android (Chrome):</strong> menú ⋮ → «Instalar aplicación».</li>
           <li><strong>PC (Chrome / Edge):</strong> icono de instalar en la barra de direcciones.</li>
         </ul>`)}`}
-
-      ${section('💾 Copia de seguridad', `<div class="quick-row">
-        <button class="btn soft sm" data-act="backup.export">${svg('download')} Exportar</button>
-        <label class="btn ghost sm file-btn">${svg('upload')} Importar<input type="file" accept="application/json,.json" data-change="backup.import" hidden></label></div>
-        <p class="small muted">Útil también para pasar tus datos a otro dispositivo.</p>`)}
-
-      ${section('🧪 Datos', `<div class="quick-row">
+      ${section('Fallos e ideas', globalThis.__helpBlock ? globalThis.__helpBlock() : '')}
+      ${section('Empezar de nuevo', `<div class="quick-row">
         <button class="btn ghost sm" data-act="welcome.sample">Cargar datos de ejemplo</button>
-        <button class="btn ghost sm danger-text" data-act="data.reset">Borrar todos mis datos</button></div>`)}
+        <button class="btn ghost sm danger-text" data-act="data.reset">Borrar todos mis datos</button></div>`)}`)}
 
-      <p class="center small muted">App TDAH · V2.44.0.0 CONTROL ESPACIAL · Hecha con cariño, sin culpa 💛</p>`;
+      <p class="center small muted">App TDAH · V__VERSION__ · Hecha con cariño, sin culpa 💛</p>`;
   },
 };
 
 reg({
   'set.theme'(el) { store.setSettings({ theme: el.dataset.v }); },
   'set.bg'(el) { store.setSettings({ bg: el.dataset.v }); },
+  'set.gardenBg'(el) { store.setSettings({ gardenBg: el.dataset.v }); },
+  'set.gardenLight'(el) { store.setSettings({ gardenLight: el.dataset.v }); },
   'set.menuStyle'(el) { store.setSettings({ menuStyle: el.dataset.v }); },
   'set.icons'(el) { store.setSettings({ iconStyle: el.dataset.v }); },
   'set.font'(el) { store.setSettings({ fontScale: Number(el.dataset.v) }); },

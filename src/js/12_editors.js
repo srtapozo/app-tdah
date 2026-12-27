@@ -26,7 +26,7 @@ function taskRow(t, { actions = '', showDate = false } = {}) {
   if (t.time) meta.push(`🕒 ${t.time}`);
   if (t.duration) meta.push(`${fmtDur(t.duration)}`);
   if (t.steps?.length) meta.push(`👣 ${t.steps.filter((s) => s.done).length}/${t.steps.length}`);
-  if (t.reminders?.length && t.date) meta.push(`🔔 ${t.reminders.length}`);
+  if (t.date && t.avisos !== false && t.reminders?.length) meta.push('🔔');
   if (t.basic) meta.push('🔋 esencial');
   { const al = globalThis.__areaLabel(t); if (al) meta.push(al); }
   return `<div style="${globalThis.__cat('task', t)}" class="row cat task-row ${t.important ? 'is-important' : ''}">
@@ -40,15 +40,27 @@ function taskRow(t, { actions = '', showDate = false } = {}) {
 }
 
 // ---------- Editor de tarea ----------
+// Un solo interruptor de aviso para toda la tarjeta: suena si tiene fecha, hora y el interruptor puesto (y con él, los pasos con hora)
+const alertsOn = (t) => t.avisos ?? !!(t.reminders?.length || t.alertSteps || t.steps?.some((x) => x.alert));
+const alertHint = (on, date, time) => (!on ? 'Suena si tiene fecha y hora' : !date ? 'Falta la fecha para que suene' : !time ? `Falta la hora para que suene. <button type="button" class="link" data-act="rem.hour">Poner a las ${esc(store.settings.defaultHour || '09:00')}</button>` : 'Sonará también en los pasos que tengan hora');
+function alertField(v) {
+  const on = alertsOn(v);
+  return `<div class="field av-field"><label class="toggle"><input type="checkbox" name="avisos" data-change="rem.on" ${on ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">🔔 Avisarme</span></label>
+    <small class="hint" data-av-hint>${alertHint(on, v.date, v.time)}</small>
+    <div class="av-body" ${on ? '' : 'hidden'}>${reminderEditor(v.reminders?.length ? v.reminders : store.settings.defaultReminders || [1440, 60, 10], { label: '¿Con cuánta antelación?' })}</div></div>`;
+}
+const alertSync = (form) => { const f = form?.querySelector('.av-field'); if (!f) return; const on = form.elements.avisos.checked; f.querySelector('.av-body').hidden = !on; f.querySelector('[data-av-hint]').innerHTML = alertHint(on, form.elements.date.value, form.elements.time.value); };
+document.addEventListener('input', (e) => { if (e.target.matches?.('.sheet [name=date], .sheet [name=time]')) alertSync(e.target.form); });
 function openTaskEditor(t = null, defaults = {}) {
   const isNew = !t;
   const v = t || { title: '', date: today(), time: '', duration: null, important: false, basic: false, steps: [], reminders: [], notes: '', ...defaults };
   const durOpts = DURATIONS.map((d) => ({ v: d, l: fmtDur(d) }));
+  const set = [v.steps?.length && `${v.steps.length} ${v.steps.length === 1 ? 'paso' : 'pasos'}`, v.important && 'importante', v.urgent && 'urgente', v.basic && 'esencial', v.buro && 'burocracia', v.endDate && 'fecha de fin', v.notes && 'notas'].filter(Boolean);
   const custom = v.duration && !DURATIONS.includes(Number(v.duration)) ? v.duration : '';
   openSheet({
     title: isNew ? 'Nueva tarea' : 'Editar tarea',
     body: `
-      ${field('¿Qué hay que hacer?', `<input name="title" required value="${esc(v.title)}" placeholder="Ej.: llamar al dentista" ${isNew ? 'autofocus' : ''}>`)}
+      ${field('¿Qué quieres hacer?', `<input name="title" required value="${esc(v.title)}" placeholder="Ej.: llamar al dentista" ${isNew ? 'autofocus' : ''}>`)}
       <div class="field"><label>¿Cuándo?</label>
         <div class="chips">
           <button type="button" class="chip-btn" data-act="date.quick" data-v="">📥 Sin fecha</button>
@@ -61,23 +73,24 @@ function openTaskEditor(t = null, defaults = {}) {
           <input type="time" name="time" value="${esc(v.time || '')}" aria-label="Hora (opcional)">
         </div>
         <small class="hint">Sin fecha va a la Bandeja. La hora es opcional.</small>
-        <label class="small muted">Fecha de fin (opcional) <input type="date" name="endDate" value="${esc(v.endDate || '')}"></label>
       </div>
       <div class="field"><label>¿Cuánto crees que te llevará?</label>
         ${chips('duration', durOpts, custom ? '' : v.duration)}
         <input type="number" name="durationCustom" min="1" max="600" inputmode="numeric" placeholder="Otro (min)" value="${esc(custom)}" class="sm-input">
       </div>
-      ${toggle('important', 'Importante ⭐', v.important)}
-      ${toggle('urgent', 'Urgente 🚨', v.urgent, 'En el semáforo solo tienes que confirmarla: sale la primera')}
-      ${toggle('buro', 'Burocracia 🗂️', v.buro, 'DNI, pasaporte, citas en organismos…')}
-      ${field('Ver en Radar', chips('radar', [{ v: 'auto', l: 'Automático' }, { v: 'si', l: 'Sí' }, { v: 'no', l: 'No' }], v.radar || 'auto'))}
-      ${toggle('basic', 'Esencial 🔋', v.basic, 'Se propone como mínimo en el modo básico de «Ahorro de batería»')}
-      ${globalThis.__diffField ? globalThis.__diffField(v) : ''}
-      ${stepsEditor(v.steps, v.title, v.alertSteps)}
-      ${reminderEditor(v.reminders, { hint: 'Funcionan si la tarea tiene fecha. Sin hora, se calculan desde tu hora por defecto.' })}
-      ${!v.reminders?.length ? '<button type="button" class="btn ghost sm" data-act="rem.defaults">🔔 Poner mis avisos habituales</button>' : ''}
-      ${globalThis.__noteLink(t)}
-      ${field('Notas', `<textarea name="notes" rows="2" placeholder="Opcional">${esc(v.notes || '')}</textarea>`)}
+      ${alertField(v)}
+      <details class="add-more"><summary>Más detalles${set.length ? ` <small>${set.join(' · ')}</small>` : ''}</summary>
+        ${stepsEditor(v.steps, v.title)}
+        ${toggle('important', 'Importante ⭐', v.important)}
+        ${toggle('urgent', 'Urgente 🚨', v.urgent, 'En el semáforo solo tienes que confirmarla: sale la primera')}
+        ${toggle('basic', 'Esencial 🔋', v.basic, 'Se propone como mínimo en el modo básico de «Ahorro de batería»')}
+        ${toggle('buro', 'Burocracia 🗂️', v.buro, 'DNI, pasaporte, citas en organismos…')}
+        ${globalThis.__diffField ? globalThis.__diffField(v) : ''}
+        ${field(`Ver en ${m_names.name('avisos')}`, chips('radar', [{ v: 'auto', l: 'Automático' }, { v: 'si', l: 'Sí' }, { v: 'no', l: 'No' }], v.radar || 'auto'))}
+        ${field('Fecha de fin', `<input type="date" name="endDate" value="${esc(v.endDate || '')}">`)}
+        ${field('Notas', `<textarea name="notes" rows="2" placeholder="Opcional">${esc(v.notes || '')}</textarea>`)}
+        ${globalThis.__noteLink(t)}
+      </details>
     `,
     footer: isNew ? '' : `<button type="button" class="btn ghost" data-act="taskedit.drop">🍃 Soltar</button>`,
     submit: isNew ? 'Guardar' : 'Guardar cambios',
@@ -91,11 +104,11 @@ function openTaskEditor(t = null, defaults = {}) {
       const rec = {
         ...(t || {}), ...defaults,
         title: o.title, date: o.date || null, endDate: o.endDate && o.date && o.endDate >= o.date ? o.endDate : null, time: o.date ? (o.time || null) : null, duration,
-        area: t?.area || defaults.area || 'general', important: !!o.important, buro: !!o.buro, radar: o.radar || 'auto', urgent: !!o.urgent, alertSteps: !!o.alertSteps, basic: !!o.basic, difficulty: o.difficulty || '', steps: readSteps(o, t?.steps || []), reminders: readReminders(o), notes: o.notes || '',
+        area: t?.area || defaults.area || 'general', important: !!o.important, buro: !!o.buro, radar: o.radar || 'auto', urgent: !!o.urgent, avisos: !!o.avisos, alertSteps: !!o.avisos, basic: !!o.basic, difficulty: o.difficulty || '', steps: readSteps(o, t?.steps || []), reminders: readReminders(o), notes: o.notes || '',
       };
       rec.noteIds = String(o.noteIds || '').split(',').filter(Boolean);
       if (t) store.all('notes', (x) => x.taskId === t.id && !rec.noteIds.includes(x.id)).forEach((x) => store.patch('notes', x.id, { taskId: '' }));
-      if (isNew) { const nt = newTask(rec); if (nt?.id) store.patch('tasks', nt.id, { buro: rec.buro, radar: rec.radar, ...(rec.endDate ? { endDate: rec.endDate } : {}) }); try { globalThis.__newTodayAsk?.({ ...rec, id: nt?.id }); } catch {} toast(rec.date ? `Guardada para ${relDay(rec.date).toLowerCase()}.` : msg('inbox')); }
+      if (isNew) { const nt = newTask(rec); if (nt?.id) store.patch('tasks', nt.id, { buro: rec.buro, radar: rec.radar, avisos: rec.avisos, ...(rec.endDate ? { endDate: rec.endDate } : {}) }); try { globalThis.__newTodayAsk?.({ ...rec, id: nt?.id }); } catch {} toast(rec.date ? `Guardada para ${relDay(rec.date).toLowerCase()}.` : msg('inbox')); }
       else store.put('tasks', rec);
     },
   });
@@ -107,14 +120,12 @@ reg({
     const inp = form.querySelector('[name=date]');
     inp.value = el.dataset.v === '' ? '' : addDays(today(), Number(el.dataset.v));
     el.parentElement.querySelectorAll('.chip-btn').forEach((b) => b.classList.toggle('on', b === el));
+    alertSync(form);
   },
-  'rem.defaults'(el) {
-    const form = el.closest('form');
-    const fieldEl = form.querySelector('.rem-editor').closest('.field');
-    fieldEl.outerHTML = reminderEditor(store.settings.defaultReminders || [1440, 60, 10]);
-    el.remove();
-  },
+  'rem.hour'(el) { const f = el.closest('form'); f.elements.time.value = store.settings.defaultHour || '09:00'; alertSync(f); },
 });
+
+m_ui.regChange({ 'rem.on'(el) { alertSync(el.form); } });
 
 // ---------- Editor de evento ----------
 // Transporte: el tiempo estimado de llegada se guarda como dos bloques (ida antes y vuelta después del evento)

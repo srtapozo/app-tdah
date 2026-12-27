@@ -15,9 +15,9 @@ const put = (k, v, o) => store.setLocal(k, v, o);
 const gx = () => window.__gx;
 
 // ---------- Nombres: con el tema encendido o apagado ----------
-const eris = () => store.settings.eris !== false;
+const eris = () => globalThis.__space();
 const T = (on, off) => (eris() ? on : off);
-const appName = () => T('Misión ERIS', 'Mi dinero');
+const appName = () => globalThis.__name('gastos');
 const homeName = () => get('homeName', 'Hogar');
 const isTeam = () => householdPeople().length > 0;
 const stationName = () => T(isTeam() ? 'Nuestra Estación Espacial' : 'Estación Espacial Personal', isTeam() && homeName() === 'Hogar' ? 'Nuestro hogar' : homeName());
@@ -1629,7 +1629,7 @@ const goBtn = (tab, label, cls = 'soft') => btn('er.go', `data-h="#/gastos/${tab
 const head = (title, sub = '', total = '') => `<div class="er-head"><h2>${title}</h2>${total === '' ? '' : `<b>${total}</b>`}</div>${sub ? `<p class="small muted er-sub">${sub}</p>` : ''}`;
 const doneBtn = (i, cls = 'primary') => btn('pay.ok', `data-id="${esc(i.id)}" aria-label="${esc(`Hecho: ${i.name}`)}"`, 'Hecho', cls);
 const okMark = (i) => `<button type="button" class="er-done" data-act="pay.undo" data-id="${esc(i.id)}" aria-label="${esc(i.name)}: hecho. Toca para desmarcarlo">✓ Hecho</button>`;
-const TABS = () => [['control', T('🚀 Control', '📊 Resumen')], ['bitacora', T('📓 Bitácora', '🧾 Movimientos')], ...(radarOn() ? [['radar', T('📡 Radar', '📅 Próximos')]] : []), ['misiones', T('🌙 Misiones', '🐷 Ahorro')], ['estacion', T('🧑‍🚀 La Estación', `🏠 ${esc(homeName())}`)], ['gravedad', T('🪐 Gravedad', '🤝 Va y vuelve')]];
+const TABS = () => [['control', T('🚀 Control', '📊 Resumen')], ['bitacora', T('📓 Bitácora', '🧾 Movimientos')], ...(radarOn() ? [['radar', T('📡 En ruta', '📅 Próximos')]] : []), ['misiones', T('🌙 Misiones', '🐷 Ahorro')], ['estacion', T('🧑‍🚀 La Estación', `🏠 ${esc(homeName())}`)], ['gravedad', T('🪐 Gravedad', '🤝 Va y vuelve')]];
 const monthNav = (tab, key) => `<div class="week-nav"><button type="button" class="icon-btn" data-act="er.go" data-h="#/gastos/${tab}/${addMonths(key, -1)}" aria-label="Mes anterior">${svg('left')}</button><strong>${fmtMonth(key)}</strong><button type="button" class="icon-btn" data-act="er.go" data-h="#/gastos/${tab}/${addMonths(key, 1)}" aria-label="Mes siguiente">${svg('right')}</button></div>${key === now() ? '' : `<p class="center">${btn('er.go', `data-h="#/gastos/${tab}"`, `Volver a ${monthName(now())}`, 'ghost')}</p>`}`;
 
 // Una cuota de ahorro se llama como su misión
@@ -1978,9 +1978,9 @@ function radarView() {
     ${reserveBlock()}
     ${conf.length ? `<section class="block"><h3 class="section-title">Por confirmar</h3>${conf.map((i) => `<div class="card er-conf">${row(esc(nameOf(i)), meta(i), money(i.unit), { act: `data-act="pay.edit" data-id="${esc(i.id)}"` })}<div class="quick-row">${btn('pay.ok', `data-id="${esc(i.id)}"`, i.type === 'income' ? 'Ha entrado' : 'Hecho', 'primary')}${btn('pay.no', `data-id="${esc(i.id)}"`, i.type === 'income' ? 'No ha entrado' : 'No hecho', 'ghost')}</div></div>`).join('')}</section>` : ''}
     ${daily.length ? `<section class="block"><h3 class="section-title">Cada día</h3><div class="list">${daily.map(line).join('')}</div></section>` : ''}
-    ${imp.length ? `<section class="block"><h3 class="section-title">${T('En el Radar', 'Pagos especiales')}</h3>${imp.map(radarCard).join('')}</section>` : ''}
+    ${imp.length ? `<section class="block"><h3 class="section-title">${T('En ruta', 'Pagos especiales')}</h3>${imp.map(radarCard).join('')}</section>` : ''}
     ${ahead.length ? `<section class="block"><h3 class="section-title">Los de siempre, próximos 30 días</h3><div class="list">${ahead.map(line).join('')}</div></section>` : ''}
-    ${conf.length || imp.length || ahead.length || daily.length ? '' : empty('📡', T('Radar despejado. Añade un pago con el botón +.', 'No hay pagos a la vista. Añade uno con el botón +.'))}`;
+    ${conf.length || imp.length || ahead.length || daily.length ? '' : empty('📡', T('Ruta despejada. Añade un pago con el botón +.', 'No hay pagos a la vista. Añade uno con el botón +.'))}`;
 }
 function manualSheet(i) {
   const need = impacts().find((x) => x.i.id === i.id)?.need || 0, list = roomOf(now());
@@ -2325,7 +2325,7 @@ globalThis.__gastosSet = () => {
   const days = (cur) => optList(Array.from({ length: 31 }, (_, i) => [i + 1, `Día ${i + 1}`]), cur);
   const range = (sc) => `Ahora: ${monthName(periodOf(today(), sc))}, del ${fmtShort(startOf(periodOf(today(), sc), sc))} al ${fmtShort(lastDay(periodOf(today(), sc), sc))}.`;
   return sec('Cuándo empieza tu mes', field('Tu mes', `<select data-change="er.start">${days(startDayOf('personal'))}</select>`, range('personal')) + field(`El mes de ${T('la Estación', 'casa')}`, `<select data-change="er.startcasa">${days(startDayOf('casa'))}</select>`, range('casa')) + '<small class="hint">Lo que ya tenías apuntado se queda en el mes donde está.</small>')
-  + sec('Tema', `<p class="small muted">La temática (clásica o espacial) se elige en Configuración › Apariencia.</p>` + setToggle('eris.radar', radarOn(), T('Radar (próximos pagos)', 'Próximos pagos'), 'Su pestaña, y el impacto de cada pago'))
+  + sec('Tema', `<p class="small muted">La temática (clásica o espacial) se elige en Configuración › Apariencia.</p>` + setToggle('eris.radar', radarOn(), T('En ruta (próximos pagos)', 'Próximos pagos'), 'Su pestaña, y el impacto de cada pago'))
     + sec('Recordatorio de los pagos de cada mes', `<div class="ag-modes gx-tabs gx-two">${tabs([{ id: 'dia', label: 'El día del cargo' }, { id: 'semana', label: 'Semanal' }, { id: 'quincena', label: 'Quincenal' }, { id: 'mes', label: 'Mensual' }], get('moneyFreq', 'dia'), 'er.freq')}</div><small class="hint">Cuándo salen en Avisos. Los pagos sueltos, semanales y quincenales salen siempre en su día, y los diarios se quedan fijos.</small>`)
     + sec(`Lo de casa en mi ${fuelName()}`, `<select data-change="eris.home" aria-label="Qué se descuenta de lo de casa">${optList(HOME_MODE, homeMode())}</select>`)
     + sec(`Facturas de ${T('la Estación', 'casa')}`, `<select data-change="eris.bills" aria-label="Cómo se pagan las facturas">${optList([['joint', 'Salen de la cuenta conjunta'], ['who', 'Cada factura dice quién la paga']], store.settings.billsMode || 'joint')}</select>${store.settings.billsMode === 'who' ? setToggle('eris.owe', !!store.settings.billsOwe, 'Calcular cómo igualarlo', 'A partes iguales, solo como orientación') : ''}`)
@@ -2342,7 +2342,7 @@ globalThis.__gastosSet = () => {
 };
 reg({ 'er.freq'(el) { put('moneyFreq', el.dataset.v); el.parentElement.querySelectorAll('[data-act="er.freq"]').forEach((b) => { b.classList.toggle('on', b === el); b.setAttribute('aria-selected', String(b === el)); }); } });
 regChange({
-  'eris.theme'(el) { store.setSettings({ eris: el.checked }); reopen(); },
+  'eris.theme'(el) { store.setSettings({ eris: el.checked, skin: el.checked ? 'espacial' : 'clasica' }); reopen(); },
   'eris.radar'(el) { store.setSettings({ erisRadar: el.checked }); },
   'eris.home'(el) { store.setSettings({ erisHome: el.value }); },
   'eris.bills'(el) { store.setSettings({ billsMode: el.value }); reopen(); },
@@ -2398,14 +2398,12 @@ function payDone(tag) { const i = findItem(tag.replace(/^p:/, '')); if (!i || i.
 globalThis.__eris = { name: appName, on: eris, add, kinds: KINDS, fuel: () => { const s = status(now()); return s.inc || Object.values(s.tot).some(Boolean) ? `${fuelName()}: ${money(s.fuel)}` : 'Empieza por tu ingreso y tus gastos'; }, paysOn, upcoming, schedule, payDone, pays: boardPays, questions, askBtns, nameOf, monthName, euros, money };
 globalThis.__catList = () => catList();
 // Barra de Misión ERIS: sustituye a la de la app mientras estás dentro
-globalThis.__space = () => store.settings.eris !== false;
-reg({ 'space.set'(el) { store.setSettings({ eris: el.dataset.v === 'on' }); } });
 globalThis.__erisNav = () => {
   const route = location.hash.replace(/^#\//, '').split('/');
   const on = route[0] === 'gastos' && eris() && globalThis.__modOn('gastos') && !globalThis.__isBasic?.();
   const tab = !route[1] || isMonth(route[1]) ? 'control' : TABS().some(([id]) => id === route[1]) ? route[1] : 'control';
   document.body.classList.toggle('eris-nav', on);
-  document.body.classList.toggle('eris-space', (on && ['control', 'bitacora', 'radar', 'misiones', 'estacion', 'gravedad'].includes(tab)) || (['', 'hoy', 'inicio', 'salud', 'ejercicio', 'agenda', 'avisos', 'cocina', 'estudio', 'ajustes', 'configuracion', 'perfil', 'hogar', 'bandeja'].includes(route[0]) && globalThis.__space()));
+  document.body.classList.toggle('eris-space', globalThis.__space());
   document.body.dataset.pg = route[0];
   if (!on) return '';
   return TABS().map(([id, label]) => { const [, ...name] = label.split(' '), ico = { control: '🛰️', bitacora: '📓', radar: '📡', misiones: '🌠', estacion: '🧑‍🚀', gravedad: '🪐' }[id]; return `<a href="#/gastos/${id}" data-act="er.tab" data-v="${id}" class="nav-item ${tab === id ? 'on' : ''}" ${tab === id ? 'aria-current="page"' : ''}><span class="nav-ico" aria-hidden="true">${ico}</span><span class="nav-label">${name.join(' ').replace(/^La /, '')}</span></a>`; }).join('');

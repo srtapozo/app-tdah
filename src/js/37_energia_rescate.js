@@ -97,7 +97,7 @@ function rollover() {
     const late = store.all('tasks', (t) => t.status === 'todo' && t.date && t.date < d && !(t.endDate && t.endDate >= d) && !t.choreId && !t.reviewId && !t.projectId);
     if (!late.length) return;
     late.forEach((t) => store.patch('tasks', t.id, { date: null, time: null, endDate: null, origDate: t.origDate || t.date, movedFrom: t.date, late: true }));
-    if (store.getLocal('lateToast') !== d) { store.setLocal('lateToast', d, { silent: true }); toast('Tienes en bandeja tareas atrasadas, ¡revísalas cuando tengas energía!', { emoji: '📥', ms: 6000 }); }
+    if (store.getLocal('lateToast') !== d) { store.setLocal('lateToast', d, { silent: true }); toast('Lo de otros días te espera en la Bandeja, sin prisa.', { emoji: '📥', ms: 6000 }); }
   } catch (e) { console.error(e); }
 }
 setTimeout(rollover, 1500);
@@ -108,7 +108,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) roll
 const IDEAS = ['Tumbarme sin pantalla', 'Beber agua o té despacio', 'Escuchar una canción entera', 'Mirar por la ventana', 'Estirarme con calma', 'Echarme agua fresca en la cara', 'Cerrar los ojos con música suave', 'Salir un momento al aire libre', 'Abrazar a alguien, a una mascota o a un cojín', 'Garabatear sin objetivo'];
 const PHRASES = [
   'Hoy no tienes que poder con todo. Con hacer una cosa pequeña ya es suficiente.',
-  'Estar cansada no es un fallo: es información. Tu cuerpo te está pidiendo algo.',
+  'El cansancio no es un fallo: es información. Tu cuerpo te está pidiendo algo.',
   'Un día difícil no borra todo lo que ya has hecho.',
   'No tienes que merecerte el descanso. Descansar también es necesario.',
   'Lo estás intentando en condiciones que no siempre son fáciles. Eso cuenta.',
@@ -122,7 +122,7 @@ const PHRASES = [
   'No hace falta que salga perfecto. A medias también sirve.',
   'Pedir ayuda no es rendirse. Es una forma de seguir.',
   'Tus límites de hoy son reales. Respetarlos no es debilidad.',
-  'No vas atrasada: vas a tu propio ritmo.',
+  'No vas tarde: vas a tu propio ritmo.',
   'Mañana puede ser distinto, y hoy puede ser suficiente tal y como es.',
   'Cuidarte también es una tarea, y de las importantes.',
   'No tienes que resolverlo todo ahora.',
@@ -290,7 +290,7 @@ globalThis.__basicHub = () => {
       <div class="module-grid">${t('ocio', '🎬', 'Ocio', 'Algo agradable')}${t('ejercicio', '✨', globalThis.__space() ? 'Entrenamiento de astronauta' : 'Ejercicio', globalThis.__space() ? 'Tu cielo del año' : 'Tu lista')}${t('juego', '🛍️', 'Juego', 'Monedas y diamantes')}</div>`;
   };
 }
-globalThis.__lateHint = () => store.all('tasks', (t) => t.late && !t.date && t.status === 'todo').length ? '<div class="hint-card">📥 Tienes en bandeja tareas atrasadas, ¡revísalas cuando tengas energía! <a href="#/bandeja">Abrir la Bandeja</a></div>' : '';
+globalThis.__lateHint = () => store.all('tasks', (t) => t.late && !t.date && t.status === 'todo').length ? `<div class="hint-card">📥 Hay cosas esperándote en ${globalThis.__name('bandeja')}, sin prisa. <a href="#/bandeja">Verlas</a></div>` : '';
 return { lvl };
 })();
 

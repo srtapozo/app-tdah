@@ -36,11 +36,11 @@ function computeSchedule(from = Date.now() - 60000, to = Date.now() + 7 * 864000
       if (t >= from && t <= to) out.push({ key: `${key}|${off}`, at: t, title, body: `${when}${body ? ` · ${body}` : ''}`, url });
     }
   };
-  for (const t of store.all('tasks', (t) => t.status === 'todo' && t.date && t.reminders?.length)) {
+  for (const t of store.all('tasks', (t) => t.status === 'todo' && t.date && t.reminders?.length && (t.avisos === undefined || (t.avisos && t.time)))) {
     add(`t:${t.id}:${t.date}:${t.time || ''}`, at(t.date, t.time || s.defaultHour), t.reminders, `🔔 ${t.title}`, t.time ? `a las ${t.time}` : 'para hoy', '#/hoy');
   }
-  for (const t of store.all('tasks', (t) => t.status !== 'done' && t.status !== 'dropped' && (t.steps || []).some((x) => (t.alertSteps || x.alert) && x.day && x.time && !x.done))) {
-    for (const x of t.steps) if ((t.alertSteps || x.alert) && x.day && x.time && !x.done) add(`sp:${t.id}:${x.id}:${x.day}:${x.time}`, at(x.day, x.time), [0], `👣 ${x.text}`, `paso de «${t.title}»`, '#/agenda');
+  for (const t of store.all('tasks', (t) => t.status !== 'done' && t.status !== 'dropped' && (t.steps || []).some((x) => (t.avisos ?? (t.alertSteps || x.alert)) && x.day && x.time && !x.done))) {
+    for (const x of t.steps) if ((t.avisos ?? (t.alertSteps || x.alert)) && x.day && x.time && !x.done) add(`sp:${t.id}:${x.id}:${x.day}:${x.time}`, at(x.day, x.time), [0], `👣 ${x.text}`, `paso de «${t.title}»`, '#/agenda');
   }
   for (const e of store.all('events', (e) => e.date && e.reminders?.length)) {
     add(`e:${e.id}:${e.date}:${e.time || ''}`, at(e.date, e.time || s.defaultHour), e.reminders, `📌 ${e.title}`, `${e.time ? `a las ${e.time}` : ''}${e.location ? ` · ${e.location}` : ''}`, '#/agenda');

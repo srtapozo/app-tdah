@@ -25,8 +25,8 @@ const COLLECTIONS = [
 const DEFAULT_SETTINGS = {
   id: 'main',
   name: '',
-  theme: 'calma',
-  bg: 'degradado',
+  theme: 'auto',
+  bg: 'liso',
   iconStyle: 'line',
   avatar: '🙂',
   avatarMode: 'auto',
@@ -219,7 +219,7 @@ class Store {
 
   // ---------- Copia de seguridad ----------
   exportJSON() {
-    return { app: 'App TDAH', version: 1, appVersion: 'V2.44.0.0', exportedAt: new Date().toISOString(), data: this.data };
+    return { app: 'App TDAH', version: 1, appVersion: 'V__VERSION__', exportedAt: new Date().toISOString(), data: this.data };
   }
   importJSON(obj) {
     if (!obj?.data) throw new Error('Archivo no válido');

@@ -106,6 +106,8 @@ function openWelcome() {
   openSheet({
     title: 'Empecemos a tu ritmo',
     body: `<p class="muted">Aquí no hay prisa ni culpa. Puedes cambiarlo cuando quieras en Configuración.</p>
+      <p class="label">¿Qué aspecto te gusta más?</p>${globalThis.__skinCards(globalThis.__skin())}
+      <p class="label">¿Con cuánto empezamos?</p>
       ${card('minimo', 'heart', 'Lo mínimo', 'Con una rutina pequeña')}
       ${card('ritmo', 'plus', 'A mi ritmo', 'Voy sumando cosas poco a poco (sugerido)', true)}
       ${card('todo', 'list', 'Quiero todo', 'Todos los módulos activos desde ya')}
@@ -117,6 +119,10 @@ function startAreas(ids) {
   return a;
 }
 reg({
+  'skin.set'(el) {
+    store.setSettings({ skin: el.dataset.v, eris: el.dataset.v === 'espacial' });
+    el.parentElement.querySelectorAll('.skin-card').forEach((c) => { c.classList.toggle('on', c === el); c.setAttribute('aria-pressed', c === el); });
+  },
   'rt.start'(el) {
     const v = el.dataset.v; closeSheet();
     if (v === 'todo') { setMods(true); setRt({ mode: 'todo', start: today(), a: rt()?.a || {} }); toast('Todo activado. Las rutinas pequeñas las tienes en Configuración.', { emoji: '🌱' }); return; }

@@ -100,7 +100,7 @@ regChange({ async 'st.xls'(el) { const f = el.files?.[0]; if (!f) return; try { 
 function list() {
   const subs = store.all('subjects').sort((a, b) => (a.examDate || '9999').localeCompare(b.examDate || '9999'));
   return `
-    <header class="page-head"><div><p class="eyebrow"><a href="#/inicio">Mi espacio</a></p><h1>${globalThis.__space() ? 'Academia de astronautas' : `${icon('estudio')} Estudio`}</h1></div>
+    <header class="page-head"><div><p class="eyebrow"><a href="#/inicio">Mi espacio</a></p><h1>${globalThis.__space() ? 'Academia espacial' : `${icon('estudio')} Estudio`}</h1></div>
       <button class="btn primary sm" data-act="subj.new">+ Asignatura</button></header>
     <div class="quick-row">${xlsBtn('')}</div>
     ${subs.length ? `<div class="list cards">${subs.map((s) => {

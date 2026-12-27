@@ -14,10 +14,6 @@ const Focus = m_views_focus.default;
 const { checkFocus } = m_views_focus;
 const Stopwatch = m_views_stopwatch.default;
 const Agenda = m_views_agenda.default;
-for (const [V, name] of [[Agenda, 'Carta de navegación'], [m_views_board.Avisos, 'Radar'], [m_views_food.default, 'Bodega de víveres']]) {
-  const r0 = V.render;
-  V.render = function (r) { const h = r0.call(this, r); return globalThis.__space() && !globalThis.__isBasic?.() ? h.replace(/<h1>[\s\S]*?<\/h1>/, `<h1>${name}</h1>`) : h; };
-}
 const Rescue = m_views_rescue.default;
 const Life = m_views_life.default;
 const Study = m_views_study.default;
@@ -75,6 +71,61 @@ function parseRoute() {
 
 let current = null;
 let lastKey = '';
+
+// ---------- Volver: a la pantalla anterior de verdad (cambiar de pestaña no cuenta como pantalla) ----------
+const TOP = ['hoy', 'agenda', 'avisos', 'inicio', 'vida'];
+const DETAIL = ['estudio', 'proyectos', 'rescate', 'gente', 'compartido', 'enfoque'];
+const isDetail = (r) => DETAIL.includes(r.name) && !!r.params[0];
+const trail = [];
+function track(r) {
+  const key = r.name + (isDetail(r) ? `/${r.params[0]}` : ''), hash = location.hash || '#/hoy';
+  if (trail.at(-1)?.key === key) trail.at(-1).hash = hash;
+  else if (trail.at(-2)?.key === key) { trail.pop(); trail.at(-1).hash = hash; }
+  else { trail.push({ key, hash }); if (trail.length > 40) trail.shift(); }
+}
+function goBack() {
+  const r = parseRoute(), prev = trail.at(-2);
+  location.hash = prev ? prev.hash : isDetail(r) ? `#/${r.name}` : `#/${NAV_OF[r.name] || 'inicio'}`;
+}
+
+// ---------- Cabecera única: botón atrás circular, título y, a la derecha, la acción de la pantalla ----------
+const mkBack = (label = 'Volver') => { const b = document.createElement('button'); b.type = 'button'; b.className = 'back-btn'; b.dataset.act = 'go.back'; b.setAttribute('aria-label', label); b.innerHTML = svg('left'); return b; };
+// Dibujo de cada pantalla según la temática: planeta, ilustración del Jardín o icono sencillo
+const pageId = (r) => (r.name === 'vida' ? 'inicio' : r.name === 'bandeja' && r.params[0] === 'cuaderno' ? 'cuaderno' : r.name === 'enfoque' ? 'crono' : r.name);
+const lineIcon = (id) => (id === 'compartido' ? svg('send') : icon(id));
+globalThis.__badge = (id) => `<span class="sp-badge m-${id}">${lineIcon(id)}</span>`;
+globalThis.__emptyArt = () => { const id = pageId(parseRoute()); return globalThis.__garden() ? m_garden.art(id) || m_garden.art('proyectos') : ['hoy', 'juego', 'perfil'].includes(id) ? '' : globalThis.__space() ? globalThis.__badge(id) : lineIcon(id); };
+function unifyHead(root, r) {
+  // La pestaña activa, siempre a la vista
+  root.querySelectorAll('.seg button.on').forEach((b) => { const g = b.parentElement; if (g.scrollWidth > g.clientWidth + 2) g.scrollLeft = b.offsetLeft - (g.clientWidth - b.offsetWidth) / 2; });
+  // «+ Lo que sea» pasa a un círculo con su nombre para lectores de pantalla: deja sitio al título
+  root.querySelectorAll('.page-head > .btn, .page-head > div:not(:first-of-type) > .btn').forEach((b) => { const t = b.textContent.trim(); if (!t.startsWith('+')) return; const l = `Añadir ${t.slice(1).trim().toLowerCase().replace(/^añadir$/, '')}`.trim(); b.className = 'icon-btn head-add'; b.innerHTML = svg('plus'); b.setAttribute('aria-label', l); b.title = l; });
+  const basic = !!globalThis.__isBasic?.(), detail = isDetail(r), top = TOP.includes(r.name);
+  if (!top || (basic && r.name !== 'hoy')) {
+    const focus = root.querySelector('.focus-top'), eris = root.querySelector('.er-back');
+    let head = root.querySelector('.page-head, .er-top');
+    if (eris) eris.replaceWith(mkBack());
+    else if (focus) {
+      const a = focus.querySelector('a.btn'), b = mkBack(a?.textContent.trim() || 'Volver'), h1 = focus.nextElementSibling;
+      if (a) a.replaceWith(b); else focus.prepend(b);
+      if (h1?.tagName === 'H1') { focus.querySelector('span.muted')?.remove(); focus.append(h1); }
+    } else {
+      if (!head) { head = document.createElement('header'); head.className = 'page-head'; root.prepend(head); }
+      head.prepend(mkBack());
+    }
+    const old = [...root.querySelectorAll('a.btn')].find((a) => a.textContent.trim().startsWith('←')); if (old) (old.parentElement.tagName === 'P' ? old.parentElement : old).remove();
+  }
+  root.querySelectorAll('.page-head .eyebrow').forEach((e) => { if (e.querySelector('a[href]')) e.remove(); });
+  const id = pageId(r);
+  const h1 = root.querySelector('.page-head h1');
+  if (!h1 || basic || detail || id === 'hoy' || !m_names.name(id)) return;
+  if (id !== 'rescate') {
+    const year = id === 'objetivos' && h1.textContent.match(/\d{4}/)?.[0], n = m_names.name(id);
+    h1.innerHTML = `${globalThis.__garden() ? m_garden.titleIcon(id) : id === 'perfil' ? '' : globalThis.__space() ? globalThis.__badge(id) : lineIcon(id)} <span>${year ? `${n.replace(' del año', '')} ${year}` : n}</span>`;
+  }
+  const plain = id === 'inicio' ? '' : m_names.plain(id);
+  if (plain) h1.insertAdjacentHTML('afterend', `<p class="h-plain">${plain}</p>`);
+}
 function render(fresh = false) {
   const r = parseRoute();
   if (!globalThis.__modOn(r.name)) { toast('Ese módulo está desactivado. Puedes activarlo en Configuración.', { emoji: '⚙️' }); location.hash = '#/ajustes'; return; }
@@ -84,13 +135,15 @@ function render(fresh = false) {
   const key = location.hash;
   const routeChanged = key !== lastKey;
   lastKey = key;
+  if (routeChanged) track(r);
   // Conserva el texto y el foco de un campo que estés escribiendo
   const ae = document.activeElement;
   const keep = ae && root.contains(ae) && ae.id && 'value' in ae ? { id: ae.id, v: ae.value, s: ae.selectionStart, e: ae.selectionEnd } : null;
   try { current?.unmount?.(); } catch (e) { console.error(e); }
   current = view;
   try {
-    root.innerHTML = (['hoy', 'agenda', 'avisos', 'inicio'].includes(r.name) && !r.params.length ? '' : '<button type="button" class="btn ghost sm" data-act="go.back">← Atrás</button>') + view.render({ ...r, fresh: fresh || routeChanged }) + (window.__sharedFor?.(r.name) || '') + (globalThis.__modSetBtn?.(r) || '');
+    root.innerHTML = view.render({ ...r, fresh: fresh || routeChanged }) + (window.__sharedFor?.(r.name) || '') + (globalThis.__modSetBtn?.(r) || '');
+    unifyHead(root, r);
     view.mount?.(root, r);
   } catch (e) {
     console.error(e);
@@ -103,10 +156,9 @@ function render(fresh = false) {
   if (routeChanged) { window.scrollTo(0, 0); root.focus?.({ preventScroll: true }); }
   renderNav(NAV_OF[r.name] || r.name);
   document.body.classList.toggle('basic-mode', !!globalThis.__isBasic?.());
-  document.body.classList.toggle('sp-sky', !!globalThis.__space?.() && ['objetivos', 'proyectos'].includes(r.name));
   renderTop(r.name);
   document.getElementById('fab').hidden = ['enfoque', 'ajustes', 'perfil'].includes(r.name) || !!globalThis.__isBasic?.();
-  document.title = `${view.title || 'Hoy'} · App TDAH`;
+  document.title = `${m_names.name(r.name === 'vida' ? 'inicio' : r.name) || view.title || 'Hoy'} · App TDAH`;
   updatePill();
 }
 
@@ -139,10 +191,9 @@ function renderNav(active) {
   const space = globalThis.__erisNav?.();
   if (space) { nav.innerHTML = space; return; }
   const alert = globalThis.__rdDot(active);
-  const sp = globalThis.__space(), SN = { hoy: ['🛰️', 'Puente'], agenda: ['🗺️', 'Carta'], avisos: ['📡', 'Radar'], inicio: ['🚀', 'Mi Nave'] };
-  if (sp) document.querySelectorAll('#view .eyebrow a[href="#/inicio"]').forEach((a) => { a.textContent = 'Mi Nave'; });
-  nav.innerHTML = NAV.filter(([id]) => globalThis.__modOn(id) && !(id === 'avisos' && globalThis.__isBasic?.())).map(([id, label]) => `<a href="#/${id}" class="nav-item ${id === 'rescate' ? 'nav-rescue' : ''} ${id === 'avisos' && alert ? 'nav-alert' : ''} ${active === id ? 'on' : ''}" ${active === id ? 'aria-current="page"' : ''}>
-    <span class="nav-ico">${sp ? `<span aria-hidden="true">${SN[id][0]}</span>` : icon(id)}${id === 'avisos' && alert ? '<i class="nav-dot" title="Hay avisos nuevos"></i>' : ''}</span><span class="nav-label">${sp ? SN[id][1] : label}</span></a>`).join('');
+  const sp = globalThis.__space(), SN = { hoy: '🛰️', agenda: '🗺️', avisos: '📡', inicio: '🚀' };
+  nav.innerHTML = NAV.filter(([id]) => globalThis.__modOn(id) && !(id === 'avisos' && globalThis.__isBasic?.())).map(([id]) => `<a href="#/${id}" class="nav-item ${id === 'rescate' ? 'nav-rescue' : ''} ${id === 'avisos' && alert ? 'nav-alert' : ''} ${active === id ? 'on' : ''}" ${active === id ? 'aria-current="page"' : ''}>
+    <span class="nav-ico">${sp ? `<span aria-hidden="true">${SN[id]}</span>` : globalThis.__garden() ? m_garden.navIcon(id) : icon(id)}${id === 'avisos' && alert ? '<i class="nav-dot" title="Hay avisos nuevos"></i>' : ''}</span><span class="nav-label">${m_names.short(id)}</span></a>`).join('');
 }
 
 // Cabecera fija: Ajustes y Perfil (con tu icono o foto) siempre a mano arriba a la derecha
@@ -153,9 +204,7 @@ function renderTop(name) {
   document.body.classList.toggle('no-top', hide);
   if (hide) return;
   top.innerHTML = `<a class="brand" href="#/hoy"><span class="brand-dot"></span><span class="brand-name">App TDAH</span></a>
-    <div class="top-actions">${globalThis.__energyChip ? globalThis.__energyChip() : ''}<a class="icon-btn rescue-btn ${name === 'rescate' ? 'on' : ''}" href="#/rescate" aria-label="Rescate" title="Rescate">${icon('rescate')}</a>${globalThis.__walletChip ? globalThis.__walletChip() : ''}
-      <a class="icon-btn ${name === 'ajustes' ? 'on' : ''}" href="#/ajustes" aria-label="Configuración" title="Configuración">${svg('ajustes')}</a>
-      <a class="avatar-btn ${name === 'perfil' ? 'on' : ''}" href="#/perfil" aria-label="Perfil" title="Perfil">${avatarHTML()}</a>
+    <div class="top-actions">${globalThis.__energyChip ? globalThis.__energyChip() : ''}<a class="icon-btn rescue-btn ${name === 'rescate' ? 'on' : ''}" href="#/rescate" aria-label="Rescate" title="Rescate">${icon('rescate')}</a>      <a class="avatar-btn ${name === 'perfil' ? 'on' : ''}" href="#/perfil" aria-label="Perfil" title="Perfil">${avatarHTML()}</a>
     </div>`;
 }
 
@@ -180,7 +229,7 @@ function updatePill() {
   document.body.classList.toggle('has-pill', !pill.hidden);
 }
 
-actions['go.back'] = () => { if (history.length > 1) history.back(); else location.hash = '#/inicio'; };
+actions['go.back'] = goBack;
 
 // ---------- Delegación de eventos ----------
 document.addEventListener('click', (ev) => {
