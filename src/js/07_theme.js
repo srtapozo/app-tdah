@@ -64,7 +64,7 @@ return { applyAppearance, skin, palette, autoPalette, back, gardenNight };
 // Un solo nombre por módulo y temática: [clásica, espacial, jardín]. Se usa en la barra, los títulos y el menú.
 const m_names = (() => {
 const N = {
-  hoy: ['Hoy', 'Órbita', 'Cosecha'], agenda: ['Agenda', 'Carta', 'Agenda'], avisos: ['Avisos', 'Radar', 'Avisos'], inicio: ['Mi espacio', 'Puente de mando', 'Mi jardín'],
+  hoy: ['Hoy', 'Órbita', 'Cosecha'], agenda: ['Agenda', 'Carta de navegación', 'Agenda'], avisos: ['Avisos', 'Radar', 'Avisos'], inicio: ['Mi espacio', 'Puente de mando', 'Mi jardín'],
   bandeja: ['Bandeja', 'Cinturón de asteroides', 'Cesta de semillas'], cuaderno: ['Cuadernos', 'Bitácora de a bordo', 'Cuadernos'],
   crono: ['Cronómetro', 'Reloj de a bordo', 'Reloj de sol'], archivo: ['Archivo', 'Caja negra', 'Archivo'],
   hogar: ['Hogar', 'Hábitat', 'La casita'], cocina: ['La nevera', 'Bodega de víveres', 'La cocina'], gastos: ['Mi dinero', 'Misión ERIS', 'El huerto'], salud: ['Salud', 'Enfermería', 'El manantial'],
@@ -78,7 +78,8 @@ const P = { bandeja: 'Bandeja', cuaderno: 'Cuadernos', crono: 'Cronómetro', hog
 const at = { clasica: 0, espacial: 1, jardin: 2 };
 const name = (id) => N[id]?.[at[globalThis.__skin()]] || N[id]?.[0] || '';
 const plain = (id) => { const n = name(id); return globalThis.__skin() === 'clasica' || !P[id] || n.toLowerCase().includes(P[id].toLowerCase()) ? '' : P[id]; };
-const short = (id) => (id === 'inicio' && globalThis.__skin() === 'espacial' ? 'Puente' : name(id)); // en la barra no cabe el nombre entero
+const SHORT = { inicio: 'Puente', agenda: 'Carta' };
+const short = (id) => (globalThis.__skin() === 'espacial' && SHORT[id]) || name(id); // en la barra no cabe el nombre entero
 globalThis.__name = name;
 return { name, plain, short };
 })();

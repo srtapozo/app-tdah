@@ -67,7 +67,9 @@ const monthlyPays = () => boardPays().filter((p) => p.monthly && p.date <= addDa
 // Cada pago lleva su «Hecho»; los diarios se quedan fijos y se vuelven a marcar al día siguiente
 const payDone = (p) => (p.done ? `<div class="ck-ask"><button type="button" class="btn ghost sm" data-act="pay.undo" data-id="${esc(p.id)}">✓ Hecho hoy</button></div>` : `<div class="ck-ask"><button type="button" class="btn soft sm" data-act="pay.ok" data-id="${esc(p.id)}" aria-label="${esc(`Hecho: ${p.title}`)}">Hecho</button></div>`);
 // «¿Repasamos el presupuesto?» a principios de mes y «¿Has hecho este pago?» el último día
-const askItem = (q) => (q.review
+const askItem = (q) => (q.left
+  ? { k: 'dinero', t: globalThis.__eris.leftText(q), w: '', act: 'data-act="nav" data-href="#/gastos/control"', extra: `<div class="ck-ask">${globalThis.__eris.leftBtns(q)}</div>` }
+  : q.review
   ? { k: 'dinero', t: `¿Confirmamos el presupuesto de ${globalThis.__eris.monthName(q.key)}?`, w: '', act: 'data-act="nav" data-href="#/gastos/control"', extra: `<div class="ck-ask"><button type="button" class="btn soft sm" data-act="nav" data-href="#/gastos/control">Abrir ${globalThis.__eris.on() ? 'Control' : 'el resumen'}</button></div>` }
   : { k: 'dinero', t: `¿Has hecho este pago? ${globalThis.__eris.nameOf(q.i)}, ${globalThis.__eris.money(q.i.unit)}`, w: '', act: `data-act="pay.edit" data-id="${esc(q.i.id)}"`, extra: `<div class="ck-ask">${globalThis.__eris.askBtns(q.i)}</div>` });
 
@@ -103,6 +105,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.50.0.0', 'Mensajitos para un solo día y a su hora, con aviso y un corazoncito en Hoy · Misión ERIS con el menú general abajo y sus apartados arriba · Carta de navegación con su nombre entero · Deslizar en la Agenda cambia de mes · Mi dinero: borrar un mes o los presupuestos (preguntando antes), un año como máximo, lo que aportas a cada misión a la vista, tirar de misiones si un mes no llega y decidir qué hacer con lo que sobró'],
   ['V2.49.0.0', 'Buscador en la Agenda, Ciclo aparte de «Todo» y elegir qué sale · Autocuidado con lo próximo y botón de agua · Paso del día espacial con tu nave · Avisos a tu medida (hasta 3 meses antes) · Mensajitos en pareja · El Radar pregunta si ya puede quitar un aviso'],
   ['V2.48.2.0', 'La app en un solo archivo funciona también al abrirla en el móvil: arranca bien, puede sincronizar y compartir, y avisa si ahí no se guarda lo que apuntas'],
   ['V2.48.1.0', 'Al estrenar otro móvil puedes traer tus cosas desde la bienvenida, con tu código o con una copia: se conservan tus ajustes y tus espacios compartidos · La app se actualiza sola'],
@@ -229,7 +232,7 @@ regChange({ 'rd.setcat'(el) { const d = el.dataset; if (d.kind === 'notice') sto
 const rdLoad = () => { try { return JSON.parse(localStorage.getItem('tdah.rdSeen')) || {}; } catch { return {}; } };
 function rdState(active) {
   const now = Date.now(), old = rdLoad(), map = {};
-  const keys = [...boardDays(0, 7).flatMap(({ d, items }) => items.filter((i) => !i.done && !i.ref?.done).map((i) => `${rdKey(i)}:${d}`)), ...monthlyPays().filter((p) => !p.done).map((p) => `payment:${p.id}:${p.date}`), ...erisAsks().map((q) => `ask:${q.review ? q.key : q.i.id}`), ...noticeAsks().map((n) => `nq:${n.id}:${n.date}`)];
+  const keys = [...boardDays(0, 7).flatMap(({ d, items }) => items.filter((i) => !i.done && !i.ref?.done).map((i) => `${rdKey(i)}:${d}`)), ...monthlyPays().filter((p) => !p.done).map((p) => `payment:${p.id}:${p.date}`), ...erisAsks().map((q) => `ask:${q.left ? `left-${q.key}` : q.review ? q.key : q.i.id}`), ...noticeAsks().map((n) => `nq:${n.id}:${n.date}`)];
   keys.forEach((k) => { map[k] = old[k] || { t: now }; if (active === 'avisos') map[k].v = 1; });
   try { localStorage.setItem('tdah.rdSeen', JSON.stringify(map)); } catch {}
   return map;

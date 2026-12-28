@@ -23,7 +23,7 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 ## Cómo se trabaja
 - Editar `src/` y construir con `node tools/construir.mjs`. Genera `index.html`, `web/` y `sw.js` (lo que se publica, por piezas) y `App-TDAH.html` (todo en un archivo, no se sube). Los generados no se editan.
 - Los archivos de `src/css` y `src/js` se juntan por orden de nombre. `__VERSION__`, `__SERVER__` y `__WEB__` salen de `version.txt`, `servidor.txt` y `web.txt`.
-- **Si piden la app en un archivo** para pasársela a alguien: `node tools/archivo.mjs`. Construye, la abre suelta como lo haría un móvil (28 pantallas en las tres temáticas, guardar, sincronizar, y un móvil que no deja guardar) y la deja en `para probar/App-TDAH-V2_48_2_0.html` (con la versión que toque). Nunca dar `index.html` solo: necesita `web/` a su lado.
+- **Si piden la app en un archivo** para pasársela a alguien: `node tools/archivo.mjs`. Construye, la abre suelta como lo haría un móvil (28 pantallas en las tres temáticas, guardar, sincronizar, y un móvil que no deja guardar) y la deja en `para probar/App-TDAH-V2_50_0_0.html` (con la versión que toque). Nunca dar `index.html` solo: necesita `web/` a su lado.
 - Un archivo suelto en el móvil: en iPhone solo se ve una vista previa (la app no arranca: hay que usar la web); en Android se abre con Chrome y puede que no deje guardar (`noSave`, `02_store.js`). Nunca tiene avisos con la app cerrada. Por eso `navigator.serviceWorker` se usa siempre a través de `SW` (`01_utils.js`): preguntar por él ahí puede dar error y cortar el arranque.
 - Probar en el navegador integrado a 390 × 844 (móvil, lo principal) y a 1280 × 800. Datos de ejemplo: `m_sample.loadSample()`.
 - Español, breve, en listas. Decir siempre que las pruebas no juzgan la sensación de uso.
@@ -54,6 +54,10 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Espacial: «Mi espacio» es «Puente de mando» y «Hoy» es «Órbita».
 - Avisos de una tarea: un solo interruptor (`task.avisos`) para la tarea y sus pasos; suena si tiene fecha y hora. Las tareas anteriores sin ese campo siguen como antes.
 - Lo que no se comenta de una lista, se da por bueno.
+- El menú de abajo es siempre el general, en todas las pantallas. Los apartados de un módulo van arriba, bajo el título (también en Misión ERIS desde la V2.50).
+- «Carta» solo en el menú de abajo; dentro, «Carta de navegación» (`SHORT`, `07_theme.js`).
+- Deslizar en la Agenda cambia de mes, en Lista, Horas y Semana. Las flechas del teclado, de día o de semana.
+- Notificaciones, mientras no haya apk ni otro servidor: con la web abierta o al abrirla. No se cambia el servidor para esto.
 
 ## Sistema visual (V2.47, `05_sistema.css`)
 - Letra: `--t1` a `--t5` (13, 14,5, 16, 19 y 26 px), nada por debajo de 12. Espacios `--e1` a `--e5`. Esquinas `--r-card` y `--r-item`.
@@ -72,7 +76,16 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Lo compartido se ve en su sitio de la app de cada persona: bloque «Compra con…» en su pestaña (`__sharedZone`), y también en Agenda, Hoy y Avisos. El tablón del espacio enlaza a cada sitio.
 - Pareja (`35b_pareja.js`): dentro de Mi gente, en las tres temáticas. Viene apagada: se ofrece una vez y se pone o quita en Ajustes de Mi gente. Ideas en `dates`; una cita es un `plans` con `pair: true`, así sale en Planes y en la Agenda. Sugiere planear algo a los 21 días sin citas (se cambia en Ajustes).
 - `pair` es un interruptor aparte: «Compartir todo» no incluye las citas, y quien ve el ocio no las ve.
-- `notebooks`, `sections` y `dates` van en un segundo envío (`NEWER`): si las rechaza, lo demás se comparte igual y sale un aviso.
+- `notebooks`, `sections`, `dates` y `mensajes` van en un segundo envío (`NEWER`): si las rechaza, lo demás se comparte igual y sale un aviso.
+- Mensajitos (`mensajes`, V2.49): los escribe una persona y los ve la otra en «Hoy». `every`: `u` (solo un día, V2.50), un número de días o `m`; `time` es opcional: con hora, no se ven ni avisan hasta entonces; sin hora, se ven todo el día y avisan a las 9:00. El aviso no enseña el texto. Corazoncito rojo en «Hoy» (`__loveDot`) hasta que se abre esa pantalla.
+
+## Mi dinero (V2.50, `31_eris.js`)
+- No se presupuesta a más de 12 meses vista (`lastKey`).
+- Borrar (Ajustes del módulo): siempre enseña qué se borra y qué se queda, y pregunta antes; «Todos», dos veces. `affected()` decide a la vez lo que se enseña y lo que se borra: no separarlos. Todo se puede deshacer (`undoable`).
+  - Un mes completo. Si es el actual, se quedan las aportaciones a misiones, las deudas y los gastos compartidos. En los demás se borra todo lo del mes, pero nunca cambian el saldo de misiones y deudas ni las cuentas con otras personas (`erisWiped`).
+  - Presupuestos: lo previsto de un mes, o de este en adelante. Lo ya apuntado se queda. Una deuda solo pierde su cuota (`offFrom`); en Gravedad se puede volver a poner.
+- Mes en negativo (`shortCard`): lo primero es decir si tirando de misiones se llega a todo el mes. Solo las propias y en euros; nunca las compartidas. Lo sacado entra como ingreso con `pull`: si se borra, vuelve a su misión.
+- Sobrante (`leftInfo`): se pregunta los primeros 15 días del mes siguiente, en Mi dinero y en Avisos. La respuesta se guarda en `erisLeft`.
 
 ## Herramientas
 - `node tools/local.mjs`: la app como en internet, sin salir de este ordenador. GitHub en `http://localhost:8797/app-tdah/` (solo sirve lo que se subiría) y Cloudflare en `http://localhost:8798/`, con base de datos en memoria. `http://127.0.0.1:8798/` guarda los datos aparte: otra persona. Ayudas en `tools/prueba_compartir.js`.

@@ -2,7 +2,7 @@
 // Ideas para citas y planes, un sorteo y una sugerencia suave. Lo que se elige es un plan normal: sale en Ocio › Planes y en la Agenda.
 const m_pair = (() => {
 const { store } = m_store;
-const { esc, uid, today, addDays, diffDays, weekday, dayOfMonth, daysInMonth, monthKey, fmtShort, relDay, plural, cap } = m_utils;
+const { esc, uid, at, today, addDays, diffDays, weekday, dayOfMonth, daysInMonth, monthKey, fmtShort, relDay, plural, cap } = m_utils;
 const { reg, regChange, openSheet, closeSheet, toast, field, chips, actions } = m_ui;
 const { svg } = m_icons;
 
@@ -73,39 +73,73 @@ const invite = (extra = '') => `<div class="row gt-row"><a class="row-main" href
 const todayRow = () => (nudge() ? invite() : '');
 
 // ---------- Mensajitos: los escribe una persona y la otra los ve en «Hoy» ----------
-const EVERY = [['1', 'Cada día'], ['7', 'Cada semana'], ['14', 'Cada 15 días'], ['m', 'Cada mes'], ['n', 'Cada … días']];
+const EVERY = [['u', 'Solo un día'], ['1', 'Cada día'], ['7', 'Cada semana'], ['14', 'Cada 15 días'], ['m', 'Cada mes'], ['n', 'Cada … días']];
 const me = () => m_share.pid();
 const msgs = () => { const sid = theirs(); return (sid ? m_share.listOf(sid, 'mensajes') : store.all('mensajes')).filter((m) => m.text && m.from); };
 const myMsgs = () => msgs().filter((m) => m.bid === me()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 const toca = (m, d) => {
   if (!m.from || d < m.from) return false;
+  if (m.every === 'u') return d === m.from;
   if (m.every === 'm') return dayOfMonth(d) === Math.min(dayOfMonth(m.from), daysInMonth(monthKey(d)));
   return diffDays(m.from, d) % (Number(m.every) || 1) === 0;
 };
 const everyLabel = (v) => (v === 'm' ? 'Cada mes' : Number(v) === 1 ? 'Cada día' : Number(v) === 7 ? 'Cada semana' : Number(v) === 14 ? 'Cada 15 días' : `Cada ${v} días`);
-const nextDay = (m) => { for (let i = 0; i < 370; i++) { const d = addDays(today(), i); if (toca(m, d)) return d; } return ''; };
+const hourNow = () => new Date().toTimeString().slice(0, 5);
+const nextDay = (m) => { if (m.every === 'u') return m.from >= today() ? m.from : ''; for (let i = 0; i < 370; i++) { const d = addDays(today(), i); if (toca(m, d)) return d; } return ''; };
+// Los que me tocan hoy. Con hora puesta, no salen hasta que llega
+const forMe = (d = today()) => (on() ? msgs().filter((m) => m.bid !== me() && toca(m, d)) : []);
+const arrived = () => forMe().filter((m) => !m.time || m.time <= hourNow());
+const loveKey = (m, d = today()) => `love:${m.id}:${d}`;
+const seen = () => store.getLocal('loveSeen', {});
+// Corazoncito en «Hoy» mientras haya alguno sin ver; se quita al abrir esa pantalla
+let shown = '';
+globalThis.__loveDot = () => {
+  const keys = arrived().map((m) => loveKey(m)), old = seen();
+  shown = keys.join();
+  if (keys.length && !document.hidden && !globalThis.__isBasic?.() && /^(#\/(hoy.*)?)?$/.test(location.hash) && keys.some((k) => !old[k])) {
+    store.setLocal('loveSeen', Object.fromEntries(keys.map((k) => [k, old[k] || Date.now()])), { silent: true });
+    return false;
+  }
+  return keys.some((k) => !old[k]);
+};
+globalThis.__loveNew = () => arrived().map((m) => loveKey(m)).join() !== shown;
+// Para las notificaciones: a su hora o, si no tiene, a las 9:00. No enseñan el texto, por si alguien mira la pantalla
+globalThis.__loveSchedule = (days = 7) => {
+  const old = seen(), out = [];
+  for (let i = 0; i <= days; i++) {
+    const d = addDays(today(), i);
+    for (const m of forMe(d)) { const key = loveKey(m, d), t = at(d, m.time || '09:00'), by = m.by || who(); if (!(old[key] < t)) out.push({ key, at: t, title: by ? `💌 ${by} te ha dejado un mensajito` : '💌 Tienes un mensajito', body: 'Ábrelo cuando quieras.', url: '#/hoy' }); }
+  }
+  return out;
+};
 globalThis.__loveCard = () => {
   if (!on()) return '';
-  const list = msgs().filter((m) => m.bid !== me() && toca(m, today()));
+  const list = arrived();
   return list.length ? `<section class="love" aria-label="Mensajitos">${list.map((m) => `<p class="love-note"><span class="love-h" aria-hidden="true">${svg('heart')}</span><span class="love-t">${esc(m.text)}</span>${m.by ? `<small>${esc(m.by)}</small>` : ''}</p>`).join('')}</section>` : '';
 };
+const whenLabel = (m) => {
+  const n = nextDay(m), h = m.time ? `, a las ${m.time}` : '';
+  if (m.every === 'u') return n ? `Solo un día · ${relDay(n).toLowerCase()}${h}` : `Solo un día · fue el ${fmtShort(m.from)}`;
+  return `${everyLabel(m.every)}${n ? ` · le toca ${relDay(n).toLowerCase()}${h}` : ''}`;
+};
 function msgBlock() {
-  const sp = space(), ro = sp?.role === 'reader', l = myMsgs();
+  const sp = space(), ro = sp?.role === 'reader', past = (m) => (m.every === 'u' && m.from < today() ? 1 : 0), l = myMsgs().sort((a, b) => past(a) - past(b));
   return `<section class="block"><div class="section-head"><h3 class="section-title">Mensajitos</h3>${ro ? '' : '<button type="button" class="btn soft sm" data-act="love.new">+ Mensajito</button>'}</div>
-    ${l.length ? `<div class="list">${l.map((m) => { const n = nextDay(m); return `<div class="row"><button type="button" class="row-main" data-act="love.edit" data-id="${m.id}"><span class="row-title">${esc(m.text)}</span><span class="row-meta">${everyLabel(m.every)}${n ? ` · le toca ${relDay(n).toLowerCase()}` : ''}</span></button></div>`; }).join('')}</div>` : ''}
-    <p class="muted small">${ro ? 'Con tu código de solo lectura puedes ver los suyos, pero no escribir.' : sp ? `${esc(who())} los verá en su pantalla «Hoy» los días que toquen. Tú no los ves en la tuya.` : 'Para que le lleguen, comparte Pareja con tu persona desde Ajustes, aquí abajo.'}</p></section>`;
+    ${l.length ? `<div class="list">${l.map((m) => `<div class="row"><button type="button" class="row-main" data-act="love.edit" data-id="${m.id}"><span class="row-title">${esc(m.text)}</span><span class="row-meta">${whenLabel(m)}</span></button></div>`).join('')}</div>` : ''}
+    <p class="muted small">${ro ? 'Con tu código de solo lectura puedes ver los suyos, pero no escribir.' : sp ? `${esc(who())} los verá en su pantalla «${globalThis.__name('hoy')}» cuando toquen, con un corazoncito y un aviso. Tú no los ves en la tuya.` : 'Para que le lleguen, comparte Pareja con tu persona desde Ajustes, aquí abajo.'}</p></section>`;
 }
 function msgEditor(m = null) {
-  const v = m ? (['1', '7', '14', 'm'].includes(String(m.every)) ? String(m.every) : 'n') : '1';
+  const v = m ? (['u', '1', '7', '14', 'm'].includes(String(m.every)) ? String(m.every) : 'n') : '1';
   const put = (id, r) => { const sid = theirs(); if (sid) m_share.edit(sid, 'mensajes', id, r); else if (r.deleted) store.del('mensajes', id); else store.put('mensajes', { ...r, id }); };
   openSheet({
     title: m ? 'Editar mensajito' : 'Mensajito nuevo',
     body: `${field('¿Qué le quieres decir?', `<textarea name="text" rows="3" maxlength="200" required ${m ? '' : 'autofocus'}>${esc(m?.text || '')}</textarea>`)}
       ${field('¿Cada cuánto?', chips('every', EVERY.map(([k, l]) => ({ v: k, l })), v))}
       <div data-ndays ${v === 'n' ? '' : 'hidden'}>${field('Cada cuántos días', `<input type="number" name="ndays" min="2" max="365" inputmode="numeric" value="${v === 'n' ? Number(m.every) : 3}">`)}</div>
-      ${field('Desde el día', `<input type="date" name="from" value="${esc(m?.from || today())}">`)}`,
+      <div class="grid2"><div class="field"><label data-from>${v === 'u' ? '¿Qué día?' : 'Desde el día'}</label><input type="date" name="from" value="${esc(m?.from || today())}"></div>${field('Hora (opcional)', `<input type="time" name="time" value="${esc(m?.time || '')}">`)}</div>
+      <small class="hint">Con hora, aparece y avisa a esa hora. Sin hora, se ve desde que empieza el día y avisa a las 9:00.</small>`,
     footer: m ? '<button type="button" class="btn ghost danger-text" data-act="love.del">Borrar</button>' : '',
-    onOpen(form) { const box = form.querySelector('[data-ndays]'); form.querySelectorAll('input[name=every]').forEach((r) => r.addEventListener('change', () => { box.hidden = r.value !== 'n'; })); },
+    onOpen(form) { const box = form.querySelector('[data-ndays]'); form.querySelectorAll('input[name=every]').forEach((r) => r.addEventListener('change', () => { box.hidden = r.value !== 'n'; form.querySelector('[data-from]').textContent = r.value === 'u' ? '¿Qué día?' : 'Desde el día'; })); },
     onAction(act) {
       if (act !== 'love.del') return false;
       const r = { ...m }; put(m.id, { deleted: true }); closeSheet(); store.emit({ ui: true });
@@ -114,8 +148,10 @@ function msgEditor(m = null) {
     },
     onSubmit(o) {
       const text = String(o.text || '').trim(); if (!text) { toast('Escribe el mensajito.'); return false; }
-      const every = o.every === 'm' ? 'm' : o.every === 'n' ? Math.max(2, Math.min(365, Math.round(Number(o.ndays) || 2))) : Number(o.every) || 1;
-      put(m?.id || uid(), { text, every, from: o.from || today(), bid: me(), by: store.settings.name || '' });
+      const from = o.from || today(), time = o.time || '';
+      if (o.every === 'u' && `${from}${time || '24:00'}` < `${today()}${hourNow()}` && !(m?.every === 'u' && m.from === from && (m.time || '') === time)) { toast(from < today() ? 'Ese día ya ha pasado: elige otro.' : 'Esa hora ya ha pasado: elige otra.'); return false; }
+      const every = ['u', 'm'].includes(o.every) ? o.every : o.every === 'n' ? Math.max(2, Math.min(365, Math.round(Number(o.ndays) || 2))) : Number(o.every) || 1;
+      put(m?.id || uid(), { text, every, from, time, bid: me(), by: store.settings.name || '' });
       store.emit({ ui: true });
       if (!m) toast('Guardado.', { emoji: '💌' });
     },

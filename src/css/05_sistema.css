@@ -145,6 +145,11 @@ body.eris-space .set-group { background:rgba(255,255,255,.07); border-color:rgba
 .seg:not(.small) { position:relative; } .seg:not(.small) button { padding:6px 8px; flex:1 0 auto; }
 .gx-tabs .seg button { flex:1 1 0; }
 
+/* Mi dinero: lista de lo que se borra y lo que se queda; flechas en el tope de un año */
+.wipe-l { margin:4px 0 var(--e3); padding-left:20px; } .wipe-l li { margin:4px 0; }
+:is(.er-mbtn,.week-nav .icon-btn):disabled { opacity:.3; }
+.er > .er-top + .gx-tabs, .er-station > .er-top + .gx-tabs, .er > .block > .er-top + .gx-tabs { margin:var(--e2) 0 var(--e3); }
+
 /* Misión ERIS: el mes en su propia línea, sin apretar el título */
 .er-top:has(.er-month) { flex-wrap:wrap; row-gap:0; margin-bottom:var(--e2); }
 .er-top:has(.er-month) > div { display:contents; } .er-top:has(.er-month) h1 { flex:1; min-width:0; }

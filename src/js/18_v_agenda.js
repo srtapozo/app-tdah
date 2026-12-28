@@ -607,9 +607,14 @@ function blockEditor(b, kind = 'block', copy = false) {
   }, { passive: true });
   document.addEventListener('keydown', (e) => {
     if (!onAgenda() || e.altKey || e.ctrlKey || e.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return;
-    if (e.key === 'ArrowLeft') actions['ag.swipe']?.({ dataset: { v: '-1' } });
-    if (e.key === 'ArrowRight') actions['ag.swipe']?.({ dataset: { v: '1' } });
+    if (e.key === 'ArrowLeft') actions['ag.step']?.({ dataset: { v: '-1' } });
+    if (e.key === 'ArrowRight') actions['ag.step']?.({ dataset: { v: '1' } });
   });
+}
+// Cambia de día con un pequeño desplazamiento hacia el lado que toca
+function slide(d, v) {
+  ui.more = false; goTo(d); store.emit({ ui: true });
+  setTimeout(() => { try { document.getElementById('view').animate([{ opacity: 0, transform: `translateX(${v > 0 ? 28 : -28}px)` }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' }); } catch {} }, 20);
 }
 const goTo = (d) => { ui.sel = d; if (!ui.start || d < ui.start || d > addDays(ui.start, 13)) ui.start = d; };
 reg({
@@ -628,15 +633,13 @@ reg({
     }
     store.emit({ ui: true });
   },
+  // Deslizar: siempre al mes siguiente o al anterior, mires como mires
   'ag.swipe'(el) {
-    const v = Number(el.dataset.v), base = ui.sel || today();
-    ui.more = false;
-    if (ui.mode === 'mes') { const k = addMonths(monthKey(base), v); goTo(`${k}-${String(Math.min(dayOfMonth(base), daysInMonth(k))).padStart(2, '0')}`); }
-    else if (ui.mode === 'semana') goTo(addDays(base, 7 * v));
-    else goTo(addDays(base, v));
-    store.emit({ ui: true });
-    setTimeout(() => { try { document.getElementById('view').animate([{ opacity: 0, transform: `translateX(${v > 0 ? 28 : -28}px)` }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' }); } catch {} }, 20);
+    const v = Number(el.dataset.v), base = ui.sel || today(), k = addMonths(monthKey(base), v);
+    slide(`${k}-${String(Math.min(dayOfMonth(base), daysInMonth(k))).padStart(2, '0')}`, v);
   },
+  // Flechas del teclado: el día (o la semana) de al lado
+  'ag.step'(el) { const v = Number(el.dataset.v); slide(addDays(ui.sel || today(), (ui.mode === 'semana' ? 7 : 1) * v), v); },
   'ag.blockNew'() { blockEditor(null, 'block'); },
   'ag.blocks'() { openBlocks(); },
   'ag.blockUse'(el) {
