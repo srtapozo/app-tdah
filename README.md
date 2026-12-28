@@ -6,6 +6,12 @@ Un segundo cerebro para el día a día, pensado sobre todo para personas con TDA
 
 Lo que apunta cada persona se guarda en su dispositivo. Solo sale de ahí si decide sincronizar, compartir algo o recibir avisos con la app cerrada. En este repositorio no hay datos de nadie: solo el código.
 
+## Pasársela a alguien para que la pruebe
+
+- **En el móvil, el enlace de arriba.** Es lo único que funciona en un iPhone, y siempre tiene la última versión.
+- **En un solo archivo:** `node tools/archivo.mjs` deja la app entera en `para probar/App-TDAH-V….html`. Se abre con doble clic en un ordenador o con Chrome en un Android.
+- **Lo que hay en este repositorio** es la misma app en piezas: `index.html` no funciona sin la carpeta `web/` a su lado. Para abrirla en un ordenador sin nada más: Code › Download ZIP, descomprimir y abrir `index.html`.
+
 ## Cómo está organizado
 
 | Carpeta | Qué es |
@@ -22,6 +28,7 @@ Todo lo que llega a la rama `main` sale en la web en uno o dos minutos (GitHub P
 ```
 node tools/construir.mjs          junta src/ en la web
 node tools/local.mjs              la abre en este ordenador, como en internet
+node tools/archivo.mjs            la deja en un solo archivo, probado, para pasársela a alguien
 node tools/publicar.mjs "Qué cambia"   construye, prueba, sube y comprueba que se ve
 node tools/publicar.mjs --estado  dice si está todo al día
 ```

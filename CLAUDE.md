@@ -22,7 +22,9 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 
 ## Cómo se trabaja
 - Editar `src/` y construir con `node tools/construir.mjs`. Genera `index.html`, `web/` y `sw.js` (lo que se publica, por piezas) y `App-TDAH.html` (todo en un archivo, no se sube). Los generados no se editan.
-- Los archivos de `src/css` y `src/js` se juntan por orden de nombre. `__VERSION__` y `__SERVER__` salen de `version.txt` y `servidor.txt`.
+- Los archivos de `src/css` y `src/js` se juntan por orden de nombre. `__VERSION__`, `__SERVER__` y `__WEB__` salen de `version.txt`, `servidor.txt` y `web.txt`.
+- **Si piden la app en un archivo** para pasársela a alguien: `node tools/archivo.mjs`. Construye, la abre suelta como lo haría un móvil (28 pantallas en las tres temáticas, guardar, sincronizar, y un móvil que no deja guardar) y la deja en `para probar/App-TDAH-V2_48_2_0.html` (con la versión que toque). Nunca dar `index.html` solo: necesita `web/` a su lado.
+- Un archivo suelto en el móvil: en iPhone solo se ve una vista previa (la app no arranca: hay que usar la web); en Android se abre con Chrome y puede que no deje guardar (`noSave`, `02_store.js`). Nunca tiene avisos con la app cerrada. Por eso `navigator.serviceWorker` se usa siempre a través de `SW` (`01_utils.js`): preguntar por él ahí puede dar error y cortar el arranque.
 - Probar en el navegador integrado a 390 × 844 (móvil, lo principal) y a 1280 × 800. Datos de ejemplo: `m_sample.loadSample()`.
 - Español, breve, en listas. Decir siempre que las pruebas no juzgan la sensación de uso.
 - `.gitignore` es una lista de lo que **sí** se sube. Lo demás que haya en la carpeta (copias, capturas, datos exportados) se queda en el ordenador; `publicar.mjs` lo nombra. Un archivo nuevo de la app va dentro de `src/`, `tools/` o `web/`.
@@ -31,7 +33,7 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 ## La web y el servidor
 - **La web**: GitHub Pages desde `main` (raíz), `https://srtapozo.github.io/app-tdah/`. Solo sirve archivos: no guarda datos ni manda avisos.
 - **El servidor**: Worker de Cloudflare `agenda-tdah`, `https://agenda-tdah.pozocomunicacion.workers.dev`, con una base de datos D1 (`DB`) y dos secretos (`SETUP_CODE`, `VAPID_JWK`). Sincroniza (`/api/sync`), comparte (`/api/share`) y avisa (`/api/push/*`).
-- Desde GitHub, la app llama a ese servidor (`HOME` en `08_sync.js`). En cualquier otra dirección, al de la propia dirección.
+- Desde GitHub y desde un archivo suelto, la app llama a ese servidor (`HOME` en `08_sync.js`). En cualquier otra dirección, al de la propia dirección.
 - `servidor/worker.txt` (`cf-2.2`): además, la dirección de siempre enseña lo que haya en GitHub, para que los móviles que ya la usan no pierdan datos ni avisos (los datos del navegador van por dirección). Si GitHub no contesta, lo dice; no enseña una versión antigua. Puesto en Cloudflare el 27-dic-2026. Se pega a mano, con la cuenta de Cloudflare: si cambia, avisar.
 - Los móviles guardan cada pieza con su huella (`?v=`). GitHub hace guardar todo 10 minutos: una versión nueva puede tardar eso en verse.
 - Nunca probar contra el servidor real: solo leer (`/api/health`).
@@ -83,4 +85,5 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Fotos en las notas: cuando haya un servidor mejor (GitHub guarda la app, no lo que escribe cada persona).
 - Ideas sin decidir: abrir la app sin internet, e instalarla con su icono (ahora hay archivos sueltos donde ponerlo).
 - Gamificación, cerrada por ahora.
+- Ejercicio: contar varias actividades el mismo día (ahora se guarda una por día, `ex-<fecha>`). Nota de la persona dueña que venía en el HTML original.
 - Sin probar: móvil de verdad, avisos reales y sincronización con el servidor real. La web y el servidor, comprobados en sus direcciones reales el 27-dic-2026 (solo mirando).

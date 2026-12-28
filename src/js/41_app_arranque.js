@@ -4,7 +4,7 @@ const { actions, changes, submits, sheetHandles, closeSheet, isSheetOpen, formDa
 const { icon, svg } = m_icons;
 const { ensureGenerated } = m_core;
 const { applyAppearance } = m_theme;
-const { ONE_FILE, fmtClock, today, esc } = m_utils;
+const { ONE_FILE, SW, fmtClock, today, esc } = m_utils;
 const notify = m_notify;
 const sync = m_sync;
 const { refreshAll } = m_calendar;
@@ -329,7 +329,7 @@ function doneFromUrl() {
   notifDone(key);
 }
 window.addEventListener('hashchange', doneFromUrl);
-navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.done) notifDone(e.data.done); });
+SW?.addEventListener('message', (e) => { if (e.data?.done) notifDone(e.data.done); });
 window.__notifDone = notifDone;
 
 // ---------- Inicio ----------

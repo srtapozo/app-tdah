@@ -1,6 +1,6 @@
 // ===== js/views/today.js =====
 const m_views_today = (() => {
-const { store, storageOK } = m_store;
+const { store, noSave } = m_store;
 const { ONE_FILE, esc, today, addDays, fmtDate, greeting, cap, fmtDur, toMin, nowMin, fmtUntil, at, fromMin, plural, fmtMoney, relDay } = m_utils;
 const { todayPlan, overdueTasks, inboxTasks, doneOn, healthToday, upcomingPayments, itemsForDate, patchDay, hlogId, HEALTH_KINDS } = m_core;
 const { reg, toast, openSheet, closeSheet, bar } = m_ui;
@@ -50,7 +50,7 @@ function welcome() {
       <button class="btn soft" data-act="quick.capture">📥 Empezar apuntando algo</button>
       <button class="btn ghost" data-act="welcome.notif">🔔 Activar avisos</button>
     </div>
-    ${ONE_FILE ? `<p class="small muted">${storageOK ? '🔒 Lo que apuntes se guarda en este navegador.' : '⚠️ Este navegador no deja guardar datos: al cerrar la pestaña se perderá lo que apuntes.'}</p>` : ''}
+    ${ONE_FILE ? `<p class="small muted">${noSave || '🔒 Lo que apuntes se guarda en este navegador.'}</p>` : ''}
   </section>`;
 }
 

@@ -1,7 +1,7 @@
 // ===== js/notify.js =====
 const m_notify = (() => {
 const { store } = m_store;
-const { ONE_FILE, today, addDays, at, weekday, fmtMoney, debounce, diffDays } = m_utils;
+const { ONE_FILE, SW, today, addDays, at, weekday, fmtMoney, debounce, diffDays } = m_utils;
 const { healthOn, hlogId, HEALTH_KINDS } = m_core;
 const { apiBase, spaceId } = m_sync;
 const { toast } = m_ui;
@@ -96,7 +96,7 @@ async function showNow(title, body, url = '#/hoy', tag) {
   if (/^(t|sp|h|p):/.test(tag || '')) opts.actions = [{ action: 'done', title: 'Hecho' }];
   if (!ONE_FILE) Object.assign(opts, { icon: 'icons/icon-192.png', badge: 'icons/badge-96.png' });
   try {
-    const reg = await navigator.serviceWorker?.getRegistration();
+    const reg = await SW?.getRegistration();
     if (reg) await reg.showNotification(title, opts);
     else {
       delete opts.vibrate;
@@ -131,7 +131,7 @@ function tick() {
 }
 
 async function requestPermission() {
-  if (!supported()) { toast(ONE_FILE ? 'Este navegador no admite notificaciones.' : 'Este navegador no admite notificaciones. En iPad/iPhone, instala la app en la pantalla de inicio primero.', { ms: 7000 }); return false; }
+  if (!supported()) { toast(ONE_FILE ? (location.protocol === 'https:' ? 'Este navegador no admite notificaciones.' : 'Desde un archivo no puede haber avisos. En la web sí: __WEB__') : 'Este navegador no admite notificaciones. En iPad/iPhone, instala la app en la pantalla de inicio primero.', { ms: 7000 }); return false; }
   const p = await Notification.requestPermission();
   if (p === 'granted') {
     store.setLocal('notifOn', true);
@@ -155,12 +155,12 @@ async function subscribePush() {
   const fail = (m) => { store.setLocal('push', false, { silent: true }); store.setLocal('pushErr', m, { silent: true }); return false; };
   let step = 'preparar';
   try {
-    if (ONE_FILE && location.protocol !== 'https:') return fail('Abre la app desde su dirección https, no desde el archivo.');
-    if (!supported() || !('serviceWorker' in navigator)) return fail('Este navegador no admite avisos. Usa Chrome.');
+    if (ONE_FILE && location.protocol !== 'https:') return fail('Los avisos con la app cerrada solo funcionan desde la web: __WEB__');
+    if (!supported() || !SW) return fail('Este navegador no admite avisos. Usa Chrome.');
     if (permission() !== 'granted' && (await Notification.requestPermission()) !== 'granted') return fail('Falta el permiso de notificaciones en Chrome.');
     step = 'instalar el receptor';
-    if (ONE_FILE) await navigator.serviceWorker.register('sw.js');
-    const reg = await navigator.serviceWorker.ready;
+    if (ONE_FILE) await SW.register('sw.js');
+    const reg = await SW.ready;
     if (!reg.pushManager) return fail('Este navegador no admite avisos con la app cerrada.');
     step = 'pedir la clave';
     const r = await fetch(`${apiBase()}/api/push/key`);
@@ -192,7 +192,7 @@ async function doseDone(hid, d, time) {
   if (!store.get('hlog', hlogId(hid, d, time))) { uploadSchedule(); return; }
   sendSchedule();
   try {
-    const sw = await navigator.serviceWorker?.getRegistration();
+    const sw = await SW?.getRegistration();
     for (const n of (await sw?.getNotifications()) || []) if ((n.tag || '').startsWith(`h:${hid}:${d}:${time}|`)) n.close();
   } catch {}
 }

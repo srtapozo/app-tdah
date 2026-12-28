@@ -148,7 +148,10 @@ function greeting() {
 }
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-return { ONE_FILE, uid, esc, pad, clamp, pick, sum, debounce, norm, dateStr, today, parseDate, addDays, addMonths, diffDays, weekday, weekStart, monthKey, dayOfMonth, daysInMonth, DAYS_SHORT, DAYS_LETTER, DAYS_LONG, WEEK_ORDER, fmtDate, fmtShort, fmtMonth, relDay, cap, toMin, fromMin, nowMin, nowHHMM, at, fmtDur, fmtClock, fmtUntil, fmtOffset, fmtMoney, num, greeting, plural };
+// Receptor de avisos. Abierta desde un archivo en el móvil, la app puede tener prohibido hasta preguntar por él
+const SW = (() => { try { return navigator.serviceWorker || null; } catch { return null; } })();
+
+return { ONE_FILE, SW, uid, esc, pad, clamp, pick, sum, debounce, norm, dateStr, today, parseDate, addDays, addMonths, diffDays, weekday, weekStart, monthKey, dayOfMonth, daysInMonth, DAYS_SHORT, DAYS_LETTER, DAYS_LONG, WEEK_ORDER, fmtDate, fmtShort, fmtMonth, relDay, cap, toMin, fromMin, nowMin, nowHHMM, at, fmtDur, fmtClock, fmtUntil, fmtOffset, fmtMoney, num, greeting, plural };
 })();
 
 // ===== js/store.js =====
@@ -165,6 +168,9 @@ const LOCAL_KEY = 'tdah.local.v1';
 const storageOK = (() => {
   try { localStorage.setItem('tdah.test', '1'); localStorage.removeItem('tdah.test'); return true; } catch { return false; }
 })();
+
+const noSave = storageOK ? '' : /^https?:$/.test(location.protocol) ? '⚠️ <strong>Este navegador no deja guardar datos</strong>: al cerrar la pestaña se perderá lo que apuntes.'
+  : '⚠️ Abierta desde un archivo, aquí la app no puede guardar: sirve para probarla, pero al cerrarla empieza de cero. Para que se quede lo que apuntes, entra en <a href="https://srtapozo.github.io/app-tdah/">srtapozo.github.io/app-tdah</a>.';
 
 const COLLECTIONS = [
   'tasks', 'events', 'days', 'followups',
@@ -395,7 +401,7 @@ class Store {
 
   // ---------- Copia de seguridad ----------
   exportJSON() {
-    return { app: 'App TDAH', version: 1, appVersion: 'V2.48.1.0', exportedAt: new Date().toISOString(), data: this.data };
+    return { app: 'App TDAH', version: 1, appVersion: 'V2.48.2.0', exportedAt: new Date().toISOString(), data: this.data };
   }
   importJSON(obj) {
     if (!obj?.data) throw new Error('Archivo no válido');
@@ -416,7 +422,7 @@ class Store {
 }
 
 const store = new Store();
-return { storageOK, COLLECTIONS, DEFAULT_SETTINGS, store };
+return { noSave, COLLECTIONS, DEFAULT_SETTINGS, store };
 })();
 
 // ===== js/icons.js =====
@@ -1499,9 +1505,9 @@ const { debounce } = m_utils;
 const cfg = () => store.getLocal('sync', { server: '', code: '', auto: true, lastSeq: 0, lastSync: null, status: '' });
 const setCfg = (patch) => store.setLocal('sync', { ...cfg(), ...patch }, { silent: true });
 
-// GitHub publica la web, pero no guarda datos ni manda avisos: desde allí se usa el servidor de Cloudflare.
+// Ni GitHub ni un archivo suelto guardan datos o mandan avisos: desde ahí se usa el servidor de Cloudflare.
 // En cualquier otra dirección, el servidor es el de la propia dirección.
-const HOME = globalThis.__TDAH_SERVER ?? (/\.github\.io$/.test(location.hostname) ? 'https://agenda-tdah.pozocomunicacion.workers.dev' : '');
+const HOME = globalThis.__TDAH_SERVER ?? (/\.github\.io$/.test(location.hostname) || !/^https?:$/.test(location.protocol) ? 'https://agenda-tdah.pozocomunicacion.workers.dev' : '');
 function apiBase() {
   const s = cfg().server?.trim().replace(/\/+$/, '');
   return s || HOME;
@@ -1585,7 +1591,7 @@ return { cfg, apiBase, spaceId, isConfigured, syncNow, syncSoon, setupSync, disa
 // ===== js/notify.js =====
 const m_notify = (() => {
 const { store } = m_store;
-const { ONE_FILE, today, addDays, at, weekday, fmtMoney, debounce, diffDays } = m_utils;
+const { ONE_FILE, SW, today, addDays, at, weekday, fmtMoney, debounce, diffDays } = m_utils;
 const { healthOn, hlogId, HEALTH_KINDS } = m_core;
 const { apiBase, spaceId } = m_sync;
 const { toast } = m_ui;
@@ -1680,7 +1686,7 @@ async function showNow(title, body, url = '#/hoy', tag) {
   if (/^(t|sp|h|p):/.test(tag || '')) opts.actions = [{ action: 'done', title: 'Hecho' }];
   if (!ONE_FILE) Object.assign(opts, { icon: 'icons/icon-192.png', badge: 'icons/badge-96.png' });
   try {
-    const reg = await navigator.serviceWorker?.getRegistration();
+    const reg = await SW?.getRegistration();
     if (reg) await reg.showNotification(title, opts);
     else {
       delete opts.vibrate;
@@ -1715,7 +1721,7 @@ function tick() {
 }
 
 async function requestPermission() {
-  if (!supported()) { toast(ONE_FILE ? 'Este navegador no admite notificaciones.' : 'Este navegador no admite notificaciones. En iPad/iPhone, instala la app en la pantalla de inicio primero.', { ms: 7000 }); return false; }
+  if (!supported()) { toast(ONE_FILE ? (location.protocol === 'https:' ? 'Este navegador no admite notificaciones.' : 'Desde un archivo no puede haber avisos. En la web sí: srtapozo.github.io/app-tdah') : 'Este navegador no admite notificaciones. En iPad/iPhone, instala la app en la pantalla de inicio primero.', { ms: 7000 }); return false; }
   const p = await Notification.requestPermission();
   if (p === 'granted') {
     store.setLocal('notifOn', true);
@@ -1739,12 +1745,12 @@ async function subscribePush() {
   const fail = (m) => { store.setLocal('push', false, { silent: true }); store.setLocal('pushErr', m, { silent: true }); return false; };
   let step = 'preparar';
   try {
-    if (ONE_FILE && location.protocol !== 'https:') return fail('Abre la app desde su dirección https, no desde el archivo.');
-    if (!supported() || !('serviceWorker' in navigator)) return fail('Este navegador no admite avisos. Usa Chrome.');
+    if (ONE_FILE && location.protocol !== 'https:') return fail('Los avisos con la app cerrada solo funcionan desde la web: srtapozo.github.io/app-tdah');
+    if (!supported() || !SW) return fail('Este navegador no admite avisos. Usa Chrome.');
     if (permission() !== 'granted' && (await Notification.requestPermission()) !== 'granted') return fail('Falta el permiso de notificaciones en Chrome.');
     step = 'instalar el receptor';
-    if (ONE_FILE) await navigator.serviceWorker.register('sw.js');
-    const reg = await navigator.serviceWorker.ready;
+    if (ONE_FILE) await SW.register('sw.js');
+    const reg = await SW.ready;
     if (!reg.pushManager) return fail('Este navegador no admite avisos con la app cerrada.');
     step = 'pedir la clave';
     const r = await fetch(`${apiBase()}/api/push/key`);
@@ -1776,7 +1782,7 @@ async function doseDone(hid, d, time) {
   if (!store.get('hlog', hlogId(hid, d, time))) { uploadSchedule(); return; }
   sendSchedule();
   try {
-    const sw = await navigator.serviceWorker?.getRegistration();
+    const sw = await SW?.getRegistration();
     for (const n of (await sw?.getNotifications()) || []) if ((n.tag || '').startsWith(`h:${hid}:${d}:${time}|`)) n.close();
   } catch {}
 }
@@ -2517,7 +2523,7 @@ return { scene, capOf, art, titleIcon, navIcon, header, phase };
 })();
 // ===== js/views/today.js =====
 const m_views_today = (() => {
-const { store, storageOK } = m_store;
+const { store, noSave } = m_store;
 const { ONE_FILE, esc, today, addDays, fmtDate, greeting, cap, fmtDur, toMin, nowMin, fmtUntil, at, fromMin, plural, fmtMoney, relDay } = m_utils;
 const { todayPlan, overdueTasks, inboxTasks, doneOn, healthToday, upcomingPayments, itemsForDate, patchDay, hlogId, HEALTH_KINDS } = m_core;
 const { reg, toast, openSheet, closeSheet, bar } = m_ui;
@@ -2567,7 +2573,7 @@ function welcome() {
       <button class="btn soft" data-act="quick.capture">📥 Empezar apuntando algo</button>
       <button class="btn ghost" data-act="welcome.notif">🔔 Activar avisos</button>
     </div>
-    ${ONE_FILE ? `<p class="small muted">${storageOK ? '🔒 Lo que apuntes se guarda en este navegador.' : '⚠️ Este navegador no deja guardar datos: al cerrar la pestaña se perderá lo que apuntes.'}</p>` : ''}
+    ${ONE_FILE ? `<p class="small muted">${noSave || '🔒 Lo que apuntes se guarda en este navegador.'}</p>` : ''}
   </section>`;
 }
 
@@ -6610,7 +6616,7 @@ return { default: __default };
 
 // ===== js/views/settings.js =====
 const m_views_settings = (() => {
-const { store, DEFAULT_SETTINGS, storageOK } = m_store;
+const { store, DEFAULT_SETTINGS, noSave } = m_store;
 const { ONE_FILE, esc, fmtOffset, today } = m_utils;
 const { reg, regChange, regSubmit, openSheet, closeSheet, toast, field, toggle, chips, reminderEditor, readReminders, confirmSheet, readFileText, compressImage, download } = m_ui;
 const { icon, svg, CUSTOM_ICONS, DEFAULT_EMOJI } = m_icons;
@@ -6754,7 +6760,7 @@ const __default = {
           <button class="btn soft sm" data-act="sync.setup">Configurar sincronización</button>`}
       `) : ''}
       ${ONE_FILE ? section('Dónde se guardan', `
-        <p class="small">${storageOK ? 'Lo que apuntes se guarda <strong>en este navegador</strong> y puedes cerrarla y volver cuando quieras. Solo sale de aquí lo que tú decidas: si sincronizas tus dispositivos, si compartes algo con alguien o si activas los avisos con la app cerrada.' : '⚠️ <strong>Este navegador no deja guardar datos</strong>: al cerrar la pestaña se perderá lo que apuntes.'}</p>`) : `
+        <p class="small">${noSave || 'Lo que apuntes se guarda <strong>en este navegador</strong> y puedes cerrarla y volver cuando quieras. Solo sale de aquí lo que tú decidas: si sincronizas tus dispositivos, si compartes algo con alguien o si activas los avisos con la app cerrada.'}</p>`) : `
       ${section('Sincronizar entre dispositivos', `
         <p class="small">Servidor: <strong>${srv === 'checking' ? 'comprobando…' : srv ? `✅ disponible${srv.version ? ` (v${esc(srv.version)})` : ''}` : '❌ no disponible'}</strong>${isConfigured() ? ` · Código: <strong>${esc(sc.code)}</strong>` : ''}</p>
         ${isConfigured() ? `<p class="small muted">Última sincronización: ${sc.lastSync ? new Date(sc.lastSync).toLocaleString('es-ES') : 'nunca'}${sc.status && sc.status !== 'ok' ? ` · ⚠️ ${esc(sc.status)}` : ''}</p>
@@ -6774,7 +6780,7 @@ const __default = {
         <button class="btn ghost sm" data-act="welcome.sample">Cargar datos de ejemplo</button>
         <button class="btn ghost sm danger-text" data-act="data.reset">Borrar todos mis datos</button></div>`)}`)}
 
-      <p class="center small muted">App TDAH · V2.48.1.0 · Hecha con cariño, sin culpa 💛</p>`;
+      <p class="center small muted">App TDAH · V2.48.2.0 · Hecha con cariño, sin culpa 💛</p>`;
   },
 };
 
@@ -6832,7 +6838,7 @@ reg({
       title: have ? 'Tengo mi código' : 'Sincronización',
       body: `<p class="small muted">${have ? 'Escribe el mismo código que pusiste en el otro sitio, tal cual.' : 'Inventa un código largo y difícil de adivinar (es como una contraseña) y escríbelo igual en todos tus dispositivos.'}</p>
         ${field('Código de sincronización', `<input name="code" required minlength="10" value="${esc(sc.code || '')}" placeholder="ej.: luna-cafe-tortuga-73" autocomplete="off" autocapitalize="off" spellcheck="false">`)}
-        ${location.protocol === 'https:' && !sc.server ? '' : field('Servidor (opcional)', `<input name="server" type="url" value="${esc(sc.server || '')}" placeholder="Vacío = este mismo servidor">`, 'Si abres la app desde la dirección de tu servidor, déjalo vacío. Si abres el archivo .html, escribe aquí la dirección (https://…).')}`,
+        ${location.protocol !== 'http:' && !sc.server ? '' : field('Servidor (opcional)', `<input name="server" type="url" value="${esc(sc.server || '')}" placeholder="Vacío = este mismo servidor">`, 'Déjalo vacío para usar el de siempre.')}`,
       submit: have ? 'Traer mis cosas' : 'Guardar y sincronizar',
       async onSubmit(o) {
         if (!o.code || o.code.length < 10) { toast('Usa al menos 10 caracteres.'); return false; }
@@ -6906,7 +6912,7 @@ return { default: __default, DEFAULT_SETTINGS, chips, toggle, regSubmit, THEMES 
 // ===== js/views/board.js =====
 const m_views_board = (() => {
 const { store } = m_store;
-const { esc, today, addDays, fmtDate, fmtShort, cap, plural, diffDays } = m_utils;
+const { SW, esc, today, addDays, fmtDate, fmtShort, cap, plural, diffDays } = m_utils;
 const { itemsForDate } = m_core;
 const { reg, regChange, openSheet, closeSheet, toast, field, empty, confirmSheet, compressImage } = m_ui;
 const { icon, svg } = m_icons;
@@ -6989,6 +6995,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.48.2.0', 'La app en un solo archivo funciona también al abrirla en el móvil: arranca bien, puede sincronizar y compartir, y avisa si ahí no se guarda lo que apuntas'],
   ['V2.48.1.0', 'Al estrenar otro móvil puedes traer tus cosas desde la bienvenida, con tu código o con una copia: se conservan tus ajustes y tus espacios compartidos · La app se actualiza sola'],
   ['V2.48.0.0 CUADERNOS Y PAREJA', 'Notas en cuadernos con nombre, divididos en apartados; se puede compartir el cuaderno entero, un apartado o una sola nota · Pareja, dentro de Mi gente: ideas para citas, un sorteo por precio, tipo, sitio y tiempo, y lo elegido va a Planes y a la Agenda · Lo que comparten contigo sale en su sitio: la compra en Compra, los planes en Planes, las notas en Cuadernos'],
   ['V2.47.0.0 LLEGA LA PRIMAVERA', 'El Jardín, en toda la app y con un fondo nuevo: prado en flor, cerezo y cielo de acuarela (puedes dejarlo liso) · Espacial: Puente de mando, asteroides de roca en la Bandeja y un planeta para cada pantalla · Nueva tarea más corta: qué, cuándo y cuánto; el resto, en «Más detalles» · Un solo interruptor «Avisarme» para toda la tarea, también para sus pasos · Agenda con los filtros recogidos · Hogar sin tareas repetidas · Configuración en cinco grupos · Botones, tarjetas, pestañas y ventanas iguales en todas partes'],
@@ -7129,7 +7136,7 @@ globalThis.__rdTick = async () => {
   due.forEach((x) => { x[slot] = 1; });
   try { localStorage.setItem('tdah.rdSeen', JSON.stringify(map)); } catch {}
   const title = globalThis.__space() ? '📡 Radar' : 'Avisos', opts = { body: `Tienes ${plural(due.length, 'aviso nuevo', 'avisos nuevos')} sin mirar.`, tag: 'radar', data: { url: '#/avisos' } };
-  try { const r = await navigator.serviceWorker?.getRegistration(); if (r) await r.showNotification(title, opts); else new Notification(title, opts).onclick = () => { window.focus(); location.hash = '#/avisos'; }; } catch {}
+  try { const r = await SW?.getRegistration(); if (r) await r.showNotification(title, opts); else new Notification(title, opts).onclick = () => { window.focus(); location.hash = '#/avisos'; }; } catch {}
 };
 reg({ 'rd.cat'(el) { rdCat = el.dataset.v; rdSel = ''; store.emit({ ui: true }); } });
 regChange({ 'rd.kw'(el) { store.setSettings({ rdKw: { ...(store.settings.rdKw || {}), [el.dataset.k]: el.value.trim().slice(0, 14) } }); } });
@@ -12734,7 +12741,7 @@ function openWelcome() {
   const card = (v, ico, t, s, on) => `<button type="button" class="energy-opt ${on ? 'on' : ''}" data-act="rt.start" data-v="${v}"><span class="eo-e">${svg(ico)}</span><span><strong>${t}</strong><small>${s}</small></span></button>`;
   openSheet({
     title: 'Empecemos a tu ritmo',
-    body: `<p class="muted">Aquí no hay prisa ni culpa. Puedes cambiarlo cuando quieras en Configuración.</p>
+    body: `${m_store.noSave ? `<p class="hint-card">${m_store.noSave}</p>` : ''}<p class="muted">Aquí no hay prisa ni culpa. Puedes cambiarlo cuando quieras en Configuración.</p>
       <p class="label">¿Qué aspecto te gusta más?</p>${globalThis.__skinCards(globalThis.__skin())}
       <p class="label">¿Con cuánto empezamos?</p>
       ${card('minimo', 'heart', 'Lo mínimo', 'Con una rutina pequeña')}
@@ -13216,7 +13223,7 @@ const { actions, changes, submits, sheetHandles, closeSheet, isSheetOpen, formDa
 const { icon, svg } = m_icons;
 const { ensureGenerated } = m_core;
 const { applyAppearance } = m_theme;
-const { ONE_FILE, fmtClock, today, esc } = m_utils;
+const { ONE_FILE, SW, fmtClock, today, esc } = m_utils;
 const notify = m_notify;
 const sync = m_sync;
 const { refreshAll } = m_calendar;
@@ -13541,7 +13548,7 @@ function doneFromUrl() {
   notifDone(key);
 }
 window.addEventListener('hashchange', doneFromUrl);
-navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.done) notifDone(e.data.done); });
+SW?.addEventListener('message', (e) => { if (e.data?.done) notifDone(e.data.done); });
 window.__notifDone = notifDone;
 
 // ---------- Inicio ----------

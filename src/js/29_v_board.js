@@ -1,7 +1,7 @@
 // ===== js/views/board.js =====
 const m_views_board = (() => {
 const { store } = m_store;
-const { esc, today, addDays, fmtDate, fmtShort, cap, plural, diffDays } = m_utils;
+const { SW, esc, today, addDays, fmtDate, fmtShort, cap, plural, diffDays } = m_utils;
 const { itemsForDate } = m_core;
 const { reg, regChange, openSheet, closeSheet, toast, field, empty, confirmSheet, compressImage } = m_ui;
 const { icon, svg } = m_icons;
@@ -84,6 +84,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.48.2.0', 'La app en un solo archivo funciona también al abrirla en el móvil: arranca bien, puede sincronizar y compartir, y avisa si ahí no se guarda lo que apuntas'],
   ['V2.48.1.0', 'Al estrenar otro móvil puedes traer tus cosas desde la bienvenida, con tu código o con una copia: se conservan tus ajustes y tus espacios compartidos · La app se actualiza sola'],
   ['V2.48.0.0 CUADERNOS Y PAREJA', 'Notas en cuadernos con nombre, divididos en apartados; se puede compartir el cuaderno entero, un apartado o una sola nota · Pareja, dentro de Mi gente: ideas para citas, un sorteo por precio, tipo, sitio y tiempo, y lo elegido va a Planes y a la Agenda · Lo que comparten contigo sale en su sitio: la compra en Compra, los planes en Planes, las notas en Cuadernos'],
   ['V2.47.0.0 LLEGA LA PRIMAVERA', 'El Jardín, en toda la app y con un fondo nuevo: prado en flor, cerezo y cielo de acuarela (puedes dejarlo liso) · Espacial: Puente de mando, asteroides de roca en la Bandeja y un planeta para cada pantalla · Nueva tarea más corta: qué, cuándo y cuánto; el resto, en «Más detalles» · Un solo interruptor «Avisarme» para toda la tarea, también para sus pasos · Agenda con los filtros recogidos · Hogar sin tareas repetidas · Configuración en cinco grupos · Botones, tarjetas, pestañas y ventanas iguales en todas partes'],
@@ -224,7 +225,7 @@ globalThis.__rdTick = async () => {
   due.forEach((x) => { x[slot] = 1; });
   try { localStorage.setItem('tdah.rdSeen', JSON.stringify(map)); } catch {}
   const title = globalThis.__space() ? '📡 Radar' : 'Avisos', opts = { body: `Tienes ${plural(due.length, 'aviso nuevo', 'avisos nuevos')} sin mirar.`, tag: 'radar', data: { url: '#/avisos' } };
-  try { const r = await navigator.serviceWorker?.getRegistration(); if (r) await r.showNotification(title, opts); else new Notification(title, opts).onclick = () => { window.focus(); location.hash = '#/avisos'; }; } catch {}
+  try { const r = await SW?.getRegistration(); if (r) await r.showNotification(title, opts); else new Notification(title, opts).onclick = () => { window.focus(); location.hash = '#/avisos'; }; } catch {}
 };
 reg({ 'rd.cat'(el) { rdCat = el.dataset.v; rdSel = ''; store.emit({ ui: true }); } });
 regChange({ 'rd.kw'(el) { store.setSettings({ rdKw: { ...(store.settings.rdKw || {}), [el.dataset.k]: el.value.trim().slice(0, 14) } }); } });

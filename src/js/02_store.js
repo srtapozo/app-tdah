@@ -13,6 +13,9 @@ const storageOK = (() => {
   try { localStorage.setItem('tdah.test', '1'); localStorage.removeItem('tdah.test'); return true; } catch { return false; }
 })();
 
+const noSave = storageOK ? '' : /^https?:$/.test(location.protocol) ? '⚠️ <strong>Este navegador no deja guardar datos</strong>: al cerrar la pestaña se perderá lo que apuntes.'
+  : '⚠️ Abierta desde un archivo, aquí la app no puede guardar: sirve para probarla, pero al cerrarla empieza de cero. Para que se quede lo que apuntes, entra en <a href="https://__WEB__/">__WEB__</a>.';
+
 const COLLECTIONS = [
   'tasks', 'events', 'days', 'followups',
   'chores', 'subjects', 'topics', 'reviews', 'mocks',
@@ -263,6 +266,6 @@ class Store {
 }
 
 const store = new Store();
-return { storageOK, COLLECTIONS, DEFAULT_SETTINGS, store };
+return { noSave, COLLECTIONS, DEFAULT_SETTINGS, store };
 })();
 

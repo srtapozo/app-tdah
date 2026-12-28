@@ -105,7 +105,7 @@ function openWelcome() {
   const card = (v, ico, t, s, on) => `<button type="button" class="energy-opt ${on ? 'on' : ''}" data-act="rt.start" data-v="${v}"><span class="eo-e">${svg(ico)}</span><span><strong>${t}</strong><small>${s}</small></span></button>`;
   openSheet({
     title: 'Empecemos a tu ritmo',
-    body: `<p class="muted">Aquí no hay prisa ni culpa. Puedes cambiarlo cuando quieras en Configuración.</p>
+    body: `${m_store.noSave ? `<p class="hint-card">${m_store.noSave}</p>` : ''}<p class="muted">Aquí no hay prisa ni culpa. Puedes cambiarlo cuando quieras en Configuración.</p>
       <p class="label">¿Qué aspecto te gusta más?</p>${globalThis.__skinCards(globalThis.__skin())}
       <p class="label">¿Con cuánto empezamos?</p>
       ${card('minimo', 'heart', 'Lo mínimo', 'Con una rutina pequeña')}

@@ -145,6 +145,9 @@ function greeting() {
 }
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-return { ONE_FILE, uid, esc, pad, clamp, pick, sum, debounce, norm, dateStr, today, parseDate, addDays, addMonths, diffDays, weekday, weekStart, monthKey, dayOfMonth, daysInMonth, DAYS_SHORT, DAYS_LETTER, DAYS_LONG, WEEK_ORDER, fmtDate, fmtShort, fmtMonth, relDay, cap, toMin, fromMin, nowMin, nowHHMM, at, fmtDur, fmtClock, fmtUntil, fmtOffset, fmtMoney, num, greeting, plural };
+// Receptor de avisos. Abierta desde un archivo en el móvil, la app puede tener prohibido hasta preguntar por él
+const SW = (() => { try { return navigator.serviceWorker || null; } catch { return null; } })();
+
+return { ONE_FILE, SW, uid, esc, pad, clamp, pick, sum, debounce, norm, dateStr, today, parseDate, addDays, addMonths, diffDays, weekday, weekStart, monthKey, dayOfMonth, daysInMonth, DAYS_SHORT, DAYS_LETTER, DAYS_LONG, WEEK_ORDER, fmtDate, fmtShort, fmtMonth, relDay, cap, toMin, fromMin, nowMin, nowHHMM, at, fmtDur, fmtClock, fmtUntil, fmtOffset, fmtMoney, num, greeting, plural };
 })();
 

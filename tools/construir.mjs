@@ -5,8 +5,8 @@ import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), src = path.join(root, 'src'), web = path.join(root, 'web');
 const bytes = (f) => fs.readFileSync(path.join(src, f)), text = (f) => bytes(f).toString('utf8');
 const all = (dir) => fs.readdirSync(path.join(src, dir)).filter((f) => /^\d\w*\.(css|js)$/.test(f)).sort().map((f) => text(`${dir}/${f}`)).join('');
-const version = text('version.txt').trim(), server = text('servidor.txt').trim();
-const fill = (s) => s.replaceAll('__VERSION__', version).replaceAll('__SERVER__', server);
+const version = text('version.txt').trim(), server = text('servidor.txt').trim(), address = text('web.txt').trim();
+const fill = (s) => s.replaceAll('__VERSION__', version).replaceAll('__SERVER__', server).replaceAll('__WEB__', address);
 const page = fill(text('plantilla.html')), css = all('css'), js = fill(all('js')), sw = fill(text('sw.js'));
 for (const [name, code] of [['app.js', js], ['sw.js', sw]]) new vm.Script(code, { filename: name }); // comprueba la sintaxis
 const swap = (s, a, b) => { if (s.split(a).length !== 2) throw new Error(`No encuentro ${a} en la plantilla`); return s.replace(a, () => b); };
@@ -18,7 +18,7 @@ const PIECE = /url\(((?:img\/)?[a-z_]+\.(webp|woff2))\)/g, MIME = { webp: 'image
 fs.rmSync(web, { recursive: true, force: true });
 const put = (f, body) => { const to = path.join(web, f); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, body); return `${f}?v=${createHash('sha256').update(body).digest('hex').slice(0, 10)}`; };
 const cssUrl = put('app.css', css.replace(PIECE, (_, f) => `url(${put(f, bytes(f))})`)), jsUrl = put('app.js', js);
-const oops = "document.querySelector('.loading').textContent='No he podido abrir la app. Mira la conexión y vuelve a cargar la página. Tus cosas siguen guardadas en este móvil.'";
+const oops = `document.querySelector('.loading').textContent=location.protocol==='file:'?'Este archivo es solo una parte de la app: necesita la carpeta «web» a su lado. Entera en un archivo es App-TDAH.html, y en internet está en ${address}':'No he podido abrir la app. Mira la conexión y vuelve a cargar la página. Tus cosas siguen guardadas en este móvil.'`;
 fs.writeFileSync(path.join(root, 'index.html'), swap(swap(page, '<style>\n/*__CSS__*/\n</style>', `<link rel="stylesheet" href="web/${cssUrl}">`), '<script>\n/*__JS__*/\n</script>', `<script src="web/${jsUrl}" onerror="${oops}"></script>`));
 fs.writeFileSync(path.join(root, 'sw.js'), sw);
 

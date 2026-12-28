@@ -10,9 +10,9 @@ const { debounce } = m_utils;
 const cfg = () => store.getLocal('sync', { server: '', code: '', auto: true, lastSeq: 0, lastSync: null, status: '' });
 const setCfg = (patch) => store.setLocal('sync', { ...cfg(), ...patch }, { silent: true });
 
-// GitHub publica la web, pero no guarda datos ni manda avisos: desde allí se usa el servidor de Cloudflare.
+// Ni GitHub ni un archivo suelto guardan datos o mandan avisos: desde ahí se usa el servidor de Cloudflare.
 // En cualquier otra dirección, el servidor es el de la propia dirección.
-const HOME = globalThis.__TDAH_SERVER ?? (/\.github\.io$/.test(location.hostname) ? '__SERVER__' : '');
+const HOME = globalThis.__TDAH_SERVER ?? (/\.github\.io$/.test(location.hostname) || !/^https?:$/.test(location.protocol) ? '__SERVER__' : '');
 function apiBase() {
   const s = cfg().server?.trim().replace(/\/+$/, '');
   return s || HOME;

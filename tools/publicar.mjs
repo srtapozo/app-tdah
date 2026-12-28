@@ -25,7 +25,7 @@ async function estado() {
   say(h.version === mine, h.version === mine ? `el servidor de Cloudflare es el último (${mine})` : `poner en Cloudflare el servidor nuevo, servidor/worker.txt (${mine}; ahora está ${h.version || '¿?'})`);
   const usual = home.body.toString('utf8'); say(mark(usual) === want, mark(usual) === want ? `la dirección de siempre enseña la V${version}` : `la dirección de siempre enseña todavía la V${shown(usual)}`);
   const tags = !changed && ahead === '0' && tryGit('ls-remote', '--tags', 'origin'); if (tags) say(tags.includes(`refs/tags/v${version}\n`) || tags.endsWith(`refs/tags/v${version}`), tags.includes(`refs/tags/v${version}`) ? `la V${version} está guardada con su etiqueta` : `la V${version} no tiene etiqueta en GitHub (la pone la próxima publicación desde un ordenador)`);
-  const solo = git('status', '--porcelain', '--ignored').split('\n').filter((l) => l.startsWith('!!')).map((l) => l.slice(3).replace(/^"|"$/g, '')).filter((f) => !/^(App-TDAH\.html|original\/|servidor TDAH\.txt)$|node_modules/.test(f));
+  const solo = git('status', '--porcelain', '--ignored').split('\n').filter((l) => l.startsWith('!!')).map((l) => l.slice(3).replace(/^"|"$/g, '')).filter((f) => !/^(App-TDAH\.html|original\/|para probar\/|servidor TDAH\.txt)$|node_modules/.test(f));
   if (solo.length) console.log(`      solo en este ordenador, no se sube: ${solo.join(', ')}`);
   console.log(falta.length ? `${falta.length} COSAS POR AJUSTAR` : 'TODO AL DÍA'); return falta;
 }
