@@ -14,6 +14,8 @@ regSubmit({
   async 'shop.add'(o, form) {
     if (!o.name) return;
     form.reset();
+    const to = globalThis.__shared.destOf('shopping'); // en la lista de los dos o solo en la mía
+    if (to) { globalThis.__shared.add(to, 'shopping', { name: o.name, price: o.price || '', store: o.store || '' }); return; }
     const d = same('shopping', o.name, (x) => !x.bought);
     if (d) { const q = globalThis.__more(d.qty); store.patch('shopping', d.id, { qty: q, price: globalThis.__total(globalThis.__one(d.price, d.qty), q) }); toast('Ya estaba en la lista: he sumado uno.'); return; }
     if (same('pantry', o.name) && !(await confirmSheet(`Ya tienes «${o.name}» en la despensa. ¿Lo apunto igualmente?`, { ok: 'Apuntar' }))) return;
@@ -22,7 +24,8 @@ regSubmit({
   'pantry.add'(o, form) {
     if (!o.name) return;
     const qty = o.qty ? `${o.qty} ${o.unit || ''}`.trim() : '', d = same('pantry', o.name, (x) => !x.loc || x.loc === o.loc), sec = guessSection(o.name);
-    const extra = { ...(o.price ? { price: o.price } : {}), ...(o.store ? { store: o.store } : {}), ...(o.expiry ? { expiry: o.expiry } : {}) };
+    const extra = { ...(o.price ? { price: o.price } : {}), ...(o.store ? { store: o.store } : {}), ...(o.expiry ? { expiry: o.expiry } : {}) }, to = globalThis.__shared.destOf('pantry');
+    if (to) { globalThis.__shared.add(to, 'pantry', { name: o.name, qty, section: sec, loc: o.loc, ...extra }); form.reset(); return; }
     if (d) { store.patch('pantry', d.id, { ...extra, qty: globalThis.__more(d.qty, qty) }); toast('Ya estaba en la despensa: he sumado la cantidad.'); }
     else store.put('pantry', { name: o.name, qty, expiry: null, section: sec, loc: o.loc, addedAt: today(), ...extra });
     form.reset();

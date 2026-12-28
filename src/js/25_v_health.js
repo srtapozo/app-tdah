@@ -222,7 +222,7 @@ reg({
   'in.new'(el) { intimEditor({ date: el?.dataset?.d || today() }); },
   'in.edit'(el) { const x = store.get('intim', el.dataset.id); if (x) intimEditor(x); },
 });
-regChange({ 'about.birth'(el) { store.setSettings({ birth: el.value || '', age: el.value ? Math.floor((Date.now() - new Date(el.value)) / 31557600000) : '' }); } });
+regChange({ 'about.birth'(el) { if (el.value && (el.value < '1900-01-01' || el.value > today())) { toast('Revisa el año, no parece correcto.'); el.value = store.settings.birth || ''; return; } store.setSettings({ birth: el.value || '', age: el.value ? Math.floor((Date.now() - new Date(el.value)) / 31557600000) : '' }); } });
 
 const __default = {
   get title() { return healthName(); },

@@ -109,9 +109,20 @@ function choreMenu(c) {
   });
 }
 
+// Las que comparten conmigo, en la misma lista. Quien solo mira no tiene botones
+const S = () => globalThis.__shared, theirs = () => (S()?.list('chores') || []).filter((c) => !c.archived).sort((a, b) => (a.nextDue || '9').localeCompare(b.nextDue || '9'));
+function sharedChore(c, due) {
+  const who = c.rota?.every ? turn(c) : c.who === 'equipo' ? '🤝 En equipo' : c.who ? `👤 ${c.who}` : '', at = S().at(c);
+  return `<div class="row">${c.can && due ? `<button type="button" class="check" data-act="sh.done" ${at} aria-label="Hecha: ${esc(c.title)}"></button>` : ''}
+          <span class="row-main"><span class="row-title">${c.emoji || '🏠'} ${esc(c.title)}</span><span class="row-meta">${[S().tag(c), ...[due ? '' : c.nextDue ? relDay(c.nextDue) : 'Sin fecha', who, due && c.duration ? fmtDur(c.duration) : '', freqLabel(c)].filter(Boolean).map(esc)].join(' · ')}</span></span>
+          ${c.can && !due ? `<button type="button" class="btn ghost sm" data-act="sh.done" ${at}>Hecha</button>` : ''}
+          ${c.steps?.length ? `<div class="chore-sub">${c.steps.map((x) => { const on = c.prog?.due === c.nextDue && c.prog.done.includes(x.id); return `<div class="chore-step">${c.can && due ? `<button type="button" class="check ${on ? 'on' : ''}" data-act="sh.chorestep" ${at} data-step="${x.id}" aria-label="Paso hecho"></button>` : '👣'}<span class="${on ? 'is-done' : ''}">${esc(x.text)}</span></div>`; }).join('')}</div>` : ''}</div>`;
+}
+
 const __default = {
   title: 'Hogar',
   render() {
+    const shared = theirs(), sDue = shared.filter((c) => c.nextDue && c.nextDue <= today()), sLater = shared.filter((c) => !sDue.includes(c));
     const active = store.all('chores', (c) => !c.archived).sort((a, b) => (a.nextDue || '').localeCompare(b.nextDue || ''));
     const archived = store.all('chores', (c) => c.archived).sort((a, b) => a.title.localeCompare(b.title));
     const openOf = (c) => store.all('tasks', (t) => t.choreId === c.id && isOpen(t))[0];
@@ -123,17 +134,17 @@ const __default = {
 
       <div class="ag-modes gx-tabs">${tabs([{ id: 'next', label: 'Próximas' }, { id: 'all', label: 'Todas' }], hui.tab, 'chore.tab')}</div>
       ${hui.tab === 'all' ? allChores() : `
-      ${!active.length ? empty('🏠', 'Aquí verás las tareas de casa que elijas. Empieza por una o dos.', '<button class="btn primary" data-act="chore.tab" data-v="all">Elegir tareas</button>') : `
-      <section class="block"><h3 class="section-title">Toca hoy</h3>${due.length ? `<div class="list">${due.map((c) => {
+      ${!active.length && !shared.length ? empty('🏠', 'Aquí verás las tareas de casa que elijas. Empieza por una o dos.', '<button class="btn primary" data-act="chore.tab" data-v="all">Elegir tareas</button>') : `
+      <section class="block"><h3 class="section-title">Toca hoy</h3>${due.length || sDue.length ? `<div class="list">${due.map((c) => {
         const t = openOf(c);
         return `<div class="row">
           <button class="check" data-act="${t ? 'task.done' : 'chore.doneNow'}" data-id="${t ? t.id : c.id}" aria-label="Hecha"></button>
           ${choreMain(c, [turn(c), c.duration ? fmtDur(c.duration) : '', freqLabel(c)])}
           ${stepList(c, t)}</div>`;
-      }).join('')}</div>` : '<p class="card">Por hoy la casa está al día. A otra cosa ✨</p>'}</section>
-      ${later.length ? `<section class="block"><h3 class="section-title">Más adelante</h3><div class="list">${later.map((c) => `<div class="row">
+      }).join('')}${sDue.map((c) => sharedChore(c, true)).join('')}</div>` : '<p class="card">Por hoy la casa está al día. A otra cosa ✨</p>'}</section>
+      ${later.length || sLater.length ? `<section class="block"><h3 class="section-title">Más adelante</h3><div class="list">${later.map((c) => `<div class="row">
           ${choreMain(c, [relDay(c.nextDue), turn(c), freqLabel(c)])}
-          ${stepList(c, null, true)}</div>`).join('')}</div></section>` : ''}`}
+          ${stepList(c, null, true)}</div>`).join('')}${sLater.map((c) => sharedChore(c, false)).join('')}</div></section>` : ''}`}
       <div class="stack"><button type="button" class="btn ghost" data-act="chore.quick">${svg('plus')} Añadir varias de golpe</button></div>
 `}`;
   },
@@ -157,6 +168,7 @@ function allChores() {
   const loose = inboxTasks();
   return `<p class="small muted">Marca las que quieres ver como tarjetas. Toca el nombre para cambiarlo o programarla.</p>
     ${mine ? `<section class="block"><h3 class="section-title">Las tuyas</h3><div class="list">${mine}</div></section>` : ''}
+    ${theirs().length ? `<section class="block"><h3 class="section-title">Compartidas</h3><div class="list">${theirs().map((c) => `<div class="row"><span class="row-main"><span class="row-title">${c.emoji || '🏠'} ${esc(c.title)}</span><span class="row-meta">${S().tag(c)} · ${esc(freqLabel(c))}</span></span></div>`).join('')}</div></section>` : ''}
     ${presets ? `<section class="block"><h3 class="section-title">Habituales</h3><div class="list">${presets}</div></section>` : ''}
     <button type="button" class="btn soft wide" data-act="chore.new">+ Añadir una tarea de casa</button>
     ${loose.length ? `<section class="block"><h3 class="section-title">Tareas sueltas sin fecha</h3><div class="list">${loose.map((t) => `<div class="row"><button type="button" class="row-main" data-act="chore.loose" data-id="${t.id}"><span class="row-title">${esc(t.title)}</span></button><button type="button" class="btn ghost sm" data-act="chore.looseToday" data-id="${t.id}">→ Hoy</button></div>`).join('')}</div></section>` : ''}`;

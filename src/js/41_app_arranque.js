@@ -136,6 +136,7 @@ function render(fresh = false) {
   const root = document.getElementById('view');
   const key = location.hash;
   const routeChanged = key !== lastKey;
+  if (typing && !routeChanged && typing === document.activeElement && root.contains(typing)) { held = true; return; } // se está escribiendo una fecha
   lastKey = key;
   if (routeChanged) track(r);
   // Conserva el texto y el foco de un campo que estés escribiendo
@@ -145,8 +146,6 @@ function render(fresh = false) {
   current = view;
   try {
     root.innerHTML = view.render({ ...r, fresh: fresh || routeChanged }) + (globalThis.__modSetBtn?.(r) || '');
-    const zone = globalThis.__sharedZone?.(r), spot = zone && (root.querySelector('.tab-body') || root.querySelector('.gx-tabs')?.nextElementSibling);
-    if (zone) { if (spot) spot.insertAdjacentHTML('beforebegin', zone); else root.insertAdjacentHTML('beforeend', zone); }
     unifyHead(root, r);
     view.mount?.(root, r);
   } catch (e) {
@@ -246,9 +245,34 @@ document.addEventListener('click', (ev) => {
   const fn = actions[act];
   if (fn) { ev.preventDefault(); try { fn(el, ev); } catch (e) { console.error(e); toast('Ups, algo falló. Inténtalo de nuevo.'); } }
 });
+// Al escribir una fecha con el teclado, el navegador avisa en cada cifra («1» ya es el año 0001). Si se guardara ahí,
+// la pantalla se repintaría a medias: se guarda al salir del campo, con Intro o tras una pausa, y no se repinta mientras
+// se escribe. Una fecha a medias no borra la de antes. Con el calendario se guarda al momento.
+const DATE = 'input[type=date], input[type=time], input[type=month], input[type=datetime-local]';
+let typing = null, waiting = null, held = false, pause;
+const runChange = (el, ev) => { const fn = el && changes[el.dataset.change]; if (fn) fn(el, ev); };
+function doneTyping(ev) {
+  const el = waiting, late = held; typing = waiting = null; held = false; clearTimeout(pause);
+  const half = el?.validity?.badInput;
+  if (el && !half) runChange(el, ev);
+  if (late || half) render();
+}
+document.addEventListener('keydown', (ev) => {
+  const el = ev.target;
+  if (!el.matches?.(DATE) || !el.dataset.change) return;
+  if (ev.key === 'Enter') doneTyping(ev); else if (ev.key !== 'Tab') typing = el;
+});
+document.addEventListener('focusout', (ev) => { if (typing && ev.target === typing) doneTyping(ev); });
+// Sin tope, el año admite seis cifras y no se puede escribir bien
+document.addEventListener('focusin', (ev) => { if (ev.target.matches?.('input[type=date]') && !ev.target.max) ev.target.max = '9999-12-31'; });
 document.addEventListener('change', (ev) => {
   const el = ev.target.closest('[data-change]');
-  if (el && changes[el.dataset.change]) changes[el.dataset.change](el, ev);
+  if (el && el === typing) {
+    waiting = el; clearTimeout(pause);
+    pause = setTimeout(() => { if (waiting && !waiting.validity?.badInput && !(waiting.type === 'date' && waiting.value && waiting.value < '1000')) { const x = waiting; waiting = null; runChange(x, ev); } }, 1200);
+    return;
+  }
+  runChange(el, ev);
 });
 document.addEventListener('submit', (ev) => {
   const form = ev.target.closest('form[data-submit]');

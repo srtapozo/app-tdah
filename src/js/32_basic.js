@@ -41,7 +41,7 @@ const essPending = () => { const dd = day(); return tasksOn(ld()).filter((t) => 
 const KL = { event: 'Evento', cal: 'Calendario', exam: 'Examen', health: 'Cita' };
 function todayBlock(d) {
   const items = itemsForDate(d).filter((i) => i.kind === 'event' || i.kind === 'cal' || i.kind === 'exam' || (i.kind === 'health' && /cita/i.test(String(i.ref?.kind || '')))).sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
-  for (const b of globalThis.__gente?.birthdays(d) || []) items.push({ time: null, emoji: '🎂', title: b.title, kind: 'gente' });
+  for (const b of globalThis.__gente?.birthdays(d) || []) items.push({ time: null, emoji: b.emoji, title: b.title, kind: 'gente' });
   if (!items.length) return '';
   return `<section class="block"><h3 class="section-title">📅 Hoy en tu agenda</h3><div class="list compact">${items.map((i) => `<div class="row mini"><span class="time-pill">${i.time || '—'}</span><span class="row-main"><span class="row-title">${i.emoji || ''} ${esc(i.title)}</span></span><span class="row-meta">${KL[i.kind] || ''}</span></div>`).join('')}</div></section>`;
 }

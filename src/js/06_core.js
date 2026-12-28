@@ -396,7 +396,7 @@ function itemsForDate(d) {
     items.push({ key: `p-${p.id}-${d}`, kind: 'payment', title: `Pago: ${p.name} (${fmtMoney(p.amount)})`, time: null, important: true, ref: p, emoji: '💶', done: !!p.paid });
   }
   for (const pl of store.all('plans', (p) => p.date === d)) {
-    items.push({ key: `l-${pl.id}`, kind: 'plan', title: pl.title, time: pl.time || null, duration: pl.duration || null, ref: pl, emoji: pl.pair ? '💞' : '🎉', done: !!pl.done });
+    items.push({ key: `l-${pl.id}`, kind: 'plan', title: pl.title + (globalThis.__withPeople?.(pl) || ''), time: pl.time || null, duration: pl.duration || null, ref: pl, emoji: pl.pair ? '💞' : '🎉', done: !!pl.done });
   }
   if (store.settings.linkBoard !== false) {
     for (const n of store.all('notices', (n) => n.date === d)) {

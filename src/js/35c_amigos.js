@@ -1,0 +1,226 @@
+// ===== V2.52 · PLANES CON AMIGOS (dentro de Mi gente) =====
+// Una tarjeta con un plan al azar y con quién hacerlo. Lo que se elige es un plan normal: sale en Ocio › Planes y en la Agenda.
+// Es cosa mía: las ideas y estos planes no se comparten con nadie, tampoco con «Compartir todo» (scopeOn, 34_compartido.js).
+const m_friends = (() => {
+const { store } = m_store;
+const { esc, uid, today, addDays, diffDays, weekday, fmtShort, relDay, plural, cap } = m_utils;
+const { reg, openSheet, closeSheet, toast, field, chips, toggle } = m_ui;
+const { svg } = m_icons;
+const { PRICE, PLACE, DUR, nameIn } = m_pair;
+
+const KIND = [['charla', 'Charlar'], ['comida', 'Comida'], ['moverse', 'Moverse'], ['cultura', 'Cultura'], ['juego', 'Juegos'], ['crear', 'Crear']];
+const SIZE = [['u', 'Cara a cara'], ['g', 'En grupo']];
+// [clave, idea, precio por persona, tipo, sitio, tiempo, con cuánta gente ('' = da igual)]. La clave no se cambia nunca.
+const IDEAS = [
+  ['cafe', 'Tomar algo y ponerse al día', 1, 'charla', 'fuera', 'rato', 'u'], ['paseo', 'Dar un paseo y charlar sin prisa', 0, 'charla', 'fuera', 'rato', 'u'], ['video', 'Una videollamada con algo rico delante', 0, 'charla', 'casa', 'rato', 'u'],
+  ['desayuno', 'Quedar a desayunar', 1, 'charla', 'fuera', 'rato', 'u'], ['recados', 'Hacer los recados en compañía', 0, 'charla', 'fuera', 'rato', 'u'], ['mesa', 'Juntarse en la misma mesa y que cada cual haga lo suyo', 0, 'charla', 'casa', 'tarde', 'u'],
+  ['atardecer', 'Ver atardecer desde un sitio alto', 0, 'charla', 'fuera', 'rato', ''], ['sofa', 'Tarde de sofá, manta y conversación', 0, 'charla', 'casa', 'tarde', ''], ['fotos', 'Repasar fotos antiguas y reírse un rato', 0, 'charla', 'casa', 'rato', ''],
+  ['tapas', 'Una ruta de tapas: una por bar', 2, 'comida', 'fuera', 'tarde', 'g'], ['pizza', 'Hacer pizzas en casa, cada cual la suya', 1, 'comida', 'casa', 'tarde', 'g'], ['traje', 'Cena en casa: cada persona trae un plato', 1, 'comida', 'casa', 'tarde', 'g'],
+  ['picnic', 'Un pícnic en el parque', 1, 'comida', 'fuera', 'tarde', ''], ['mercado', 'Ir a un mercado y picar algo allí', 1, 'comida', 'fuera', 'rato', ''], ['brunch', 'Un brunch largo y sin prisa', 2, 'comida', 'fuera', 'rato', ''],
+  ['helado', 'Ir a por un helado', 1, 'comida', 'fuera', 'rato', 'u'], ['nuevo', 'Probar un sitio nuevo para cenar', 2, 'comida', 'fuera', 'rato', ''], ['postre', 'Hornear algo dulce y repartirlo', 1, 'comida', 'casa', 'tarde', ''], ['barbacoa', 'Una barbacoa', 2, 'comida', 'fuera', 'dia', 'g'],
+  ['ruta', 'Una ruta fácil por el campo con bocadillos', 1, 'moverse', 'fuera', 'dia', ''], ['bici', 'Una vuelta en bici', 0, 'moverse', 'fuera', 'tarde', ''], ['playa', 'Un día de playa, río o pantano', 1, 'moverse', 'fuera', 'dia', 'g'],
+  ['clase', 'Probar una clase nueva: baile, yoga, escalada…', 2, 'moverse', 'fuera', 'rato', ''], ['partido', 'Un partido de pádel, baloncesto o lo que apetezca', 1, 'moverse', 'fuera', 'rato', 'g'], ['pueblo', 'Una escapada a un pueblo cercano', 2, 'moverse', 'fuera', 'dia', ''],
+  ['patines', 'Ir a patinar', 2, 'moverse', 'fuera', 'rato', ''], ['piscina', 'Ir a la piscina', 1, 'moverse', 'fuera', 'rato', ''], ['bailar', 'Salir a bailar', 2, 'moverse', 'fuera', 'tarde', 'g'], ['entrenar', 'Entrenar en compañía', 0, 'moverse', 'fuera', 'rato', 'u'],
+  ['cine', 'Ir al cine y comentar la peli después', 2, 'cultura', 'fuera', 'rato', ''], ['museo', 'Un museo en su día gratuito', 0, 'cultura', 'fuera', 'tarde', ''], ['concierto', 'Un concierto pequeño', 2, 'cultura', 'fuera', 'rato', ''], ['teatro', 'Una obra, un monólogo o improvisación', 2, 'cultura', 'fuera', 'rato', ''],
+  ['libro', 'Leer el mismo libro y quedar para comentarlo', 1, 'cultura', 'casa', 'rato', ''], ['turismo', 'Hacer turismo en vuestra propia ciudad', 0, 'cultura', 'fuera', 'tarde', ''], ['feria', 'Ir a una feria, un mercadillo o las fiestas de un barrio', 1, 'cultura', 'fuera', 'tarde', ''], ['peli', 'Noche de peli en casa', 0, 'cultura', 'casa', 'tarde', ''],
+  ['tablero', 'Tarde de juegos de mesa', 0, 'juego', 'casa', 'tarde', 'g'], ['escape', 'Una sala de escape', 2, 'juego', 'fuera', 'rato', 'g'], ['bolos', 'Bolos, billar o recreativos', 2, 'juego', 'fuera', 'rato', ''], ['online', 'Jugar a algo en línea, cada cual desde su casa', 0, 'juego', 'casa', 'rato', ''],
+  ['rol', 'Probar una partida corta de rol', 0, 'juego', 'casa', 'tarde', 'g'], ['karaoke', 'Un karaoke, en casa o fuera', 1, 'juego', 'fuera', 'rato', 'g'], ['concurso', 'Montar un concurso de preguntas casero', 0, 'juego', 'casa', 'tarde', 'g'],
+  ['puzle', 'Un puzle grande entre varias manos', 1, 'crear', 'casa', 'tarde', ''], ['manualidades', 'Una tarde de manualidades o pintura', 1, 'crear', 'casa', 'tarde', ''], ['ceramica', 'Un taller de cerámica', 3, 'crear', 'fuera', 'tarde', ''],
+  ['fotografia', 'Un paseo haciendo fotos', 0, 'crear', 'fuera', 'rato', 'u'], ['cambio', 'Intercambiar ropa, libros o plantas', 0, 'crear', 'casa', 'tarde', 'g'], ['macetas', 'Plantar algo y repartir las macetas', 1, 'crear', 'casa', 'rato', ''],
+  ['voluntariado', 'Echar una mano en un refugio o limpiando una playa', 0, 'crear', 'fuera', 'tarde', ''], ['canciones', 'Hacer una lista de canciones a medias', 0, 'crear', 'casa', 'rato', 'u'],
+];
+const CHEER = ['Un rato con alguien que te cae bien cambia el día.', 'No hace falta un gran plan: con un paseo vale.', 'Seguro que se alegra de que le escribas, aunque haga tiempo.', 'Pequeño y pronto suele salir mejor que perfecto.', 'Si le pones día, ya está medio hecho.', 'Lo difícil es proponerlo. Lo demás sale solo.', 'Cualquier excusa es buena para verse.'];
+
+const cfg = () => m_gente.cfg(), setCfg = (ch) => m_gente.setCfg(ch);
+const on = () => !!globalThis.__modOn?.('gente');
+const every = () => Number(cfg().amigosCada ?? 14);
+const name = () => globalThis.__name('amigos');
+// Cada día toca lo mismo durante todo el día: así la sugerencia no baila cada vez que se repinta
+const seed = (s) => { let h = 7; for (const c of `${today()}${s}`) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+const pals = () => m_gente.people().filter((p) => !m_gente.isPartner(p));
+
+// ---------- Ideas ----------
+function ideas() {
+  const rec = new Map(store.all('ideas').map((r) => [r.id, r]));
+  const app = IDEAS.map(([k, title, price, kind, place, dur, size]) => { const id = `am-${k}`, r = rec.get(id); rec.delete(id); return { fav: false, hide: false, last: '', ...(r || {}), id, app: k, title, price, kind, place, dur, size }; });
+  return [...rec.values()].filter((r) => r.title).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).concat(app);
+}
+const ideaOf = (id) => ideas().find((i) => i.id === id);
+const putIdea = (i, ch) => store.put('ideas', { ...(store.get('ideas', i.id) || {}), id: i.id || uid(), ...(i.app ? { app: i.app } : {}), ...ch });
+
+// ---------- Planes ----------
+const plansOf = () => store.all('plans', (p) => p.amigos);
+const byDay = (a, b) => `${a.date}${a.time || ''}`.localeCompare(`${b.date}${b.time || ''}`);
+const upcoming = () => plansOf().filter((p) => p.date >= today() && !p.done).sort(byDay);
+const undated = () => plansOf().filter((p) => !p.date && !p.done);
+const waiting = () => plansOf().filter((p) => p.date && p.date < today() && !p.done).sort((a, b) => byDay(b, a));
+const lived = () => plansOf().filter((p) => p.done).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+const lastWith = (pid) => plansOf().filter((p) => p.date && (!pid || p.con?.includes(pid))).map((p) => p.date).sort().at(-1) || '';
+const names = (p) => (p.con || []).map((id) => store.get('people', id)?.name).filter(Boolean);
+const join = (l) => (l.length > 3 ? `${l.slice(0, 2).join(', ')} y ${l.length - 2} más` : l.length > 1 ? `${l.slice(0, -1).join(', ')} y ${l.at(-1)}` : l[0] || '');
+globalThis.__withPeople = (p) => { const l = p.amigos ? names(p) : []; return l.length ? `, con ${join(l)}` : ''; };
+
+// ---------- El plan de hoy: una idea y alguien con quien hace más tiempo que no hay plan ----------
+const ui = { pick: '', who: '', tab: 'todas', all: false, f: store.getLocal('amigosF', { price: [], kind: [], place: [], dur: [], size: [] }) };
+const fits = (i) => ['price', 'kind', 'place', 'dur', 'size'].every((k) => !ui.f[k]?.length || ui.f[k].includes(String(i[k] ?? '')) || (k === 'size' && !i.size));
+const fresh = (i) => !(i.last && diffDays(i.last, today()) < 60);
+function whoToday(skip = '') {
+  const l = pals().map((p) => ({ p, d: lastWith(p.id) })).sort((a, b) => a.d.localeCompare(b.d) || (seed(a.p.id) - seed(b.p.id))).map((x) => x.p), top = l.slice(0, Math.max(3, Math.ceil(l.length / 3))).filter((p) => p.id !== skip);
+  return (top.length ? top : l)[seed('quién') % Math.max(1, (top.length || l.length))] || null;
+}
+function current() {
+  const pool = ideas().filter((i) => !i.hide && fits(i)), chosen = ui.pick && ideaOf(ui.pick), easy = pool.filter((i) => i.size !== 'g' && fresh(i)), l = easy.length ? easy : pool;
+  const picked = ui.who && ui.day === today() ? store.get('people', ui.who) : null;
+  return { pool, idea: chosen && !chosen.hide ? chosen : l[seed('plan') % Math.max(1, l.length)] || null, who: picked || whoToday() };
+}
+function draw() {
+  const { pool, idea } = current(), rest = pool.filter((i) => i.id !== idea?.id), l = rest.filter(fresh).length ? rest.filter(fresh) : rest;
+  if (!l.length) { if (pool.length) toast('Con esos filtros solo queda esta.'); return; }
+  ui.pick = l[Math.floor(Math.random() * l.length)].id; ui.day = today(); ui.n = (ui.n || 0) + 1;
+  const p = pals().filter((x) => x.id !== ui.who); if (p.length) ui.who = p[Math.floor(Math.random() * p.length)].id;
+}
+// ¿Toca sugerir uno en Hoy? Solo si no hay ninguno por delante y ha pasado el tiempo elegido
+function nudge() {
+  if (!on() || !every() || !pals().length || upcoming().length || (cfg().amigosLuego && cfg().amigosLuego > today())) return false;
+  const last = lastWith(''); return !last || diffDays(last, today()) >= every();
+}
+function todayRow() {
+  if (!nudge()) return '';
+  const { idea, who } = current(); if (!idea || !who) return '';
+  return `<div class="row gt-row fr-nudge"><button type="button" class="row-main" data-act="fr.plan" data-id="${idea.id}" data-p="${who.id}"><span class="row-title">¿Y si quedas con ${esc(who.name)}?</span><span class="row-meta">${esc(idea.title)}</span></button><button type="button" class="btn soft sm" data-act="fr.plan" data-id="${idea.id}" data-p="${who.id}">Planearlo</button><button type="button" class="btn ghost sm" data-act="fr.later">Otro día</button></div>`;
+}
+
+// ---------- Piezas ----------
+const meta = (i) => [Number(i.price) ? `${nameIn(PRICE, i.price)} por persona` : 'Gratis', nameIn(KIND, i.kind), nameIn(PLACE, i.place), nameIn(DUR, i.dur)].filter(Boolean);
+const heart = (i) => `<button type="button" class="icon-btn pair-heart ${i.fav ? 'on' : ''}" data-act="fr.fav" data-id="${i.id}" aria-pressed="${!!i.fav}" aria-label="${i.fav ? 'Quitar de favoritas' : 'Guardar en favoritas'}">${svg('heart')}</button>`;
+const planRow = (p, extra = '') => `<div class="row"><button type="button" class="row-main" data-act="plan.edit" data-id="${p.id}"><span class="row-title">${esc(p.title)}</span><span class="row-meta">${esc([p.date ? (p.done || p.date < today() ? cap(fmtShort(p.date)) : `${cap(relDay(p.date))}${p.time ? `, a las ${p.time}` : ''}`) : 'Sin día todavía', cap(globalThis.__withPeople(p).slice(2))].filter(Boolean).join(' · '))}</span></button>${extra}</div>`;
+const askRows = (l) => (l.length ? `<section class="block"><h3 class="section-title">¿Qué tal fue?</h3><div class="list">${l.slice(0, 3).map((p) => planRow(p, `<button type="button" class="btn soft sm" data-act="fr.done" data-id="${p.id}">Lo hicimos</button>`)).join('')}</div><p class="muted small">Si se movió de día, tócalo y cámbialo.</p></section>` : '');
+function drawBox() {
+  const { idea, who } = current(), hi = idea && who;
+  return `${idea ? `<div class="pair-pick" data-n="${ui.n || 0}"><p class="pp-t">${esc(idea.title)}</p>${who ? `<p class="fr-who">con <button type="button" class="link" data-act="fr.who" aria-label="Cambiar a ${esc(who.name)} por otra persona">${esc(who.name)}</button></p>` : ''}<p class="muted small">${meta(idea).join(' · ')}</p></div>
+      <div class="pair-act"><button type="button" class="btn primary" data-act="fr.plan" data-id="${idea.id}" ${hi ? `data-p="${who.id}"` : ''}>Planearlo</button><button type="button" class="btn soft" data-act="fr.draw">${svg('shuffle')} Otro</button>${heart(idea)}</div>`
+    : '<p class="muted">Con esos filtros no queda ninguna idea. Prueba a quitar alguno.</p>'}`;
+}
+// La tarjeta de Mi gente
+function card() {
+  const next = upcoming(), ask = waiting(), n = lived().filter((p) => p.date?.slice(0, 7) === today().slice(0, 7)).length;
+  return `${askRows(ask)}<section class="card pair-draw fr-card"><h2>${name()}</h2><p class="muted">${n ? `Este mes ya llevas ${plural(n, 'plan vivido', 'planes vividos')}. ` : ''}${CHEER[seed('ánimo') % CHEER.length]}</p>
+    ${drawBox()}
+    ${next.length ? `<p class="label">Próximos</p><div class="list">${next.slice(0, 3).map((p) => planRow(p)).join('')}</div>` : ''}
+    <a class="btn ghost wide" href="#/gente/amigos">Todas las ideas y planes</a></section>`;
+}
+function filters() {
+  const G = [['price', 'Precio por persona (€ hasta 10, €€ hasta 30)', PRICE], ['kind', 'Tipo', KIND], ['size', 'Con cuánta gente', SIZE], ['place', 'Dónde', PLACE], ['dur', 'Cuánto tiempo', DUR]];
+  const now = G.flatMap(([k, , l]) => (ui.f[k] || []).map((v) => nameIn(l, v)));
+  return `<details class="pair-f" ${ui.open ? 'open' : ''} ontoggle="globalThis.__friendF(this.open)"><summary>${svg('filter')} <span>${now.length ? now.join(' · ') : 'Precio, tipo, gente, sitio y tiempo'}</span></summary>${G.map(([k, t, l]) => `<p class="label">${t}</p><div class="chips">${l.map(([v, x]) => `<button type="button" class="chip-btn ${ui.f[k]?.includes(v) ? 'on' : ''}" aria-pressed="${!!ui.f[k]?.includes(v)}" data-act="fr.f" data-k="${k}" data-v="${v}">${x}</button>`).join('')}</div>`).join('')}${now.length ? '<button type="button" class="btn ghost sm" data-act="fr.fx">Quitar filtros</button>' : ''}</details>`;
+}
+globalThis.__friendF = (v) => { ui.open = v; };
+const ideaRow = (i) => `<div class="row"><button type="button" class="row-main" data-act="fr.idea" data-id="${i.id}"><span class="row-title">${esc(i.title)}</span><span class="row-meta">${[...meta(i), i.last ? `Hecho el ${fmtShort(i.last)}` : ''].filter(Boolean).join(' · ')}</span></button>${heart(i)}</div>`;
+// Pantalla propia: todas las ideas, los planes y lo vivido
+function view() {
+  const all = ideas(), list = all.filter((i) => !i.hide && fits(i) && (ui.tab === 'mias' ? !i.app : ui.tab === 'favoritas' ? i.fav : true)), shown = ui.all ? list : list.slice(0, 10), hid = all.filter((i) => i.hide), done = lived(), next = [...upcoming(), ...undated()];
+  return `<header class="page-head"><div><p class="eyebrow"><a href="#/gente">Mi gente</a></p><h1>${name()}</h1></div><button type="button" class="btn soft sm" data-act="fr.free">+ Plan</button></header>
+    ${askRows(waiting())}
+    ${next.length ? `<section class="block"><h3 class="section-title">Próximos planes</h3><div class="list">${next.map((p) => planRow(p)).join('')}</div></section>` : ''}
+    <section class="card pair-draw"><h2>Uno al azar</h2>${drawBox()}${filters()}</section>
+    <section class="block"><div class="section-head"><h3 class="section-title">Ideas</h3><button type="button" class="btn soft sm" data-act="fr.new">+ Idea</button></div>
+      <div class="seg small">${[['todas', 'Todas'], ['mias', 'Mías'], ['favoritas', 'Favoritas']].map(([k, l]) => `<button type="button" class="${ui.tab === k ? 'on' : ''}" aria-pressed="${ui.tab === k}" data-act="fr.tab" data-v="${k}">${l}</button>`).join('')}</div>
+      ${shown.length ? `<div class="list">${shown.map(ideaRow).join('')}</div>` : `<p class="card">${ui.tab === 'mias' ? 'Aquí van las ideas que añadas. Cualquiera vale, por pequeña que sea.' : ui.tab === 'favoritas' ? 'Toca el corazón de una idea para guardarla aquí.' : 'Ninguna idea con esos filtros.'}</p>`}
+      ${list.length > shown.length ? `<button type="button" class="btn ghost wide" data-act="fr.more">Ver las ${list.length}</button>` : ''}</section>
+    ${done.length ? `<details class="card"><summary>Lo que ya habéis vivido (${done.length})</summary><div class="list">${done.map((p) => planRow(p)).join('')}</div></details>` : ''}
+    ${hid.length ? `<details class="card"><summary>Ideas ocultas (${hid.length})</summary><div class="list">${hid.map((i) => `<div class="row"><span class="row-main"><span class="row-title">${esc(i.title)}</span></span><button type="button" class="btn ghost sm" data-act="fr.show" data-id="${i.id}">Recuperar</button></div>`).join('')}</div></details>` : ''}
+    <p class="muted small">Estos planes salen en Ocio y en la Agenda. Solo los ves tú: no se comparten con nadie.</p>`;
+}
+// En la ficha de cada persona: lo que tenéis pensado y lo último que hicisteis
+function personBlock(p) {
+  const l = plansOf().filter((x) => x.con?.includes(p.id)), next = l.filter((x) => !x.done && (!x.date || x.date >= today())).sort((a, b) => (a.date || '9').localeCompare(b.date || '9')), done = l.filter((x) => x.done).sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 3);
+  return `<section class="block"><h3 class="section-title">Planes con ${esc(p.name)}</h3>${next.length || done.length ? `<div class="list">${next.map((x) => planRow(x)).join('')}${done.map((x) => planRow(x, '<span class="small muted">✓ Hecho</span>')).join('')}</div>` : '<p class="muted small">Un café, un paseo… Lo que os apetezca.</p>'}
+    <button type="button" class="btn soft wide" data-act="fr.for" data-p="${p.id}">${svg('shuffle')} Sugerir un plan</button></section>`;
+}
+
+// ---------- Hojas ----------
+const whoField = (con) => field('¿Con quién?', `${pals().length ? chips('con', pals().map((p) => ({ v: p.id, l: esc(p.name) })), con, { multi: true }) : ''}<input name="nuevo" maxlength="40" placeholder="${pals().length ? 'O alguien más' : 'Su nombre'}" aria-label="Nombre de otra persona">`);
+function readWho(o) {
+  const con = [].concat(o.con || []), n = String(o.nuevo || '').trim().slice(0, 40); if (!n) return con;
+  const old = m_gente.people().find((p) => p.name.trim().toLowerCase() === n.toLowerCase()), id = old?.id || store.put('people', { id: uid(), name: n, birthday: '', things: [], wishes: [] }).id;
+  return con.includes(id) ? con : [...con, id];
+}
+function planSheet(i = {}, con = [], p = null) {
+  const t = today(), next = (wd) => addDays(t, (wd - weekday(t) + 7) % 7 || 7), days = [[t, 'Hoy'], [next(5), 'Viernes'], [next(6), 'Sábado'], [next(0), 'Domingo']], v = p || { title: i.title || '', date: next(6), time: '', notes: i.notes || '', con };
+  openSheet({
+    title: p ? 'Editar plan' : 'Vamos a ello', submit: p ? 'Guardar cambios' : 'Apuntarlo',
+    body: `${field('Plan', `<input name="title" maxlength="120" required value="${esc(v.title)}" placeholder="Ej.: merendar en el parque" ${v.title ? '' : 'autofocus'}>`)}
+      ${whoField(v.con || [])}
+      ${p ? '' : `<div class="chips">${days.map(([d, l]) => `<button type="button" class="chip-btn" data-act="fr.day" data-v="${d}">${l}</button>`).join('')}</div>`}
+      <div class="grid2">${field('Día (opcional)', `<input type="date" name="date" value="${esc(v.date || '')}">`)}${field('Hora', `<input type="time" name="time" value="${esc(v.time || '')}">`)}</div>
+      <small class="hint">Sin día, se queda en Planes para más adelante.</small>
+      ${field('Notas', `<input name="notes" value="${esc(v.notes || '')}">`)}${p ? toggle('done', 'Ya lo hicimos', !!p.done) : ''}`,
+    footer: p ? '<button type="button" class="btn ghost danger-text" data-act="fr.gone">Quitar</button>' : '',
+    onOpen(form) { const d = form.elements.date, draw2 = () => form.querySelectorAll('[data-act="fr.day"]').forEach((b) => b.classList.toggle('on', b.dataset.v === d.value)); d.addEventListener('change', draw2); draw2(); },
+    onAction(act, el) {
+      if (act === 'fr.day') { const d = document.querySelector('#sheet-root input[name=date]'); d.value = el.dataset.v; d.dispatchEvent(new Event('change')); return true; }
+      if (act !== 'fr.gone') return false;
+      const snap = store.snapshot('plans', p.id); store.del('plans', p.id); closeSheet(); toast('Plan quitado.', { undo: () => store.restore('plans', snap) }); return true;
+    },
+    onSubmit(o) {
+      const title = String(o.title || '').trim(); if (!title) return false;
+      const who = readWho(o), r = { title, date: o.date || null, time: o.date ? o.time || null : null, notes: o.notes || '', con: who };
+      if (p) { store.patch('plans', p.id, { ...r, done: !!o.done }); if (o.done && !p.done) lived1({ ...p, ...r }); return true; }
+      store.put('plans', { ...r, done: false, amigos: true, idea: i.id || '' });
+      ui.pick = ''; ui.who = '';
+      const l = names(r);
+      toast(!o.date ? 'Guardado en Planes, sin día.' : l.length ? `¡Apuntado! Ahora escríbele a ${join(l)}.` : '¡Apuntado! Está en Planes y en la Agenda.', { emoji: '🎉' });
+      return true;
+    },
+  });
+}
+globalThis.__friendPlan = (id) => { const p = store.get('plans', id); if (!p) return false; planSheet({}, [], p); return true; };
+const lived1 = (p) => { const i = p.idea && ideaOf(p.idea); if (i) putIdea(i, { last: p.date || today() }); toast('Qué buen rato. Eso también es cuidarte.', { emoji: '💛' }); };
+function ideaEditor(i = null) {
+  openSheet({
+    title: i ? 'Editar idea' : 'Idea nueva',
+    body: `${field('¿Qué te apetece hacer con tu gente?', `<input name="title" maxlength="120" required value="${esc(i?.title || '')}" placeholder="Ej.: volver a aquel karaoke" ${i ? '' : 'autofocus'}>`)}
+      ${field('Precio por persona', chips('price', PRICE.map(([v, l]) => ({ v, l })), i?.price ?? 0), '€ hasta 10, €€ hasta 30, €€€ más de 30.')}
+      ${field('Tipo', chips('kind', KIND.map(([v, l]) => ({ v, l })), i?.kind || 'charla'))}
+      ${field('Con cuánta gente', chips('size', [...SIZE, ['', 'Da igual']].map(([v, l]) => ({ v, l })), i?.size ?? ''))}
+      ${field('Dónde', chips('place', PLACE.map(([v, l]) => ({ v, l })), i?.place || 'fuera'))}
+      ${field('Cuánto tiempo', chips('dur', DUR.map(([v, l]) => ({ v, l })), i?.dur || 'rato'))}
+      ${field('Notas', `<textarea name="notes" rows="2" placeholder="Un enlace, una dirección…">${esc(i?.notes || '')}</textarea>`)}`,
+    footer: i ? '<button type="button" class="btn ghost danger-text" data-act="fr.del">Borrar</button>' : '',
+    onAction(act) { if (act !== 'fr.del') return false; const snap = store.snapshot('ideas', i.id); store.del('ideas', i.id); if (ui.pick === i.id) ui.pick = ''; closeSheet(); toast('Idea borrada.', { undo: () => store.restore('ideas', snap) }); return true; },
+    onSubmit(o) {
+      const title = String(o.title || '').trim(); if (!title) return false;
+      putIdea(i || {}, { ...(i ? {} : { fav: false, hide: false, last: '' }), title, price: Number(o.price) || 0, kind: o.kind, size: o.size || '', place: o.place, dur: o.dur, notes: String(o.notes || '').trim() });
+      if (!i) { ui.tab = 'mias'; toast('Apuntada. Ya entra en el sorteo.', { emoji: '🎉' }); if (!/^#\/gente\/amigos/.test(location.hash)) location.hash = '#/gente/amigos'; }
+      return true;
+    },
+  });
+}
+const again = () => store.emit({ ui: true });
+reg({
+  'fr.draw'() { draw(); again(); },
+  'fr.who'() { const { idea, who } = current(), l = pals().filter((p) => p.id !== who?.id); if (!l.length) { toast('Añade a más gente y podrás elegir.'); return; } ui.pick = idea?.id || ''; ui.who = l[Math.floor(Math.random() * l.length)].id; ui.day = today(); again(); },
+  'fr.plan'(el) { const i = ideaOf(el.dataset.id); if (i) planSheet(i, el.dataset.p ? [el.dataset.p] : []); },
+  'fr.free'() { planSheet(); },
+  'fr.for'(el) { const l = ideas().filter((i) => !i.hide && i.size !== 'g'), f = l.filter(fresh), x = f.length ? f : l; planSheet(x[Math.floor(Math.random() * x.length)] || {}, [el.dataset.p]); },
+  'fr.later'() { setCfg({ amigosLuego: addDays(today(), 7) }); toast('Sin prisa. Las ideas siguen en Mi gente.'); },
+  'fr.done'(el) { const p = store.get('plans', el.dataset.id); if (!p) return; store.patch('plans', p.id, { done: true }); lived1(p); },
+  'fr.fav'(el) { const i = ideaOf(el.dataset.id); if (i) putIdea(i, { fav: !i.fav }); },
+  'fr.show'(el) { const i = ideaOf(el.dataset.id); if (i) putIdea(i, { hide: false }); },
+  'fr.new'() { ideaEditor(); },
+  'fr.tab'(el) { ui.tab = el.dataset.v; ui.all = false; again(); },
+  'fr.more'() { ui.all = true; again(); },
+  'fr.f'(el) { const { k, v } = el.dataset, l = ui.f[k] || []; ui.f = { ...ui.f, [k]: l.includes(v) ? l.filter((x) => x !== v) : [...l, v] }; ui.pick = ''; ui.open = true; store.setLocal('amigosF', ui.f); },
+  'fr.fx'() { ui.f = { price: [], kind: [], place: [], dur: [], size: [] }; ui.pick = ''; store.setLocal('amigosF', ui.f); },
+  'fr.idea'(el) {
+    const i = ideaOf(el.dataset.id); if (!i) return;
+    const o = (act, ico, l) => `<button type="button" class="row menu-opt" data-act="${act}">${svg(ico)}<span class="row-main"><span class="row-title">${l}</span></span></button>`;
+    const run = { plan: () => planSheet(i), fav: () => putIdea(i, { fav: !i.fav }), edit: () => ideaEditor(i), hide: () => { putIdea(i, { hide: true }); if (ui.pick === i.id) ui.pick = ''; toast('No volverá a salir.', { undo: () => putIdea(i, { hide: false }) }); } };
+    openSheet({ title: i.title, size: 'compact', body: `<p class="muted small">${meta(i).join(' · ')}</p>${i.notes ? `<p>${esc(i.notes)}</p>` : ''}<div class="list">${o('plan', 'agenda', 'Planearlo')}${o('fav', 'heart', i.fav ? 'Quitar de favoritas' : 'Guardar en favoritas')}${i.app ? o('hide', 'x', 'No me va: ocultarla') : o('edit', 'edit', 'Editar')}</div>`,
+      onAction(act) { if (!run[act]) return false; closeSheet(); setTimeout(run[act], 60); return true; } });
+  },
+  'fr.cada'(el) { setCfg({ amigosCada: Number(el.dataset.v), amigosLuego: '' }); globalThis.__reopenSet('gente'); },
+});
+const settingsHTML = () => globalThis.__setSec(name(), `<p class="label">Si no hay ninguno a la vista, sugerirme uno en ${esc(globalThis.__name('hoy'))}</p><div class="chips">${[[7, 'A la semana'], [14, 'A las 2 semanas'], [30, 'Al mes'], [0, 'Nunca']].map(([v, l]) => `<button type="button" class="chip-btn ${every() === v ? 'on' : ''}" aria-pressed="${every() === v}" data-act="fr.cada" data-v="${v}">${l}</button>`).join('')}</div>`);
+return { card, view, todayRow, personBlock, settingsHTML };
+})();

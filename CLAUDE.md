@@ -25,7 +25,7 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Los cambios se firman siempre como `srtapozo`, con su correo oculto de GitHub: `git config user.name` y `user.email`, antes de subir nada. Al publicar una petición de cambios desde Claude, avanzar `main` hasta la rama (`git push origin rama:main`, sin forzar) en vez de aceptarla con el botón: el botón firma con la cuenta que lo pulsa.
 - Editar `src/` y construir con `node tools/construir.mjs`. Genera `index.html`, `web/` y `sw.js` (lo que se publica, por piezas) y `App-TDAH.html` (todo en un archivo, no se sube). Los generados no se editan.
 - Los archivos de `src/css` y `src/js` se juntan por orden de nombre. `__VERSION__`, `__SERVER__` y `__WEB__` salen de `version.txt`, `servidor.txt` y `web.txt`.
-- **Si piden la app en un archivo** para pasársela a alguien: `node tools/archivo.mjs`. Construye, la abre suelta como lo haría un móvil (28 pantallas en las tres temáticas, guardar, sincronizar, y un móvil que no deja guardar) y la deja en `para probar/App-TDAH-V2_51_0_0.html` (con la versión que toque). Nunca dar `index.html` solo: necesita `web/` a su lado.
+- **Si piden la app en un archivo** para pasársela a alguien: `node tools/archivo.mjs`. Construye, la abre suelta como lo haría un móvil (30 pantallas en las tres temáticas, guardar, sincronizar, y un móvil que no deja guardar) y la deja en `para probar/App-TDAH-V2_52_0_0.html` (con la versión que toque). Nunca dar `index.html` solo: necesita `web/` a su lado.
 - Un archivo suelto en el móvil: en iPhone solo se ve una vista previa (la app no arranca: hay que usar la web); en Android se abre con Chrome y puede que no deje guardar (`noSave`, `02_store.js`). Nunca tiene avisos con la app cerrada. Por eso `navigator.serviceWorker` se usa siempre a través de `SW` (`01_utils.js`): preguntar por él ahí puede dar error y cortar el arranque.
 - Probar en el navegador integrado a 390 × 844 (móvil, lo principal) y a 1280 × 800. Datos de ejemplo: `m_sample.loadSample()`.
 - Español, breve, en listas. Decir siempre que las pruebas no juzgan la sensación de uso.
@@ -65,6 +65,7 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Letra: `--t1` a `--t5` (13, 14,5, 16, 19 y 26 px), nada por debajo de 12. Espacios `--e1` a `--e5`. Esquinas `--r-card` y `--r-item`.
 - Botones: principal, suave (`soft`), texto (`ghost`) e icono; normal y `sm`. En las cabeceras, «+ Lo que sea» se convierte solo en un círculo «+» (`unifyHead`).
 - Pestañas (`.seg`) para cambiar de vista; píldoras (`.chip-btn`, `.seg.small`) para filtrar.
+- Campos de fecha y hora con `data-change`: al escribir con el teclado el navegador avisa en cada cifra. `41_app_arranque.js` espera a salir del campo, a Intro o a una pausa, y no repinta mientras. No saltárselo con un `change` propio.
 - Zona táctil de 44 px, con `::before`/`::after` si el dibujo es menor. Pantallas vacías: `empty()`.
 
 ## Datos: que nadie pierda nada
@@ -75,13 +76,21 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 ## Cuadernos, Pareja y compartir (V2.48)
 - Cuadernos (`33_cuaderno.js`, estilo Notejoy): cuaderno → apartados → notas, los tres con nombre. Colecciones `notebooks` y `sections`; cada nota lleva `nbId` y `secId`. Las notas de antes, sin `nbId`, salen en «Mis notas». Rutas `#/bandeja/cuaderno/<libro>/<nota>`.
 - Se comparte el cuaderno, el apartado o la nota suelta (`shareId`, se hereda hacia dentro: `inScope`, `34_compartido.js`). Las notas del psicólogo (`psi`) no se comparten nunca, tampoco dentro de un cuaderno compartido.
-- Lo compartido se ve en su sitio de la app de cada persona: bloque «Compra con…» en su pestaña (`__sharedZone`), y también en Agenda, Hoy y Avisos. El tablón del espacio enlaza a cada sitio.
+- Lo compartido se ve solo en su módulo (V2.52), mezclado con lo propio y con la marca «Con …» (`__shared`, `34_compartido.js`): Hogar, La nevera, Ocio, Cuadernos, Mi dinero, Pareja, Agenda, Hoy y Avisos. En Compartido no hay contenido: con quién, qué se comparte, los códigos y, si falta algún módulo por activar, el botón para activarlo.
+- Quien entra con código de editor elige dónde se apunta lo que escribe en la compra y la despensa (`destOf`: en lo de los dos si no dice otra cosa, y se recuerda). En lo demás hay un «+ Con …». Con código de lector no hay botones.
 - Pareja (`35b_pareja.js`): dentro de Mi gente, en las tres temáticas. Viene apagada: se ofrece una vez y se pone o quita en Ajustes de Mi gente. Ideas en `dates`; una cita es un `plans` con `pair: true`, así sale en Planes y en la Agenda. Sugiere planear algo a los 21 días sin citas (se cambia en Ajustes).
 - `pair` es un interruptor aparte: «Compartir todo» no incluye las citas, y quien ve el ocio no las ve.
 - `notebooks`, `sections`, `dates` y `mensajes` van en un segundo envío (`NEWER`): si las rechaza, lo demás se comparte igual y sale un aviso.
 - Mensajitos (`mensajes`, V2.49): los escribe una persona y los ve la otra en «Hoy». `every`: `u` (solo un día, V2.50), un número de días o `m`; `time` es opcional: con hora, no se ven ni avisan hasta entonces; sin hora, se ven todo el día y avisan a las 9:00. El aviso no enseña el texto. Corazoncito rojo en «Hoy» (`__loveDot`) hasta que se abre esa pantalla.
 - El sitio de los mensajitos (V2.51, `#/gente/pareja/mensajitos`): «Mensajitos» en la clásica, «Frecuencia Corazón» en la espacial y «Flores prensadas» en el Jardín. Enviados y recibidos; quien recibe nunca ve los que aún no le han llegado. Lo recibido no se reescribe: al cambiar uno que ya ha llegado, el de antes se cierra (`end`) y empieza otro (`start`). «Dejar de enviarlo» lo conserva; «Borrarlo del todo» lo quita para los dos.
 - Pasos de una cita (V2.51, `plans.steps`): día, hora y `who` (`o` = quien creó el espacio, `g` = la otra persona, vacío = los dos). Los ven los dos en Pareja; en Hoy, Agenda y avisos solo salen a quien se encarga (`__pairSteps`, `__pairSchedule`).
+
+## Mi gente (V2.52, `35_gente.js`)
+- Cada ficha tiene notas (`people.notas`: le gusta, no le gusta, regalo, otra) y aniversario (`anniv`). Salen donde los cumpleaños. No se comparten nunca.
+- Pareja se vincula con una ficha (`settings.gente.parejaPid`): enseña su cumpleaños, el aniversario y cuántas notas hay. Cada persona vincula la suya.
+- Planes con amigos (`35c_amigos.js`): «Planes con amigos» en la clásica, «Salidas de la tripulación» en la espacial y «Tardes en el jardín» en el Jardín. Tarjeta en Mi gente y pantalla propia (`#/gente/amigos`). Las ideas van en `ideas`; un plan es un `plans` con `amigos: true` y `con` (las personas). La pareja vinculada no sale en el sorteo.
+- Son privados: `scopeOn` los deja fuera de lo compartido aunque esté «Compartir todo» (podría ser una fiesta sorpresa).
+- Sugiere uno en Hoy a los 14 días sin planes (se cambia en Ajustes). La idea y la persona son las mismas todo el día (`seed`).
 
 ## Mi dinero (V2.50, `31_eris.js`)
 - No se presupuesta a más de 12 meses vista (`lastKey`).
@@ -97,6 +106,7 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Revisar la despensa: en Ajustes de La nevera, apagada hasta que se elige. Es una tarea del hogar más (`rev-despensa`).
 - Caducidades: una tarea por fecha, el día exacto (`cad-<fecha>`). Lo que caducó con la app cerrada va junto en `cad-antes`, una sola vez.
 - Ya no se pregunta por los rollos de papel.
+- «¿Sacar del Radar?» (V2.52): «Todavía no» lo deja a la vista; «Revisar mañana» lo quita solo por hoy (`restOn`). En los dos casos, al día siguiente pregunta otra vez.
 
 ## Herramientas
 - `node tools/local.mjs`: la app como en internet, sin salir de este ordenador. GitHub en `http://localhost:8797/app-tdah/` (solo sirve lo que se subiría) y Cloudflare en `http://localhost:8798/`, con base de datos en memoria. `http://127.0.0.1:8798/` guarda los datos aparte: otra persona. Ayudas en `tools/prueba_compartir.js`.

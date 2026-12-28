@@ -261,6 +261,43 @@ function readSteps(o) {
   return out;
 }
 
+// ---------- La ficha de mi pareja en Mi gente: su cumpleaños, vuestro aniversario y mis notas ----------
+const partner = () => (cfg().parejaPid ? store.get('people', cfg().parejaPid) : null);
+function annivLine(p) {
+  const d = m_gente.nextAnniv(p), n = diffDays(today(), d), y = m_gente.yearsAt(p, d), age = y ? ` ${n ? 'Haréis' : 'Hacéis'} ${plural(y, 'año', 'años')}.` : '';
+  return n ? `<strong>${cap(fmtShort(d))}</strong><span>${n === 1 ? 'Es mañana.' : `Faltan ${n} días.`}${age}</span>` : `<strong>¡Es hoy!</strong><span>Feliz aniversario.${age}</span>`;
+}
+function linkCard() {
+  const p = partner();
+  if (!p) return `<section class="card pair-link"><p>¿Tienes su ficha en ${esc(globalThis.__name('gente'))}? Vincúlala y verás aquí su cumpleaños, vuestro aniversario y tus notas.</p><button type="button" class="btn soft wide" data-act="pair.link">Vincular su ficha</button></section>`;
+  const b = m_gente.nextBday(p), n = (p.notas || []).length;
+  return `<section class="card pair-link"><a class="pl-who" href="#/gente/${p.id}"><span class="row-main"><span class="row-title">${esc(p.name)}</span><span class="row-meta">${[b && `Cumple: ${fmtShort(b)}`, n ? plural(n, 'nota', 'notas') : 'Apunta lo que le gusta'].filter(Boolean).join(' · ')}</span></span>${svg('right')}</a>
+    <button type="button" class="pl-day" data-act="pair.link">${svg('heart')}${p.anniv ? `<span class="pl-txt"><small>Vuestro aniversario</small>${annivLine(p)}</span>` : '<span class="pl-txt"><strong>+ Poner vuestro aniversario</strong></span>'}</button></section>`;
+}
+function linkSheet() {
+  const cur = partner(), l = m_gente.people(), name = who(), same = !cur && l.find((x) => x.name.trim().toLowerCase() === String(name).trim().toLowerCase()), v = cur?.id || same?.id || (l.length ? '' : 'nueva');
+  openSheet({
+    title: 'Su ficha', submit: 'Guardar',
+    body: `${field('¿Quién es?', chips('pid', [...l.map((x) => ({ v: x.id, l: esc(x.name) })), { v: 'nueva', l: '+ Ficha nueva' }], v))}
+      <div data-new ${v === 'nueva' ? '' : 'hidden'}>${field('Nombre', `<input name="name" maxlength="40" value="${esc(name)}">`)}</div>
+      ${field('Vuestro aniversario (opcional)', `<input type="date" name="anniv" max="${today()}" value="${esc((cur || same)?.anniv || '')}">`, 'Con el año, te dice también cuántos hacéis. Sale en la Agenda y en Avisos.')}`,
+    footer: cur ? '<button type="button" class="btn ghost" data-act="pair.unlink">Desvincular</button>' : '',
+    onOpen(form) {
+      let mine = false; const day = form.elements.anniv; day.addEventListener('input', () => { mine = true; });
+      form.querySelectorAll('input[name=pid]').forEach((r) => r.addEventListener('change', () => { form.querySelector('[data-new]').hidden = r.value !== 'nueva'; if (!mine) day.value = store.get('people', r.value)?.anniv || ''; }));
+    },
+    onAction(act) { if (act !== 'pair.unlink') return false; const old = cfg().parejaPid; setCfg({ parejaPid: '' }); closeSheet(); toast('Desvinculada. La ficha sigue en su sitio.', { undo: () => setCfg({ parejaPid: old }) }); return true; },
+    onSubmit(o) {
+      if (!o.pid) { toast('Elige quién es.'); return false; }
+      const nm = String(o.name || '').trim(); if (o.pid === 'nueva' && !nm) { toast('Escribe su nombre.'); return false; }
+      const p = o.pid === 'nueva' ? store.put('people', { id: uid(), name: nm, birthday: '', things: [], wishes: [], anniv: o.anniv || '' }) : store.patch('people', o.pid, { anniv: o.anniv || '' });
+      setCfg({ parejaPid: p.id }); store.emit({ ui: true });
+      toast('Guardado.', { emoji: '💞' });
+    },
+  });
+}
+reg({ 'pair.link'() { linkSheet(); }, 'pair.linkset'() { closeSheet(); setTimeout(linkSheet, 80); } });
+
 // ---------- Pantalla ----------
 const ui = { pick: '', tab: 'todas', all: false, f: store.getLocal('pairF', { price: [], kind: [], place: [], dur: [] }) };
 const fits = (i) => ['price', 'kind', 'place', 'dur'].every((k) => !ui.f[k]?.length || ui.f[k].includes(String(i[k] ?? '')));
@@ -295,7 +332,7 @@ function view() {
   const list = pool.filter((i) => (ui.tab === 'nuestras' ? !i.app : ui.tab === 'favoritas' ? i.fav : true)), shown = ui.all ? list : list.slice(0, 8);
   const mine = target() ? store.all('dates', (r) => !r.app) : [], hid = all.filter((i) => i.hide);
   const TAB = [['todas', 'Todas'], ['nuestras', 'Nuestras'], ['favoritas', 'Favoritas']];
-  return `${ask.length ? `<section class="block"><h3 class="section-title">¿Qué tal fue?</h3><div class="list">${ask.slice(0, 3).map((p) => `<div class="row"><button type="button" class="row-main" ${edit(p)}><span class="row-title">${esc(p.title)}</span><span class="row-meta">${cap(fmtShort(p.date))}</span></button>${p.src && !target() ? '' : `<button type="button" class="btn soft sm" data-act="pair.done" data-id="${p.id}">La hicimos</button>`}</div>`).join('')}</div><p class="muted small">Si se movió de día, tócala y cámbialo.</p></section>` : ''}
+  return `${linkCard()}${ask.length ? `<section class="block"><h3 class="section-title">¿Qué tal fue?</h3><div class="list">${ask.slice(0, 3).map((p) => `<div class="row"><button type="button" class="row-main" ${edit(p)}><span class="row-title">${esc(p.title)}</span><span class="row-meta">${cap(fmtShort(p.date))}</span></button>${p.src && !target() ? '' : `<button type="button" class="btn soft sm" data-act="pair.done" data-id="${p.id}">La hicimos</button>`}</div>`).join('')}</div><p class="muted small">Si se movió de día, tócala y cámbialo.</p></section>` : ''}
     ${next.length || open.length ? `<section class="block"><h3 class="section-title">${next.length + open.length > 1 ? 'Próximas citas' : 'Próxima cita'}</h3>${[...next, ...open].map(citaCard).join('')}</section>` : nudge() ? `<section class="block"><h3 class="section-title">Un hueco para dos</h3><div class="list">${invite()}</div></section>` : ''}
     ${msgBlock()}
     ${drawCard(pool)}
@@ -436,9 +473,10 @@ function settingsHTML() {
   const own = m_share.spaces().filter((sp) => sp.role === 'owner'), sp = space();
   return globalThis.__setSec('Pareja', `<label class="toggle"><input type="checkbox" data-change="pair.toggle" ${on() ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Rincón de pareja<small>Ideas para citas y planes, un sorteo y vuestras próximas citas</small></span></label>
     ${on() ? `<p class="label">Si no hay ninguna cita a la vista, sugerírmelo</p><div class="chips">${[[14, 'A las 2 semanas'], [21, 'A las 3 semanas'], [30, 'Al mes'], [60, 'A los 2 meses'], [0, 'Nunca']].map(([v, l]) => chip('pair.cada', v, l, every() === v)).join('')}</div>
+    <p class="label">Su ficha de Mi gente</p><div class="quick-row">${partner() ? `<span class="small">${esc(partner().name)}</span>` : ''}<button type="button" class="btn soft sm" data-act="pair.linkset">${partner() ? 'Cambiar' : 'Vincular'}</button></div>
     <p class="label">Compartirlo con</p>${sp && sp.role !== 'owner' ? `<p class="small">Ya lo compartes con ${esc(who())}.</p>` : own.length ? `<div class="chips">${chip('pair.with', '', 'Nadie', !sp)}${own.map((s) => chip('pair.with', s.sid, esc(m_share.whoOf(s.sid)), sp?.sid === s.sid)).join('')}</div>` : '<p class="small muted">Crea un espacio con tu pareja y le llegará a su app, en su Mi gente.</p><button type="button" class="btn soft sm" data-act="pair.space">Crear un espacio</button>'}` : ''}`);
 }
 // La primera vez, se ofrece en Mi gente; con «No, gracias» no vuelve a salir
 const offer = () => (cfg().pareja === undefined && !space() ? `<section class="card pair-offer"><h2>¿Un rincón para dos?</h2><p class="muted">Ideas para citas y planes en pareja, con un sorteo para cuando no sepáis qué hacer.</p><div class="quick-row"><button type="button" class="btn primary sm" data-act="pair.on">Activarlo</button><button type="button" class="btn ghost sm" data-act="pair.off">No, gracias</button></div></section>` : '');
-return { on, view, notesView, todayRow, settingsHTML, offer, shareWith };
+return { on, view, notesView, todayRow, settingsHTML, offer, shareWith, PRICE, PLACE, DUR, nameIn };
 })();

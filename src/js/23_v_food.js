@@ -41,24 +41,30 @@ globalThis.__menuWrap = (html, head = 'Menú de la semana') => {
 };
 const mealBtn = (m, d) => `data-act="menu.edit" data-w="${weekStart(d)}" data-i="${diffDays(weekStart(d), d)}" data-k="${m}"`;
 const dayMeals = (d) => menuRec(weekStart(d)).days?.[diffDays(weekStart(d), d)] || {};
+// Los platos que comparten conmigo ese día
+const X = () => globalThis.__shared, i7 = (d) => diffDays(weekStart(d), d);
+const theirMeals = (d) => X().list('menus').filter((m) => m.id === weekStart(d)).flatMap((m) => Object.entries(m.days?.[i7(d)] || {}).filter(([, x]) => x?.name).map(([k, meal]) => ({ k, meal, m })));
+const shMeal = ({ k, m }, d) => (m.can ? `data-act="sh.meal" data-s="${m.sp}" data-day="${d}" data-meal="${k}"` : 'disabled');
 // El día de hoy, comida a comida
 function todayMenu() {
-  const d = today(), day = dayMeals(d);
+  const d = today(), day = dayMeals(d), more = theirMeals(d);
   return `<section class="menu-day is-today menu-today"><div class="md-head">Hoy <span class="muted small">${cap(fmtDate(d))}</span></div>
-    ${MEALS.map(([k, l]) => { const meal = day[k], has = !!meal?.name;
-      return `<div class="meal-row ${has ? '' : 'is-free'} ${meal?.done ? 'is-done' : ''}"><button type="button" class="meal-main" ${mealBtn(k, d)}><span class="meal-k">${l}</span><span class="meal-n">${has ? esc(meal.name) : '+ Añadir'}</span>${has && meal.ing?.length ? `<span class="meal-i">${esc(meal.ing.join(', '))}</span>` : ''}</button>
+    ${MEALS.map(([k, l]) => { const meal = day[k], has = !!meal?.name, sh = more.filter((x) => x.k === k).map((x) => `<div class="meal-row"><button type="button" class="meal-main" ${shMeal(x, d)}><span class="meal-k">${l}</span><span class="meal-n">${esc(x.meal.name)}</span><span class="meal-i">${X().tag(x.m)}${x.meal.ing?.length ? ` · ${esc(x.meal.ing.join(', '))}` : ''}</span></button></div>`).join('');
+      if (!has && sh) return sh;
+      return `${sh}<div class="meal-row ${has ? '' : 'is-free'} ${meal?.done ? 'is-done' : ''}"><button type="button" class="meal-main" ${mealBtn(k, d)}><span class="meal-k">${l}</span><span class="meal-n">${has ? esc(meal.name) : '+ Añadir'}</span>${has && meal.ing?.length ? `<span class="meal-i">${esc(meal.ing.join(', '))}</span>` : ''}</button>
         ${has ? meal.done ? '<span class="meal-ok">✓ Hecha</span>' : `<button type="button" class="check" data-act="meal.done" data-w="${weekStart(d)}" data-i="${diffDays(weekStart(d), d)}" data-k="${k}" aria-label="Marcar ${esc(meal.name)} como hecha"></button>` : ''}</div>`; }).join('')}</section>`;
 }
 // Cada día de la semana: lo que hay puesto y, en pequeño, lo que se puede añadir
 function weekDay(d) {
-  const day = dayMeals(d), set = MEALS.filter(([k]) => day[k]?.name && !day[k].done), free = MEALS.filter(([k]) => !day[k]?.name);
+  const day = dayMeals(d), more = theirMeals(d), set = MEALS.filter(([k]) => day[k]?.name && !day[k].done), free = MEALS.filter(([k]) => !day[k]?.name && !more.some((x) => x.k === k));
   return `<div class="menu-day"><div class="md-head">${cap(DAYS_LONG[WEEK_ORDER[diffDays(weekStart(d), d)]])} <span class="muted small">${fmtShort(d)}</span></div>
     ${set.map(([k, l]) => `<button type="button" class="meal" ${mealBtn(k, d)}><span class="meal-k">${l}</span><span class="meal-n">${esc(day[k].name)}</span>${day[k].ing?.length ? `<span class="meal-i">${esc(day[k].ing.join(', '))}</span>` : ''}</button>`).join('')}
+    ${more.map((x) => `<button type="button" class="meal" ${shMeal(x, d)}><span class="meal-k">${MEALS.find(([k]) => k === x.k)?.[1] || ''}</span><span class="meal-n">${esc(x.meal.name)}</span><span class="meal-i">${X().tag(x.m)}</span></button>`).join('')}
     ${free.length ? `<div class="meal-free">${free.map(([k, l]) => `<button type="button" class="chip-btn" ${mealBtn(k, d)}>+ ${l.replace(/^\S+\s/, '')}</button>`).join('')}</div>` : ''}</div>`;
 }
 function menuTab() {
   const start = addDays(today(), ui.off || 0), days = menuDates().filter((d) => d !== today());
-  const planned = days.filter((d) => MEALS.some(([k]) => dayMeals(d)[k]?.name)).length;
+  const planned = days.filter((d) => MEALS.some(([k]) => dayMeals(d)[k]?.name) || theirMeals(d).length).length;
   return `
     ${globalThis.__menuWrap(`<div class="menu-one">${todayMenu()}</div>`, 'Menú de hoy')}
     <button type="button" class="fold-btn" data-act="menu.fold" aria-expanded="${!!ui.week}">${svg('agenda')}<span><strong>La semana</strong><small>${planned ? `${plural(planned, 'día', 'días')} con algo pensado` : 'Aún por pensar, sin prisa'}</small></span>${svg(ui.week ? 'x' : 'right')}</button>
@@ -71,6 +77,7 @@ function menuTab() {
     <div class="quick-row">
       <button class="btn soft" data-act="menu.toShop">🛒 Ingredientes a la compra</button>
       ${ui.week ? '<button class="btn soft" data-act="menu.copyPrev">📋 Repetir los 7 días anteriores</button>' : ''}
+      ${X().addBtns('menus')}
     </div>`;
 }
 
@@ -167,10 +174,10 @@ const storeSel = (name, val) => `<select name="${name}" aria-label="Supermercado
 function pantryCards(items, groups) {
   const names = [...new Set(groups.flatMap((g) => g.list).map((p) => norm(p.name)))], order = LOCS.map(([id]) => id);
   return `<div class="list">${names.map((n) => { const all = items.filter((p) => norm(p.name) === n).sort((a, b) => order.indexOf(locOf(a)) - order.indexOf(locOf(b)));
-    return `<div class="card pa-card"><h4>${esc(all[0].name)}</h4>${all.map((p) => { const d = p.expiry ? diffDays(today(), p.expiry) : null, at = `data-change="pantry.set" data-id="${p.id}"`;
-      return `<div class="pa-loc ${d !== null && d <= 3 ? 'soon' : ''}"><b>${(LOCS.find(([id]) => id === locOf(p)) || ['', ''])[1]}</b>${d !== null && d < 0 ? ' · caducado' : ''}
-        <div class="pa-grid"><label>Cantidad<input ${at} data-f="qty" value="${esc(p.qty || '')}"></label><label>Supermercado${storeSel('store', p.store || '').replace('<select ', `<select ${at} data-f="store" `)}</label><label>Caduca<input type="date" ${at} data-f="expiry" value="${p.expiry || ''}"></label></div>
-        <div class="quick-row"><button class="btn ghost sm" data-act="pantry.edit" data-id="${p.id}">Editar</button><button class="btn ghost sm" data-act="pantry.move" data-id="${p.id}">Mover</button><button class="btn soft sm" data-act="pantry.out" data-id="${p.id}">Se acabó</button><button class="icon-btn sm" data-act="pantry.del" data-id="${p.id}" aria-label="Quitar">${svg('x')}</button></div></div>`; }).join('')}</div>`; }).join('')}</div>`;
+    return `<div class="card pa-card"><h4>${esc(all[0].name)}</h4>${all.map((p) => { const d = p.expiry ? diffDays(today(), p.expiry) : null, at = p.sp ? `data-change="sh.panset" ${X().at(p)} ${p.can ? '' : 'disabled'}` : `data-change="pantry.set" data-id="${p.id}"`;
+      return `<div class="pa-loc ${d !== null && d <= 3 ? 'soon' : ''}"><b>${(LOCS.find(([id]) => id === locOf(p)) || ['', ''])[1]}</b>${d !== null && d < 0 ? ' · caducado' : ''}${p.sp ? ` · ${X().tag(p)}` : ''}
+        <div class="pa-grid"><label>Cantidad<input ${at} data-f="qty" value="${esc(p.qty || '')}"></label><label>Supermercado${p.sp ? `<input ${at} data-f="store" value="${esc(p.store || '')}">` : storeSel('store', p.store || '').replace('<select ', `<select ${at} data-f="store" `)}</label><label>Caduca<input type="date" ${at} data-f="expiry" value="${p.expiry || ''}"></label></div>
+        ${p.sp ? (p.can ? `<div class="quick-row"><button type="button" class="btn ghost sm" data-act="sh.pan" ${X().at(p)}>Editar</button><button type="button" class="btn soft sm" data-act="sh.panout" ${X().at(p)}>Se acabó</button><button type="button" class="icon-btn sm" data-act="sh.del" ${X().at(p, 'pantry')} aria-label="Quitar">${svg('x')}</button></div></div>` : '</div>') : `<div class="quick-row"><button class="btn ghost sm" data-act="pantry.edit" data-id="${p.id}">Editar</button><button class="btn ghost sm" data-act="pantry.move" data-id="${p.id}">Mover</button><button class="btn soft sm" data-act="pantry.out" data-id="${p.id}">Se acabó</button><button class="icon-btn sm" data-act="pantry.del" data-id="${p.id}" aria-label="Quitar">${svg('x')}</button></div></div>`}`; }).join('')}</div>`; }).join('')}</div>`;
 }
 regChange({ 'pantry.set'(el) { const f = el.dataset.f; store.patch('pantry', el.dataset.id, { [f]: el.value || (f === 'expiry' ? null : '') }); } });
 let paAdd = false;
@@ -203,7 +210,7 @@ reg({
 regChange({ 'pan.revday'(el) { if (!el.value || !revChore()) return; store.patch('chores', REV, { nextDue: el.value < today() ? today() : el.value }); m_core.refreshChore(REV); ensureGenerated(); toast('Cambiada.', { emoji: '🥫' }); } });
 
 function pantryTab() {
-  const items = store.all('pantry');
+  const items = [...store.all('pantry'), ...X().list('pantry')];
   const exp = expired();
   const groups = LOCS.map(([id, l]) => ({ id, l, list: items.filter((p) => (paQ || locOf(p) === paLoc) && locOf(p) === id && p.name.toLowerCase().includes(paQ)).sort((a, b) => (a.expiry || '9999').localeCompare(b.expiry || '9999') || a.name.localeCompare(b.name)) }));
   return `
@@ -219,6 +226,7 @@ function pantryTab() {
       <select name="loc" class="sm-input" aria-label="Ubicación">${LOCS.map(([id, l]) => `<option value="${id}">${l}</option>`).join('')}</select>
       <input type="date" name="expiry" aria-label="Caducidad (opcional)" title="Caducidad (opcional)">
       <button class="btn soft" type="submit">${svg('plus')}</button>
+      ${X().destChips('pantry')}
     </form>
     ${exp.length ? `<div class="hint-card">🗑️ Hay ${plural(exp.length, 'producto caducado', 'productos caducados')}. <button class="link" data-act="pantry.toss">Tirarlos ahora</button></div>` : ''}
     ${findBox('pa.q', paQ, 'Buscar en toda la despensa')}${menuBtns('pa.loc', paLoc, LOCS.map(([id, l]) => [id, l, items.filter((p) => locOf(p) === id).length]))}
@@ -288,7 +296,7 @@ function showTicket(list) {
   }, 'image/png');
 }
 function pickToday() {
-  const list = store.all('shopping', (x) => !x.bought);
+  const list = [...store.all('shopping'), ...X().list('shopping')].filter((x) => !x.bought);
   if (!list.length) { toast('No hay nada pendiente en la lista.'); return; }
   const groups = SECTIONS.map((sec) => ({ l: sec.l, items: list.filter((x) => (x.section || 'otros') === sec.id) })).filter((g) => g.items.length);
   openSheet({
@@ -305,7 +313,7 @@ function pickToday() {
     onSubmit(o) {
       const ids = new Set([].concat(o.hoy || o['hoy[]'] || []));
       if (!ids.size) { toast('Marca al menos un producto.'); return false; }
-      list.forEach((x) => { const t = ids.has(x.id) ? today() : ''; if ((x.today || '') !== t) store.patch('shopping', x.id, { today: t }); });
+      list.filter((x) => !x.sp).forEach((x) => { const t = ids.has(x.id) ? today() : ''; if ((x.today || '') !== t) store.patch('shopping', x.id, { today: t }); });
       setTimeout(() => showTicket(list.filter((x) => ids.has(x.id))), 60);
     },
   });
@@ -329,9 +337,9 @@ reg({ 'shop.price'(el) {
 function shopTab() {
   const all = store.all('shopping'), old = all.filter((x) => x.bought && x.boughtAt && x.boughtAt < today());
   if (old.length) setTimeout(() => old.forEach((x) => store.del('shopping', x.id)));
-  const items = all.filter((x) => !old.includes(x));
+  const items = [...all.filter((x) => !old.includes(x)), ...X().list('shopping')];
   const pending = items.filter((s) => !s.bought);
-  const bought = items.filter((s) => s.bought);
+  const bought = items.filter((s) => s.bought), mineBought = bought.filter((s) => !s.sp).length;
   const total = items.reduce((a, s) => a + num(s.price), 0);
   const inCart = bought.reduce((a, s) => a + num(s.price), 0);
   const bySuper = ui.shopBy === 'super';
@@ -350,17 +358,17 @@ function shopTab() {
       <input id="shop-in" name="name" list="shop-names" oninput="globalThis.__shopFill(this)" placeholder="¿Qué hace falta?" required aria-label="Producto" autocomplete="off">
       <button class="btn primary" type="submit" aria-label="Añadir a la lista">${svg('plus')}</button>
       <details class="add-more"><summary>Precio y supermercado (opcional)</summary><div><input name="price" inputmode="decimal" placeholder="€ aprox." class="xs-input" aria-label="Precio aproximado (opcional)">${storeSel('store', '')}</div></details>
-    </form>
+    </form>${X().destChips('shopping')}
     <div class="quick-row"><button class="chip-btn ${!bySuper ? 'on' : ''}" data-act="shop.by" data-v="seccion">Por sección</button><button class="chip-btn ${bySuper ? 'on' : ''}" data-act="shop.by" data-v="super">Por supermercado</button><button class="btn ghost sm" data-act="shop.stores">🏪 Mis supermercados</button></div>
     ${items.length ? `
       <p class="small muted">${plural(pending.length, 'pendiente', 'pendientes')}${total ? ` · Estimado: <strong>${fmtMoney(total)}</strong>${inCart ? ` · En el carro: ${fmtMoney(inCart)}` : ''}` : ''}${items.some((s) => !num(s.price)) ? ` · ${items.filter((s) => !num(s.price)).length} sin precio` : ''}</p>
       <div class="nbk shop-nb"><h3>Lista de la compra</h3>${groups.map((g) => { const sub = g.list.reduce((a, s) => a + num(s.price), 0); return `<section class="shop-sec"><h4>${g.l}${bySuper && sub ? ` <span class="muted small">· ${fmtMoney(sub)}</span>` : ''}</h4><div class="list compact">${g.list.map((s) => `<div class="row mini ${s.bought ? 'is-done' : ''}">
-        <label class="check-wrap"><input type="checkbox" data-change="shop.toggle" data-id="${s.id}" ${s.bought ? 'checked' : ''} aria-label="Comprado"><span class="check ${s.bought ? 'on' : ''}"></span></label>
-        <button class="row-main" data-act="shop.edit" data-id="${s.id}"><span class="row-title">${esc(s.name)}${s.qty ? ` <span class="muted">· ${esc(s.qty)}</span>` : ''}</span>${!bySuper && s.store ? `<span class="row-meta">🏪 ${esc(s.store)}</span>` : ''}</button>
-        ${s.bought ? '' : `<span class="sh-n"><button type="button" class="icon-btn sm" data-act="shop.n" data-id="${s.id}" data-d="-1" aria-label="Uno menos">−</button><b>${globalThis.__units(s.qty)}</b><button type="button" class="icon-btn sm" data-act="shop.n" data-id="${s.id}" data-d="1" aria-label="Uno más">+</button></span>`}${s.price ? `<span class="small muted">${fmtMoney(num(s.price))}${globalThis.__units(s.qty) > 1 ? `<br>${fmtMoney(num(globalThis.__one(s.price, s.qty)))} c/u` : ''}</span>` : ''}
+        <label class="check-wrap"><input type="checkbox" ${s.sp ? `data-change="sh.buy" ${X().at(s)} ${s.can ? '' : 'disabled'}` : `data-change="shop.toggle" data-id="${s.id}"`} ${s.bought ? 'checked' : ''} aria-label="Comprado"><span class="check ${s.bought ? 'on' : ''}"></span></label>
+        <button class="row-main" ${s.sp ? (s.can ? `data-act="sh.shop" ${X().at(s)}` : 'disabled') : `data-act="shop.edit" data-id="${s.id}"`}><span class="row-title">${esc(s.name)}${s.qty ? ` <span class="muted">· ${esc(s.qty)}</span>` : ''}</span>${s.sp || (!bySuper && s.store) ? `<span class="row-meta">${[s.sp && X().tag(s), !bySuper && s.store && `🏪 ${esc(s.store)}`].filter(Boolean).join(' · ')}</span>` : ''}</button>
+        ${s.sp && !s.can ? '' : s.bought ? (s.sp ? `<button type="button" class="icon-btn sm" data-act="sh.del" ${X().at(s, 'shopping')} aria-label="Quitar ${esc(s.name)}">${svg('x')}</button>` : '') : `<span class="sh-n">${[['-1', 'Uno menos', '−'], ['1', 'Uno más', '+']].map(([n, l, t]) => `<button type="button" class="icon-btn sm" ${s.sp ? `data-act="sh.n" ${X().at(s)}` : `data-act="shop.n" data-id="${s.id}"`} data-d="${n}" aria-label="${l}">${t}</button>`).join(`<b>${globalThis.__units(s.qty)}</b>`)}</span>`}${s.price ? `<span class="small muted">${fmtMoney(num(s.price))}${globalThis.__units(s.qty) > 1 ? `<br>${fmtMoney(num(globalThis.__one(s.price, s.qty)))} c/u` : ''}</span>` : ''}
         ${s.bought ? '' : priceLine(s.name)}
       </div>`).join('')}</div></section>`; }).join('')}</div>
-      ${bought.length ? `<button class="btn primary wide sticky-cta" data-act="shop.toPantry">🥫 Pasar ${plural(bought.length, 'comprado', 'comprados')} a la despensa</button>` : ''}`
+      ${mineBought ? `<button class="btn primary wide sticky-cta" data-act="shop.toPantry">🥫 Pasar ${plural(mineBought, 'comprado', 'comprados')} a la despensa</button>` : ''}`
     : empty('🛒', 'Lista vacía. Añade cosas o envía los ingredientes del menú.')}`}
     `;
 }
@@ -370,16 +378,16 @@ const rcOf = (r) => r.cat || [['Pizza', /pizza/i], ['Pasta', /pasta|macarr|espag
 let rcCat = '', rcQ = '', paLoc = '', paQ = '';
 const findBox = (k, v, l) => `<input type="search" class="bod-q" data-change="${k}" value="${esc(v)}" placeholder="${l}" aria-label="${l}">`;
 const menuBtns = (act, cur, list) => `<div class="bod-menu">${list.map(([id, l, n]) => `<button type="button" class="chip-btn ${cur === id ? 'on' : ''}" aria-pressed="${cur === id}" data-act="${act}" data-v="${esc(id)}">${l} <small>${n}</small></button>`).join('')}</div>`;
-const rcHead = () => { const all = store.all('recipes'); return findBox('rc.q', rcQ, 'Buscar receta') + menuBtns('rc.cat', rcCat, RC.map((c) => [c, c, all.filter((r) => rcOf(r) === c).length])); };
+const rcHead = () => { const all = [...store.all('recipes'), ...X().list('recipes')]; return findBox('rc.q', rcQ, 'Buscar receta') + menuBtns('rc.cat', rcCat, RC.map((c) => [c, c, all.filter((r) => rcOf(r) === c).length])); };
 reg({ 'rc.cat'(el) { rcCat = rcCat === el.dataset.v ? '' : el.dataset.v; store.emit({ ui: true }); }, 'pa.loc'(el) { paLoc = paLoc === el.dataset.v ? '' : el.dataset.v; store.emit({ ui: true }); } });
 regChange({ 'rc.q'(el) { rcQ = el.value.trim().toLowerCase(); store.emit({ ui: true }); }, 'pa.q'(el) { paQ = el.value.trim().toLowerCase(); store.emit({ ui: true }); } });
 function recetasTab() {
-  const list = store.all('recipes').filter((r) => (!rcCat || rcOf(r) === rcCat) && r.name.toLowerCase().includes(rcQ)).sort((a, b) => tagsOf(a)[0].localeCompare(tagsOf(b)[0], 'es') || a.name.localeCompare(b.name));
-  return `<div class="quick-row"><button class="btn primary sm" data-act="rec.new">+ Receta</button></div>
+  const every = [...store.all('recipes'), ...X().list('recipes')], list = every.filter((r) => (!rcCat || rcOf(r) === rcCat) && r.name.toLowerCase().includes(rcQ)).sort((a, b) => tagsOf(a)[0].localeCompare(tagsOf(b)[0], 'es') || a.name.localeCompare(b.name));
+  return `<div class="quick-row"><button class="btn primary sm" data-act="rec.new">+ Receta</button>${X().addBtns('recipes')}</div>
     ${rcHead()}
-    ${!rcCat && !rcQ && store.all('recipes').length ? '<p class="muted small">Elige una categoría o busca.</p>' : list.length ? `<div class="list cards">${list.map((r) => `<div class="card">
+    ${!rcCat && !rcQ && every.length ? '<p class="muted small">Elige una categoría o busca.</p>' : list.length ? `<div class="list cards">${list.map((r) => (r.sp ? `<div class="card"><button class="row-main" ${r.can ? `data-act="sh.item2" ${X().at(r, 'recipes')}` : 'disabled'}><strong>📖 ${esc(r.name)}</strong><span class="small muted">${X().tag(r)}${r.minutes ? ` · ⏱️ ${r.minutes} min` : ''}${r.servings ? ` · ${plural(r.servings, 'ración', 'raciones')}` : ''}</span></button></div>` : `<div class="card">
       <button class="row-main" data-act="rec.edit" data-id="${r.id}"><strong>📖 ${esc(r.name)}</strong>${r.from ? `<span class="small muted">Del recetario de ${esc(r.from)}</span>` : ''}<span class="small muted">${r.minutes ? `⏱️ ${r.minutes} min · ` : ''}${r.servings ? `${plural(r.servings, 'ración', 'raciones')} · ` : ''}${plural((r.ings || []).length, 'ingrediente', 'ingredientes')}${r.tags?.length ? ` · 🏷️ ${esc(r.tags.join(', '))}` : ''}</span></button>
-      <div class="quick-row"><button class="btn soft sm" data-act="rec.menu" data-id="${r.id}">📅 Al menú</button><button class="btn soft sm" data-act="rec.shop" data-id="${r.id}">🛒 Lo que falta</button><button class="btn ghost sm" data-act="rec.cook" data-id="${r.id}">👩‍🍳 Cociné</button></div></div>`).join('')}</div>`
+      <div class="quick-row"><button class="btn soft sm" data-act="rec.menu" data-id="${r.id}">📅 Al menú</button><button class="btn soft sm" data-act="rec.shop" data-id="${r.id}">🛒 Lo que falta</button><button class="btn ghost sm" data-act="rec.cook" data-id="${r.id}">👩‍🍳 Cociné</button></div></div>`)).join('')}</div>`
     : empty('📖', 'Aún no hay recetas. Añade las que sueles hacer y las uso para el menú y la compra.', '<button class="btn primary" data-act="rec.new">+ Receta</button>')}`;
 }
 
@@ -388,7 +396,7 @@ const __default = {
   render({ params }) {
     if (!ui.ws) ui.ws = weekStart(today());
     const tab = params[0] || 'menu';
-    const shopN = store.count('shopping', (s) => !s.bought);
+    const shopN = store.count('shopping', (s) => !s.bought) + X().list('shopping').filter((s) => !s.bought).length;
     return `
       <header class="page-head"><div><p class="eyebrow"><a href="#/inicio">Mi espacio</a></p><h1>${icon('cocina')} La nevera</h1></div><a class="icon-btn" href="#/compartido" aria-label="Compartir" title="Compartir">${svg('send')}</a></header>
       ${globalThis.__garden() ? m_garden.header('cocina') : ''}

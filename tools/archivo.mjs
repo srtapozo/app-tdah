@@ -37,7 +37,7 @@ async function phone(before = '') {
   };
   await p.open(); return p;
 }
-const ROUTES = 'hoy,inicio,agenda,avisos,bandeja,bandeja/cuaderno,crono,archivo,hogar,cocina,cocina/recetas,cocina/despensa,cocina/compra,gastos,gastos/radar,gastos/misiones,gastos/movimientos,salud,ejercicio,estudio,proyectos,objetivos,gente,ocio,compartido,rescate,perfil,ajustes'.split(',');
+const ROUTES = 'hoy,inicio,agenda,avisos,bandeja,bandeja/cuaderno,crono,archivo,hogar,cocina,cocina/recetas,cocina/despensa,cocina/compra,gastos,gastos/radar,gastos/misiones,gastos/movimientos,salud,ejercicio,estudio,proyectos,objetivos,gente,gente/amigos,ocio,ocio/planes,compartido,rescate,perfil,ajustes'.split(',');
 const tour = `const mal = []; for (const r of ${JSON.stringify(ROUTES)}) { location.hash = '#/' + r; await W(90); if (document.querySelector('#view').innerText.trim().length < 20) mal.push(r + ' sale vacía'); if (document.documentElement.scrollWidth > innerWidth + 1) mal.push(r + ' se sale de ancho'); }`;
 const clean = (p, mal) => { const all = [...mal, ...p.errors(), ...p.outside().map((u) => `pide ${u}`)]; return all.length ? `: ${all.slice(0, 4).join(' · ')}` : ''; };
 

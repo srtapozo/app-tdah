@@ -14,20 +14,27 @@ const FREQ = { dia: 'A diario', semana: 'Cada semana', mes: 'Cada mes', fecha: '
 const STEP = { dia: 1, semana: 7, mes: 30 };
 const VERB = { llamar: 'llamar', escribir: 'escribir' };
 
-// Cumpleaños de ese año (el 29 de febrero pasa al 28 si no es bisiesto)
-function bdayIn(p, year) {
-  const [, m, d] = String(p.birthday || '').split('-');
+// Una fecha que se repite cada año, en ese año (el 29 de febrero pasa al 28 si no es bisiesto)
+function yearly(date, year) {
+  const [, m, d] = String(date || '').split('-');
   if (!m || !d) return '';
   const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
   return `${year}-${m}-${m === '02' && d === '29' && !leap ? '28' : d}`;
 }
-const nextBday = (p) => { const y = Number(today().slice(0, 4)); const a = bdayIn(p, y); return !a ? '' : a >= today() ? a : bdayIn(p, y + 1); };
+const nextOf = (date) => { const y = Number(today().slice(0, 4)), a = yearly(date, y); return !a ? '' : a >= today() ? a : yearly(date, y + 1); };
+const nextBday = (p) => nextOf(p.birthday), nextAnniv = (p) => nextOf(p.anniv);
+// Años que se cumplen en esa fecha, si se puso el año de verdad
+const yearsAt = (p, d) => { const n = Number(d.slice(0, 4)) - Number(String(p.anniv || '').slice(0, 4)); return n > 0 && n < 100 ? n : 0; };
+const isPartner = (p) => !!p && cfg().parejaPid === p.id;
+const annivTitle = (p, d) => `Aniversario ${isPartner(p) ? 'con' : 'de'} ${p.name}${yearsAt(p, d) ? ` (${plural(yearsAt(p, d), 'año', 'años')})` : ''}`;
 
 // Lo que tiene fecha en un día concreto
 function onDate(d) {
   const out = [];
   for (const p of people()) {
-    if (p.birthday && bdayIn(p, Number(d.slice(0, 4))) === d) out.push({ kind: 'cumple', pid: p.id, date: d, title: `Cumple de ${p.name}` });
+    const y = Number(d.slice(0, 4));
+    if (p.birthday && yearly(p.birthday, y) === d) out.push({ kind: 'cumple', pid: p.id, date: d, title: `Cumple de ${p.name}`, emoji: '🎂' });
+    if (p.anniv && d >= p.anniv && yearly(p.anniv, y) === d) out.push({ kind: 'aniv', pid: p.id, date: d, title: annivTitle(p, d), emoji: isPartner(p) ? '💞' : '🥂' });
     for (const t of p.things || []) if (t.date === d) out.push({ kind: 'cosa', pid: p.id, date: d, title: `${p.name}: ${t.text}` });
     for (const w of p.wishes || []) if (w.freq === 'fecha' && w.date === d) out.push({ kind: 'wish', pid: p.id, date: d, title: `Me gustaría ${VERB[w.action]} a ${p.name}` });
   }
@@ -44,17 +51,17 @@ function softWishes() {
 }
 function weekItems() {
   const limit = Math.max(7, Number(cfg().days) || 7);
-  return between(0, limit).filter((x) => x.kind === 'cumple' || diffDays(today(), x.date) <= 7);
+  return between(0, limit).filter((x) => x.emoji || diffDays(today(), x.date) <= 7);
 }
 const when = (d) => (d === today() ? 'Hoy' : d === addDays(today(), 1) ? 'Mañana' : cap(fmtShort(d)));
-const phrase = (x) => (x.kind === 'cumple' ? `🎂 ${x.title}` : x.kind === 'cosa' ? `${x.title}. ¿Preguntas qué tal?` : x.title);
+const phrase = (x) => (x.emoji ? `${x.emoji} ${x.title}` : x.kind === 'cosa' ? `${x.title}. ¿Preguntas qué tal?` : x.title);
 const itemRow = (x) => `<a class="row gt-row" href="#/gente/${x.pid}"><span class="time-pill">${when(x.date)}</span><span class="row-main"><span class="row-title">${esc(phrase(x))}</span></span></a>`;
 const wishRow = ({ p, w }) => `<div class="row gt-row"><a class="row-main" href="#/gente/${p.id}"><span class="row-title">Me gustaría ${VERB[w.action]} a ${esc(p.name)}</span><span class="row-meta">${FREQ[w.freq]}</span></a><button type="button" class="btn soft sm" data-act="gt.done" data-id="${p.id}" data-w="${w.id}">Ya está 💛</button></div>`;
 
 // ---------- tarjeta en Hoy ----------
 function todayCard() {
   if (!on() || !cfg().hoy) return '';
-  const dated = weekItems(), soft = softWishes(), pair = m_pair.todayRow();
+  const dated = weekItems(), soft = softWishes(), pair = m_pair.todayRow() + m_friends.todayRow();
   if (!dated.length && !soft.length && !pair) return '';
   return `<section class="block gt-today"><h3 class="section-title">💛 Esta semana con tu gente</h3><div class="list">${dated.map(itemRow).join('')}${soft.slice(0, 3).map(wishRow).join('')}${pair}</div></section>`;
 }
@@ -64,7 +71,8 @@ function personEditor(p = null) {
   openSheet({
     title: p ? 'Editar persona' : 'Nueva persona',
     body: `${field('Nombre', `<input name="name" maxlength="40" required value="${esc(p?.name || '')}" ${p ? '' : 'autofocus'}>`)}
-      ${field('Cumpleaños (opcional)', `<input type="date" name="birthday" value="${esc(p?.birthday || '')}">`, 'Si no sabes el año, pon cualquiera: solo cuentan el día y el mes.')}`,
+      ${field('Cumpleaños (opcional)', `<input type="date" name="birthday" max="${today()}" value="${esc(p?.birthday || '')}">`, 'Si no sabes el año, pon cualquiera: solo cuentan el día y el mes.')}
+      ${field(isPartner(p) ? 'Vuestro aniversario (opcional)' : 'Aniversario (opcional)', `<input type="date" name="anniv" max="${today()}" value="${esc(p?.anniv || '')}">`, 'Con el año, te dice también cuántos son.')}`,
     footer: p ? '<button type="button" class="btn ghost danger-text" data-act="gt.drop">Quitar</button>' : '',
     onAction(act) {
       if (act === 'gt.drop') { closeSheet(); confirmSheet(`Se borrará la ficha de ${p.name}.`, { ok: 'Borrar', danger: true }).then((ok) => { if (ok) { store.del('people', p.id); location.hash = '#/gente'; } }); return true; }
@@ -72,10 +80,37 @@ function personEditor(p = null) {
     },
     onSubmit(o) {
       const name = clean(o.name, 40); if (!name) return false;
-      store.put('people', { things: [], wishes: [], ...(p || { id: uid() }), name, birthday: o.birthday || '' });
+      store.put('people', { things: [], wishes: [], ...(p || { id: uid() }), name, birthday: o.birthday || '', anniv: o.anniv || '' });
     },
   });
 }
+// Notas de una persona: lo que le gusta, ideas de regalo… Son solo mías, no se comparten nunca
+const NOTE = [['gusta', '💚', 'Le gusta'], ['nogusta', '🙅', 'No le gusta'], ['regalo', '🎁', 'Idea de regalo'], ['otra', '📝', 'Otra cosa']];
+function noteEditor(pid, nid) {
+  const p = store.get('people', pid), n = (p.notas || []).find((x) => x.id === nid);
+  openSheet({
+    title: n ? 'Editar nota' : `Nota sobre ${p.name}`,
+    body: `${field('¿Qué quieres recordar?', `<textarea name="text" rows="3" maxlength="600" required placeholder="Ej.: el chocolate negro, los libros de misterio…" ${n ? '' : 'autofocus'}>${esc(n?.text || '')}</textarea>`)}
+      ${field('¿Qué es?', chips('kind', NOTE.map(([v, e, l]) => ({ v, l: `${e} ${l}` })), n?.kind || 'gusta'))}
+      <small class="hint">Solo la ves tú.</small>`,
+    footer: n ? '<button type="button" class="btn ghost danger-text" data-act="gt.ndel">Borrar</button>' : '',
+    onAction(act) {
+      if (act !== 'gt.ndel') return false;
+      const snap = store.snapshot('people', p.id);
+      store.put('people', { ...p, notas: p.notas.filter((x) => x.id !== nid) }); closeSheet();
+      toast('Nota borrada.', { undo: () => store.restore('people', snap) });
+      return true;
+    },
+    onSubmit(o) {
+      const text = clean(o.text, 600); if (!text) return false;
+      const rec = { id: n?.id || uid(), text, kind: o.kind || 'otra' };
+      store.put('people', { ...p, notas: n ? p.notas.map((x) => (x.id === nid ? rec : x)) : [...(p.notas || []), rec] });
+      toast(n ? 'Cambios guardados.' : 'Apuntado.', { emoji: '💛' });
+    },
+  });
+}
+const notesBlock = (p) => `<section class="block"><div class="section-head"><h3 class="section-title">Notas</h3><button type="button" class="btn soft sm" data-act="gt.note" data-id="${p.id}">+ Nota</button></div>
+    ${(p.notas || []).length ? `<div class="list">${NOTE.flatMap(([k, e, l]) => p.notas.filter((n) => n.kind === k).map((n) => `<div class="row"><button type="button" class="row-main" data-act="gt.note" data-id="${p.id}" data-n="${n.id}"><span class="row-title gt-note">${esc(n.text)}</span><span class="row-meta">${e} ${l}</span></button></div>`)).join('')}</div>` : '<p class="muted small">Lo que le gusta, ideas de regalo, su talla de zapatos… Solo lo ves tú.</p>'}</section>`;
 function thingEditor(pid, tid) {
   const p = store.get('people', pid), t = (p.things || []).find((x) => x.id === tid);
   openSheet({
@@ -113,13 +148,16 @@ const head = (title, back, label, btn) => `<header class="page-head"><div><p cla
 function detail(p) {
   const things = (p.things || []).filter((t) => !t.date || t.date >= today()).sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
   return `${head(esc(p.name), '#/gente', 'Mi gente', `<button class="btn soft sm" data-act="gt.edit" data-id="${p.id}">Editar</button>`)}
-    ${p.birthday ? `<p class="small muted">🎂 ${esc(fmtShort(nextBday(p)))}</p>` : ''}
+    ${p.birthday || p.anniv ? `<p class="small muted gt-dates">${[p.birthday && `Cumpleaños: ${esc(fmtShort(nextBday(p)))}`, p.anniv && `Aniversario: ${esc(fmtShort(nextAnniv(p)))}`].filter(Boolean).map((x) => `<span>${x}</span>`).join('')}</p>` : ''}
+    ${isPartner(p) && m_pair.on() ? `<a class="row love-link" href="#/gente/pareja"><span class="row-main"><span class="row-title">💞 Vuestro rincón de pareja</span></span>${svg('right')}</a>` : ''}
+    ${notesBlock(p)}
     <section class="block"><h3 class="section-title">Quiero tener presente</h3>
       <div class="list">${things.map((t) => `<div class="row"><button type="button" class="row-main" data-act="gt.thing" data-id="${p.id}" data-t="${t.id}"><span class="row-title">${esc(t.text)}</span>${t.date ? `<span class="row-meta">${when(t.date)}</span>` : ''}</button></div>`).join('') || '<p class="muted small">Lo que quieras recordar de esta persona.</p>'}</div>
       <button class="btn soft wide" data-act="gt.thing" data-id="${p.id}">+ Añadir</button></section>
     <section class="block"><h3 class="section-title">Me gustaría</h3>
       <div class="list">${(p.wishes || []).map((w) => `<div class="row"><button type="button" class="row-main" data-act="gt.wish" data-id="${p.id}" data-w="${w.id}"><span class="row-title">${cap(VERB[w.action])}</span><span class="row-meta">${w.freq === 'fecha' ? when(w.date) : FREQ[w.freq]}</span></button></div>`).join('')}</div>
-      <button class="btn soft wide" data-act="gt.wish" data-id="${p.id}">+ Llamar o escribir</button></section>`;
+      <button class="btn soft wide" data-act="gt.wish" data-id="${p.id}">+ Llamar o escribir</button></section>
+    ${isPartner(p) ? '' : m_friends.personBlock(p)}`;
 }
 const View = {
   title: 'Mi gente',
@@ -127,6 +165,7 @@ const View = {
     const p = params[0] && store.get('people', params[0]);
     if (p) return detail(p);
     const two = m_pair.on(), tab = two && params[0] === 'pareja' ? 'pareja' : 'gente', bar = two ? tabs([{ id: 'gente', label: 'Personas' }, { id: 'pareja', label: 'Pareja' }], tab, 'gt.tab') : '';
+    if (params[0] === 'amigos') return m_friends.view();
     if (tab === 'pareja' && params[1] === 'mensajitos') return m_pair.notesView();
     if (tab === 'pareja') return `${head('💛 Mi gente', '#/inicio', 'Mi espacio', '')}${bar}<div class="tab-body">${m_pair.view()}</div>`;
     const week = weekItems(), soft = softWishes(), ids = new Set(week.map((x) => x.pid + x.date + x.title));
@@ -134,6 +173,7 @@ const View = {
     const list = people();
     return `${head('💛 Mi gente', '#/inicio', 'Mi espacio', '<button class="btn primary sm" data-act="gt.new">+ Persona</button>')}${bar}
       ${week.length || soft.length || m_pair.todayRow() ? `<section class="block"><h3 class="section-title">Esta semana</h3><div class="list">${week.map(itemRow).join('')}${soft.map(wishRow).join('')}${m_pair.todayRow()}</div></section>` : ''}
+      ${list.length ? m_friends.card() : ''}
       ${later.length ? `<section class="block"><h3 class="section-title">Más adelante</h3><div class="list">${later.slice(0, 12).map(itemRow).join('')}</div></section>` : ''}
       ${list.length ? `<section class="block"><h3 class="section-title">Personas</h3><div class="chips">${list.map((x) => `<a class="chip-btn" href="#/gente/${x.id}">${esc(x.name)}</a>`).join('')}</div></section>` : empty('💛', 'Un sitio para cuidar a tu gente: cumpleaños, cosas que quieres preguntar y ganas de llamar.', '<button class="btn primary" data-act="gt.new">Añadir a alguien</button>')}${m_pair.offer()}`;
   },
@@ -143,6 +183,7 @@ reg({
   'gt.tab'(el) { location.hash = el.dataset.v === 'pareja' ? '#/gente/pareja' : '#/gente'; },
   'gt.new'() { personEditor(); },
   'gt.edit'(el) { personEditor(store.get('people', el.dataset.id)); },
+  'gt.note'(el) { noteEditor(el.dataset.id, el.dataset.n); },
   'gt.thing'(el) { thingEditor(el.dataset.id, el.dataset.t); },
   'gt.wish'(el) { wishEditor(el.dataset.id, el.dataset.w); },
   'gt.done'(el) {
@@ -155,20 +196,20 @@ reg({
 
 const settingsHTML = () => {
   const c = cfg(), chip = (k, l, onv, v = '') => `<button type="button" class="chip-btn ${onv ? 'on' : ''}" aria-pressed="${onv}" data-act="gt.cfg" data-k="${k}" data-v="${v}">${l}</button>`;
-  return globalThis.__setSec('Dónde quiero verlo', `<div class="chips">${chip('hoy', 'En Hoy', c.hoy)}${chip('cal', 'En el calendario', c.cal)}${chip('avisos', 'En Avisos', c.avisos)}${chip('bat', 'Cumpleaños en ahorro de batería', c.bat)}</div>`)
-    + globalThis.__setSec('Cumpleaños: avisarme con', `<div class="chips">${[7, 14, 30].map((n) => chip('days', `${n} días`, c.days === n, n)).join('')}</div>`)
-    + m_pair.settingsHTML();
+  return globalThis.__setSec('Dónde quiero verlo', `<div class="chips">${chip('hoy', 'En Hoy', c.hoy)}${chip('cal', 'En el calendario', c.cal)}${chip('avisos', 'En Avisos', c.avisos)}${chip('bat', 'Cumpleaños y aniversarios en ahorro de batería', c.bat)}</div>`)
+    + globalThis.__setSec('Cumpleaños y aniversarios: avisarme con', `<div class="chips">${[7, 14, 30].map((n) => chip('days', `${n} días`, c.days === n, n)).join('')}</div>`)
+    + m_friends.settingsHTML() + m_pair.settingsHTML();
 };
 
 // Para el calendario, los Avisos y el modo ahorro
 globalThis.__gente = {
   items: (d) => (on() && cfg().cal ? onDate(d).map((x, i) => agendaItem(x, i)) : []),
   board: (d) => (on() && cfg().avisos ? onDate(d).map((x, i) => agendaItem(x, i)) : []),
-  birthdays: (d) => (on() && cfg().bat ? onDate(d).filter((x) => x.kind === 'cumple') : []),
+  birthdays: (d) => (on() && cfg().bat ? onDate(d).filter((x) => x.emoji) : []),
   todayCard,
 };
-const agendaItem = (x, i) => ({ key: `g-${x.pid}-${x.date}-${i}`, kind: 'gente', title: x.title, time: null, duration: null, important: x.kind === 'cumple', ref: { id: x.pid, cumple: x.kind === 'cumple' }, emoji: x.kind === 'cumple' ? '🎂' : '💛' });
+const agendaItem = (x, i) => ({ key: `g-${x.pid}-${x.date}-${i}`, kind: 'gente', title: x.title, time: null, duration: null, important: !!x.emoji, ref: { id: x.pid, cumple: x.kind === 'cumple' }, emoji: x.emoji || '💛' });
 
-return { View, settingsHTML, cfg, setCfg };
+return { View, settingsHTML, cfg, setCfg, people, nextBday, nextAnniv, yearsAt, isPartner };
 })();
 

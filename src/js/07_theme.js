@@ -73,6 +73,7 @@ const N = {
   rescate: ['Rescate', 'Cápsula de rescate', 'El refugio'], ajustes: ['Configuración', 'Sala de máquinas', 'El cobertizo'], perfil: ['Perfil', 'Ficha de tripulante', 'Perfil'],
   compartido: ['Compartido', 'Canal abierto', 'Compartido'],
   mensajitos: ['Mensajitos', 'Frecuencia Corazón', 'Flores prensadas'],
+  amigos: ['Planes con amigos', 'Salidas de la tripulación', 'Tardes en el jardín'],
 };
 // Nombre de siempre, en pequeño, bajo el nombre de la temática
 const P = { bandeja: 'Bandeja', cuaderno: 'Cuadernos', crono: 'Cronómetro', hogar: 'Hogar', cocina: 'Cocina', gastos: 'Dinero', salud: 'Salud', estudio: 'Estudio', proyectos: 'Proyectos', objetivos: 'Objetivos', gente: 'Mi gente', ocio: 'Ocio', ejercicio: 'Ejercicio', rescate: 'Rescate', ajustes: 'Configuración', perfil: 'Perfil', agenda: 'Agenda', avisos: 'Avisos', inicio: 'Mi espacio', archivo: 'Archivo', compartido: 'Compartido' };

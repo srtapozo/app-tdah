@@ -66,6 +66,7 @@ const E = {
   salud: ['Recordatorio de salud', () => icon('salud'), () => openKind('salud')],
   sesion: ['Sesión', () => icon('ejercicio'), () => run('ex.new')],
   persona: ['Persona', () => icon('gente'), () => run('gt.new')],
+  quedada: ['Plan con amigos', () => svg('heart'), () => run('fr.free')],
   cita: ['Idea para dos', () => svg('heart'), () => run('pair.new')],
   espacio: ['Espacio compartido', () => svg('send'), () => run('sh.new')],
 };
@@ -87,6 +88,7 @@ const third = (r) => {
   if (r === 'ocio') return a === 'planes' ? 'plan' : 'media';
   if (r === 'bandeja' && a === 'cuaderno') return 'nota';
   if (r === 'gente' && a === 'pareja') return 'cita';
+  if (r === 'gente' && a === 'amigos') return 'quedada';
   return MAIN[r] || 'idea';
 };
 const boxIds = (r, th) => ['planificar', 'aviso', 'bloque', 'dias', 'nota', 'hogar', 'salud', 'gastos', 'compra', 'cocina', 'estudio', 'proyectos', 'objetivos', 'media', 'plan']

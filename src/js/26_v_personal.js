@@ -271,27 +271,27 @@ const Leisure = {
     if (tab === 'stats') {
       body = leisureStats();
     } else if (tab === 'planes') {
-      const plans = store.all('plans');
+      const X = globalThis.__shared, plans = [...store.all('plans'), ...X.list('plans')];
       const dated = plans.filter((p) => p.date && !p.done).sort((a, b) => a.date.localeCompare(b.date));
       const ideas = plans.filter((p) => !p.date && !p.done);
       const done = plans.filter((p) => p.done);
-      const row = (p) => `<div class="row"><label class="check-wrap"><input type="checkbox" data-change="plan.done" data-id="${p.id}" ${p.done ? 'checked' : ''} aria-label="Hecho"><span class="check ${p.done ? 'on' : ''}"></span></label>
-        <button class="row-main" data-act="plan.edit" data-id="${p.id}"><span class="row-title">${esc(p.title)}</span>${p.date || p.pair ? `<span class="row-meta">${[p.date && relDay(p.date), p.time, p.pair && 'En pareja'].filter(Boolean).join(' · ')}</span>` : ''}</button></div>`;
-      body = `<button class="btn primary sm" data-act="plan.new">+ Plan</button>
+      const row = (p) => `<div class="row"><label class="check-wrap"><input type="checkbox" ${p.sp ? `data-change="sh.plandone" ${X.at(p)} ${p.can ? '' : 'disabled'}` : `data-change="plan.done" data-id="${p.id}"`} ${p.done ? 'checked' : ''} aria-label="Hecho"><span class="check ${p.done ? 'on' : ''}"></span></label>
+        <button class="row-main" ${p.sp ? (p.can ? `data-act="sh.item2" ${X.at(p, 'plans')}` : 'disabled') : `data-act="plan.edit" data-id="${p.id}"`}><span class="row-title">${esc(p.title)}</span>${p.date || p.pair || p.con?.length ? `<span class="row-meta">${[p.sp && X.tag(p), p.date && relDay(p.date), p.time, p.pair && 'En pareja', p.amigos && esc(m_utils.cap(globalThis.__withPeople(p).slice(2)))].filter(Boolean).join(' · ')}</span>` : ''}</button></div>`;
+      body = `<div class="quick-row"><button class="btn primary sm" data-act="plan.new">+ Plan</button>${X.addBtns('plans')}</div>
         <h3 class="section-title">📅 Agendados</h3>${dated.length ? `<div class="list">${dated.map(row).join('')}</div>` : '<p class="muted small">Ninguno con fecha.</p>'}
         <h3 class="section-title">💭 Ideas para algún día</h3>${ideas.length ? `<div class="list">${ideas.map(row).join('')}</div>` : '<p class="muted small">Apunta aquí planes que te apetezcan.</p>'}
         ${done.length ? `<details class="block"><summary>✅ Hechos (${done.length})</summary><div class="list">${done.map(row).join('')}</div></details>` : ''}`;
     } else {
-      const all = store.all('media', (m) => ui.mtype === 'todos' || m.type === ui.mtype);
-      body = `<div class="quick-row"><button class="btn primary sm" data-act="media.new">+ Añadir</button>
+      const X = globalThis.__shared, all = [...store.all('media'), ...X.list('media').map((m) => ({ ...m, type: MTYPE[m.type] ? m.type : 'serie', status: MSTATUS[m.status] ? m.status : 'pendiente' }))].filter((m) => ui.mtype === 'todos' || m.type === ui.mtype);
+      body = `<div class="quick-row"><button class="btn primary sm" data-act="media.new">+ Añadir</button>${X.addBtns('media')}
         ${chipsFilter()}</div>
         ${Object.entries(MSTATUS).map(([k, l]) => {
           const list = all.filter((m) => m.status === k);
           return `<h3 class="section-title">${l} <span class="muted small">(${list.length})</span></h3>
           ${list.length ? `<div class="list">${list.map((m) => `<div class="row">
-            <button class="row-main" data-act="media.edit" data-id="${m.id}"><span class="row-title">${MTYPE[m.type].split(' ')[0]} ${esc(m.title)}</span>
-            <span class="row-meta">${MTYPE[m.type].split(' ')[1]}${m.rating ? ` · ${'★'.repeat(m.rating)}` : ''}${m.notes ? ` · ${esc(m.notes)}` : ''}</span></button>
-            ${k !== 'visto' ? `<button class="btn ghost sm" data-act="media.next" data-id="${m.id}">${k === 'pendiente' ? '▶ Empezar' : '✓ Terminar'}</button>` : ''}</div>`).join('')}</div>` : ''}`;
+            <button class="row-main" ${m.sp ? (m.can ? `data-act="sh.item2" ${X.at(m, 'media')}` : 'disabled') : `data-act="media.edit" data-id="${m.id}"`}><span class="row-title">${MTYPE[m.type].split(' ')[0]} ${esc(m.title)}</span>
+            <span class="row-meta">${m.sp ? `${X.tag(m)} · ` : ''}${MTYPE[m.type].split(' ')[1]}${m.rating ? ` · ${'★'.repeat(m.rating)}` : ''}${m.notes ? ` · ${esc(m.notes)}` : ''}</span></button>
+            ${k !== 'visto' && (!m.sp || m.can) ? `<button class="btn ghost sm" ${m.sp ? `data-act="sh.mnext" ${X.at(m)}` : `data-act="media.next" data-id="${m.id}"`}>${k === 'pendiente' ? '▶ Empezar' : '✓ Terminar'}</button>` : ''}</div>`).join('')}</div>` : ''}`;
         }).join('')}`;
     }
     return `
@@ -315,7 +315,7 @@ reg({
     if (m.status === 'encurso') toast('¡Terminado! ¿Qué te pareció? Puedes valorarlo.', { emoji: '🎬' });
   },
   'plan.new'() { planEditor(); },
-  'plan.edit'(el) { const p = store.get('plans', el.dataset.id); if (p?.pair && globalThis.__pairPlan?.(p.id)) return; planEditor(p); },
+  'plan.edit'(el) { const p = store.get('plans', el.dataset.id); if ((p?.pair && globalThis.__pairPlan?.(p.id)) || (p?.amigos && globalThis.__friendPlan?.(p.id))) return; planEditor(p); },
 });
 regChange({
   'plan.done'(el) { store.patch('plans', el.dataset.id, { done: el.checked }); if (el.checked) toast('¡Disfrutado! Eso también es importante.', { emoji: '🎉' }); },

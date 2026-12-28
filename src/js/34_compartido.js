@@ -93,7 +93,8 @@ const NEWER = ['notebooks', 'sections', 'dates', 'mensajes']; // colecciones nue
 const FLAG = { dates: 'pair', mensajes: 'pair', shopping: 'shop', pantry: 'pantry', menus: 'menus', recipes: 'recipes', media: 'leisure', plans: 'leisure' };
 const collOn = (sp, c) => !!sp[FLAG[c]];
 // Los planes en pareja viajan solo con «Pareja»: quien ve tu ocio no ve tus citas
-const scopeOn = (sp, c, r) => (c === 'plans' && r?.pair ? !!sp.pair : collOn(sp, c));
+// Los planes con amigos no se comparten nunca
+const scopeOn = (sp, c, r) => (c === 'plans' && r?.amigos ? false : c === 'plans' && r?.pair ? !!sp.pair : collOn(sp, c));
 const ALL = { chores: 'allChores', events: 'allEvents' };
 const inScope = (sp, c, r) => {
   if (!r || r.deleted) return false;
@@ -133,7 +134,7 @@ function applyToMine(sp, c) {
         next = { ...x.r, id: x.id, shareId: inherits ? '' : sp.sid, reminders: [], createdAt: x.u }; // lo creó la otra persona
       }
     } else {
-      if (guest || x.r.unshared || !scopeOn(sp, x.c, { pair: x.r.pair || local?.pair })) continue;
+      if (guest || x.r.unshared || !scopeOn(sp, x.c, { pair: x.r.pair || local?.pair, amigos: local?.amigos })) continue;
       if (x.r.deleted && (!local || local.deleted)) continue;
       if (local && !x.r.deleted && same(shape(x.c, local), x.r)) continue;
       next = x.r.deleted ? { id: x.id, deleted: true } : { ...(local?.deleted ? {} : local), id: x.id, createdAt: local?.createdAt || x.u, ...x.r };
@@ -419,16 +420,6 @@ const KINDS = {
   media: { title: 'Series, libros y pelis', fields: [F('title', 'Título'), F('type', 'Tipo', { serie: 'Serie', libro: 'Libro', peli: 'Peli' }), F('status', 'Estado', MSTAT), F('notes', 'Notas', 'area')], need: ['title'], label: (r) => r.title, meta: (r) => [MSTAT[r.status], r.notes].filter(Boolean).join(' · '), sort: (r) => r.title },
   plans: { title: 'Planes', fields: [F('title', 'Plan'), F('date', 'Día (opcional)', 'date'), F('time', 'Hora', 'time'), F('notes', 'Notas', 'area'), F('done', 'Estado', { '': 'Por hacer', 1: 'Hecho' })], need: ['title'], label: (r) => `${r.done ? '✓ ' : ''}${r.title}`, meta: (r) => [r.date ? fmtShort(r.date) : 'Sin día', r.time, r.pair && 'En pareja', r.done && 'Hecho'].filter(Boolean).join(' · '), sort: (r) => `${r.done ? 1 : 0}${r.date || '9'}` },
 };
-function extraView(sp, only) {
-  const sid = sp.sid, can = sp.role === 'editor' || (sp.role === 'owner' && !!sp[FLAG[only?.[0]]]);
-  const sec = (title, rows, kind) => `<section class="block"><h3 class="section-title">${title}</h3>${rows ? `<div class="list">${rows}</div>` : '<p class="muted small">Nada por aquí todavía.</p>'}${can ? `<div class="quick-row"><button class="btn soft sm" data-act="${kind === 'menus' ? 'sh.meal' : 'sh.item2'}" data-s="${sid}" data-c="${kind}">Añadir</button></div>` : ''}</section>`;
-  const row = (act, attrs, t, m) => `<div class="row"><${can ? `button data-act="${act}" data-s="${sid}" ${attrs}` : 'span'} class="row-main"><span class="row-title">${esc(t)}</span><span class="row-meta">${esc(m)}</span></${can ? 'button' : 'span'}></div>`;
-  const generic = (c) => { const k = KINDS[c]; return sec(k.title, seen(sid, c).sort((a, b) => String(k.sort(a)).localeCompare(String(k.sort(b)), 'es')).map((r) => row('sh.item2', `data-c="${c}" data-id="${r.id}"`, k.label(r), k.meta(r))).join(''), c); };
-  const week = weekOf(today());
-  const meals = listOf(sid, 'menus').filter((m) => m.id >= week).sort((a, b) => a.id.localeCompare(b.id)).flatMap((w) => Object.entries(w.days).flatMap(([i, d]) => MEALKEYS.filter((k) => d[k]).map((k) => { const day = plusDays(w.id, Number(i)); return row('sh.meal', `data-day="${day}" data-meal="${k}"`, d[k].name, `${fmtShort(day)} · ${MEALNAME[k]}`); }))).join('');
-  const part = { events: () => generic('events'), menus: () => globalThis.__menuWrap(sec('Menús', meals, 'menus')), recipes: () => generic('recipes'), media: () => generic('media'), plans: () => generic('plans') };
-  return (only || Object.keys(part)).map((k) => part[k]()).join('');
-}
 const plusDays = (d, n) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const weekOf = (d) => plusDays(d, -((new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7));
 const options = (map, v) => Object.entries(map).map(([k, l]) => `<option value="${k}" ${String(v ?? '') === k ? 'selected' : ''}>${l}</option>`).join('');
@@ -472,38 +463,39 @@ reg({
 });
 
 const guests = () => spaces().filter((sp) => sp.role !== 'owner');
-// Cada cosa compartida, en su sitio de la app: [interruptor, colecciones, nombre, dónde, módulo]
+// Cada cosa compartida, en su módulo: [interruptor, colecciones, módulo]
 const ZONES = [
-  ['menus', ['menus'], 'Menú', '#/cocina/menu', 'cocina'], ['recipes', ['recipes'], 'Recetas', '#/cocina/recetas', 'cocina'], ['pantry', ['pantry'], 'Despensa', '#/cocina/despensa', 'cocina'], ['shop', ['shopping'], 'Compra', '#/cocina/compra', 'cocina'],
-  ['allChores', ['chores'], 'Tareas de casa', '#/hogar', 'hogar'], ['allEvents', ['events'], 'Eventos', '#/agenda', 'agenda'], ['leisure', ['media'], 'Series, libros y pelis', '#/ocio/cultura', 'ocio'], ['leisure', ['plans'], 'Planes', '#/ocio/planes', 'ocio'],
-  ['pair', ['dates', 'mensajes'], 'Pareja', '#/gente/pareja', 'gente'], ['', ['notebooks', 'sections', 'notes'], 'Cuadernos', '#/bandeja/cuaderno', 'cuaderno'],
+  ['menus', ['menus'], 'cocina'], ['recipes', ['recipes'], 'cocina'], ['pantry', ['pantry'], 'cocina'], ['shop', ['shopping'], 'cocina'], ['allChores', ['chores'], 'hogar'], ['allEvents', ['events'], 'agenda'],
+  ['leisure', ['media', 'plans'], 'ocio'], ['pair', ['dates', 'mensajes'], 'gente'], ['', ['bills', 'contrib', 'saving', 'goal', 'gpay', 'gplan'], 'gastos'],
 ];
 const flagsOf = (sp) => (sp.role === 'owner' ? null : cacheOf(sp.sid).recs['meta/space']?.r?.on);
 const flagOn = (sp, k) => !!k && (sp.role === 'owner' ? !!sp[k] : !!flagsOf(sp)?.includes(k));
-const countOf = (sp, colls) => (colls[0] === 'notebooks' ? 0 : colls.reduce((a, c) => a + listOf(sp.sid, c).filter((r) => !r.bought && !r.archived && !r.done && !r.hide).length, 0));
-const zoneOn = (sp, z) => flagOn(sp, z[0]) || z[1].some((c) => listOf(sp.sid, c).length);
-function zonesCard(sp) {
-  const l = ZONES.filter((z) => zoneOn(sp, z)), off = l.filter((z) => !globalThis.__modOn(z[4])), n = (z) => countOf(sp, z[1]);
-  if (!l.length) return sp.role === 'owner' ? '<p class="hint-card">Aún no compartes nada. Elige qué en «Ajustes», aquí abajo.</p>' : '<p class="hint-card">Todavía no hay nada compartido aquí.</p>';
-  return `<section class="block"><h3 class="section-title">Dónde lo ves en tu app</h3><div class="chips zone-links">${l.filter((z) => !off.includes(z)).map((z) => `<a class="chip-btn" href="${z[3]}">${z[2]}${n(z) ? ` <b>${n(z)}</b>` : ''}</a>`).join('')}</div>
-    ${off.length ? `<p class="muted small">También se comparte ${off.map((z) => z[2].toLowerCase()).join(', ')}, pero tienes ese módulo desactivado. <a href="#/ajustes">Activarlo</a></p>` : ''}</section>`;
-}
-// Lo que comparten conmigo sale dentro de la pestaña que le toca, encima de lo mío
-const ZONE_AT = { cocina: { menu: 'menus', recetas: 'recipes', despensa: 'pantry', compra: 'shopping' }, ocio: { cultura: 'media', planes: 'plans' }, hogar: { x: 'chores' } };
-globalThis.__sharedZone = (r) => {
-  const c = ZONE_AT[r.name]?.[r.name === 'hogar' ? 'x' : r.params[0] || Object.keys(ZONE_AT[r.name] || {})[0]]; if (!c) return '';
-  const z = ZONES.find((x) => x[1].includes(c));
-  return guests().map((sp) => {
-    const n = LIVE.includes(c) ? seen(sp.sid, c).length : countOf(sp, [c]), key = `${sp.sid}/${c}`, shut = store.getLocal('zoneShut', []);
-    if (!listOf(sp.sid, c).length && !(sp.role === 'editor' && flagOn(sp, z[0]))) return '';
-    if (LIVE.includes(c) && !n && sp.role !== 'editor') return '';
-    return `<details class="zone-sh" data-zone="${key}" ${shut.includes(key) ? '' : 'open'}><summary>${svg('send')}<strong>${z[2]} con ${esc(whoOf(sp.sid))}</strong>${n && c !== 'menus' ? `<small>${n}</small>` : ''}<i>${svg('right')}</i></summary>${['menus', 'recipes', 'media', 'plans'].includes(c) ? extraView(sp, [c]) : guestView(sp, [c])}</details>`;
-  }).join('');
+// Módulos que hacen falta para ver lo que me comparten y que tengo desactivados
+const modsOff = (sp) => [...new Set(ZONES.filter((z) => flagOn(sp, z[0]) || z[1].some((c) => listOf(sp.sid, c).length)).map((z) => z[2]))].filter((m) => !globalThis.__modOn(m));
+
+// ---------- Lo que comparten conmigo, mezclado con lo mío en la lista de cada módulo ----------
+// Cada cosa lleva de qué espacio viene (sp), con quién es (con) y si puedo cambiarla (can)
+globalThis.__shared = {
+  list: (c) => guests().flatMap((sp) => (LIVE.includes(c) ? seen(sp.sid, c) : listOf(sp.sid, c)).map((r) => ({ ...r, sp: sp.sid, con: whoOf(sp.sid), can: sp.role === 'editor' }))),
+  tag: (r) => `<span class="with-tag">Con ${esc(r.con)}</span>`,
+  at: (r, c) => `data-s="${r.sp}" data-id="${r.id}"${c ? ` data-c="${c}"` : ''}`,
+  // Espacios de otra persona donde puedo apuntar cosas de este tipo
+  dests: (c) => guests().filter((sp) => sp.role === 'editor' && flagOn(sp, FLAG[c])).map((sp) => ({ sid: sp.sid, con: whoOf(sp.sid) })),
+  // «+ Con Ana», al lado del botón de añadir lo mío
+  addBtns: (c) => globalThis.__shared.dests(c).map((d) => `<button type="button" class="btn soft sm" data-act="${c === 'menus' ? 'sh.meal' : 'sh.item2'}" data-s="${d.sid}" data-c="${c}">+ Con ${esc(d.con)}</button>`).join(''),
+  // Dónde se apunta lo que escribo en la compra y en la despensa: en lo de los dos, salvo que elija otra cosa. Se recuerda
+  destOf(c) { const l = globalThis.__shared.dests(c), v = store.getLocal('shDest', {})[c]; return v === 'yo' ? '' : l.find((d) => d.sid === v)?.sid || l[0]?.sid || ''; },
+  destChips(c) {
+    const l = globalThis.__shared.dests(c), cur = globalThis.__shared.destOf(c); if (!l.length) return '';
+    return `<div class="chips sh-dest" role="group" aria-label="Dónde se apunta"><span class="small">Apuntarlo</span>${[...l.map((d) => [d.sid, `Con ${esc(d.con)}`]), ['yo', 'Solo para mí']].map(([v, t]) => { const on = (cur || 'yo') === v; return `<button type="button" class="chip-btn ${on ? 'on' : ''}" aria-pressed="${on}" data-act="sh.dest" data-c="${c}" data-v="${v}">${t}</button>`; }).join('')}</div>`;
+  },
+  add(sid, c, r) {
+    const name = str(r.name).trim(); if (!name) return;
+    const dup = listOf(sid, c).find((p) => norm(p.name) === norm(name) && !p.bought);
+    if (dup) { edit(sid, c, dup.id, { ...dup, qty: globalThis.__more(dup.qty, r.qty) }); toast(r.qty ? 'Ya estaba: he sumado la cantidad.' : 'Ya estaba: he sumado uno.'); return; }
+    edit(sid, c, rid(), { section: guessSection(name), qty: '', addedAt: today(), ...(c === 'shopping' ? { bought: false } : {}), ...r, name });
+  },
 };
-document.addEventListener('toggle', (e) => {
-  const k = e.target.dataset?.zone; if (!k) return;
-  const l = store.getLocal('zoneShut', []).filter((x) => x !== k); store.setLocal('zoneShut', e.target.open ? l : [...l, k], { silent: true });
-}, true);
 const sharedItem = (sp, c, r, emoji) => ({ key: `s-${sp.sid}-${r.id}`, kind: 'shared', title: r.title, time: r.time, duration: r.duration, important: r.important, done: !!r.done, ref: { id: r.id, sid: sp.sid, c, can: sp.role === 'editor' }, emoji, source: whoOf(sp.sid) });
 window.__sharedEvents = (d) => guests().flatMap((sp) => [
   ...seen(sp.sid, 'events').filter((e) => e.date === d || (e.endDate && e.date < d && e.endDate >= d)).map((e) => sharedItem(sp, 'events', e, '🤝')),
@@ -533,77 +525,40 @@ function home() {
   return `${head(`${svg('send')} Compartido`, '#/inicio', 'Mi espacio')}
     <div class="quick-row"><button class="btn primary sm" data-act="sh.new">Crear un espacio</button><button class="btn soft sm" data-act="sh.join">Tengo un código</button></div>
     ${list.length ? `<div class="space-list">${list.map((sp) => `<a class="space-row" href="#/compartido/${sp.sid}"><span class="sr-ico">${svg('send')}</span><span class="sr-main"><strong>${esc(nameOf(sp))}</strong><small>${ROLE[sp.role]}${cacheOf(sp.sid).error ? ' · sin actualizar' : ''}</small></span><span class="sr-go">${svg('right')}</span></a>`).join('')}</div>`
-      : empty('', 'Aquí puedes compartir cuadernos, la compra, tareas de casa, planes y más. Lo demás sigue siendo solo tuyo.')}`;
+      : empty('', 'Elige con quién y qué: cuadernos, la compra, tareas de casa, planes y más. Cada cosa se ve en su sitio de la app. Lo demás sigue siendo solo tuyo.')}`;
 }
 
-function guestView(sp, only) {
-  const can = sp.role === 'editor' || (sp.role === 'owner' && !!sp[FLAG[only?.[0]]]), sid = sp.sid;
-  const off = can ? '' : 'disabled';
-  const chores = seen(sid, 'chores').filter((c) => !c.archived).sort((a, b) => (a.nextDue || '').localeCompare(b.nextDue || ''));
-  const shop = listOf(sid, 'shopping').sort((a, b) => Number(a.bought) - Number(b.bought) || a.name.localeCompare(b.name, 'es'));
-  const pantry = listOf(sid, 'pantry').sort((a, b) => a.name.localeCompare(b.name, 'es'));
-  const x = (c, id) => (can ? `<button class="icon-btn sm" data-act="sh.del" data-s="${sid}" data-c="${c}" data-id="${id}" aria-label="Quitar">${svg('x')}</button>` : '');
-  const add = (c, ph) => (can ? `<form class="capture slim" data-submit="sh.add" data-s="${sid}" data-c="${c}"><input id="sh-add-${c}" name="name" placeholder="${ph}" autocomplete="off">${c === 'chores' ? `<select name="every" aria-label="Cada cuánto">${[[1, 'Diaria'], [7, 'Semanal'], [14, 'Quincenal'], [30, 'Mensual'], [182, 'Semestral'], [365, 'Anual']].map(([v, l]) => `<option value="${v}" ${v === 7 ? 'selected' : ''}>${l}</option>`).join('')}</select>` : ''}<button class="btn soft" type="submit">Añadir</button></form>` : '');
-  const sec = (t, body) => `<section class="block"><h3 class="section-title">${t}</h3>${body}</section>`;
-  const none = '<p class="muted small">Nada por aquí todavía.</p>';
-  const parts = { chores: sec('Tareas del hogar', add('chores', 'Nueva tarea…') + (chores.length ? `<div class="list">${chores.map((c) => `<div class="row"><span class="row-main"><span class="row-title">${esc(c.title)}</span><span class="row-meta">${c.who === 'equipo' ? '🤝 En equipo · ' : c.who ? `👤 ${esc(c.who)} · ` : ''}${c.nextDue ? (c.nextDue <= today() ? 'Toca hoy' : `Próxima: ${fmtShort(c.nextDue)}`) : 'Sin fecha'}${c.lastDone ? ` · última: ${fmtShort(c.lastDone)}` : ''}</span></span>${can ? `<button class="btn ghost sm" data-act="sh.done" data-s="${sid}" data-id="${c.id}">Hecha</button>` : ''}${c.steps?.length ? `<div class="chore-sub">${c.steps.map((s) => { const on = c.prog?.due === c.nextDue && c.prog.done.includes(s.id), due = c.nextDue && c.nextDue <= today(); return `<div class="chore-step">${can && due ? `<button class="check ${on ? 'on' : ''}" data-act="sh.chorestep" data-s="${sid}" data-id="${c.id}" data-step="${s.id}" aria-label="Paso hecho"></button>` : '👣'}<span class="${on ? 'is-done' : ''}">${esc(s.text)}</span></div>`; }).join('')}</div>` : ''}</div>`).join('')}</div>` : none)), shopping: sec('Lista de la compra', `${add('shopping', 'Añadir a la compra…')}${shop.length ? `<div class="list">${shop.map((p) => `<div class="row"><label class="row-main" style="display:flex;gap:10px;align-items:center"><input type="checkbox" data-change="sh.buy" data-s="${sid}" data-id="${p.id}" ${p.bought ? 'checked' : ''} ${off}><span class="row-title ${p.bought ? 'is-done' : ''}">${esc(p.name)}${p.qty ? ` <span class="muted small">${esc(p.qty)}</span>` : ''}</span></label>${x('shopping', p.id)}</div>`).join('')}</div>` : none}`), pantry: sec('Despensa', `${add('pantry', 'Añadir a la despensa…')}${pantry.length ? `<div class="list">${pantry.map((p) => `<div class="row"><span class="row-main"><span class="row-title">${esc(p.name)}</span><span class="row-meta">${esc(p.qty || '')}${p.expiry ? ` · caduca ${fmtShort(p.expiry)}` : ''}</span></span>${can ? `<button class="icon-btn sm" data-act="sh.pan" data-s="${sid}" data-id="${p.id}" aria-label="Editar">✏️</button>` : ''}${x('pantry', p.id)}</div>`).join('')}</div>` : none}`) };
-  return (only || Object.keys(parts)).map((k) => parts[k]).join('');
-}
-
-const TABS = [['tablon', 'Tablón'], ['menu', 'La nevera'], ['compra', 'Lista de la compra'], ['gastos', 'Gastos'], ['cuaderno', 'Cuadernos']];
-const SWITCHES = [['menus', 'Menú'], ['pantry', 'Despensa'], ['recipes', 'Recetas'], ['shop', 'Lista de la compra'], ['allChores', 'Tareas del hogar'], ['allEvents', 'Eventos y citas'], ['leisure', 'Ocio y planes']];
-let shTab = 'tablon';
-// Todo lo del Cuaderno que se ve en este espacio: cuadernos, apartados sueltos y notas sueltas
-function sharedNotebooks(sp) {
-  const sid = sp.sid, own = sp.role !== 'reader', out = [];
-  for (const b of m_notes.books()) if (b.src === sid || (!b.src && b.kind === 'nb' && b.rec.shareId === sid)) out.push({ k: { sec: 'Apartado', loose: 'Notas' }[b.kind] || 'Cuaderno', t: b.name, n: m_notes.notesOf(b).length, href: m_notes.bookHref(b) });
-  if (own) {
-    store.all('sections', (s) => s.shareId === sid && !inScope(sp, 'sections', { ...s, shareId: '' })).forEach((s) => out.push({ k: 'Apartado', t: s.name, n: store.count('notes', (n) => m_notes.secIdOf(n) === s.id), href: m_notes.bookHref({ ref: store.get('notebooks', s.nbId) ? s.nbId : `~s~${s.id}` }) }));
-    store.all('notes', (n) => n.shareId === sid && !inScope(sp, 'notes', { ...n, shareId: '' }) && !m_notes.isPsi(n)).forEach((n) => out.push({ k: 'Nota', t: n.title || 'Sin título', href: m_notes.hrefById(n.id, '') }));
-  }
-  return out;
-}
-function boardTab(sp) {
-  const own = sp.role === 'owner', ed = sp.role === 'editor', sid = sp.sid, t = today();
-  const get = (c) => (own ? store.all(c, (r) => inScope(sp, c, r)) : listOf(sid, c));
-  const open = (act, c, id) => (own ? `data-act="${act}" data-id="${id}"` : ed && c ? `data-act="sh.item2" data-s="${sid}" data-c="${c}" data-id="${id}"` : '');
-  const items = [
-    ...get('chores').filter((c) => !c.archived && c.nextDue).map((c) => ({ d: c.nextDue, k: 'hogar', title: c.title, act: own ? open('chore.edit', '', c.id) : '', done: ed && c.nextDue <= t ? c.id : '' })),
-    ...get('events').filter((e) => (e.endDate || e.date) >= t).map((e) => ({ d: e.date, time: e.time, k: 'evento', title: e.title, act: open('event.edit', 'events', e.id) })),
-    ...get('plans').filter((p) => p.date >= t && !p.done).map((p) => ({ d: p.date, time: p.time, k: 'plan', title: p.title, act: open('plan.edit', 'plans', p.id) })),
-  ].sort((a, b) => `${a.d}${a.time || ''}`.localeCompare(`${b.d}${b.time || ''}`));
-  const limit = new Date(`${t}T12:00:00`); limit.setDate(limit.getDate() + 7);
-  const big = items.filter((x) => x.d <= limit.toISOString().slice(0, 10)).slice(0, 5), rest = items.filter((x) => !big.includes(x));
-  const card = (x) => ({ k: x.k, t: x.title, act: x.act, w: `${x.d <= t ? 'Hoy' : fmtShort(x.d)}${x.time ? ` · ${x.time}` : ''}`, extra: x.done ? `<button class="btn soft sm" data-act="sh.done" data-s="${sid}" data-id="${x.done}">Hecha</button>` : '' });
-  return globalThis.__cork([
-    { h: 'Cuadernos y notas', small: true, items: sharedNotebooks(sp).map((x) => ({ k: 'nota', tag: x.k, w: x.n === undefined ? '' : x.n === 1 ? '1 nota' : `${x.n} notas`, t: x.t, act: `data-act="nav" data-href="${x.href}"` })) },
-    { h: 'Lo próximo', items: big.map(card) },
-    { h: 'Más adelante', small: true, items: rest.map(card) },
-  ]);
-}
-function bookTab(sp) {
-  const l = sharedNotebooks(sp), rest = sp.role === 'reader' ? [] : m_notes.books().filter((b) => !b.src && b.kind === 'nb' && !b.rec.shareId && !m_notes.other(b.rec));
-  return `${l.length ? `<div class="list">${l.map((x) => `<a class="row" href="${x.href}"><span class="row-main"><span class="row-title">${esc(x.t)}</span><span class="row-meta">${x.k}${x.n === undefined ? '' : ` · ${x.n === 1 ? '1 nota' : `${x.n} notas`}`}</span></span>${svg('right')}</a>`).join('')}</div>` : '<p class="card">Aún no hay cuadernos compartidos.</p>'}
-    ${rest.length ? `<details class="card"><summary>Compartir otro cuaderno</summary><form data-submit="sh.addbooks" data-s="${sp.sid}">${rest.map((b) => `<label class="row check-row"><input type="checkbox" name="nb[]" value="${b.id}"><span class="row-main"><span class="row-title">${esc(b.name)}</span></span></label>`).join('')}<button class="btn primary wide" type="submit">Compartir</button></form></details>` : ''}
-    ${sp.role === 'reader' ? '' : '<p class="muted small">Para compartir solo un apartado o una nota, ábrelo en Cuadernos y elige «···» › Compartir.</p>'}`;
-}
-function settingsBox(sp) {
-  const own = sp.role === 'owner';
+const SWITCHES = [['menus', 'Menú'], ['pantry', 'Despensa'], ['recipes', 'Recetas'], ['shop', 'Lista de la compra'], ['allChores', 'Tareas del hogar'], ['allEvents', 'Eventos y citas'], ['leisure', 'Ocio y planes<small>Menos los planes con amigos: esos son solo tuyos</small>']];
+// Un espacio: con quién, qué se comparte y los códigos. Lo compartido no sale aquí: está en su módulo
+function spaceBox(sp) {
+  const own = sp.role === 'owner', who = esc(whoOf(sp.sid)), off = modsOff(sp);
   const sw = (k, label, on) => `<label class="toggle"><input type="checkbox" data-change="sh.sw" data-s="${sp.sid}" data-k="${k}" ${on ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">${label}</span></label>`;
-  return `<details class="set-sec" ${globalThis.__shOpen ? 'open' : ''} ontoggle="globalThis.__shOpen=this.open"><summary><strong>Ajustes</strong></summary>
-    ${own ? `${sw('all', 'Compartir todo', SWITCHES.every(([k]) => sp[k]))}<hr>${SWITCHES.map(([k, l]) => sw(k, l, !!sp[k])).join('')}
-      <hr>${sw('pair', 'Pareja: citas e ideas<small>Solo para tu pareja: no entra en «Compartir todo»</small>', !!sp.pair)}
-      <div class="row"><span class="row-main">Cuadernos, apartados y notas</span><button class="btn soft sm" data-act="sh.tab" data-v="cuaderno">Elegir</button></div>
-      <p class="label">Códigos para invitar</p>${[['Editor', sp.editor], ['Lector', sp.reader]].filter((x) => x[1]).map(([l, v]) => `<div class="row"><span class="row-main">${l}: <strong>${esc(v)}</strong></span><button class="btn soft sm" data-act="sh.copy" data-v="${esc(v)}">Copiar</button></div>`).join('')}
-      <div class="quick-row"><button class="btn soft sm" data-act="sh.rename" data-id="${sp.sid}">Cambiar nombres</button><button class="btn ghost sm" data-act="sh.rotate" data-id="${sp.sid}">Cambiar códigos</button><button class="btn ghost sm danger-text" data-act="sh.delete" data-id="${sp.sid}">Dejar de compartir</button></div>`
-    : `<p class="small muted">Qué se comparte lo decide quien creó el espacio.</p><button class="btn ghost sm danger-text" data-act="sh.leave" data-id="${sp.sid}">Salir de este espacio</button>`}</details>`;
+  const books = sp.role === 'reader' ? '' : `<div class="row"><span class="row-main">Mis cuadernos</span><button type="button" class="btn soft sm" data-act="sh.books" data-s="${sp.sid}">Elegir</button></div>`;
+  if (own) return `<section class="card"><h2>Qué compartes con ${who}</h2><p class="muted small">Todo sigue en su sitio: ${who} lo ve en el mismo módulo de su app.</p>
+      ${sw('all', 'Compartir todo', SWITCHES.every(([k]) => sp[k]))}<hr>${SWITCHES.map(([k, l]) => sw(k, l, !!sp[k])).join('')}
+      <hr>${sw('pair', 'Pareja: citas e ideas<small>Solo para tu pareja: no entra en «Compartir todo»</small>', !!sp.pair)}${books}</section>
+    <section class="card"><h2>Códigos para invitar</h2><div class="list">${[['Editor', sp.editor, 'puede ver y cambiar'], ['Lector', sp.reader, 'solo puede ver']].filter((x) => x[1]).map(([l, v, h]) => `<div class="row"><span class="row-main"><span class="row-title sh-code">${esc(v)}</span><span class="row-meta">${l}: ${h}</span></span><button type="button" class="btn soft sm" data-act="sh.copy" data-v="${esc(v)}">Copiar</button></div>`).join('')}</div>
+      <div class="quick-row"><button type="button" class="btn soft sm" data-act="sh.rename" data-id="${sp.sid}">Cambiar nombres</button><button type="button" class="btn ghost sm" data-act="sh.rotate" data-id="${sp.sid}">Cambiar códigos</button><button type="button" class="btn ghost sm danger-text" data-act="sh.delete" data-id="${sp.sid}">Dejar de compartir</button></div></section>`;
+  return `<section class="card"><h2>Lo que compartís</h2><p>Cada cosa está en su sitio de tu app, con la marca «Con ${who}». Qué se comparte lo elige quien creó el espacio.</p>
+      ${off.length ? `<div class="hint-card"><p>Para verlo todo te falta activar ${esc(off.map((m) => globalThis.__name(m)).join(', ').replace(/, ([^,]*)$/, ' y $1'))}.</p><button type="button" class="btn primary sm" data-act="sh.mods" data-s="${sp.sid}">Activar</button></div>` : ''}${books}</section>
+    <button type="button" class="btn ghost sm danger-text" data-act="sh.leave" data-id="${sp.sid}">Salir de este espacio</button>`;
 }
-reg({ 'sh.tab'(el) { shTab = el.dataset.v; store.emit({ ui: true }); } });
-regSubmit({
-  'sh.addbooks'(o, form) {
-    const ids = o.nb || [];
-    if (!ids.length) { toast('Elige al menos un cuaderno.'); return; }
-    ids.forEach((id) => m_notes.setShare('notebooks', id, form.dataset.s)); soon(200);
+reg({
+  'sh.mods'(el) {
+    const cur = {}; (globalThis.__MODS_LIST || []).forEach(([id]) => { if (id !== 'gamify') cur[id] = globalThis.__modOn(id); });
+    modsOff(spaceById(el.dataset.s)).forEach((m) => { cur[m] = true; });
+    store.setSettings({ mods: cur }); toast('Listo. Ya sale todo en su sitio.', { emoji: '🤝' });
+  },
+  'sh.dest'(el) { store.setLocal('shDest', { ...store.getLocal('shDest', {}), [el.dataset.c]: el.dataset.v }, { silent: true }); store.emit({ ui: true }); },
+  // Qué cuadernos míos se comparten aquí. Un apartado o una nota suelta se comparten desde su menú
+  'sh.books'(el) {
+    const sp = spaceById(el.dataset.s), l = m_notes.books().filter((b) => !b.src && b.kind === 'nb' && !m_notes.other(b.rec) && (!b.rec.shareId || b.rec.shareId === sp.sid));
+    openSheet({
+      title: `Cuadernos con ${esc(whoOf(sp.sid))}`, submit: 'Guardar',
+      body: `${l.length ? `<div class="list">${l.map((b) => `<label class="row check-row"><input type="checkbox" name="nb[]" value="${b.id}" ${b.rec.shareId ? 'checked' : ''}><span class="row-main"><span class="row-title">${esc(b.name)}</span></span></label>`).join('')}</div>` : '<p class="muted">Aún no tienes cuadernos para compartir.</p>'}
+        <p class="muted small">Para compartir solo un apartado o una nota, ábrelo en Cuadernos y elige «···» › Compartir. Las notas para el psicólogo/psiquiatra no se comparten nunca.</p>`,
+      onSubmit(o) { const ids = o.nb || []; l.forEach((b) => { const on = ids.includes(b.id); if (on !== !!b.rec.shareId) m_notes.setShare('notebooks', b.id, on ? sp.sid : ''); }); soon(200); return true; },
+    });
   },
 });
 regChange({
@@ -629,20 +584,9 @@ const View = {
   render({ params }) {
     const sp = params[0] && spaceById(params[0]);
     if (!sp) return home();
-    const c = cacheOf(sp.sid), own = sp.role === 'owner';
-    const go = (href, label) => (own ? `<a class="btn soft wide" href="${href}">${label}</a>` : '');
-    const body = {
-      tablon: () => zonesCard(sp) + boardTab(sp),
-      menu: () => extraView(sp, ['menus']) + guestView(sp, ['pantry']) + go('#/cocina/menu', 'Abrir La nevera'),
-      recetas: () => extraView(sp, ['recipes']) + go('#/cocina/recetas', 'Abrir Recetas'),
-      compra: () => guestView(sp, ['shopping']) + go('#/cocina/compra', 'Abrir mi lista'),
-      gastos: () => window.__station(sp), // la misma pantalla que la pestaña La Estación
-      cuaderno: () => bookTab(sp),
-    }[shTab]();
+    const c = cacheOf(sp.sid);
     return `${head(esc(nameOf(sp)), '#/compartido', 'Compartido', `<button class="btn soft sm" data-act="sh.refresh">${svg('sync')} Actualizar</button>`)}
-      ${c.error ? `<p class="hint-card">${esc(c.error)}</p>` : ''}
-      ${tabs(TABS.map(([id, label]) => ({ id, label })), shTab, 'sh.tab')}
-      <div class="tab-body">${body}</div>${settingsBox(sp)}`;
+      ${c.error ? `<p class="hint-card">${esc(c.error)}</p>` : ''}${spaceBox(sp)}`;
   },
   mount() { soon(300); },
 };
@@ -760,18 +704,28 @@ reg({
   },
 });
 regChange({
+  'sh.panset'(el) { const { s, id, f } = el.dataset, p = recOf(s, 'pantry', id); if (p) edit(s, 'pantry', id, { ...p, [f]: el.value || (f === 'expiry' ? null : '') }); },
+  'sh.plandone'(el) { const { s, id } = el.dataset, p = recOf(s, 'plans', id); if (!p) return; edit(s, 'plans', id, { ...p, done: el.checked }); if (el.checked) toast('¡Disfrutado! Eso también es importante.', { emoji: '🎉' }); },
   'sh.buy'(el) { const p = recOf(el.dataset.s, 'shopping', el.dataset.id); if (p) edit(el.dataset.s, 'shopping', el.dataset.id, { ...p, bought: el.checked }); },
 });
-regSubmit({
-  'sh.add'(o, form) {
-    const name = str(o.name).trim();
-    if (!name) return;
-    const { s, c } = form.dataset;
-    const dup = listOf(s, c).find((p) => norm(p.name) === norm(name) && !p.bought);
-    if (dup) { if (c === 'shopping' || c === 'pantry') { form.reset(); edit(s, c, dup.id, { ...dup, qty: globalThis.__more(dup.qty) }); toast('Ya estaba: he sumado uno.'); } else toast('Ya estaba en la lista.'); return; }
-    form.reset();
-    edit(s, c, uid(), c === 'chores' ? { title: name, who: 'equipo', every: Number(o.every) || 7, nextDue: today() } : { name, section: guessSection(name), qty: '', bought: false, addedAt: today() });
+reg({
+  'sh.n'(el) { const { s, id, d } = el.dataset, p = recOf(s, 'shopping', id); if (!p) return; const q = String(Math.max(1, globalThis.__units(p.qty) + Number(d))); edit(s, 'shopping', id, { ...p, qty: q, price: String(globalThis.__total(globalThis.__one(p.price, p.qty), q) || '') }); },
+  'sh.shop'(el) {
+    const { s: sid, id } = el.dataset, p = recOf(sid, 'shopping', id); if (!p) return;
+    const f = (l, n, x = '') => field(l, `<input name="${n}" value="${esc(p[n] || '')}" ${x}>`);
+    openSheet({ title: 'Producto', submit: 'Guardar', body: `<p class="muted small">En la lista con ${esc(whoOf(sid))}.</p>${f('Nombre', 'name', 'required')}<div class="grid2">${f('Cantidad', 'qty')}${f('Precio (€)', 'price', 'inputmode="decimal"')}</div>${f('Supermercado', 'store')}`,
+      footer: '<button type="button" class="btn ghost danger-text" data-act="shop.gone">Quitar</button>',
+      onAction(act) { if (act !== 'shop.gone') return false; edit(sid, 'shopping', id, { deleted: true }); closeSheet(); return true; },
+      onSubmit(o) { if (!o.name) return false; edit(sid, 'shopping', id, { ...p, ...o, section: norm(o.name) === norm(p.name) ? p.section : guessSection(o.name) }); return true; } });
   },
+  // «Se acabó»: sale de la despensa de los dos y pasa a la compra de los dos o, si no se comparte, a la mía
+  'sh.panout'(el) {
+    const { s, id } = el.dataset, p = recOf(s, 'pantry', id); if (!p) return;
+    edit(s, 'pantry', id, { deleted: true });
+    if (flagOn(spaceById(s), 'shop')) globalThis.__shared.add(s, 'shopping', { name: p.name, price: p.price, store: p.store }); else m_core.addToShopping(p.name, { price: p.price, store: p.store });
+    toast(`«${p.name}» pasa a la lista de la compra.`, { emoji: '🛒' });
+  },
+  'sh.mnext'(el) { const { s, id } = el.dataset, m = recOf(s, 'media', id); if (!m) return; const go = m.status === 'pendiente'; edit(s, 'media', id, { ...m, status: go ? 'encurso' : 'visto', ...(go ? { startDate: m.startDate || today() } : { endDate: today() }) }); if (!go) toast('¡Terminado!', { emoji: '🎬' }); },
 });
 reg({ 'sh.pan'(el) {
   const { s: sid, id } = el.dataset, p = recOf(sid, 'pantry', id); if (!p) return;

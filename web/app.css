@@ -1676,16 +1676,11 @@ body.eris-space .bk-add, body.eris-space .bk-path a, body.eris-space .nt-more > 
 :is(.skin-jardin,.skin-clasica:not(.bg-liso)) :is(.view,.tab-body,form) > .add-more:not(.card) > summary { width:fit-content; padding:8px 14px; border-radius:99px; background:color-mix(in srgb,var(--surface) 86%,transparent); }
 .sheet .add-more > summary { background:none !important; padding:0 !important; }
 
-/* Lo que comparten conmigo, dentro de su módulo */
-.zone-sh { margin:var(--e3) 0 var(--e4); padding:0 var(--e3) var(--e2); border:1px solid var(--border); border-left:4px solid var(--primary); border-radius:var(--r-card); background:var(--surface); text-shadow:none; }
-.zone-sh > summary { display:flex; align-items:center; gap:var(--e2); min-height:52px; cursor:pointer; list-style:none; } .zone-sh > summary::-webkit-details-marker { display:none; }
-.zone-sh > summary > .ico { flex:none; width:18px; height:18px; color:var(--primary); } .zone-sh > summary strong { flex:1; min-width:0; font-size:var(--t3); }
-.zone-sh > summary small { padding:1px 8px; border-radius:99px; background:var(--surface-2); color:var(--muted); font-size:var(--t1); }
-.zone-sh > summary i { display:grid; } .zone-sh > summary i .ico { width:18px; height:18px; color:var(--muted); transition:transform .2s; } .zone-sh[open] > summary i .ico { transform:rotate(90deg); }
-.zone-sh .row input[type=checkbox] { flex:none; width:22px; height:22px; margin:0; accent-color:var(--primary); }
-.zone-sh .block { margin:0 0 var(--e2); } .zone-sh .section-title { display:none; }
-body.eris-space .zone-sh { border-color:rgba(180,165,255,.28); border-left-color:#7fe3ee; background:rgba(255,255,255,.06); }
-.zone-links { margin-bottom:var(--e3); } .zone-links a { text-decoration:none; }
+/* Lo que comparten conmigo, mezclado con lo mío: lleva su marca */
+.with-tag { color:var(--primary); font-weight:600; } body.eris-space .with-tag { color:#8feaf3; }
+.sh-dest { align-items:center; margin:var(--e2) 0 var(--e3); } .sh-dest > .small { color:var(--muted); }
+.sh-code { white-space:nowrap; font-variant-numeric:tabular-nums; } .card > hr { border:0; border-top:1px solid var(--border); }
+.quick-row > .btn[data-act^="sh."] { flex:0 0 auto; }
 
 /* Pareja */
 .pair-draw h2, .pair-offer h2 { margin:0 0 var(--e2); font-size:var(--t4); } .pair-draw > p { margin:0 0 var(--e3); }
@@ -1786,3 +1781,16 @@ body.eris-space .love-note { background:rgba(255,121,180,.14); } body.eris-space
 .love-msg.me { align-self:flex-end; border-radius:18px 18px 4px 18px; background:var(--surface); border-color:var(--border); } button.love-msg { cursor:pointer; }
 .lm-t { overflow-wrap:anywhere; } .love-msg small { font-size:var(--t1); color:var(--muted); }
 body.eris-space .love-msg { background:rgba(255,121,180,.14); } body.eris-space .love-msg.me { background:rgba(180,165,255,.14); }
+
+/* V2.52 · Notas y fechas de una persona, ficha de la pareja y planes con amigos */
+.gt-note { white-space:pre-wrap; overflow-wrap:anywhere; } .gt-dates { display:flex; flex-wrap:wrap; gap:4px 16px; margin:0 0 var(--e3); }
+.pair-link { display:flex; flex-direction:column; gap:var(--e3); } .pair-link > p { margin:0; }
+.pl-who { display:flex; align-items:center; gap:var(--e2); min-height:44px; color:var(--text); text-decoration:none; } .pl-who > .ico { flex:none; width:18px; height:18px; color:var(--muted); }
+.pl-day { display:flex; align-items:center; gap:var(--e3); width:100%; min-height:52px; padding:10px 14px; border:0; border-radius:var(--r-item); background:var(--primary-soft); color:var(--text); font:inherit; text-align:left; cursor:pointer; } .pl-day > .ico { flex:none; color:#d35d8c; }
+.pl-txt { display:flex; flex:1; min-width:0; flex-wrap:wrap; align-items:baseline; gap:2px 8px; } .pl-txt small { flex-basis:100%; color:var(--muted); font-size:var(--t1); } .pl-txt span { font-size:var(--t2); }
+body.eris-space .pl-day { border:1px solid rgba(180,165,255,.3); background:rgba(169,139,255,.16); } body.eris-space .pl-day > .ico { color:#ff8fc0; }
+.fr-card { margin-top:var(--e3); } .fr-card > .btn.wide { margin-top:var(--e2); } .fr-card > .label { margin-top:var(--e3); }
+.pair-pick .fr-who { margin:-2px 0 6px; font-size:var(--t3); } .fr-who .link { position:relative; min-height:0; padding:4px 2px; font:inherit; font-weight:700; }
+.fr-nudge { flex-wrap:wrap; } .fr-nudge > .row-main { flex:1 1 100%; }
+:is(.row-main,.meal-main,.meal):disabled { opacity:1; color:inherit; cursor:default; }
+.fr-who .link::after { content:""; position:absolute; inset:-10px -12px; }

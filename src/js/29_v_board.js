@@ -18,22 +18,25 @@ const ASK_SINCE = '2026-12-28';
 const noticeAt = (n) => at(n.date, n.time || store.settings.defaultHour || '09:00');
 const askable = (n) => !!n.date && n.date >= ASK_SINCE && !n.radarOff && noticeAt(n) <= Date.now();
 const asking = (n) => askable(n) && !(n.askFrom > Date.now());
+const resting = (n) => n.restOn === today(); // «Revisar mañana»: hoy no se ve
 const noticeAsks = () => store.all('notices', asking).sort((a, b) => noticeAt(a) - noticeAt(b));
 const radarName = () => (globalThis.__space() ? 'del Radar' : 'de Avisos');
-const askBtnsN = (n) => `<div class="ck-ask"><button type="button" class="btn primary sm" data-act="nq.off" data-id="${n.id}">Sí, sacarlo</button><button type="button" class="btn ghost sm" data-act="nq.keep" data-id="${n.id}">Todavía no</button></div>`;
+const askBtnsN = (n) => `<div class="ck-ask"><button type="button" class="btn primary sm" data-act="nq.off" data-id="${n.id}">Sí, sacarlo</button><button type="button" class="btn ghost sm" data-act="nq.keep" data-id="${n.id}">Todavía no</button><button type="button" class="btn ghost sm" data-act="nq.later" data-id="${n.id}">Revisar mañana</button></div>`;
 const askNotice = (n) => ({ ...corkItem({ d: n.date, i: noticeItem(n) }), t: `¿Sacar ${radarName()}? ${n.title}`, extra: askBtnsN(n) });
 globalThis.__noticeAskCount = () => noticeAsks().length;
 globalThis.__noticeAskCard = () => noticeAsks().map((n) => `<div class="hint-card nq"><p><strong>¿Sacar ${radarName()}?</strong> ${esc(n.title)} <span class="muted small">${n.date === today() ? 'Hoy' : cap(fmtShort(n.date))}${n.time ? ` · ${n.time}` : ''}</span></p>${askBtnsN(n)}</div>`).join('');
 reg({
   'nq.off'(el) { const snap = store.snapshot('notices', el.dataset.id); store.patch('notices', el.dataset.id, { radarOff: true }); toast('Fuera. Sigue apuntado en la Agenda.', { undo: () => store.restore('notices', snap) }); },
-  'nq.keep'(el) { const t = new Date(); t.setDate(t.getDate() + 1); t.setHours(0, 0, 0, 0); store.patch('notices', el.dataset.id, { askFrom: t.getTime() }); toast('Ahí se queda. Mañana te lo vuelvo a preguntar.'); },
+  // «Todavía no»: sigue a la vista. «Revisar mañana»: hoy se quita de en medio. En los dos casos, mañana pregunta otra vez
+  'nq.keep'(el) { store.patch('notices', el.dataset.id, { askFrom: at(addDays(today(), 1), '00:00') }); toast('Ahí se queda. Mañana te lo vuelvo a preguntar.'); },
+  'nq.later'(el) { const snap = store.snapshot('notices', el.dataset.id); store.patch('notices', el.dataset.id, { askFrom: at(addDays(today(), 1), '00:00'), restOn: today() }); toast('Hoy ya no sale. Mañana lo miramos.', { undo: () => store.restore('notices', snap) }); },
 });
 
 // «Ver en Radar» manda; en automático, las tareas solo si son importantes o de burocracia
 const onRadar = (x) => {
   const v = x.ref?.radar;
   if (v === 'no') return false;
-  if (x.kind === 'notice' && (x.ref.radarOff || asking(x.ref))) return false;
+  if (x.kind === 'notice' && (x.ref.radarOff || resting(x.ref) || asking(x.ref))) return false;
   if (x.kind === 'task') return v === 'si' || !!(x.ref.important || x.ref.buro);
   return v === 'si' || (x.kind !== 'step' && BOARD_KINDS.includes(x.kind)) || (x.kind === 'health' && x.ref.sched === 'once');
 };
@@ -44,9 +47,9 @@ function boardDays(from = 8, to = 30) {
     const d = addDays(today(), i);
     let items;
     if (linked()) items = itemsForDate(d).filter((x) => !x.done && x.kind !== 'gente' && onRadar(x));
-    else items = store.all('notices', (n) => n.date === d && !n.radarOff && !asking(n)).map(noticeItem);
+    else items = store.all('notices', (n) => n.date === d && !n.radarOff && !resting(n) && !asking(n)).map(noticeItem);
     // Lo que se dijo que «todavía no» sigue a la vista, aunque su día ya pasara
-    if (i === 0) items.push(...store.all('notices', (n) => n.date < today() && askable(n) && !asking(n)).map(noticeItem));
+    if (i === 0) items.push(...store.all('notices', (n) => n.date < today() && askable(n) && !resting(n) && !asking(n)).map(noticeItem));
     items.push(...(globalThis.__gente?.board(d) || []));
     for (const h of store.all('health', (h) => h.refill && h.active !== false)) {
       const a = addDays(h.refill, -(h.rBefore ?? 10)), z = addDays(h.refill, h.rAfter ?? 10), t = today();
@@ -105,6 +108,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.52.0.0', 'Lo compartido sale en la lista de cada módulo, con su marca; Compartido queda solo para elegir con quién y qué · Mi gente: notas de cada persona, aniversarios y planes con amigos (ideas al azar, con quién y una sugerencia de vez en cuando) · Pareja vinculada con su ficha y vuestro aniversario a la vista · «Revisar mañana» en los avisos que preguntan · Las fechas se escriben bien con el teclado'],
   ['V2.51.0.0', 'Citas con pasos: día, hora y quién se encarga · Un sitio para los mensajitos enviados y recibidos, con «Dejar de enviarlo» o «Borrarlo del todo» · Radar y Avisos: varias categorías a la vez, o «Todo» y el dinero aparte (se elige en Ajustes) · Comprar medicación, con su propio icono · Revisar la despensa cada semana, 15 días o mes · Lo que caduca sale el día exacto · Fuera la pregunta de los rollos de papel'],
   ['V2.50.0.0', 'Mensajitos para un solo día y a su hora, con aviso y un corazoncito en Hoy · Misión ERIS con el menú general abajo y sus apartados arriba · Carta de navegación con su nombre entero · Deslizar en la Agenda cambia de mes · Mi dinero: borrar un mes o los presupuestos (preguntando antes), un año como máximo, lo que aportas a cada misión a la vista, tirar de misiones si un mes no llega y decidir qué hacer con lo que sobró'],
   ['V2.49.0.0', 'Buscador en la Agenda, Ciclo aparte de «Todo» y elegir qué sale · Autocuidado con lo próximo y botón de agua · Paso del día espacial con tu nave · Avisos a tu medida (hasta 3 meses antes) · Mensajitos en pareja · El Radar pregunta si ya puede quitar un aviso'],
