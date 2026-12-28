@@ -76,23 +76,24 @@ let lastKey = '';
 const TOP = ['hoy', 'agenda', 'avisos', 'inicio', 'vida'];
 const DETAIL = ['estudio', 'proyectos', 'rescate', 'gente', 'compartido', 'enfoque'];
 const inBook = (r) => r.name === 'bandeja' && r.params[0] === 'cuaderno'; // la estantería, un cuaderno y una nota son pantallas distintas
-const isDetail = (r) => (DETAIL.includes(r.name) && !!r.params[0] && r.params[0] !== 'pareja') || (inBook(r) && !!r.params[1]);
+const inNotes = (r) => r.name === 'gente' && r.params[0] === 'pareja' && !!r.params[1]; // los mensajitos, dentro de Pareja
+const isDetail = (r) => (DETAIL.includes(r.name) && !!r.params[0] && r.params[0] !== 'pareja') || (inBook(r) && !!r.params[1]) || inNotes(r);
 const trail = [];
 function track(r) {
-  const key = r.name + (inBook(r) ? `/${r.params.join('/')}` : isDetail(r) ? `/${r.params[0]}` : ''), hash = location.hash || '#/hoy';
+  const key = r.name + (inBook(r) ? `/${r.params.join('/')}` : inNotes(r) ? '/pareja/mensajitos' : isDetail(r) ? `/${r.params[0]}` : ''), hash = location.hash || '#/hoy';
   if (trail.at(-1)?.key === key) trail.at(-1).hash = hash;
   else if (trail.at(-2)?.key === key) { trail.pop(); trail.at(-1).hash = hash; }
   else { trail.push({ key, hash }); if (trail.length > 40) trail.shift(); }
 }
 function goBack() {
   const r = parseRoute(), prev = trail.at(-2);
-  location.hash = prev ? prev.hash : inBook(r) && r.params[1] ? `#/${[r.name, ...r.params.slice(0, -1)].join('/')}` : isDetail(r) ? `#/${r.name}` : `#/${NAV_OF[r.name] || 'inicio'}`;
+  location.hash = prev ? prev.hash : inBook(r) && r.params[1] ? `#/${[r.name, ...r.params.slice(0, -1)].join('/')}` : inNotes(r) ? '#/gente/pareja' : isDetail(r) ? `#/${r.name}` : `#/${NAV_OF[r.name] || 'inicio'}`;
 }
 
 // ---------- Cabecera única: botón atrás circular, título y, a la derecha, la acción de la pantalla ----------
 const mkBack = (label = 'Volver') => { const b = document.createElement('button'); b.type = 'button'; b.className = 'back-btn'; b.dataset.act = 'go.back'; b.setAttribute('aria-label', label); b.innerHTML = svg('left'); return b; };
 // Dibujo de cada pantalla según la temática: planeta, ilustración del Jardín o icono sencillo
-const pageId = (r) => (r.name === 'vida' ? 'inicio' : r.name === 'bandeja' && r.params[0] === 'cuaderno' ? 'cuaderno' : r.name === 'enfoque' ? 'crono' : r.name);
+const pageId = (r) => (r.name === 'vida' ? 'inicio' : r.name === 'bandeja' && r.params[0] === 'cuaderno' ? 'cuaderno' : inNotes(r) ? 'mensajitos' : r.name === 'enfoque' ? 'crono' : r.name);
 const lineIcon = (id) => (id === 'compartido' ? svg('send') : icon(id));
 globalThis.__badge = (id) => `<span class="sp-badge m-${id}">${lineIcon(id)}</span>`;
 globalThis.__emptyArt = () => { const id = pageId(parseRoute()); return globalThis.__garden() ? m_garden.art(id) || m_garden.art('proyectos') : ['hoy', 'juego', 'perfil'].includes(id) ? '' : globalThis.__space() ? globalThis.__badge(id) : lineIcon(id); };

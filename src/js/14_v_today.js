@@ -2,7 +2,7 @@
 const m_views_today = (() => {
 const { store, noSave } = m_store;
 const { ONE_FILE, esc, today, addDays, fmtDate, greeting, cap, fmtDur, toMin, nowMin, fmtUntil, at, fromMin, plural, fmtMoney, relDay } = m_utils;
-const { todayPlan, overdueTasks, inboxTasks, doneOn, healthToday, upcomingPayments, itemsForDate, patchDay, hlogId, HEALTH_KINDS } = m_core;
+const { todayPlan, overdueTasks, inboxTasks, doneOn, healthToday, upcomingPayments, itemsForDate, patchDay, hlogId, healthIcon } = m_core;
 const { reg, toast, openSheet, closeSheet, bar } = m_ui;
 const { taskRow } = m_editors;
 const { icon, svg } = m_icons;
@@ -57,11 +57,12 @@ function welcome() {
 const KIND = { event: 'Evento', cal: 'Calendario', study: 'Estudio', exam: 'Examen', notice: 'Aviso', plan: 'Plan', review: 'Repaso', chore: 'Hogar' };
 function dayRow(i) {
   const check = i.kind === 'step' ? `<button class="check" data-act="ag.stepCheck" data-id="${i.ref.id}" data-step="${i.step.id}" aria-label="Paso hecho"></button>`
+    : i.kind === 'pstep' ? (i.can ? `<button class="check" data-act="pair.step" data-id="${i.ref.id}" data-step="${i.step.id}" aria-label="Paso hecho"></button>` : '')
     : i.shared ? `<button class="check" data-act="${i.shared.step ? 'sh.chorestep' : 'sh.done'}" data-s="${i.shared.sid}" data-id="${i.shared.id}" data-step="${i.shared.step || ''}" aria-label="Hecho"></button>` : '';
-  const meta = [i.time && `🕒 ${i.time}${i.duration ? `–${fromMin(toMin(i.time) + i.duration)}` : ''}`, i.kind === 'step' ? `de «${esc(i.ref.title)}»` : i.shared ? (i.sub ? `de «${esc(i.sub)}»` : 'En casa') : i.kind === 'shared' ? `Con ${esc(i.source)}` : i.kind === 'plan' && i.ref.pair ? 'Cita' : KIND[i.kind] || ''].filter(Boolean).join(' · ');
+  const meta = [i.time && `🕒 ${i.time}${i.duration ? `–${fromMin(toMin(i.time) + i.duration)}` : ''}`, i.kind === 'step' ? `de «${esc(i.ref.title)}»` : i.kind === 'pstep' ? `${i.late ? `desde el ${m_utils.fmtShort(i.late)} · ` : ''}de «${esc(i.sub)}»` : i.shared ? (i.sub ? `de «${esc(i.sub)}»` : 'En casa') : i.kind === 'shared' ? `Con ${esc(i.source)}` : i.kind === 'plan' && i.ref.pair ? 'Cita' : KIND[i.kind] || ''].filter(Boolean).join(' · ');
   const soon = i.time && at(today(), i.time) > Date.now() ? `<span class="countdown" data-at="${at(today(), i.time)}">${fmtUntil(at(today(), i.time) - Date.now())}</span>` : '';
   const inner = `<span class="row-title">${i.emoji && !check ? `${i.emoji} ` : ''}${esc(i.title)}</span><span class="row-meta">${meta}</span>`;
-  const edit = { step: 'task.edit', event: 'event.edit', notice: 'notice.edit', plan: 'plan.edit', shared: i.ref?.can && 'sh.item2' }[i.kind];
+  const edit = { step: 'task.edit', event: 'event.edit', notice: 'notice.edit', plan: 'plan.edit', pstep: i.can && 'pair.edit', shared: i.ref?.can && 'sh.item2' }[i.kind];
   return `<div class="row cat" style="${globalThis.__cat(i.kind, i.ref)}">${check}${edit && !i.shared ? `<button class="row-main" data-act="${edit}" data-id="${i.ref.id}" data-s="${i.ref.sid || ''}" data-c="${i.ref.c || ''}">${inner}</button>` : `<span class="row-main">${inner}</span>`}${soon}</div>`;
 }
 
@@ -85,7 +86,7 @@ function careBlock(all) {
   if (card) {
     const { time, rows, before } = nextCare(pending);
     body = pending.length ? `<div class="care-next"><p class="care-time"><b>${time}</b><small>${toMin(time) < nowMin() - 30 ? 'sin marcar' : 'lo próximo'}</small></p>
-      <div class="care-list">${rows.map((x) => `<button type="button" class="care-item" data-act="health.log" data-hid="${x.h.id}" data-time="${x.time}" aria-pressed="false"><span class="care-ico" data-noemo>${HEALTH_KINDS[x.h.kind]?.e || '💚'}</span><span class="care-name">${esc(x.h.title)}</span><span class="care-ok" aria-hidden="true"></span></button>`).join('')}</div></div>`
+      <div class="care-list">${rows.map((x) => `<button type="button" class="care-item" data-act="health.log" data-hid="${x.h.id}" data-time="${x.time}" aria-pressed="false"><span class="care-ico" data-noemo>${healthIcon(x.h)}</span><span class="care-name">${esc(x.h.title)}</span><span class="care-ok" aria-hidden="true"></span></button>`).join('')}</div></div>`
       : '<p class="care-clear">Todo lo de hoy está hecho. Bien por cuidarte.</p>';
     body += `<p class="care-foot small muted">${done ? `${done} de ${all.length} hechos. ` : ''}${before ? `${plural(before, 'anterior sin marcar', 'anteriores sin marcar')}. ` : ''}<a href="#/salud">Ver todo</a></p>`;
   }
@@ -224,7 +225,6 @@ const __default = {
       ${dd.rest === 'no' && lv !== 'ahorro' ? '<div class="hint-card">🥱 Si no has descansado, hoy puedes ir con lo justo. <button class="link" data-act="energy.open">Cambiar mi energía</button></div>' : ''}
       ${globalThis.__lateHint?.() || ''}
       ${globalThis.__restock?.() || ''}
-      ${globalThis.__paper?.() || ''}
 
       <section class="block tools">
         <a class="tool" href="#/crono">${icon('crono')}<span>Cronómetro libre</span></a>

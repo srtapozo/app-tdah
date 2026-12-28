@@ -21,9 +21,11 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - No está en GitHub: la cuenta de Cloudflare (solo quien la lleva puede poner un servidor nuevo), los datos de cada persona ni `original/`.
 
 ## Cómo se trabaja
+- Lo estructural se aplica siempre a las tres temáticas. Si piden algo muy concreto de una sola pero es estructural, preguntar si va en todas o solo en esa. Ante la duda, primero preguntar.
+- Los cambios se firman siempre como `srtapozo`, con su correo oculto de GitHub: `git config user.name` y `user.email`, antes de subir nada. Al publicar una petición de cambios desde Claude, avanzar `main` hasta la rama (`git push origin rama:main`, sin forzar) en vez de aceptarla con el botón: el botón firma con la cuenta que lo pulsa.
 - Editar `src/` y construir con `node tools/construir.mjs`. Genera `index.html`, `web/` y `sw.js` (lo que se publica, por piezas) y `App-TDAH.html` (todo en un archivo, no se sube). Los generados no se editan.
 - Los archivos de `src/css` y `src/js` se juntan por orden de nombre. `__VERSION__`, `__SERVER__` y `__WEB__` salen de `version.txt`, `servidor.txt` y `web.txt`.
-- **Si piden la app en un archivo** para pasársela a alguien: `node tools/archivo.mjs`. Construye, la abre suelta como lo haría un móvil (28 pantallas en las tres temáticas, guardar, sincronizar, y un móvil que no deja guardar) y la deja en `para probar/App-TDAH-V2_50_0_0.html` (con la versión que toque). Nunca dar `index.html` solo: necesita `web/` a su lado.
+- **Si piden la app en un archivo** para pasársela a alguien: `node tools/archivo.mjs`. Construye, la abre suelta como lo haría un móvil (28 pantallas en las tres temáticas, guardar, sincronizar, y un móvil que no deja guardar) y la deja en `para probar/App-TDAH-V2_51_0_0.html` (con la versión que toque). Nunca dar `index.html` solo: necesita `web/` a su lado.
 - Un archivo suelto en el móvil: en iPhone solo se ve una vista previa (la app no arranca: hay que usar la web); en Android se abre con Chrome y puede que no deje guardar (`noSave`, `02_store.js`). Nunca tiene avisos con la app cerrada. Por eso `navigator.serviceWorker` se usa siempre a través de `SW` (`01_utils.js`): preguntar por él ahí puede dar error y cortar el arranque.
 - Probar en el navegador integrado a 390 × 844 (móvil, lo principal) y a 1280 × 800. Datos de ejemplo: `m_sample.loadSample()`.
 - Español, breve, en listas. Decir siempre que las pruebas no juzgan la sensación de uso.
@@ -78,6 +80,8 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - `pair` es un interruptor aparte: «Compartir todo» no incluye las citas, y quien ve el ocio no las ve.
 - `notebooks`, `sections`, `dates` y `mensajes` van en un segundo envío (`NEWER`): si las rechaza, lo demás se comparte igual y sale un aviso.
 - Mensajitos (`mensajes`, V2.49): los escribe una persona y los ve la otra en «Hoy». `every`: `u` (solo un día, V2.50), un número de días o `m`; `time` es opcional: con hora, no se ven ni avisan hasta entonces; sin hora, se ven todo el día y avisan a las 9:00. El aviso no enseña el texto. Corazoncito rojo en «Hoy» (`__loveDot`) hasta que se abre esa pantalla.
+- El sitio de los mensajitos (V2.51, `#/gente/pareja/mensajitos`): «Mensajitos» en la clásica, «Frecuencia Corazón» en la espacial y «Flores prensadas» en el Jardín. Enviados y recibidos; quien recibe nunca ve los que aún no le han llegado. Lo recibido no se reescribe: al cambiar uno que ya ha llegado, el de antes se cierra (`end`) y empieza otro (`start`). «Dejar de enviarlo» lo conserva; «Borrarlo del todo» lo quita para los dos.
+- Pasos de una cita (V2.51, `plans.steps`): día, hora y `who` (`o` = quien creó el espacio, `g` = la otra persona, vacío = los dos). Los ven los dos en Pareja; en Hoy, Agenda y avisos solo salen a quien se encarga (`__pairSteps`, `__pairSchedule`).
 
 ## Mi dinero (V2.50, `31_eris.js`)
 - No se presupuesta a más de 12 meses vista (`lastKey`).
@@ -86,6 +90,13 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
   - Presupuestos: lo previsto de un mes, o de este en adelante. Lo ya apuntado se queda. Una deuda solo pierde su cuota (`offFrom`); en Gravedad se puede volver a poner.
 - Mes en negativo (`shortCard`): lo primero es decir si tirando de misiones se llega a todo el mes. Solo las propias y en euros; nunca las compartidas. Lo sacado entra como ingreso con `pull`: si se borra, vuelve a su misión.
 - Sobrante (`leftInfo`): se pregunta los primeros 15 días del mes siguiente, en Mi dinero y en Avisos. La respuesta se guarda en `erisLeft`.
+
+## Avisos, Salud y La nevera (V2.51)
+- Radar y Avisos: en Ajustes, cada persona elige entre varias categorías a la vez (como mucho una menos de las que hay: todas es «Todo») o «Todo» y el dinero aparte (`rdMode`). Lo marcado se recuerda en cada dispositivo.
+- Comprar medicación (`compra`, 🛍️) no se confunde con tomarla (💊). También se reconoce por el nombre (`isBuy`, `06_core.js`): el icono sale siempre de `healthIcon`, no de `HEALTH_KINDS`.
+- Revisar la despensa: en Ajustes de La nevera, apagada hasta que se elige. Es una tarea del hogar más (`rev-despensa`).
+- Caducidades: una tarea por fecha, el día exacto (`cad-<fecha>`). Lo que caducó con la app cerrada va junto en `cad-antes`, una sola vez.
+- Ya no se pregunta por los rollos de papel.
 
 ## Herramientas
 - `node tools/local.mjs`: la app como en internet, sin salir de este ordenador. GitHub en `http://localhost:8797/app-tdah/` (solo sirve lo que se subiría) y Cloudflare en `http://localhost:8798/`, con base de datos en memoria. `http://127.0.0.1:8798/` guarda los datos aparte: otra persona. Ayudas en `tools/prueba_compartir.js`.

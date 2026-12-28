@@ -315,7 +315,7 @@ reg({
     if (m.status === 'encurso') toast('¡Terminado! ¿Qué te pareció? Puedes valorarlo.', { emoji: '🎬' });
   },
   'plan.new'() { planEditor(); },
-  'plan.edit'(el) { planEditor(store.get('plans', el.dataset.id)); },
+  'plan.edit'(el) { const p = store.get('plans', el.dataset.id); if (p?.pair && globalThis.__pairPlan?.(p.id)) return; planEditor(p); },
 });
 regChange({
   'plan.done'(el) { store.patch('plans', el.dataset.id, { done: el.checked }); if (el.checked) toast('¡Disfrutado! Eso también es importante.', { emoji: '🎉' }); },

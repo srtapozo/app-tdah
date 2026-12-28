@@ -2,7 +2,7 @@
 const m_views_health = (() => {
 const { store } = m_store;
 const { esc, today, fmtShort, DAYS_SHORT, WEEK_ORDER, plural, num, fromMin, toMin, addDays, diffDays, weekday, weekStart } = m_utils;
-const { HEALTH_KINDS, healthToday, healthOn, cycleOn, cycleInfo, phaseOf, perEnd, patchDay } = m_core;
+const { HEALTH_KINDS, isBuy, healthKind, healthIcon, healthToday, healthOn, cycleOn, cycleInfo, phaseOf, perEnd, patchDay } = m_core;
 const { repeatField, reg, regChange, openSheet, closeSheet, toast, field, chips, weekdayPicker, toggle, reminderEditor, readReminders, empty } = m_ui;
 const { icon, svg } = m_icons;
 // Salud: recordatorios flexibles (puntuales, diarios, días concretos o cada N días).
@@ -31,20 +31,28 @@ function healthEditor(h = null, preset = {}) {
   openSheet({
     title: h ? 'Editar recordatorio' : 'Nuevo recordatorio de salud',
     body: `
-      ${!h && !preset.kind ? `<p class="label">Atajos</p><div class="quick-row">${[['agua', '💧 Agua cada 2 h'], ['med', '💊 Medicación diaria'], ['cita', '🩺 Cita médica'], ['ejer', '🏃 Ejercicio']].map(([k, l]) => `<button type="button" class="btn soft sm" data-act="hl.preset" data-p="${k}">${l}</button>`).join('')}</div>` : ''}
-      ${field('Tipo', chips('kind', Object.entries(HEALTH_KINDS).map(([k, x]) => ({ v: k, l: `${x.e} ${x.l}` })), v.kind))}
+      ${!h && !preset.kind ? `<p class="label">Atajos</p><div class="quick-row">${[['agua', '💧 Agua cada 2 h'], ['med', '💊 Medicación diaria'], ['compra', '🛍️ Comprar medicación'], ['cita', '🩺 Cita médica'], ['ejer', '🏃 Ejercicio']].map(([k, l]) => `<button type="button" class="btn soft sm" data-act="hl.preset" data-p="${k}">${l}</button>`).join('')}</div>` : ''}
+      ${field('Tipo', chips('kind', Object.entries(HEALTH_KINDS).map(([k, x]) => ({ v: k, l: `${x.e} ${x.l}` })), healthKind(v)))}
       ${field('¿Qué?', `<input name="title" required value="${esc(v.title)}" placeholder="Ej.: medicación de la mañana" ${h ? '' : 'autofocus'}>`)}
       ${repeatField(v.sched === 'daily' ? 'every' : v.sched === 'everyN' ? 'every' : v.sched, v.sched === 'daily' ? 1 : v.n || 2, v.days, [{ v: 'once', l: 'Una vez' }])}
       ${field('Fecha (una vez) / inicio', `<input type="date" name="date" value="${esc(v.sched === 'once' ? v.date : v.start || today())}">`)}
       ${field('Horas', timesInputs(v.times?.length ? v.times : ['09:00']))}
       ${reminderEditor(v.reminders || [0], { label: 'Avisos', hint: '«En el momento» avisa a cada hora indicada. Añade otros para citas (ej.: 1 día antes).' })}
-      ${field('Si es medicación: ¿qué tomas? (una por línea)', `<textarea name="meds" rows="3" placeholder="Nombre y dosis">${esc((v.meds || []).join('\n'))}</textarea>`)}
       ${toggle('noAlert', 'Sin avisos', !!v.noAlert)}
-      <div class="grid2">${field('Recoger medicación el', `<input type="date" name="refill" value="${esc(v.refill || '')}">`)}${field('Cada (días)', `<input type="number" name="refillEvery" min="1" value="${esc(v.refillEvery || 30)}">`)}${field('Avisar desde (días antes)', `<input type="number" name="rBefore" min="0" value="${esc(v.rBefore ?? 10)}">`)}${field('Hasta (días después)', `<input type="number" name="rAfter" min="0" value="${esc(v.rAfter ?? 10)}">`)}</div>
-      ${v.refill ? toggle('picked', 'Ya la he recogido (pasa a la siguiente)', false) : ''}
+      <div data-med>${field('¿Qué tomas? (una por línea)', `<textarea name="meds" rows="3" placeholder="Nombre y dosis">${esc((v.meds || []).join('\n'))}</textarea>`)}
+      <div class="grid2">${field('🛍️ Recoger medicación el', `<input type="date" name="refill" value="${esc(v.refill || '')}">`)}${field('Cada (días)', `<input type="number" name="refillEvery" min="1" value="${esc(v.refillEvery || 30)}">`)}${field('Avisar desde (días antes)', `<input type="number" name="rBefore" min="0" value="${esc(v.rBefore ?? 10)}">`)}${field('Hasta (días después)', `<input type="number" name="rAfter" min="0" value="${esc(v.rAfter ?? 10)}">`)}</div>
+      ${v.refill ? toggle('picked', 'Ya la he recogido (pasa a la siguiente)', false) : ''}</div>
       ${toggle('active', 'Activo', v.active !== false)}
       ${field('Notas', `<textarea name="notes" rows="2" placeholder="Dosis, lugar, preparación…">${esc(v.notes || '')}</textarea>`)}`,
     footer: h ? '<button type="button" class="btn ghost danger-text" data-act="hl.del">Borrar</button>' : '',
+    onOpen(form) {
+      // Al escribir «comprar», «recoger» o «farmacia», pasa solo a Comprar medicación (si no has elegido tú otro tipo)
+      let mine = !!h || !!(v.refill || v.meds?.length); const kind = () => form.querySelector('input[name=kind]:checked')?.value, set = (k) => { const r = form.querySelector(`input[name=kind][value=${k}]`); if (r) r.checked = true; };
+      const draw = () => { form.querySelector('[data-med]').hidden = !(kind() === 'medicacion' || v.refill || v.meds?.length); };
+      form.querySelectorAll('input[name=kind]').forEach((r) => r.addEventListener('change', () => { mine = true; draw(); }));
+      form.elements.title.addEventListener('input', () => { if (mine) return; const buy = isBuy(form.elements.title.value); if (buy && kind() === 'medicacion') { set('compra'); draw(); } else if (!buy && kind() === 'compra' && !preset.kind) { set('medicacion'); draw(); } });
+      draw();
+    },
     onAction(act, el) {
       if (act === 'hl.del') { const snap = store.snapshot('health', h.id); store.del('health', h.id); closeSheet(); toast('Borrado.', { undo: () => store.restore('health', snap) }); return true; }
       return false;
@@ -177,7 +185,7 @@ function statsSection() {
     out += card('Evolución semanal (el clima del mes, no un día aislado)', ...wk.map(([l, a]) => bar(l, a, 5, a == null ? '—' : faceOf(a))));
     const rows = [];
     [['¿Has descansado bien?', (x) => { const r = x.rest || x.end?.rest; return r === 'si' ? true : r === 'no' ? false : null; }], ['¿Sientes mucho cansancio ahora?', (x) => (x.tired == null ? null : x.tired)]].forEach(([q, f]) => { const y = [], n = []; M.forEach((x) => { const a = f(x); if (a === true) y.push(moodOf(x)); else if (a === false) n.push(moodOf(x)); }); if (y.length >= 2 && n.length >= 2) rows.push(`<p class="small">${esc(q)}<br><span class="muted">sí ${faceOf(avg(y))} (${y.length} días) · no ${faceOf(avg(n))} (${n.length} días)</span></p>`); });
-    const byKind = {}; store.all('hlog').forEach((l) => { const [hid, d] = String(l.id).split('|'), h = store.get('health', hid); if (h && d && h.kind !== 'ejercicio') (byKind[h.kind] ||= new Set()).add(d); });
+    const byKind = {}; store.all('hlog').forEach((l) => { const [hid, d] = String(l.id).split('|'), h = store.get('health', hid); if (h && d && h.kind !== 'ejercicio' && healthKind(h) !== 'compra') (byKind[h.kind] ||= new Set()).add(d); });
     Object.entries(byKind).forEach(([k, set]) => { const y = [], n = []; M.forEach((x) => (set.has(x.id) ? y : n).push(moodOf(x))); if (y.length >= 2 && n.length >= 2) rows.push(`<p class="small">${HEALTH_KINDS[k]?.e || ''} ${HEALTH_KINDS[k]?.l || k}<br><span class="muted">hecho ${faceOf(avg(y))} (${y.length} días) · no ${faceOf(avg(n))} (${n.length} días)</span></p>`); });
     const grp = [['más ordenadas', (l) => l >= 4], ['intermedias', (l) => l === 3], ['menos ordenadas', (l) => l <= 2]].map(([t, f]) => [t, M.filter((x) => x.end?.foodLvl != null && f(x.end.foodLvl)).map(moodOf)]).filter(([, a]) => a.length >= 2);
     if (grp.length >= 2) rows.push(...grp.map(([t, a]) => `<p class="small">🍽️ Comidas ${t}<br><span class="muted">${faceOf(avg(a))} (${a.length} días)</span></p>`));
@@ -185,7 +193,7 @@ function statsSection() {
     if (cycleOn()) { const ci = cycleInfo(today()), by = {}; M.forEach((x) => { const p = phaseOf(cycleInfo(x.id).n, ci.avg); if (p) (by[p] ||= []).push(moodOf(x)); }); const pk = ['Regla', 'Folicular', 'Ovulación', 'Lútea'].filter((p) => (by[p] || []).length >= 2); if (pk.length) out += card('Ánimo por fase del ciclo', ...pk.map((p) => bar(p.slice(0, 5), avg(by[p]), 5, faceOf(avg(by[p]))))); }
   }
   const fr = []; const t = today();
-  Object.entries((() => { const o = {}; store.all('hlog').forEach((l) => { const [hid, d] = String(l.id).split('|'), h = store.get('health', hid); if (h && d && h.kind !== 'ejercicio' && d > addDays(t, -30) && d <= t) (o[h.kind] ||= new Set()).add(d); }); return o; })()).forEach(([k, set]) => fr.push(`<div class="row mini"><span class="row-main">${HEALTH_KINDS[k]?.e || ''} ${HEALTH_KINDS[k]?.l || k}</span><b>${set.size} de 30 días</b></div>`));
+  Object.entries((() => { const o = {}; store.all('hlog').forEach((l) => { const [hid, d] = String(l.id).split('|'), h = store.get('health', hid); if (h && d && h.kind !== 'ejercicio' && healthKind(h) !== 'compra' && d > addDays(t, -30) && d <= t) (o[h.kind] ||= new Set()).add(d); }); return o; })()).forEach(([k, set]) => fr.push(`<div class="row mini"><span class="row-main">${HEALTH_KINDS[k]?.e || ''} ${HEALTH_KINDS[k]?.l || k}</span><b>${set.size} de 30 días</b></div>`));
   if (fr.length) out += card('Constancia en los últimos 30 días', ...fr, '<p class="muted small">Cada día que aparece suma; los que faltan no restan.</p>');
   const S = store.all('symptoms', (x) => (x.list || []).length), days = [...new Set([...D.map((x) => x.id), ...S.map((x) => x.date)])], ci0 = cycleInfo(today());
   const F = [['ánimo bajo el día anterior', (d) => { const p = dm[addDays(d, -1)]; return p && moodOf(p) ? moodOf(p) <= 2 : null; }], ['energía baja ese día', (d) => { const x = dm[d]; return x && x.energy ? x.energy === 'baja' : null; }]];
@@ -224,13 +232,13 @@ const __default = {
     const care = all.filter((h) => h.kind !== 'ejercicio'), move = all.filter((h) => h.kind === 'ejercicio');
     const upcoming = care.filter((h) => h.sched === 'once' && h.date >= today()).sort((a, b) => a.date.localeCompare(b.date));
     const rows = (list) => `<div class="list">${list.map((h) => `<div class="row ${h.active === false ? 'is-done' : ''}">
-          <button type="button" class="row-main" data-act="hl.edit" data-id="${h.id}"><span class="row-title">${HEALTH_KINDS[h.kind]?.e || '💚'} ${esc(h.title)}</span>
+          <button type="button" class="row-main" data-act="hl.edit" data-id="${h.id}"><span class="row-title">${healthIcon(h)} ${esc(h.title)}</span>
           <span class="row-meta">${schedLabel(h)}${h.reminders?.length ? ` · 🔔 ${h.reminders.length}` : ''}${h.active === false ? ' · en pausa' : ''}</span>${globalThis.__habitTxt?.(h) || ''}</button></div>`).join('')}</div>`;
     return `
       <header class="page-head"><div><p class="eyebrow"><a href="#/inicio">Mi espacio</a></p><h1>${icon('salud')} ${healthName()}</h1></div>
         <button class="btn primary sm" data-act="hl.new">+ Añadir</button></header>
       <section class="card hl-today"><h3 class="section-title">${HN('Ronda de hoy', 'Hoy')}</h3>
-        ${todayList.length ? `<div class="chips">${todayList.map((x) => `<button class="chip-btn health ${x.done ? 'on' : ''}" data-act="health.log" data-hid="${x.h.id}" data-time="${x.time}" aria-pressed="${x.done}">${x.done ? '✓' : HEALTH_KINDS[x.h.kind]?.e || '💚'} ${x.time} · ${esc(x.h.title)}</button>`).join('')}</div>
+        ${todayList.length ? `<div class="chips">${todayList.map((x) => `<button class="chip-btn health ${x.done ? 'on' : ''}" data-act="health.log" data-hid="${x.h.id}" data-time="${x.time}" aria-pressed="${x.done}">${x.done ? '✓' : healthIcon(x.h)} ${x.time} · ${esc(x.h.title)}</button>`).join('')}</div>
           <p class="small muted">${todayList.filter((x) => x.done).length} de ${todayList.length} hechos hoy. Cada uno cuenta.</p>` : '<p class="muted">Nada programado para hoy.</p>'}
       </section>
       ${fold('hm', `💊 ${HN('Botiquín y citas', 'Medicación y citas')}`, upcoming.length ? `Próxima cita: ${fmtShort(upcoming[0].date)}` : care.length ? plural(care.length, 'recordatorio', 'recordatorios') : 'Medicación, citas, agua, cuidados',
@@ -245,6 +253,7 @@ const __default = {
 const PRESETS = {
   agua: { title: 'Beber agua', kind: 'hidratacion', sched: 'daily', times: ['10:00', '12:00', '14:00', '16:00', '18:00', '20:00'], reminders: [0] },
   med: { title: 'Medicación', kind: 'medicacion', sched: 'daily', times: ['08:30'], reminders: [0, 30] },
+  compra: { title: 'Comprar medicación', kind: 'compra', sched: 'everyN', n: 28, times: ['11:00'], reminders: [0] },
   cita: { title: 'Cita médica', kind: 'cita', sched: 'once', times: ['10:00'], reminders: [2880, 1440, 120, 30] },
   ejer: { title: 'Moverme 20 minutos', kind: 'ejercicio', sched: 'weekdays', days: [1, 3, 5], times: ['19:00'], reminders: [15, 0] },
 };

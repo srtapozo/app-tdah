@@ -2,8 +2,8 @@
 // Ideas para citas y planes, un sorteo y una sugerencia suave. Lo que se elige es un plan normal: sale en Ocio › Planes y en la Agenda.
 const m_pair = (() => {
 const { store } = m_store;
-const { esc, uid, at, today, addDays, diffDays, weekday, dayOfMonth, daysInMonth, monthKey, fmtShort, relDay, plural, cap } = m_utils;
-const { reg, regChange, openSheet, closeSheet, toast, field, chips, actions } = m_ui;
+const { esc, uid, at, today, addDays, diffDays, weekday, dayOfMonth, daysInMonth, monthKey, addMonths, fmtShort, relDay, plural, cap } = m_utils;
+const { reg, regChange, openSheet, closeSheet, confirmSheet, toast, field, chips, empty, actions } = m_ui;
 const { svg } = m_icons;
 
 const PRICE = [['0', 'Gratis'], ['1', '€'], ['2', '€€'], ['3', '€€€']];
@@ -78,14 +78,25 @@ const me = () => m_share.pid();
 const msgs = () => { const sid = theirs(); return (sid ? m_share.listOf(sid, 'mensajes') : store.all('mensajes')).filter((m) => m.text && m.from); };
 const myMsgs = () => msgs().filter((m) => m.bid === me()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 const toca = (m, d) => {
-  if (!m.from || d < m.from) return false;
+  if (!m.from || d < m.from || (m.start && d < m.start) || (m.end && d > m.end)) return false;
   if (m.every === 'u') return d === m.from;
   if (m.every === 'm') return dayOfMonth(d) === Math.min(dayOfMonth(m.from), daysInMonth(monthKey(d)));
   return diffDays(m.from, d) % (Number(m.every) || 1) === 0;
 };
 const everyLabel = (v) => (v === 'm' ? 'Cada mes' : Number(v) === 1 ? 'Cada día' : Number(v) === 7 ? 'Cada semana' : Number(v) === 14 ? 'Cada 15 días' : `Cada ${v} días`);
 const hourNow = () => new Date().toTimeString().slice(0, 5);
-const nextDay = (m) => { if (m.every === 'u') return m.from >= today() ? m.from : ''; for (let i = 0; i < 370; i++) { const d = addDays(today(), i); if (toca(m, d)) return d; } return ''; };
+const nextDay = (m) => { if (m.end && m.end < today()) return ''; if (m.every === 'u') return m.from >= today() ? m.from : ''; for (let i = 0; i < 370; i++) { const d = addDays(today(), i); if (toca(m, d)) return d; } return ''; };
+// Cuántas veces ha llegado ya y cuándo fue la última
+const hasCome = (m, d) => d < today() || (d === today() && (!m.time || m.time <= hourNow()));
+function comes(m) {
+  let n = 0, last = '';
+  const t = today(), to = m.end && m.end < t ? m.end : t, add = (d) => { if (toca(m, d) && hasCome(m, d)) { n++; last = d; } };
+  if (!m.from || m.from > to) return { n, last };
+  if (m.every === 'u') add(m.from);
+  else if (m.every === 'm') for (let k = m.from.slice(0, 7), i = 0; k <= to.slice(0, 7) && i < 600; k = addMonths(k, 1), i++) add(`${k}-${String(Math.min(dayOfMonth(m.from), daysInMonth(k))).padStart(2, '0')}`);
+  else for (let d = m.from, i = 0; d <= to && i < 4000; d = addDays(d, Number(m.every) || 1), i++) add(d);
+  return { n, last };
+}
 // Los que me tocan hoy. Con hora puesta, no salen hasta que llega
 const forMe = (d = today()) => (on() ? msgs().filter((m) => m.bid !== me() && toca(m, d)) : []);
 const arrived = () => forMe().filter((m) => !m.time || m.time <= hourNow());
@@ -96,7 +107,7 @@ let shown = '';
 globalThis.__loveDot = () => {
   const keys = arrived().map((m) => loveKey(m)), old = seen();
   shown = keys.join();
-  if (keys.length && !document.hidden && !globalThis.__isBasic?.() && /^(#\/(hoy.*)?)?$/.test(location.hash) && keys.some((k) => !old[k])) {
+  if (keys.length && !document.hidden && !globalThis.__isBasic?.() && /^(#\/(hoy.*|gente\/pareja\/mensajitos)?)?$/.test(location.hash) && keys.some((k) => !old[k])) {
     store.setLocal('loveSeen', Object.fromEntries(keys.map((k) => [k, old[k] || Date.now()])), { silent: true });
     return false;
   }
@@ -122,52 +133,140 @@ const whenLabel = (m) => {
   if (m.every === 'u') return n ? `Solo un día · ${relDay(n).toLowerCase()}${h}` : `Solo un día · fue el ${fmtShort(m.from)}`;
   return `${everyLabel(m.every)}${n ? ` · le toca ${relDay(n).toLowerCase()}${h}` : ''}`;
 };
+const place = () => globalThis.__name('mensajitos');
 function msgBlock() {
-  const sp = space(), ro = sp?.role === 'reader', past = (m) => (m.every === 'u' && m.from < today() ? 1 : 0), l = myMsgs().sort((a, b) => past(a) - past(b));
-  return `<section class="block"><div class="section-head"><h3 class="section-title">Mensajitos</h3>${ro ? '' : '<button type="button" class="btn soft sm" data-act="love.new">+ Mensajito</button>'}</div>
-    ${l.length ? `<div class="list">${l.map((m) => `<div class="row"><button type="button" class="row-main" data-act="love.edit" data-id="${m.id}"><span class="row-title">${esc(m.text)}</span><span class="row-meta">${whenLabel(m)}</span></button></div>`).join('')}</div>` : ''}
+  const sp = space(), ro = sp?.role === 'reader', l = myMsgs().filter((m) => nextDay(m)), kept = msgs().filter((m) => comes(m).n).length;
+  return `<section class="block"><div class="section-head"><h3 class="section-title">${place()}</h3>${ro ? '' : '<button type="button" class="btn soft sm" data-act="love.new">+ Mensajito</button>'}</div>
+    <div class="list"><a class="row love-link" href="#/gente/pareja/mensajitos"><span class="row-main"><span class="row-title">Enviados y recibidos</span><span class="row-meta">${kept ? plural(kept, 'mensajito guardado', 'mensajitos guardados') : 'Aquí se irán guardando'}</span></span>${svg('right')}</a>
+    ${l.map((m) => `<div class="row"><button type="button" class="row-main" data-act="love.edit" data-id="${m.id}"><span class="row-title">${esc(m.text)}</span><span class="row-meta">${whenLabel(m)}</span></button></div>`).join('')}</div>
     <p class="muted small">${ro ? 'Con tu código de solo lectura puedes ver los suyos, pero no escribir.' : sp ? `${esc(who())} los verá en su pantalla «${globalThis.__name('hoy')}» cuando toquen, con un corazoncito y un aviso. Tú no los ves en la tuya.` : 'Para que le lleguen, comparte Pareja con tu persona desde Ajustes, aquí abajo.'}</p></section>`;
 }
-function msgEditor(m = null) {
-  const v = m ? (['u', '1', '7', '14', 'm'].includes(String(m.every)) ? String(m.every) : 'n') : '1';
-  const put = (id, r) => { const sid = theirs(); if (sid) m_share.edit(sid, 'mensajes', id, r); else if (r.deleted) store.del('mensajes', id); else store.put('mensajes', { ...r, id }); };
+// ---------- El sitio de los mensajitos: los enviados y los recibidos ----------
+function notesView() {
+  const f = ui.notes || 'todos', ro = space()?.role === 'reader', l = msgs().map((m) => ({ m, mine: m.bid === me(), ...comes(m) })).filter((x) => x.n).sort((a, b) => `${b.last}${b.m.time || ''}`.localeCompare(`${a.last}${a.m.time || ''}`) || (b.m.updatedAt || 0) - (a.m.updatedAt || 0));
+  const shown = l.filter((x) => f === 'todos' || x.mine === (f === 'enviados')), wait = f === 'recibidos' ? [] : myMsgs().filter((m) => !comes(m).n && nextDay(m)).sort((a, b) => nextDay(a).localeCompare(nextDay(b)));
+  const day = (d) => (diffDays(d, today()) < 2 ? relDay(d) : cap(fmtShort(d)) + (d.slice(0, 4) === today().slice(0, 4) ? '' : ` de ${d.slice(0, 4)}`));
+  const note = (x) => {
+    const { m, mine, n, last } = x, off = mine && m.every !== 'u' && !nextDay(m);
+    const meta = [mine ? 'Tú' : m.by || who(), n > 1 ? `${n} veces, la última ${diffDays(last, today()) < 2 ? relDay(last).toLowerCase() : `el ${day(last).toLowerCase()}`}` : day(last), m.time, off && 'ya no se envía'].filter(Boolean).join(' · ');
+    const inner = `<span class="lm-t">${esc(m.text)}</span><small>${esc(meta)}</small>`;
+    return mine && !ro ? `<button type="button" class="love-msg me" data-act="love.see" data-id="${m.id}">${inner}</button>` : `<div class="love-msg ${mine ? 'me' : ''}">${inner}</div>`;
+  };
+  return `<header class="page-head"><div><h1>${svg('heart')} ${place()}</h1></div>${ro ? '' : '<button type="button" class="btn soft sm" data-act="love.new">+ Mensajito</button>'}</header>
+    <div class="seg small" role="group" aria-label="Qué mensajitos ver">${[['todos', 'Todos'], ['recibidos', 'Recibidos'], ['enviados', 'Enviados']].map(([k, t]) => `<button type="button" class="${f === k ? 'on' : ''}" aria-pressed="${f === k}" data-act="love.f" data-v="${k}">${t}</button>`).join('')}</div>
+    ${wait.length ? `<section class="block"><h3 class="section-title">Por llegar</h3><div class="list">${wait.map((m) => `<div class="row"><button type="button" class="row-main" data-act="love.edit" data-id="${m.id}"><span class="row-title">${esc(m.text)}</span><span class="row-meta">${whenLabel(m)}</span></button></div>`).join('')}</div><p class="muted small">Estos solo los ves tú hasta que lleguen.</p></section>` : ''}
+    ${shown.length ? `<div class="love-log">${shown.map(note).join('')}</div>` : empty('💌', f === 'enviados' ? 'Los que envíes se guardarán aquí cuando lleguen.' : f === 'recibidos' ? 'Los que te lleguen se guardarán aquí.' : 'Aquí se guardarán los mensajitos que os mandéis.')}`;
+}
+const putMsg = (id, r) => { const sid = theirs(); if (sid) m_share.edit(sid, 'mensajes', id, r); else if (r.deleted) store.del('mensajes', id); else store.put('mensajes', { ...r, id }); };
+// Último día en que cuenta si se deja de enviar ahora: hoy, si el de hoy ya ha llegado; si no, ayer
+const lastNow = (m) => (toca(m, today()) && hasCome(m, today()) ? today() : addDays(today(), -1));
+function stopMsg(m) {
+  putMsg(m.id, { ...m, end: lastNow(m) }); store.emit({ ui: true });
+  toast(`Ya no se enviará. Sigue guardado en ${place()}.`, { undo: () => { putMsg(m.id, m); store.emit({ ui: true }); } });
+}
+function wipeMsg(m) {
+  const sp = space(), come = comes(m).n;
+  const go = () => { putMsg(m.id, { deleted: true }); store.emit({ ui: true }); toast('Mensajito borrado.', { undo: () => { putMsg(m.id, m); store.emit({ ui: true }); } }); };
+  if (!come) { go(); return; } // aún no lo ha recibido nadie
+  setTimeout(() => confirmSheet(sp ? `Desaparece de aquí y también de la app de ${who()}.` : 'Desaparece también de aquí.', { ok: 'Borrarlo del todo', danger: true, title: '¿Borrar el mensajito?' }).then((ok) => { if (ok) go(); }), 60);
+}
+function msgEditor(m = null, pre = null) {
+  const x = m || pre || {}, v = x.every ? (['u', '1', '7', '14', 'm'].includes(String(x.every)) ? String(x.every) : 'n') : '1', come = m ? comes(m).n : 0;
   openSheet({
     title: m ? 'Editar mensajito' : 'Mensajito nuevo',
-    body: `${field('¿Qué le quieres decir?', `<textarea name="text" rows="3" maxlength="200" required ${m ? '' : 'autofocus'}>${esc(m?.text || '')}</textarea>`)}
+    body: `${field('¿Qué le quieres decir?', `<textarea name="text" rows="3" maxlength="200" required ${m || pre ? '' : 'autofocus'}>${esc(x.text || '')}</textarea>`)}
       ${field('¿Cada cuánto?', chips('every', EVERY.map(([k, l]) => ({ v: k, l })), v))}
-      <div data-ndays ${v === 'n' ? '' : 'hidden'}>${field('Cada cuántos días', `<input type="number" name="ndays" min="2" max="365" inputmode="numeric" value="${v === 'n' ? Number(m.every) : 3}">`)}</div>
-      <div class="grid2"><div class="field"><label data-from>${v === 'u' ? '¿Qué día?' : 'Desde el día'}</label><input type="date" name="from" value="${esc(m?.from || today())}"></div>${field('Hora (opcional)', `<input type="time" name="time" value="${esc(m?.time || '')}">`)}</div>
-      <small class="hint">Con hora, aparece y avisa a esa hora. Sin hora, se ve desde que empieza el día y avisa a las 9:00.</small>`,
-    footer: m ? '<button type="button" class="btn ghost danger-text" data-act="love.del">Borrar</button>' : '',
-    onOpen(form) { const box = form.querySelector('[data-ndays]'); form.querySelectorAll('input[name=every]').forEach((r) => r.addEventListener('change', () => { box.hidden = r.value !== 'n'; form.querySelector('[data-from]').textContent = r.value === 'u' ? '¿Qué día?' : 'Desde el día'; })); },
+      <div data-ndays ${v === 'n' ? '' : 'hidden'}>${field('Cada cuántos días', `<input type="number" name="ndays" min="2" max="365" inputmode="numeric" value="${v === 'n' ? Number(x.every) : 3}">`)}</div>
+      <div class="grid2"><div class="field"><label data-from>${v === 'u' ? '¿Qué día?' : 'Desde el día'}</label><input type="date" name="from" value="${esc(m?.from || today())}"></div>${field('Hora (opcional)', `<input type="time" name="time" value="${esc(x.time || '')}">`)}</div>
+      <small class="hint">Con hora, aparece y avisa a esa hora. Sin hora, se ve desde que empieza el día y avisa a las 9:00.${come ? ' Ya ha llegado alguna vez: lo que cambies vale desde ahora, y lo anterior se guarda como estaba.' : ''}</small>`,
+    footer: m ? `${come ? '<button type="button" class="btn ghost" data-act="love.stop">Dejar de enviarlo</button>' : ''}<button type="button" class="btn ghost danger-text" data-act="love.del">${come ? 'Borrarlo del todo' : 'Borrar'}</button>` : '',
+    onOpen(form) { const box = form.querySelector('[data-ndays]'); form.querySelectorAll('input[name=every]').forEach((el) => el.addEventListener('change', () => { box.hidden = el.value !== 'n'; form.querySelector('[data-from]').textContent = el.value === 'u' ? '¿Qué día?' : 'Desde el día'; })); },
     onAction(act) {
-      if (act !== 'love.del') return false;
-      const r = { ...m }; put(m.id, { deleted: true }); closeSheet(); store.emit({ ui: true });
-      toast('Mensajito borrado.', { undo: () => { put(r.id, r); store.emit({ ui: true }); } });
-      return true;
+      if (act === 'love.stop') { closeSheet(); stopMsg(m); return true; }
+      if (act === 'love.del') { closeSheet(); wipeMsg(m); return true; }
+      return false;
     },
     onSubmit(o) {
       const text = String(o.text || '').trim(); if (!text) { toast('Escribe el mensajito.'); return false; }
       const from = o.from || today(), time = o.time || '';
       if (o.every === 'u' && `${from}${time || '24:00'}` < `${today()}${hourNow()}` && !(m?.every === 'u' && m.from === from && (m.time || '') === time)) { toast(from < today() ? 'Ese día ya ha pasado: elige otro.' : 'Esa hora ya ha pasado: elige otra.'); return false; }
       const every = ['u', 'm'].includes(o.every) ? o.every : o.every === 'n' ? Math.max(2, Math.min(365, Math.round(Number(o.ndays) || 2))) : Number(o.every) || 1;
-      put(m?.id || uid(), { text, every, from, time, bid: me(), by: store.settings.name || '' });
+      if (m && m.text === text && String(m.every) === String(every) && m.from === from && (m.time || '') === time) return true;
+      const rec = { text, every, from, time, bid: me(), by: store.settings.name || '' };
+      if (come) { // lo recibido no se reescribe: el de antes se cierra y empieza uno nuevo
+        const end = lastNow(m);
+        putMsg(m.id, { ...m, end }); putMsg(uid(), every === 'u' ? rec : { ...rec, start: addDays(end, 1) });
+      } else putMsg(m?.id || uid(), every !== 'u' && from < today() ? { ...rec, start: m?.start > today() ? m.start : today() } : rec);
       store.emit({ ui: true });
-      if (!m) toast('Guardado.', { emoji: '💌' });
+      toast(m ? 'Cambios guardados.' : 'Guardado.', { emoji: '💌' });
+      return true;
     },
   });
 }
 reg({
   'love.new'() { msgEditor(); },
   'love.edit'(el) { const m = myMsgs().find((x) => x.id === el.dataset.id); if (m && space()?.role !== 'reader') msgEditor(m); },
+  'love.f'(el) { ui.notes = el.dataset.v; store.emit({ ui: true }); },
+  // Uno ya enviado: qué hacer con él
+  'love.see'(el) {
+    const m = myMsgs().find((x) => x.id === el.dataset.id); if (!m) return;
+    const live = !!nextDay(m) && m.every !== 'u', o = (act, ico, l, sub, cls = '') => `<button type="button" class="row menu-opt ${cls}" data-act="${act}">${svg(ico)}<span class="row-main"><span class="row-title">${l}</span><span class="row-meta">${sub}</span></span></button>`;
+    const run = { edit: () => msgEditor(m), again: () => msgEditor(null, { ...m, every: m.every }), stop: () => stopMsg(m), wipe: () => wipeMsg(m) };
+    openSheet({ title: 'Mensajito enviado', size: 'compact', body: `<p class="lead">${esc(m.text)}</p><p class="muted small">${whenLabel(m)}</p><div class="list">${live ? o('edit', 'edit', 'Cambiarlo', 'Vale desde ahora; lo anterior se guarda como estaba') + o('stop', 'pause', 'Dejar de enviarlo', `Se queda guardado en ${place()}`) : o('again', 'send', 'Volver a enviarlo', 'Con otro día u otra hora')}${o('wipe', 'trash', 'Borrarlo del todo', space() ? `También desaparece de la app de ${esc(who())}` : 'Desaparece también de aquí', 'danger-text')}</div>`,
+      onAction(act) { if (!run[act]) return false; closeSheet(); setTimeout(run[act], 60); return true; } });
+  },
 });
+
+// ---------- Pasos de una cita: reservar, comprar entradas… ----------
+// Quién se encarga: 'o' = quien creó el espacio, 'g' = la otra persona, '' = los dos. Así vale igual en las dos apps
+const side = (p) => (p?.src ? 'g' : 'o');
+const myTurn = (p, x) => !x.who || x.who === side(p);
+const otherName = () => who() || 'Mi pareja';
+const turnName = (p, x) => (!x.who ? 'Los dos' : x.who === side(p) ? 'Tú' : otherName());
+const canStep = (p) => !p.src || !!target();
+const stepWhen = (x) => [x.day && cap(relDay(x.day)), x.time].filter(Boolean).join(', ');
+function stepRows(p) {
+  const can = canStep(p);
+  return (p.steps || []).map((x) => `<div class="row pair-step ${x.done ? 'is-done' : ''}">${can ? `<button type="button" class="check ${x.done ? 'on' : ''}" data-act="pair.step" data-id="${p.id}" data-step="${x.id}" aria-pressed="${!!x.done}" aria-label="${x.done ? 'Desmarcar' : 'Hecho'}: ${esc(x.text)}"></button>` : ''}<span class="row-main"><span class="row-title">${esc(x.text)}</span><span class="row-meta">${esc([turnName(p, x), stepWhen(x)].filter(Boolean).join(' · '))}</span></span></div>`).join('');
+}
+// En Hoy y en la Agenda solo salen los que me tocan. Si se pasa el día, siguen en Hoy hasta que se hacen o llega la cita
+const liveSteps = () => (on() ? plansOf().filter((p) => !p.done && p.steps?.length).flatMap((p) => p.steps.filter((x) => x.day && !x.done && myTurn(p, x)).map((x) => ({ p, x }))) : []);
+globalThis.__pairSteps = (d) => {
+  const t = today();
+  return liveSteps().filter(({ p, x }) => x.day === d || (d === t && x.day < t && !(p.date && p.date < t)))
+    .map(({ p, x }) => ({ key: `ps-${p.id}-${x.id}`, kind: 'pstep', title: x.text, time: x.day === d ? x.time || null : null, duration: null, important: false, ref: p, step: x, sub: p.title, late: x.day < d ? x.day : '', can: canStep(p), emoji: '👣' }));
+};
+globalThis.__pairSchedule = (days = 7) => {
+  const to = addDays(today(), days), t = today();
+  return liveSteps().filter(({ x }) => x.day >= t && x.day <= to).map(({ p, x }) => ({ key: `ps:${p.id}:${x.id}:${x.day}:${x.time || ''}`, at: at(x.day, x.time || store.settings.defaultHour || '09:00'), title: `💞 ${x.text}`, body: `${x.time ? `A las ${x.time}` : 'Para hoy'} · ${p.title}`, url: '#/gente/pareja' }));
+};
+const stepForm = (x, mine) => `<div class="card pstep"><input type="hidden" name="pid[]" value="${esc(x.id)}"><input type="hidden" name="pdone[]" value="${x.done ? 1 : ''}">
+    <div class="pstep-top"><input name="ptxt[]" maxlength="120" value="${esc(x.text || '')}" placeholder="Ej.: reservar mesa" aria-label="Qué hay que hacer"><button type="button" class="icon-btn" data-act="pstep.del" aria-label="Quitar paso">${svg('x')}</button></div>
+    <div class="grid2"><label><span>Día</span><input type="date" name="pday[]" value="${esc(x.day || '')}"></label><label><span>Hora</span><input type="time" name="ptime[]" value="${esc(x.time || '')}"></label></div>
+    <label><span>¿Quién se encarga?</span><select name="pwho[]">${[['', 'Los dos'], [mine, 'Yo'], [mine === 'o' ? 'g' : 'o', otherName()]].map(([v, l]) => `<option value="${v}" ${(x.who || '') === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>`;
+const stepsField = (steps, mine) => `<div class="field"><label>Pasos <small class="muted">(reservar, comprar entradas…)</small></label><div class="psteps" data-mine="${mine}">${(steps || []).map((x) => stepForm(x, mine)).join('')}<button type="button" class="btn soft sm" data-act="pstep.add">+ Añadir paso</button></div>
+    <small class="hint">Los veis los dos. En Hoy, en la Agenda y como aviso solo le salen a quien se encarga.</small></div>`;
+const stepAct = (act, el) => {
+  if (act === 'pstep.add') { el.insertAdjacentHTML('beforebegin', stepForm({ id: uid() }, el.parentElement.dataset.mine)); el.previousElementSibling.querySelector('[name="ptxt[]"]').focus(); return true; }
+  if (act === 'pstep.del') { el.closest('.pstep').remove(); return true; }
+  return false;
+};
+function readSteps(o) {
+  const out = [];
+  (o.ptxt || []).forEach((t, i) => {
+    const text = t.trim(); if (!text) return;
+    const time = o.ptime?.[i] || '', day = o.pday?.[i] || (time ? o.date || today() : '');
+    out.push({ id: o.pid?.[i] || uid(), text, day, time, who: o.pwho?.[i] || '', done: o.pdone?.[i] === '1' });
+  });
+  return out;
+}
 
 // ---------- Pantalla ----------
 const ui = { pick: '', tab: 'todas', all: false, f: store.getLocal('pairF', { price: [], kind: [], place: [], dur: [] }) };
 const fits = (i) => ['price', 'kind', 'place', 'dur'].every((k) => !ui.f[k]?.length || ui.f[k].includes(String(i[k] ?? '')));
 const meta = (i) => [nameIn(PRICE, i.price || 0), nameIn(KIND, i.kind), nameIn(PLACE, i.place), nameIn(DUR, i.dur)].filter(Boolean);
 const when = (p) => `${cap(relDay(p.date))}${p.time ? `, a las ${p.time}` : ''}`;
-const edit = (p) => (p.src ? (target() ? `data-act="sh.item2" data-s="${p.src}" data-c="plans" data-id="${p.id}"` : 'disabled') : `data-act="plan.edit" data-id="${p.id}"`);
+const edit = (p) => (canStep(p) ? `data-act="pair.edit" data-id="${p.id}"` : 'disabled');
 function filters() {
   const g = (k, label, l) => `<p class="label">${label}</p><div class="chips">${l.map(([v, t]) => `<button type="button" class="chip-btn ${ui.f[k]?.includes(v) ? 'on' : ''}" aria-pressed="${!!ui.f[k]?.includes(v)}" data-act="pair.f" data-k="${k}" data-v="${v}">${t}</button>`).join('')}</div>`;
   const now = [['price', PRICE], ['kind', KIND], ['place', PLACE], ['dur', DUR]].flatMap(([k, l]) => (ui.f[k] || []).map((v) => nameIn(l, v)));
@@ -185,13 +284,19 @@ function drawCard(pool) {
     ${filters()}</section>`;
 }
 const row = (i) => `<div class="row"><button type="button" class="row-main" data-act="pair.idea" data-id="${i.id}"><span class="row-title">${esc(i.title)}</span><span class="row-meta">${[...meta(i), i.by && i.by !== store.settings.name ? `De ${esc(i.by)}` : '', i.last ? `Hecha el ${fmtShort(i.last)}` : ''].filter(Boolean).join(' · ')}</span></button>${heart(i)}</div>`;
+// Una cita con sus pasos debajo
+function citaCard(p) {
+  const n = p.steps?.length || 0, k = n ? p.steps.filter((x) => x.done).length : 0;
+  return `<div class="list pair-cita"><button type="button" class="row pair-next" ${edit(p)}><span class="row-main"><span class="row-title">${esc(p.title)}</span><span class="row-meta">${[p.date ? when(p) : 'Sin día todavía', n && `${k} de ${plural(n, 'paso', 'pasos')}`].filter(Boolean).join(' · ')}</span></span>${svg('heart')}</button>${stepRows(p)}${canStep(p) ? `<button type="button" class="btn ghost sm" data-act="pair.addstep" data-id="${p.id}">+ Paso</button>` : ''}</div>`;
+}
 function view() {
+  const open = plansOf().filter((p) => !p.date && !p.done).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
   const all = ideas(), live = all.filter((i) => !i.hide), pool = live.filter(fits), next = upcoming(), ask = waiting(), done = lived(), sp = space();
   const list = pool.filter((i) => (ui.tab === 'nuestras' ? !i.app : ui.tab === 'favoritas' ? i.fav : true)), shown = ui.all ? list : list.slice(0, 8);
   const mine = target() ? store.all('dates', (r) => !r.app) : [], hid = all.filter((i) => i.hide);
   const TAB = [['todas', 'Todas'], ['nuestras', 'Nuestras'], ['favoritas', 'Favoritas']];
   return `${ask.length ? `<section class="block"><h3 class="section-title">¿Qué tal fue?</h3><div class="list">${ask.slice(0, 3).map((p) => `<div class="row"><button type="button" class="row-main" ${edit(p)}><span class="row-title">${esc(p.title)}</span><span class="row-meta">${cap(fmtShort(p.date))}</span></button>${p.src && !target() ? '' : `<button type="button" class="btn soft sm" data-act="pair.done" data-id="${p.id}">La hicimos</button>`}</div>`).join('')}</div><p class="muted small">Si se movió de día, tócala y cámbialo.</p></section>` : ''}
-    ${next.length ? `<section class="block"><h3 class="section-title">${next.length > 1 ? 'Próximas citas' : 'Próxima cita'}</h3><div class="list">${next.map((p) => `<button type="button" class="row pair-next" ${edit(p)}><span class="row-main"><span class="row-title">${esc(p.title)}</span><span class="row-meta">${when(p)}</span></span>${svg('heart')}</button>`).join('')}</div></section>` : nudge() ? `<section class="block"><h3 class="section-title">Un hueco para dos</h3><div class="list">${invite()}</div></section>` : ''}
+    ${next.length || open.length ? `<section class="block"><h3 class="section-title">${next.length + open.length > 1 ? 'Próximas citas' : 'Próxima cita'}</h3>${[...next, ...open].map(citaCard).join('')}</section>` : nudge() ? `<section class="block"><h3 class="section-title">Un hueco para dos</h3><div class="list">${invite()}</div></section>` : ''}
     ${msgBlock()}
     ${drawCard(pool)}
     <section class="block"><div class="section-head"><h3 class="section-title">Ideas</h3><button type="button" class="btn soft sm" data-act="pair.new">+ Idea</button></div>
@@ -232,12 +337,13 @@ function planSheet(i) {
       <div class="chips">${days.map(([d, l]) => `<button type="button" class="chip-btn" data-act="pair.day" data-v="${d}">${l}</button>`).join('')}</div>
       <div class="grid2">${field('Día', `<input type="date" name="date" min="${t}" value="${next(6)}">`)}${field('Hora (opcional)', '<input type="time" name="time">')}</div>
       <small class="hint">Sin día, se queda como idea en Planes.</small>
+      ${stepsField([], target() ? 'g' : 'o')}
       ${field('Notas', `<input name="notes" value="${esc(i.notes || '')}">`)}`,
     onOpen(form) { const d = form.elements.date, draw = () => form.querySelectorAll('[data-act="pair.day"]').forEach((b) => b.classList.toggle('on', b.dataset.v === d.value)); d.addEventListener('change', draw); draw(); },
-    onAction(act, el) { if (act !== 'pair.day') return false; const d = document.querySelector('#sheet-root input[name=date]'); d.value = el.dataset.v; d.dispatchEvent(new Event('change')); return true; },
+    onAction(act, el) { if (stepAct(act, el)) return true; if (act !== 'pair.day') return false; const d = document.querySelector('#sheet-root input[name=date]'); d.value = el.dataset.v; d.dispatchEvent(new Event('change')); return true; },
     onSubmit(o) {
       const title = String(o.title || '').trim(); if (!title) return false;
-      const r = { title, date: o.date || null, time: o.date ? o.time || null : null, notes: o.notes || '', done: false, pair: true, idea: i.id, by: store.settings.name || '' }, sid = target();
+      const r = { title, date: o.date || null, time: o.date ? o.time || null : null, notes: o.notes || '', done: false, pair: true, idea: i.id, by: store.settings.name || '', steps: readSteps(o) }, sid = target();
       if (sid) m_share.edit(sid, 'plans', uid(), r); else store.put('plans', r);
       ui.pick = ''; store.emit({ ui: true });
       const w = space() && who();
@@ -245,7 +351,44 @@ function planSheet(i) {
     },
   });
 }
+// Cambiar una cita que ya existe, sea mía o del espacio compartido
+function citaEditor(p, add = false) {
+  openSheet({
+    title: 'Editar cita', submit: 'Guardar cambios',
+    body: `${field('Plan', `<input name="title" maxlength="120" required value="${esc(p.title)}">`)}
+      <div class="grid2">${field('Día (opcional)', `<input type="date" name="date" value="${esc(p.date || '')}">`)}${field('Hora', `<input type="time" name="time" value="${esc(p.time || '')}">`)}</div>
+      ${stepsField(p.steps, side(p))}
+      ${field('Notas', `<input name="notes" value="${esc(p.notes || '')}">`)}
+      ${m_ui.toggle('done', 'Ya la hicimos', !!p.done)}`,
+    footer: '<button type="button" class="btn ghost danger-text" data-act="pair.gone">Quitar</button>',
+    onOpen(form) { if (add) form.querySelector('[data-act="pstep.add"]').click(); },
+    onAction(act, el) {
+      if (stepAct(act, el)) return true;
+      if (act !== 'pair.gone') return false;
+      const { src, ...rec } = p;
+      if (src) m_share.edit(src, 'plans', p.id, { deleted: true }); else store.del('plans', p.id);
+      closeSheet(); store.emit({ ui: true });
+      toast('Cita quitada.', { undo: () => { if (src) m_share.edit(src, 'plans', p.id, rec); else store.put('plans', rec); } });
+      return true;
+    },
+    onSubmit(o) {
+      const title = String(o.title || '').trim(); if (!title) return false;
+      patchPlan(p, { title, date: o.date || null, time: o.date ? o.time || null : null, notes: o.notes || '', done: !!o.done, steps: readSteps(o) });
+      store.emit({ ui: true });
+      return true;
+    },
+  });
+}
+const planOf = (id) => plansOf().find((p) => p.id === id);
+globalThis.__pairPlan = (id) => { const p = planOf(id); if (!p || !canStep(p)) return false; citaEditor(p); return true; };
 reg({
+  'pair.edit'(el) { const p = planOf(el.dataset.id); if (p && canStep(p)) citaEditor(p); },
+  'pair.addstep'(el) { const p = planOf(el.dataset.id); if (p && canStep(p)) citaEditor(p, true); },
+  'pair.step'(el) {
+    const p = planOf(el.dataset.id), x = p?.steps?.find((y) => y.id === el.dataset.step); if (!x || !canStep(p)) return;
+    patchPlan(p, { steps: p.steps.map((y) => (y.id === x.id ? { ...y, done: !y.done } : y)) }); store.emit({ ui: true });
+    if (!x.done) toast('Un paso menos.', { emoji: '💞' });
+  },
   'pair.tab'(el) { ui.tab = el.dataset.v; ui.all = false; store.emit({ ui: true }); },
   'pair.more'() { ui.all = true; store.emit({ ui: true }); },
   'pair.f'(el) { const { k, v } = el.dataset, l = ui.f[k] || []; ui.f = { ...ui.f, [k]: l.includes(v) ? l.filter((x) => x !== v) : [...l, v] }; ui.pick = ''; ui.open = true; store.setLocal('pairF', ui.f); },
@@ -297,5 +440,5 @@ function settingsHTML() {
 }
 // La primera vez, se ofrece en Mi gente; con «No, gracias» no vuelve a salir
 const offer = () => (cfg().pareja === undefined && !space() ? `<section class="card pair-offer"><h2>¿Un rincón para dos?</h2><p class="muted">Ideas para citas y planes en pareja, con un sorteo para cuando no sepáis qué hacer.</p><div class="quick-row"><button type="button" class="btn primary sm" data-act="pair.on">Activarlo</button><button type="button" class="btn ghost sm" data-act="pair.off">No, gracias</button></div></section>` : '');
-return { on, view, todayRow, settingsHTML, offer, shareWith };
+return { on, view, notesView, todayRow, settingsHTML, offer, shareWith };
 })();

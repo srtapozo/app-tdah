@@ -48,12 +48,12 @@ const SHAPE = {
   notebooks: (r) => ({ name: str(r.name, 60), color: word(r.color), order: int(r.order) || 0, ...by(r) }),
   sections: (r) => ({ nbId: word(r.nbId), name: str(r.name, 60), order: int(r.order) || 0, ...by(r) }),
   dates: (r) => ({ ...(r.app ? { app: word(r.app) } : { title: str(r.title, 120), price: Math.min(3, int(r.price) || 0), kind: word(r.kind), place: word(r.place), dur: word(r.dur), notes: long(r.notes, 1000), by: str(r.by, 30) }), fav: !!r.fav, hide: !!r.hide, last: date(r.last) }),
-  mensajes: (r) => ({ text: str(r.text, 200), every: r.every === 'm' || r.every === 'u' ? r.every : Math.min(365, int(r.every) || 1), from: date(r.from), ...(time(r.time) ? { time: r.time } : {}), bid: word(r.bid), by: str(r.by, 30) }),
+  mensajes: (r) => ({ text: str(r.text, 200), every: r.every === 'm' || r.every === 'u' ? r.every : Math.min(365, int(r.every) || 1), from: date(r.from), ...(time(r.time) ? { time: r.time } : {}), ...(date(r.start) ? { start: r.start } : {}), ...(date(r.end) ? { end: r.end } : {}), bid: word(r.bid), by: str(r.by, 30) }),
   events: (r) => ({ ...by(r), title: str(r.title), date: date(r.date), endDate: date(r.endDate), time: time(r.time), duration: int(r.duration), important: !!r.important, location: str(r.location, 120), notes: long(r.notes, 4000) }),
   menus: (r) => ({ days: menuDays(r.days) }),
   recipes: (r) => ({ name: str(r.name, 120), servings: int(r.servings) || 2, minutes: int(r.minutes) || 0, ingText: long(r.ingText, 5000), notes: long(r.notes, 5000) }),
   media: (r) => ({ where: r.where === 'cine' || r.where === 'casa' ? r.where : '', platform: str(r.platform, 30), type: word(r.type), title: str(r.title), status: word(r.status), rating: Math.min(5, int(r.rating) || 0), notes: long(r.notes, 2000), startDate: date(r.startDate), endDate: date(r.endDate), total: str(r.total, 12), used: str(r.used, 12) }),
-  plans: (r) => ({ title: str(r.title), date: date(r.date), time: time(r.time), notes: long(r.notes, 2000), done: !!r.done, ...(r.pair ? { pair: true, idea: word(r.idea), by: str(r.by, 30) } : {}) }),
+  plans: (r) => ({ title: str(r.title), date: date(r.date), time: time(r.time), notes: long(r.notes, 2000), done: !!r.done, ...(r.pair ? { pair: true, idea: word(r.idea), by: str(r.by, 30), ...(Array.isArray(r.steps) ? { steps: r.steps.slice(0, 30).map((x) => ({ id: word(x?.id), text: str(x?.text, 120), day: date(x?.day) || '', time: time(x?.time) || '', who: ['o', 'g'].includes(x?.who) ? x.who : '', done: !!x?.done })) } : {}) } : {}) }),
   meta: (r) => ({ name: str(r.name, 40), ...(Array.isArray(r.on) ? { on: r.on.slice(0, 20).map(word) } : {}) }),
   bills: (r) => ({ ...(r.who ? { who: str(r.who, 30) } : {}), name: str(r.name, 60), amount: eurNum(r.amount), month: ym(r.month) }),
   contrib: (r) => ({ who: str(r.who, 30), amount: eurNum(r.amount), month: ym(r.month) }),
@@ -435,6 +435,7 @@ const options = (map, v) => Object.entries(map).map(([k, l]) => `<option value="
 reg({
   'sh.item2'(el) {
     const { s: sid, c, id } = el.dataset, k = KINDS[c], old = (id && recOf(sid, c, id)) || {};
+    if (c === 'plans' && old.pair && globalThis.__pairPlan?.(id)) return;
     const control = (f) => {
       const v = f.k === 'done' ? (old.done ? '1' : '') : old[f.k];
       if (typeof f.type === 'object') return `<select name="${f.k}">${options(f.type, v)}</select>`;

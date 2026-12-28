@@ -100,7 +100,7 @@ function basicAgenda() {
       ${pend.length > 3 ? `<div class="hint-card">Son más de 3. <a href="#/rescate/urgente?src=esencial">¿Las ordenamos con «Lo urgente manda»?</a></div>` : ''}
       ${done.length ? `<p class="small muted">✓ ${plural(done.length, 'esencial hecho', 'esenciales hechos')}: ${done.map((t) => esc(t.title)).join(', ')}</p>` : ''}</section>`;
   }
-  const items = itemsForDate(d).filter((i) => i.kind === 'step' ? false : (i.kind !== 'task' || i.ref.basic)).sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
+  const items = itemsForDate(d).filter((i) => i.kind === 'step' || i.kind === 'pstep' ? false : (i.kind !== 'task' || i.ref.basic)).sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
   const tasks = items.filter((i) => i.kind === 'task'), others = items.filter((i) => i.kind !== 'task');
   return `${head}<section class="block"><h3 class="section-title">${cap(fmtDate(d))}</h3>
     ${tasks.length ? `<p class="label">Esenciales</p><div class="list">${tasks.map((i) => taskRow(i.ref, {})).join('')}</div>` : ''}
@@ -115,7 +115,7 @@ function basicAgenda() {
 // ---------- Salud reducida: solo recordatorios y su categoría ----------
 function basicHealth() {
   const list = healthToday();
-  const groups = Object.keys(HEALTH_KINDS).map((k) => [k, list.filter((x) => x.h.kind === k)]).filter(([, a]) => a.length);
+  const groups = Object.keys(HEALTH_KINDS).map((k) => [k, list.filter((x) => m_core.healthKind(x.h) === k)]).filter(([, a]) => a.length);
   return `<header class="page-head"><div>${backLink}<h1>${icon('salud')} Salud</h1></div></header>
     ${groups.length ? groups.map(([k, a]) => `<section class="block"><h3 class="section-title">${HEALTH_KINDS[k].e} ${HEALTH_KINDS[k].l}</h3>
       <div class="chips">${a.map((x) => `<button class="chip-btn health ${x.done ? 'on' : ''}" data-act="health.log" data-hid="${x.h.id}" data-time="${x.time}" aria-pressed="${x.done}">${x.time} · ${esc(x.h.title)}</button>`).join('')}</div></section>`).join('')
@@ -168,9 +168,10 @@ const MSET = {
   avisos: () => globalThis.__avisosSet(),
   ejercicio: () => globalThis.__ejercicioSet(),
   hogar: () => globalThis.__hogarSet(),
+  cocina: () => globalThis.__cocinaSet(),
 };
 globalThis.__modSetBtn = (r) => (MSET[r.name] && !globalThis.__isBasic?.() ? `<div class="stack"><button type="button" class="btn ghost" data-act="mset.open" data-m="${r.name}">⚙️ Ajustes</button></div>` : '');
-const SET_NAMES = { get salud() { return globalThis.__space() ? 'Enfermería' : 'Salud'; }, hoy: 'Hoy', rescate: 'Rescate', get gastos() { return globalThis.__eris.name(); }, gente: 'Mi gente', juego: 'Gamificación', agenda: 'Agenda', avisos: 'Avisos', ejercicio: 'Ejercicio', hogar: 'Hogar' };
+const SET_NAMES = { get salud() { return globalThis.__space() ? 'Enfermería' : 'Salud'; }, hoy: 'Hoy', rescate: 'Rescate', get gastos() { return globalThis.__eris.name(); }, gente: 'Mi gente', juego: 'Gamificación', agenda: 'Agenda', avisos: 'Avisos', ejercicio: 'Ejercicio', hogar: 'Hogar', get cocina() { return globalThis.__name('cocina'); } };
 globalThis.__setSec = (title, body) => `<section class="set-sec"><h4>${title}</h4>${body}</section>`;
 globalThis.__reopenSet = (m) => { const f = MSET[m]; if (f) m_ui.openSheet({ title: `⚙️ Ajustes de ${SET_NAMES[m]}`, body: f(), submit: 'Listo', onSubmit() {} }); };
 reg({ 'mset.open'(el) { globalThis.__reopenSet(el.dataset.m); } });

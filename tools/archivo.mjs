@@ -59,7 +59,7 @@ const syncs = async () => {
 };
 const locked = async () => { // Chrome en Android puede abrir los archivos sin dejar guardar ni usar el receptor de avisos
   const no = "{ get() { throw new DOMException('Access is denied for this document.', 'SecurityError'); } }", p = await phone(`Object.defineProperty(window, 'localStorage', ${no}); Object.defineProperty(Navigator.prototype, 'serviceWorker', ${no});`);
-  const start = await p.run(`return !/^Cargando/.test(document.querySelector('#view').innerText.trim());`); await W(1200); await p.shot('sin_guardar'); const told = await p.run(`return !!document.querySelector('.sheet .hint-card a[href*="github.io"]');`), mal = await p.run(`m_ui.closeSheet(); ${tour} return mal;`), c = clean(p, mal);
+  const start = await p.run(`return !/^Cargando/.test(document.querySelector('#view').innerText.trim());`); for (let i = 0; i < 20 && !await p.run(`return !!document.querySelector('.sheet');`); i++) await W(250); await p.shot('sin_guardar'); const told = await p.run(`return !!document.querySelector('.sheet .hint-card a[href*="github.io"]');`), mal = await p.run(`m_ui.closeSheet(); ${tour} return mal;`), c = clean(p, mal);
   check(start && told && !c, `si el móvil no deja guardar, arranca igual y lo dice${start ? '' : ': se queda en «Cargando…»'}${told ? '' : ': no lo dice'}${c}`);
 };
 await Promise.all([skin('clasica', 'Clásica'), skin('espacial', 'Espacial'), skin('jardin', 'Jardín'), keeps(), syncs(), locked()]);

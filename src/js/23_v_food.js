@@ -1,8 +1,8 @@
 // ===== js/views/food.js =====
 const m_views_food = (() => {
 const { store } = m_store;
-const { esc, today, addDays, weekStart, fmtShort, fmtDate, cap, DAYS_LONG, WEEK_ORDER, diffDays, fmtMoney, num, norm, plural, relDay } = m_utils;
-const { SECTIONS, guessSection, addToShopping, inPantry } = m_core;
+const { esc, today, addDays, weekday, weekStart, fmtShort, fmtDate, cap, DAYS_LONG, WEEK_ORDER, diffDays, fmtMoney, num, norm, plural, relDay } = m_utils;
+const { SECTIONS, guessSection, addToShopping, inPantry, ensureGenerated } = m_core;
 const { actions, reg, regChange, regSubmit, openSheet, closeSheet, toast, tabs, field, empty, confirmSheet } = m_ui;
 const { icon, svg } = m_icons;
 // Menú semanal, Despensa y Compra conectados entre sí.
@@ -178,74 +178,29 @@ let paAdd = false;
 function focusSoon(id) { let n = 0; const t = setInterval(() => { const e = document.getElementById(id); if (e?.offsetParent) { e.focus(); clearInterval(t); } else if (++n > 24) clearInterval(t); }, 40); }
 reg({ 'pa.add'() { paAdd = !paAdd; store.emit({ ui: true }); if (paAdd) focusSoon('pantry-in'); } });
 
-// ---------- Papel higiénico: preguntar cuántos rollos quedan y aprender el ritmo ----------
-// Primer mes: cada 10 días. Después solo cuando toca comprar; si se gasta mucho más rápido, 2 semanas preguntando cada 7 días
-const PAPER_RE = /papel\s*(higi[eé]nico|wc|de ba[nñ]o)|rollos? de (papel|wc)/i;
-const paperData = () => store.settings.paperRolls || null;
-const paperRate = (l) => { // rollos al día, contando solo tramos en los que se ha gastado algo
-  let used = 0, days = 0;
-  for (let i = 1; i < l.length; i++) { const d = diffDays(l[i - 1].d, l[i].d), u = l[i - 1].n + (l[i].b || 0) - l[i].n; if (d > 0 && u >= 0) { used += u; days += d; } }
-  return days && used ? used / days : 0;
+// ---------- Revisar la despensa: cada cuánto, a elegir en Ajustes. Es una tarea más del hogar ----------
+const REV = 'rev-despensa', REV_OPT = [[0, 'No, gracias'], [7, 'Cada semana'], [14, 'Cada 15 días'], [30, 'Cada mes']];
+const revChore = () => { const c = store.get('chores', REV); return c && !c.archived ? c : null; };
+globalThis.__cocinaSet = () => {
+  const c = revChore(), n = c ? Number(c.every) || 0 : 0, own = c && (c.mode === 'weekdays' || !REV_OPT.some(([v]) => v === n));
+  return globalThis.__setSec('Revisar la despensa', `<div class="chips">${REV_OPT.map(([v, l]) => { const on = !own && n === v; return `<button type="button" class="chip-btn ${on ? 'on' : ''}" aria-pressed="${on}" data-act="pan.rev" data-v="${v}">${l}</button>`; }).join('')}</div>
+    ${c ? `${own ? `<p class="small">Ahora: ${esc(m_core.freqLabel(c))}.</p>` : ''}${field('Próxima revisión', `<input type="date" value="${esc(c.nextDue || today())}" min="${today()}" data-change="pan.revday">`)}` : ''}
+    <small class="hint">${c ? `Sale como tarea de ${esc(globalThis.__name('hogar'))} el día que toca y, al hacerla, vuelve sola.` : `Si eliges una, saldrá como tarea de ${esc(globalThis.__name('hogar'))} cuando toque.`} Lo que caduca va aparte: aparece el día exacto.</small>`);
 };
-function paperInfo() {
-  const x = paperData(), t = today(), last = x?.log?.at(-1);
-  if (!x || !last) return { x, t, ask: !x?.off, first: true };
-  const inFirst = !x.fast && diffDays(x.since, t) <= 30, fast = !!x.fast && t <= x.fast.until;
-  const left = x.rate ? Math.max(0, last.n - x.rate * diffDays(last.d, t)) : last.n;
-  const days = x.rate ? Math.floor(left / x.rate) : null;
-  const low = !inFirst && !fast && (days !== null ? days <= 7 : last.n <= 4);
-  const due = !!x.next && t >= x.next;
-  return { x, t, last, left: Math.round(left), days, low, fast, inFirst, ask: !x.off && (due || (low && diffDays(last.d, t) >= 3)) };
-}
-function paperSave(n, bought) {
-  const t = today(), x = paperData() || { since: t, log: [], rate: 0, fast: null };
-  const prev = x.log.at(-1);
-  const log = [...x.log.filter((e) => e.d !== t), { d: t, n, b: (bought || 0) + (prev?.d === t ? prev.b || 0 : 0) }].slice(-40);
-  let fast = x.fast, rate = x.rate, msg = 'Apuntado ✨';
-  const inFirst = !fast && diffDays(x.since, t) <= 30;
-  if (fast && t >= fast.until) { // se cierran las 2 semanas: mandan los datos nuevos
-    rate = paperRate(log.filter((e) => e.d >= fast.from)) || rate; fast = null; msg = 'He actualizado el ritmo con estas dos semanas.';
-  } else if (!fast && !inFirst && rate && prev && diffDays(prev.d, t) >= 3) {
-    const now2 = paperRate(log.slice(-2));
-    if (now2 > rate * 1.35) { fast = { from: t, until: addDays(t, 14) }; msg = 'Se está gastando más rápido. Te pregunto cada semana durante 2 semanas.'; }
-    else if (now2) rate = paperRate(log.slice(-4));
-  } else if (inFirst || (!fast && !rate)) rate = paperRate(log) || rate;
-  const next = fast ? addDays(t, Math.max(1, Math.min(7, diffDays(t, fast.until)))) : diffDays(x.since, t) < 30 ? addDays(t, 10) : '';
-  store.setSettings({ paperRolls: { ...x, log, rate, fast, next, off: false } });
-  const pan = store.all('pantry', (p) => PAPER_RE.test(p.name))[0];
-  if (pan) store.patch('pantry', pan.id, { qty: String(n) });
-  toast(msg, { emoji: '🧻' });
-}
-function paperForm() {
-  openSheet({
-    title: 'Papel higiénico', submit: 'Guardar',
-    body: `${field('¿Cuántos rollos quedan?', '<input name="n" type="number" inputmode="numeric" min="0" max="200" required autofocus>')}${paperData()?.log?.length ? field('¿Has comprado rollos desde la última vez? ¿Cuántos?', '<input name="b" type="number" inputmode="numeric" min="0" max="200" placeholder="0">', 'Si no has comprado, déjalo vacío.') : ''}`,
-    onSubmit(o) {
-      const n = Number(o.n);
-      if (o.n === '' || !(n >= 0)) { toast('Pon cuántos rollos quedan.'); return false; }
-      paperSave(Math.round(n), Math.round(Number(o.b) || 0));
-      return true;
-    },
-  });
-}
-function paperCard(always = false) {
-  const p = paperInfo(), x = p.x;
-  if (x?.off) return always ? '<p class="small muted">Preguntas del papel higiénico apagadas. <button type="button" class="link" data-act="paper.on">Activarlas</button></p>' : '';
-  if (!always && !p.ask && !p.low) return '';
-  const info = p.first ? 'Durante el primer mes te lo pregunto cada 10 días para aprender tu ritmo.'
-    : `Quedan unos ${plural(p.left, 'rollo', 'rollos')}${p.days !== null ? ` · para unos ${plural(p.days, 'día', 'días')}` : ''}${p.fast ? ' · midiendo de nuevo el ritmo' : ''}`;
-  return `<section class="card restock"><h3 class="section-title">🧻 ${p.low ? 'Toca comprar papel higiénico' : p.ask ? '¿Cuántos rollos de papel quedan?' : 'Papel higiénico'}</h3><p class="small muted">${info}</p>
-    <div class="quick-row"><button type="button" class="btn ${p.ask ? 'primary' : 'soft'} sm" data-act="paper.ask">Apuntar cuántos quedan</button>${p.low ? '<button type="button" class="btn soft sm" data-act="paper.list">+ Lista</button>' : ''}${p.first ? '<button type="button" class="btn ghost sm" data-act="paper.off">No preguntar</button>' : ''}</div></section>`;
-}
 reg({
-  'paper.ask'() { paperForm(); },
-  'paper.list'() { toast(addToShopping('Papel higiénico') ? 'Papel higiénico en la lista.' : 'Ya estaba en la lista.', { emoji: '🛒' }); },
-  'paper.off'() { store.setSettings({ paperRolls: { ...(paperData() || { since: today(), log: [], rate: 0, fast: null }), off: true } }); },
-  'paper.on'() { store.setSettings({ paperRolls: { ...paperData(), off: false } }); },
+  'pan.rev'(el) {
+    const v = Number(el.dataset.v), cur = store.get('chores', REV), on = revChore();
+    if (!v) { if (on) { store.patch('chores', REV, { archived: true }); store.all('tasks', (t) => t.choreId === REV && m_core.isOpen(t)).forEach((t) => store.del('tasks', t.id)); } }
+    else {
+      // La primera, el próximo sábado
+      const first = addDays(today(), (6 - weekday(today()) + 7) % 7 || 7);
+      store.put('chores', { title: 'Revisar la despensa', emoji: '🥫', duration: 15, time: null, who: '', steps: [], ...(cur || {}), id: REV, mode: 'every', every: v, days: [], nextDue: on ? on.nextDue : first, archived: false });
+      m_core.refreshChore(REV); ensureGenerated();
+    }
+    globalThis.__reopenSet('cocina');
+  },
 });
-// «Se acabó» también cuenta como dato: si llega antes de tiempo, se vuelve a medir
-globalThis.__paperOut = (name) => { if (PAPER_RE.test(name) && paperData()?.log?.length) paperSave(0, 0); };
-globalThis.__paper = () => ((!globalThis.__modOn || globalThis.__modOn('cocina')) ? paperCard() : '');
+regChange({ 'pan.revday'(el) { if (!el.value || !revChore()) return; store.patch('chores', REV, { nextDue: el.value < today() ? today() : el.value }); m_core.refreshChore(REV); ensureGenerated(); toast('Cambiada.', { emoji: '🥫' }); } });
 
 function pantryTab() {
   const items = store.all('pantry');
@@ -253,7 +208,6 @@ function pantryTab() {
   const groups = LOCS.map(([id, l]) => ({ id, l, list: items.filter((p) => (paQ || locOf(p) === paLoc) && locOf(p) === id && p.name.toLowerCase().includes(paQ)).sort((a, b) => (a.expiry || '9999').localeCompare(b.expiry || '9999') || a.name.localeCompare(b.name)) }));
   return `
     ${restockCard()}
-    ${paperCard(true)}
     <button type="button" class="btn primary wide" style="margin-bottom:10px" data-act="pa.add" aria-expanded="${paAdd}">${paAdd ? '✕ Cerrar' : '➕ Añadir producto'}</button>
     ${ticketBtn}
     <form class="add-form" data-submit="pantry.add" ${paAdd ? '' : 'hidden'}>
@@ -266,7 +220,7 @@ function pantryTab() {
       <input type="date" name="expiry" aria-label="Caducidad (opcional)" title="Caducidad (opcional)">
       <button class="btn soft" type="submit">${svg('plus')}</button>
     </form>
-    ${exp.length ? `<div class="hint-card">🗑️ Hay ${plural(exp.length, 'producto caducado', 'productos caducados')}. Sin prisa: el domingo te lo recuerdo con una tarea. <button class="link" data-act="pantry.toss">Tirarlos ahora</button></div>` : ''}
+    ${exp.length ? `<div class="hint-card">🗑️ Hay ${plural(exp.length, 'producto caducado', 'productos caducados')}. <button class="link" data-act="pantry.toss">Tirarlos ahora</button></div>` : ''}
     ${findBox('pa.q', paQ, 'Buscar en toda la despensa')}${menuBtns('pa.loc', paLoc, LOCS.map(([id, l]) => [id, l, items.filter((p) => locOf(p) === id).length]))}
     ${items.length ? pantryCards(items, groups) : empty('🥫', 'Despensa vacía. Añade lo que tienes en casa (la caducidad es opcional).')}
     ${pantryStats()}`;
@@ -857,7 +811,6 @@ reg({
     store.del('pantry', p.id);
     addToShopping(p.name, { section: p.section, price: p.price, store: p.store });
     toast(`«${p.name}» pasa a la lista de la compra.`, { emoji: '🛒', undo: () => { store.put('pantry', p); const s2 = store.all('shopping', (x) => norm(x.name) === norm(p.name) && !x.bought)[0]; if (s2) store.del('shopping', s2.id); } });
-    globalThis.__paperOut?.(p.name);
   },
   'pantry.edit'(el) {
     const p = store.get('pantry', el.dataset.id); if (!p) return;
@@ -920,23 +873,30 @@ regSubmit({
     form.reset();
   },
 });
-// Tarea semanal (domingo) para tirar lo caducado, con el listado; sin avisos diarios
+// Caducidades: cada producto sale el día exacto en que caduca, como tarea del hogar (hasta un mes antes ya se ve en la Agenda)
 let busyE = false;
-function weeklyExpiry() {
-  if (busyE) return; busyE = true;
+function expiryTasks() {
+  if (busyE || (globalThis.__modOn && !globalThis.__modOn('cocina'))) return; busyE = true;
   try {
-    const ws = weekStart(today()), sun = addDays(ws, 6), id = `exp-${ws}`;
-    const list = store.all('pantry', (p) => p.expiry && p.expiry <= sun).sort((a, b) => a.expiry.localeCompare(b.expiry));
-    const cur = store.get('tasks', id);
-    if (cur && cur.status !== 'todo') return;
-    if (!list.length) { if (cur) store.del('tasks', id); return; }
-    const notes = list.map((p) => `• ${p.name}${p.qty ? ` (${p.qty})` : ''} · ${locLabel(locOf(p))} · ${p.expiry < today() ? 'caducó' : 'caduca'} el ${fmtShort(p.expiry)}`).join('\n');
-    if (!cur) store.put('tasks', { id, title: '🗑️ Tirar los productos caducados', notes, date: sun, time: null, duration: 10, important: false, basic: false, status: 'todo', steps: [], reminders: [], spent: 0, area: 'hogar' });
-    else if (cur.notes !== notes) store.patch('tasks', id, { notes });
+    const t = today(), lim = addDays(t, 30), by = new Map(), names = (l) => l.slice(0, 3).map((p) => p.name).join(', ') + (l.length > 3 ? ` y ${l.length - 3} más` : '');
+    const save = (id, date, title, list, extra = {}) => {
+      const cur = store.get('tasks', id), notes = list.map((p) => `• ${p.name}${p.qty ? ` (${p.qty})` : ''} · ${locLabel(locOf(p))}${p.expiry < t ? ` · caducó el ${fmtShort(p.expiry)}` : ''}`).join('\n');
+      if (cur && !extra.again) { if (cur.status === 'todo' && (cur.title !== title || cur.notes !== notes)) store.patch('tasks', id, { title, notes, ...(extra.prods ? { prods: extra.prods } : {}) }); return; }
+      store.put('tasks', { id, title, notes, date, time: null, duration: 5, important: false, basic: false, status: 'todo', steps: [], reminders: [], spent: 0, area: 'hogar', emoji: '⏳', ...(extra.prods ? { prods: extra.prods } : {}) });
+    };
+    for (const p of store.all('pantry', (x) => x.expiry && x.expiry <= lim)) by.set(p.expiry, [...(by.get(p.expiry) || []), p]);
+    // La tarea conjunta del domingo, de las versiones anteriores, ya no hace falta
+    store.all('tasks', (x) => /^exp-\d{4}/.test(x.id) && x.status === 'todo').forEach((x) => store.del('tasks', x.id));
+    const late = [];
+    for (const [d, list] of by) { if (d < t && !store.get('tasks', `cad-${d}`)) late.push(...list); else save(`cad-${d}`, d, `Caduca: ${names(list)}`, list); }
+    // Lo que caducó sin que hubiera tarea (la app llevaba días cerrada) va junto, una sola vez
+    const old = store.get('tasks', 'cad-antes'), prods = late.map((p) => p.id);
+    if (late.length && (!old || old.status === 'todo' || prods.some((id) => !(old.prods || []).includes(id)))) save('cad-antes', t, `Ya caducado: ${names(late)}`, late, { prods, again: !!old && old.status !== 'todo' });
+    store.all('tasks', (x) => x.status === 'todo' && (/^cad-\d{4}/.test(x.id) ? !by.has(x.id.slice(4)) : x.id === 'cad-antes' && !late.length)).forEach((x) => store.del('tasks', x.id));
   } finally { busyE = false; }
 }
-store.on(() => { setTimeout(weeklyExpiry, 200); });
-setTimeout(weeklyExpiry, 1500);
+store.on(() => { setTimeout(expiryTasks, 200); });
+setTimeout(expiryTasks, 1500);
 
 return { default: __default, fmtDate };
 })();

@@ -1772,3 +1772,17 @@ body.eris-space .love-note { background:rgba(255,121,180,.14); } body.eris-space
 .sp-now { position:absolute; left:18%; right:18%; bottom:0; display:flex; flex-direction:column; align-items:center; text-align:center; color:var(--muted); line-height:1.2; pointer-events:none; }
 .sp-now .clock { color:var(--text); font-size:30px; }
 @media (min-width:700px) { .sp-orbit { max-width:520px; margin-left:auto; margin-right:auto; } }
+
+/* Citas con sus pasos (V2.51) */
+.pair-cita { margin-bottom:var(--e3); } .pair-cita > .btn { align-self:flex-start; margin:2px 0 0 8px; }
+.pair-step { margin-left:18px; } .pair-step.is-done .row-title { text-decoration:line-through; color:var(--muted); }
+.psteps { display:flex; flex-direction:column; gap:var(--e3); } .psteps > .btn { align-self:flex-start; }
+.pstep { margin:0; padding:12px; display:flex; flex-direction:column; gap:10px; } .pstep label { display:flex; flex-direction:column; gap:4px; font-size:var(--t2); } .pstep .grid2 { margin:0; }
+.pstep-top { display:flex; align-items:center; gap:8px; } .pstep-top input { flex:1; min-width:0; }
+/* El sitio de los mensajitos: los míos a la derecha */
+.love-link { color:var(--text); text-decoration:none; } .love-link > .ico { flex:none; color:var(--muted); }
+.love-log { display:flex; flex-direction:column; gap:10px; margin:var(--e3) 0 var(--e5); }
+.love-msg { align-self:flex-start; max-width:85%; display:flex; flex-direction:column; gap:4px; padding:12px 14px; border-radius:18px 18px 18px 4px; text-align:left; font:inherit; color:var(--text); background:color-mix(in srgb,#ff6f9c 14%,var(--surface)); border:1px solid color-mix(in srgb,#ff6f9c 40%,var(--border)); }
+.love-msg.me { align-self:flex-end; border-radius:18px 18px 4px 18px; background:var(--surface); border-color:var(--border); } button.love-msg { cursor:pointer; }
+.lm-t { overflow-wrap:anywhere; } .love-msg small { font-size:var(--t1); color:var(--muted); }
+body.eris-space .love-msg { background:rgba(255,121,180,.14); } body.eris-space .love-msg.me { background:rgba(180,165,255,.14); }

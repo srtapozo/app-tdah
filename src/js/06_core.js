@@ -239,11 +239,17 @@ function studyStats(s) {
 // ======================= SALUD =======================
 const HEALTH_KINDS = {
   medicacion: { e: '💊', l: 'Medicación' },
+  compra: { e: '🛍️', l: 'Comprar medicación' },
   cita: { e: '🩺', l: 'Cita médica' },
   ejercicio: { e: '🏃', l: 'Ejercicio' },
   hidratacion: { e: '💧', l: 'Hidratación' },
   cuidado: { e: '🧴', l: 'Cuidado personal' },
 };
+// Lo que es para comprar o recoger se reconoce por el nombre, aunque se guardara como medicación
+const BUY_RE = /(^|[^\p{L}])(comprar|recoger|reponer|farmacia)([^\p{L}]|$)|(^|[^\p{L}])pedir[^\p{L}].*(receta|medicaci|medicament|pastilla)/iu;
+const isBuy = (t) => BUY_RE.test(String(t || ''));
+const healthKind = (h) => (h?.kind === 'medicacion' && isBuy(h.title) ? 'compra' : h?.kind);
+const healthIcon = (h) => HEALTH_KINDS[healthKind(h)]?.e || '💚';
 function healthOn(h, d) {
   if (h.active === false) return false;
   if (h.sched === 'once') return h.date === d;
@@ -348,6 +354,7 @@ function itemsForDate(d) {
   }
   items.push(...(window.__sharedEvents?.(d) || []));
   items.push(...(globalThis.__gente?.items(d) || []));
+  items.push(...(globalThis.__pairSteps?.(d) || []));
   for (const cache of store.all('calCache')) {
     const src = store.get('calSources', cache.id);
     if (src && src.enabled === false) continue;
@@ -382,7 +389,7 @@ function itemsForDate(d) {
   for (const h of store.all('health')) {
     if (!healthOn(h, d)) continue;
     for (const time of h.times?.length ? h.times : ['09:00']) {
-      items.push({ key: `m-${h.id}-${time}`, kind: 'health', title: h.title, time, duration: h.duration || null, important: h.sched === 'once', ref: h, emoji: HEALTH_KINDS[h.kind]?.e || '💚', done: !!store.get('hlog', hlogId(h.id, d, time)) });
+      items.push({ key: `m-${h.id}-${time}`, kind: 'health', title: h.title, time, duration: h.duration || null, important: h.sched === 'once', ref: h, emoji: healthIcon(h), done: !!store.get('hlog', hlogId(h.id, d, time)) });
     }
   }
   for (const p of paymentsOn(d)) {
@@ -437,6 +444,6 @@ function addToShopping(name, extra = {}) {
   return true;
 }
 const inPantry = (name) => store.all('pantry', (p) => norm(p.name) === norm(name)).length > 0;
-return { cycleOn, cycleInfo, phaseOf, periodDay, intimOn, perEnd, uid, isOpen, tasksOn, overdueTasks, inboxTasks, doneOn, day, patchDay, newTask, rankTasks, todayPlan, completeTask, dropTask, moveTask, smartPostpone, nextChoreDate, choreOccurrences, freqLabel, REVIEW_STEPS, createReviews, removeFutureReviews, studyStats, HEALTH_KINDS, healthOn, hlogId, healthToday, monthRec, paymentsOn, upcomingPayments, ensureGenerated, itemsForDate, SECTIONS, guessSection, addToShopping, inPantry, choreMine, refreshChore, afterSteps };
+return { cycleOn, cycleInfo, phaseOf, periodDay, intimOn, perEnd, uid, isOpen, tasksOn, overdueTasks, inboxTasks, doneOn, day, patchDay, newTask, rankTasks, todayPlan, completeTask, dropTask, moveTask, smartPostpone, nextChoreDate, choreOccurrences, freqLabel, REVIEW_STEPS, createReviews, removeFutureReviews, studyStats, HEALTH_KINDS, isBuy, healthKind, healthIcon, healthOn, hlogId, healthToday, monthRec, paymentsOn, upcomingPayments, ensureGenerated, itemsForDate, SECTIONS, guessSection, addToShopping, inPantry, choreMine, refreshChore, afterSteps };
 })();
 

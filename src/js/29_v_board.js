@@ -50,7 +50,7 @@ function boardDays(from = 8, to = 30) {
     items.push(...(globalThis.__gente?.board(d) || []));
     for (const h of store.all('health', (h) => h.refill && h.active !== false)) {
       const a = addDays(h.refill, -(h.rBefore ?? 10)), z = addDays(h.refill, h.rAfter ?? 10), t = today();
-      if (d === (a > t ? a : t) && z >= t) items.push({ key: `rf-${h.id}`, kind: 'health', title: `Recoger medicación: ${h.title} (hasta el ${z.slice(8, 10)}/${z.slice(5, 7)})`, time: null, ref: h, emoji: '💊' });
+      if (d === (a > t ? a : t) && z >= t) items.push({ key: `rf-${h.id}`, kind: 'health', ico: '🛍️', title: `Recoger medicación: ${h.title} (hasta el ${z.slice(8, 10)}/${z.slice(5, 7)})`, time: null, ref: h, emoji: '🛍️' });
     }
     // Los pagos salen aquí según tu recordatorio: el día o la semana, arriba; el mensual, abajo
     for (const p of pays) if (p.date === d && (from === 0 ? !p.monthly : (p.monthly || i > 7))) items.push(payItem(p));
@@ -105,6 +105,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.51.0.0', 'Citas con pasos: día, hora y quién se encarga · Un sitio para los mensajitos enviados y recibidos, con «Dejar de enviarlo» o «Borrarlo del todo» · Radar y Avisos: varias categorías a la vez, o «Todo» y el dinero aparte (se elige en Ajustes) · Comprar medicación, con su propio icono · Revisar la despensa cada semana, 15 días o mes · Lo que caduca sale el día exacto · Fuera la pregunta de los rollos de papel'],
   ['V2.50.0.0', 'Mensajitos para un solo día y a su hora, con aviso y un corazoncito en Hoy · Misión ERIS con el menú general abajo y sus apartados arriba · Carta de navegación con su nombre entero · Deslizar en la Agenda cambia de mes · Mi dinero: borrar un mes o los presupuestos (preguntando antes), un año como máximo, lo que aportas a cada misión a la vista, tirar de misiones si un mes no llega y decidir qué hacer con lo que sobró'],
   ['V2.49.0.0', 'Buscador en la Agenda, Ciclo aparte de «Todo» y elegir qué sale · Autocuidado con lo próximo y botón de agua · Paso del día espacial con tu nave · Avisos a tu medida (hasta 3 meses antes) · Mensajitos en pareja · El Radar pregunta si ya puede quitar un aviso'],
   ['V2.48.2.0', 'La app en un solo archivo funciona también al abrirla en el móvil: arranca bien, puede sincronizar y compartir, y avisa si ahí no se guarda lo que apuntas'],
@@ -188,7 +189,7 @@ const CHANGELOG = [
 ];
 const linkedNow = () => store.settings.linkBoard !== false;
 globalThis.__avisosSet = () => { const linked = linkedNow; return globalThis.__setSec('Avisos y Agenda', `<label class="toggle board-switch"><input type="checkbox" data-change="board.link" ${linked() ? 'checked' : ''}><span class="switch"></span>
-        <span class="toggle-text">Avisos y Agenda se reflejan<small>${linked() ? 'Aquí ves también lo de tu agenda, y tus avisos aparecen en ella.' : 'Separados: aquí solo ves tus avisos y la agenda no los muestra.'}</small></span></label>`) + globalThis.__setSec('Radar', `<label class="toggle"><input type="checkbox" data-change="rd.notif" ${store.settings.rdNotify !== false ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Notificaciones a las 15h y 21h<small>Si hay avisos nuevos sin mirar. Necesita las notificaciones permitidas y la app abierta o en segundo plano.</small></span></label>`) + globalThis.__setSec('Con la app cerrada', `<p class="small muted">Avisos con la app cerrada: <strong>${store.getLocal('push') ? 'activados en este móvil' : 'sin activar'}</strong>${store.getLocal('pushErr') ? ` · ${esc(store.getLocal('pushErr'))}` : ''}</p>
+        <span class="toggle-text">Avisos y Agenda se reflejan<small>${linked() ? 'Aquí ves también lo de tu agenda, y tus avisos aparecen en ella.' : 'Separados: aquí solo ves tus avisos y la agenda no los muestra.'}</small></span></label>`) + globalThis.__setSec('Filtrar por categorías', `<div class="chips">${[['cats', 'Varias a la vez'], ['dos', `«Todo» y «${esc(globalThis.__eris.name())}»`]].map(([v, l]) => { const on = (store.settings.rdMode === 'dos' ? 'dos' : 'cats') === v; return `<button type="button" class="chip-btn ${on ? 'on' : ''}" aria-pressed="${on}" data-act="rd.mode" data-v="${v}">${l}</button>`; }).join('')}</div><small class="hint">${store.settings.rdMode === 'dos' ? `«Todo» deja fuera ${esc(globalThis.__eris.name())}, que va en su propio botón${globalThis.__modOn('gastos') ? '' : '. Ahora ese módulo está desactivado'}.` : 'Marca las que quieras ver juntas. «Todo» las quita todas.'}</small>`) + globalThis.__setSec('Radar', `<label class="toggle"><input type="checkbox" data-change="rd.notif" ${store.settings.rdNotify !== false ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Notificaciones a las 15h y 21h<small>Si hay avisos nuevos sin mirar. Necesita las notificaciones permitidas y la app abierta o en segundo plano.</small></span></label>`) + globalThis.__setSec('Con la app cerrada', `<p class="small muted">Avisos con la app cerrada: <strong>${store.getLocal('push') ? 'activados en este móvil' : 'sin activar'}</strong>${store.getLocal('pushErr') ? ` · ${esc(store.getLocal('pushErr'))}` : ''}</p>
       <button class="btn primary sm" data-act="set.push">${store.getLocal('push') ? 'Volver a conectar' : 'Activar avisos con la app cerrada'}</button>`); };
 const novedades = () => `<details class="card" ${globalThis.__newsOpen ? 'open' : ''} ontoggle="globalThis.__newsOpen=this.open"><summary class="section-title">🆕 Novedades</summary>${CHANGELOG.slice(0, 3).map(([v, t], i) => `<details ${i === 0 ? 'open' : ''}><summary><strong>${v}</strong></summary><p class="small">${esc(t)}</p></details>`).join('')}</details>`;
 const catOf = (kind, ref) => {
@@ -196,26 +197,41 @@ const catOf = (kind, ref) => {
   return { chore: 'hogar', event: 'evento', cal: 'evento', shared: ref?.c === 'plans' ? 'plan' : 'evento', study: 'estudio', exam: 'estudio', review: 'estudio', health: 'salud', payment: 'pago', plan: 'plan', notice: 'aviso', gente: ref?.cumple ? 'cumple' : 'gente' }[kind] || 'aviso';
 };
 const CK = { buro: ['Burocracia', '#8c6d46'], hogar: ['Hogar', '#b4573c'], estudio: ['Estudio', '#4f46b8'], tarea: ['Tarea', '#3f8f63'], evento: ['Evento', '#3f73c4'], plan: ['Ocio', '#8560bd'], pago: ['Pago', '#d08a1e'], cumple: ['Cumple', '#d35d8c'], salud: ['Salud', '#23959a'], gente: ['Gente', '#8a6d3b'], aviso: ['Aviso', '#6b7280'], nota: ['Nota', '#c2a011'], get dinero() { return [globalThis.__eris.name(), '#5b47d6']; } };
-let ckF = '';
+// Dos formas de filtrar, a elegir en Ajustes: varias categorías a la vez, o «Todo» y el dinero aparte
+const rdTwo = () => store.settings.rdMode === 'dos' && !!globalThis.__modOn?.('gastos');
+const rdPick = () => (store.getLocal('rdTwo') === 'dinero' ? 'dinero' : 'todo');
+// Marcarlas todas es lo mismo que «Todo»: como mucho, una menos de las que hay
+function rdToggle(key, v, all) {
+  const cur = store.getLocal(key, []).filter((k) => all.includes(k)), next = !v ? [] : cur.includes(v) ? cur.filter((k) => k !== v) : [...cur, v];
+  store.setLocal(key, next.length >= all.length ? [] : next, { silent: true }); store.emit({ ui: true });
+}
+reg({
+  'rd.two'(el) { store.setLocal('rdTwo', el.dataset.v, { silent: true }); rdSel = ''; store.emit({ ui: true }); },
+  'rd.mode'(el) { store.setSettings({ rdMode: el.dataset.v }); globalThis.__reopenSet('avisos'); },
+});
 globalThis.__cat = (kind, ref) => { const k = catOf(kind, ref); return `--cat:${CK[k][1]}`; };
 globalThis.__catName = (kind, ref) => CK[catOf(kind, ref)][0];
-globalThis.__cork = (secs) => {
-  const types = [...new Set(secs.flatMap((x) => x.items.map((i) => i.k)))], f = types.includes(ckF) ? ckF : '';
-  const card = (i) => `<div class="ck-n ${i.k === 'nota' ? 'post' : ''}" style="--c:${CK[i.k][1]}"><${i.act ? `button type="button" ${i.act}` : 'div'} class="ck-b"><span class="ck-t">${i.tag || CK[i.k][0]}</span>${i.w ? `<span class="ck-w">${esc(i.w)}</span>` : ''}<strong>${esc(i.t)}</strong></${i.act ? 'button' : 'div'}>${i.extra || ''}</div>`;
-  const body = secs.map((x) => { const l = x.items.filter((i) => !f || i.k === f); return l.length ? `<section class="ck-sec"><h3>${x.h}</h3><div class="ck-grid ${x.small ? 'sm' : ''}">${l.map(card).join('')}</div></section>` : ''; }).join('');
-  return `<div class="ck-tags">${types.map((k) => `<button type="button" class="${f === k ? 'on' : ''}" aria-pressed="${f === k}" style="--c:${CK[k][1]}" data-act="cork.f" data-v="${k}"><i></i>${CK[k][0]}</button>`).join('')}</div><div class="ck">${body || '<section class="ck-sec"><h3>Todo despejado</h3></section>'}</div>`;
+globalThis.__cork = (secs, key = 'ckShare') => {
+  const all = secs.flatMap((x) => x.items), types = [...new Set(all.map((i) => i.k))], isM = (i) => i.k === 'pago' || i.k === 'dinero', two = key === 'ckCats' && rdTwo(), pick = rdPick();
+  const f = store.getLocal(key, []).filter((k) => types.includes(k)), ok = (i) => (two ? isM(i) === (pick === 'dinero') : !f.length || f.includes(i.k));
+  const tag = (on, c, act, v, l) => `<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on}" ${c ? `style="--c:${c}"` : ''} ${act} data-v="${v}">${c ? '<i></i>' : ''}${l}</button>`;
+  const more = (m) => { const n = all.filter((i) => isM(i) === m).length; return n && (pick === 'dinero') !== m ? ` · ${n}` : ''; };
+  const tags = two ? tag(pick === 'todo', '', 'data-act="rd.two"', 'todo', `Todo${more(false)}`) + tag(pick === 'dinero', CK.dinero[1], 'data-act="rd.two"', 'dinero', `${esc(CK.dinero[0])}${more(true)}`)
+    : types.length > 1 ? tag(!f.length, '', 'data-act="cork.f"', '', 'Todo') + types.map((k) => tag(f.includes(k), CK[k][1], `data-act="cork.f" data-key="${key}" data-all="${types.join(',')}"`, k, CK[k][0])).join('') : '';
+  const card = (i) => `<div class="ck-n ${i.k === 'nota' ? 'post' : ''}" style="--c:${CK[i.k][1]}"><${i.act ? `button type="button" ${i.act}` : 'div'} class="ck-b"><span class="ck-t">${i.tag || CK[i.k][0]}</span>${i.w ? `<span class="ck-w">${esc(i.w)}</span>` : ''}<strong>${i.ico ? `<span data-noemo>${i.ico}</span> ` : ''}${esc(i.t)}</strong></${i.act ? 'button' : 'div'}>${i.extra || ''}</div>`;
+  const body = secs.map((x) => { const l = x.items.filter(ok); return l.length ? `<section class="ck-sec"><h3>${x.h}</h3><div class="ck-grid ${x.small ? 'sm' : ''}">${l.map(card).join('')}</div></section>` : ''; }).join('');
+  return `<div class="ck-tags" role="group" aria-label="Categorías">${tags}</div><div class="ck">${body || '<section class="ck-sec"><h3>Todo despejado</h3></section>'}</div>`;
 };
-reg({ 'cork.f'(el) { ckF = ckF === el.dataset.v ? '' : el.dataset.v; store.emit({ ui: true }); } });
+reg({ 'cork.f'(el) { const { v, key, all } = el.dataset; if (v) rdToggle(key, v, all.split(',')); else { for (const k of ['ckCats', 'ckShare']) store.setLocal(k, [], { silent: true }); store.emit({ ui: true }); } } });
 const corkItem = ({ d, i }) => ({
   k: rdSet(i) ? { eris: 'pago', estudio: 'estudio', carta: 'evento', trip: 'gente', salud: 'salud', ocio: 'plan', buro: 'buro' }[rdSet(i)] : catOf(i.kind, i.ref),
-  t: i.title, w: `${i.ref?.late ? `Desde el ${fmtShort(i.ref.due)}` : d === today() ? 'Hoy' : d === addDays(today(), 1) ? 'Mañana' : cap(fmtShort(d))}${i.time ? ` · ${i.time}` : ''}${i.ref?.rep && i.kind === 'payment' ? ` · ${i.ref.rep}` : ''}`,
+  ico: i.ico || (i.kind === 'health' ? i.emoji : ''), t: i.title, w: `${i.ref?.late ? `Desde el ${fmtShort(i.ref.due)}` : d === today() ? 'Hoy' : d === addDays(today(), 1) ? 'Mañana' : cap(fmtShort(d))}${i.time ? ` · ${i.time}` : ''}${i.ref?.rep && i.kind === 'payment' ? ` · ${i.ref.rep}` : ''}`,
   extra: i.kind === 'payment' && (i.ref.daily || i.ref.due <= addDays(today(), 7)) ? payDone(i.ref) : '',
   act: i.kind === 'payment' ? `data-act="pay.edit" data-id="${esc(i.ref.id)}"` : i.kind === 'gente' ? `data-act="nav" data-href="#/gente/${i.ref.id}"` : i.kind === 'task' || i.kind === 'step' ? `data-act="task.edit" data-id="${i.ref.id}"` : i.kind === 'event' ? `data-act="event.edit" data-id="${i.ref.id}"` : i.kind === 'notice' ? `data-act="notice.edit" data-id="${i.ref.id}"` : i.kind === 'plan' ? `data-act="plan.edit" data-id="${i.ref.id}"` : i.kind === 'shared' && i.ref.can ? `data-act="sh.item2" data-s="${i.ref.sid}" data-c="${i.ref.c}" data-id="${i.ref.id}"` : 'data-act="nav" data-href="#/agenda"',
 });
 let rdSel = '';
 reg({ 'rd.sel'(el) { rdSel = rdSel === el.dataset.k ? '' : el.dataset.k; store.emit({ ui: true }); } });
-const rdRow = (c) => `<div class="rd-row" ${c.c ? `style="border-left:4px solid ${c.c};padding-left:10px"` : ''}><${c.act ? `button type="button" ${c.act}` : 'div'} class="rd-b">${c.w || c.n ? `<small>${esc([c.n, c.w].filter(Boolean).join(', '))}</small>` : ''}<strong>${esc(c.t)}</strong></${c.act ? 'button' : 'div'}>${c.extra || ''}</div>`;
-let rdCat = '';
+const rdRow = (c) => `<div class="rd-row" ${c.c ? `style="border-left:4px solid ${c.c};padding-left:10px"` : ''}><${c.act ? `button type="button" ${c.act}` : 'div'} class="rd-b">${c.w || c.n ? `<small>${esc([c.n, c.w].filter(Boolean).join(', '))}</small>` : ''}<strong>${c.ico ? `<span data-noemo>${c.ico}</span> ` : ''}${esc(c.t)}</strong></${c.act ? 'button' : 'div'}>${c.extra || ''}</div>`;
 const RD = [['eris', 'Misión ERIS', '#ffc24d', 'gastos'], ['estudio', 'Academia espacial', '#6fe3ff', 'estudio'], ['carta', 'Carta', '#a98bff', 'agenda'], ['trip', 'Tripulación', '#ff79b4', 'gente'], ['salud', 'Enfermería', '#6ff0a5', 'salud'], ['buro', 'Burocracia', '#e3c9a3', 'agenda'], ['ocio', 'Ocio', '#ff8a5c', 'ocio']];
 const rdSet = (i) => (i.kind === 'notice' ? i.ref?.cat : store.settings.rdCats?.[rdKey(i)]) || (i.ref?.buro ? 'buro' : '');
 const rdOf = (i) => rdSet(i) || ({ payment: 'eris', study: 'estudio', exam: 'estudio', review: 'estudio', gente: 'trip', health: 'salud', plan: 'ocio' }[i.kind] || 'carta');
@@ -250,16 +266,20 @@ globalThis.__rdTick = async () => {
   const title = globalThis.__space() ? '📡 Radar' : 'Avisos', opts = { body: `Tienes ${plural(due.length, 'aviso nuevo', 'avisos nuevos')} sin mirar.`, tag: 'radar', data: { url: '#/avisos' } };
   try { const r = await SW?.getRegistration(); if (r) await r.showNotification(title, opts); else new Notification(title, opts).onclick = () => { window.focus(); location.hash = '#/avisos'; }; } catch {}
 };
-reg({ 'rd.cat'(el) { rdCat = el.dataset.v; rdSel = ''; store.emit({ ui: true }); } });
+const rdCats = () => RD.filter((c) => globalThis.__modOn(c[3]));
+reg({ 'rd.cat'(el) { rdSel = ''; rdToggle('rdCats', el.dataset.v, rdCats().map((c) => c[0])); } });
 regChange({ 'rd.kw'(el) { store.setSettings({ rdKw: { ...(store.settings.rdKw || {}), [el.dataset.k]: el.value.trim().slice(0, 14) } }); } });
 function radarSpace(week, days, month) {
-  const cats = RD.filter((c) => globalThis.__modOn(c[3])), ok = (k) => !rdCat || k === rdCat;
+  const cats = rdCats(), two = rdTwo(), pick = rdPick(), f = store.getLocal('rdCats', []).filter((k) => cats.some((c) => c[0] === k)), ok = (k) => (two ? (k === 'eris') === (pick === 'dinero') : !f.length || f.includes(k));
   const id = (x) => `${rdKey(x.i)}:${x.d}`, shown = week.filter((x) => ok(rdOf(x.i))), sel = shown.find((x) => id(x) === rdSel);
   const col = (i) => RD.find((c) => c[0] === rdOf(i))[2];
   const dots = shown.map((x, n) => { const r = 8 + Math.max(0, Math.min(7, Math.round((new Date(x.d) - new Date(today())) / 864e5))) * 4.6, a = n * 2.4; return `<button type="button" class="${x === sel ? 'on' : ''}" data-act="rd.sel" data-k="${esc(id(x))}" aria-label="${esc(x.i.title)}" aria-pressed="${x === sel}" style="--cat:${col(x.i)};left:${50 + r * Math.cos(a)}%;top:${50 + r * Math.sin(a)}%"><span>${esc(rdWord(x.i))}</span></button>`; }).join('');
   const sec = (h, l) => (l.length ? `<section class="rd-sec"><h3>${h}</h3>${l.map(rdRow).join('')}</section>` : '');
   const paid = new Set(week.filter((x) => x.i.kind === 'payment').map((x) => x.i.ref.id));
-  const tabsRd = [['', 'Todo', '#f3f1ff'], ...cats].map(([k, l, c]) => `<button type="button" class="chip-btn ${rdCat === k ? 'on' : ''}" data-act="rd.cat" data-v="${k}" aria-pressed="${rdCat === k}"><i style="background:${c}"></i>${l}</button>`).join('');
+  const chip = (on, act, k, l, c) => `<button type="button" class="chip-btn ${on ? 'on' : ''}" data-act="${act}" data-v="${k}" aria-pressed="${on}"><i style="background:${c}"></i>${l}</button>`;
+  const later = days.flatMap((x) => x.items.map((i) => ({ i }))), inE = (l) => l.filter((x) => rdOf(x.i) === 'eris').length, nE = inE(week) + inE(later) + erisAsks().length + month.filter((p) => !paid.has(p.id)).length, nT = week.length + later.length - inE(week) - inE(later);
+  const tabsRd = two ? chip(pick === 'todo', 'rd.two', 'todo', `Todo${pick !== 'todo' && nT ? ` · ${nT}` : ''}`, '#f3f1ff') + chip(pick === 'dinero', 'rd.two', 'dinero', `${RD[0][1]}${pick !== 'dinero' && nE ? ` · ${nE}` : ''}`, RD[0][2])
+    : [['', 'Todo', '#f3f1ff'], ...cats].map(([k, l, c]) => chip(k ? f.includes(k) : !f.length, 'rd.cat', k, l, c)).join('');
   return `<figure class="rd"><div class="rd-scope">${dots}</div><figcaption>${shown.length ? (sel ? '' : 'Toca un punto para ver qué es. Los del centro llegan antes.') : 'Sin señales en los próximos 7 días.'}</figcaption></figure>
     <div class="chips rd-tabs" role="group" aria-label="Categorías">${tabsRd}</div>
     <div aria-live="polite">${sel ? `<div class="rd-pick">${rdRow(corkItem(sel))}${rdSelect(sel.i)}<label class="rd-kw">Palabra en el radar <input data-change="rd.kw" data-k="${esc(rdKey(sel.i))}" value="${esc(rdWord(sel.i))}" maxlength="14"></label></div>` : ''}</div>
@@ -282,7 +302,7 @@ const Avisos = {
         { h: 'Esta semana', items: week.map(rdCard) },
         { h: 'Pagos del mes', small: true, items: month.map((p) => rdCard({ d: p.date, i: payItem(p) })) },
         { h: 'Más adelante', small: true, items: days.flatMap((x) => x.items.map((i) => rdCard({ d: x.d, i }))) },
-      ])}
+      ], 'ckCats')}
       ${novedades()}
 `;
   },

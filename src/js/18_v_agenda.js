@@ -53,6 +53,7 @@ function itemRowBase(i, d) {
   const act = i.kind === 'task' ? `data-act="task.edit" data-id="${i.ref.id}"`
     : i.kind === 'step' ? `data-act="task.edit" data-id="${i.ref.id}"`
     : i.kind === 'event' ? `data-act="event.edit" data-id="${i.ref.id}"`
+    : i.kind === 'pstep' ? `data-act="pair.edit" data-id="${i.ref.id}"`
     : i.kind === 'shared' ? (i.ref.can ? `data-act="sh.item2" data-s="${i.ref.sid}" data-c="${i.ref.c || 'events'}" data-id="${i.ref.id}"` : '')
     : i.kind === 'cal' ? `data-act="ag.calInfo" data-key="${esc(i.key)}" data-d="${d}"`
     : i.kind === 'study' || i.kind === 'exam' ? `data-act="nav" data-href="#/estudio/${i.ref.id}"`
@@ -64,7 +65,7 @@ function itemRowBase(i, d) {
     : i.kind === 'gente' ? `data-act="nav" data-href="#/gente/${i.ref.id}"`
     : i.kind === 'cycle' ? 'data-act="nav" data-href="#/salud"'
     : i.kind === 'notice' ? `data-act="notice.edit" data-id="${i.ref.id}"` : '';
-  const check = i.shared ? `<button class="check ${i.done ? 'on' : ''}" data-act="${i.shared.step ? 'sh.chorestep' : 'sh.done'}" data-s="${i.shared.sid}" data-id="${i.shared.id}" data-step="${i.shared.step || ''}" aria-label="Hecho"></button>` : i.kind === 'step' ? `<button class="check ${i.done ? 'on' : ''}" data-act="ag.stepCheck" data-id="${i.ref.id}" data-step="${i.step.id}" aria-label="Paso hecho"></button>` : i.kind === 'task' && !i.done ? `<button class="check" data-act="task.done" data-id="${i.ref.id}" aria-label="Hecha"></button>`
+  const check = i.shared ? `<button class="check ${i.done ? 'on' : ''}" data-act="${i.shared.step ? 'sh.chorestep' : 'sh.done'}" data-s="${i.shared.sid}" data-id="${i.shared.id}" data-step="${i.shared.step || ''}" aria-label="Hecho"></button>` : i.kind === 'step' ? `<button class="check ${i.done ? 'on' : ''}" data-act="ag.stepCheck" data-id="${i.ref.id}" data-step="${i.step.id}" aria-label="Paso hecho"></button>` : i.kind === 'pstep' && i.can ? `<button class="check" data-act="pair.step" data-id="${i.ref.id}" data-step="${i.step.id}" aria-label="Paso hecho"></button>` : i.kind === 'task' && !i.done ? `<button class="check" data-act="task.done" data-id="${i.ref.id}" aria-label="Hecha"></button>`
     : i.kind === 'health' ? `<button class="check ${i.done ? 'on' : ''}" data-act="health.log" data-hid="${i.ref.id}" data-time="${i.time}" data-date="${d}" aria-label="Hecho"></button>`
     : `<span class="kind-dot" style="${i.color ? `background:${esc(i.color)}` : ''}"></span>`;
   return `<div ${i.kind === 'task' && !i.time && !i.important && !i.done ? `draggable="true" data-oid="${i.ref.id}" data-od="${d}"` : ''} style="${globalThis.__cat(i.kind, i.ref)}" class="row cat ag-row ${hasSteps(i) ? 'has-steps' : ''} ${i.done ? 'is-done' : ''} ${i.important ? 'is-important' : ''}">
@@ -72,7 +73,7 @@ function itemRowBase(i, d) {
     ${check}
     <button class="row-main" ${act}>
       <span class="row-title">${i.emoji} ${esc(i.title)}${i.important ? ' <span class="star">★</span>' : ''}${i.kind === 'task' && i.ref.urgent ? ' 🚨' : ''}</span>
-      <span class="row-meta">${i.sub ? `Paso de «${esc(i.sub)}» · Hogar` : i.kind === 'step' ? `Paso de «${esc(i.ref.title)}»` : (i.kind === 'task' && globalThis.__areaLabel?.(i.ref)) || KIND_LABEL[i.kind] || `Compartido con ${esc(i.source || 'alguien')}`}${dur ? ` · ${dur}` : ''}${i.source && i.kind !== 'shared' ? ` · ${esc(i.source)}` : ''}${i.kind !== 'cal' && i.ref?.endDate ? ` · hasta ${fmtShort(i.ref.endDate)}` : ''}</span>
+      <span class="row-meta">${i.kind === 'pstep' ? `Paso de «${esc(i.sub)}» · Cita${i.late ? ` · desde el ${fmtShort(i.late)}` : ''}` : i.sub ? `Paso de «${esc(i.sub)}» · Hogar` : i.kind === 'step' ? `Paso de «${esc(i.ref.title)}»` : (i.kind === 'task' && globalThis.__areaLabel?.(i.ref)) || KIND_LABEL[i.kind] || `Compartido con ${esc(i.source || 'alguien')}`}${dur ? ` · ${dur}` : ''}${i.source && i.kind !== 'shared' ? ` · ${esc(i.source)}` : ''}${i.kind !== 'cal' && i.ref?.endDate ? ` · hasta ${fmtShort(i.ref.endDate)}` : ''}</span>
     </button>
     ${i.kind === 'task' && !i.done ? `<button class="btn ghost sm" data-act="task.start" data-id="${i.ref.id}" aria-label="Empezar con el cronómetro" title="Empezar con el cronómetro">${m_icons.svg('play')}</button>` : ''}
     ${i.kind === 'task' ? `<button class="btn ghost sm" data-act="task.copy" data-id="${i.ref.id}" aria-label="Copiar a otros días" title="Copiar a otros días">${svg('list')}</button>` : ''}
@@ -141,7 +142,7 @@ function hourView(d) {
   for (const i of visible) {
     const top = yOf(i._a), h = Math.max(26, yOf(i._z) - top);
     const w = 100 / ncol;
-    const act = i.kind === 'task' ? `data-act="task.edit" data-id="${i.ref.id}"` : i.kind === 'event' ? `data-act="event.edit" data-id="${i.ref.id}"` : i.kind === 'health' ? 'data-act="nav" data-href="#/salud"' : `data-act="ag.calInfo" data-key="${esc(i.key)}" data-d="${d}"`;
+    const act = i.kind === 'task' ? `data-act="task.edit" data-id="${i.ref.id}"` : i.kind === 'event' ? `data-act="event.edit" data-id="${i.ref.id}"` : i.kind === 'pstep' ? `data-act="pair.edit" data-id="${i.ref.id}"` : i.kind === 'health' ? 'data-act="nav" data-href="#/salud"' : `data-act="ag.calInfo" data-key="${esc(i.key)}" data-d="${d}"`;
     html += `<button class="hv-item k-${i.kind} ${i.done ? 'is-done' : ''} ${i.important ? 'is-important' : ''}" style="top:${top}px;height:${h}px;left:calc(${i._col * w}% + 2px);width:calc(${w}% - 4px);${i.color ? `--ic:${esc(i.color)}` : ''};${globalThis.__cat(i.kind, i.ref)}" ${act}>
       <span>${i.time} ${i.emoji} ${esc(i.title)}</span>${i.duration ? `<small>${fmtDur(i.duration)}</small>` : ''}</button>`;
   }
@@ -174,9 +175,9 @@ function blockCard(b, inside, d) {
 }
 const MF = [['todo', 'Todo'], ['ess', 'Esenciales'], ['ev', 'Eventos'], ['task', 'Tareas'], ['hab', 'Hábitos'], ['gente', 'Gente']];
 const isTk = (i) => i.kind === 'task' || i.kind === 'step' || i.kind === 'chore';
-const mfTest = (i) => { const f = ui.mf; if (f.has('todo')) return true; return (f.has('gente') && i.kind === 'gente') || (f.has('ess') && i.kind === 'gente' && i.ref.cumple) || (f.has('ess') && isTk(i) && !!i.ref.basic) || (f.has('ev') && ['event', 'cal', 'exam', 'plan'].includes(i.kind)) || (f.has('task') && isTk(i)) || (f.has('hab') && i.kind === 'health'); };
+const mfTest = (i) => { const f = ui.mf; if (f.has('todo')) return true; return (f.has('gente') && i.kind === 'gente') || (f.has('ess') && i.kind === 'gente' && i.ref.cumple) || (f.has('ess') && isTk(i) && !!i.ref.basic) || (f.has('ev') && ['event', 'cal', 'exam', 'plan', 'pstep'].includes(i.kind)) || (f.has('task') && isTk(i)) || (f.has('hab') && i.kind === 'health'); };
 // Lo que se ve en la Agenda: lo oculto en Ajustes no sale nunca; «Ciclo» va aparte de «Todo»
-const agHidden = (i) => i.kind === 'health' && (store.settings.agHide || []).includes(i.ref.kind);
+const agHidden = (i) => i.kind === 'health' && (store.settings.agHide || []).includes(m_core.healthKind(i.ref));
 const agShow = (i) => !agHidden(i) && (i.kind === 'cycle' ? !!ui.cy : mfTest(i));
 const fixedInHours = () => store.settings.hvFixed !== false;
 const doneZone = (l, d) => (!l.length ? '' : `<details class="block done-today" data-donez ${ui.doneOpen ? 'open' : ''}><summary>✨ ${d === today() ? 'Hoy has hecho' : 'Este día hiciste'} ${plural(l.length, 'cosa', 'cosas')}. Eso cuenta.</summary><div class="list compact">${l.map((i) => `<div class="row ag-row is-done"><button class="check on" data-act="ag.undo" data-kind="${i.kind}" data-id="${i.ref.id}" ${i.shared ? 'disabled ' : ''}data-step="${i.step?.id || ''}" aria-label="Desmarcar, no estaba hecha"></button><button class="row-main" data-act="task.edit" data-id="${i.ref.id}"><span class="row-title">${i.emoji} ${esc(i.title)}</span></button></div>`).join('')}</div></details>`);
@@ -230,7 +231,7 @@ function monthBody(sel, below) {
   const cells = Array.from({ length: lead }, () => '<span class="mo-cell empty"></span>');
   for (let k = 1; k <= daysInMonth(key); k++) {
     const d = `${key}-${String(k).padStart(2, '0')}`;
-    const items = itemsForDate(d).filter((i) => !i.done && agShow(i) && !(i.kind === 'health' && i.ref.kind === 'medicacion' && i.ref.sched === 'daily'));
+    const items = itemsForDate(d).filter((i) => !i.done && agShow(i) && !(i.kind === 'health' && m_core.healthKind(i.ref) === 'medicacion' && i.ref.sched === 'daily'));
     const imp = items.some((i) => i.important);
     cells.push(`<button type="button" class="mo-cell ${d === today() ? 'is-today' : ''} ${d === sel ? 'on' : ''} ${[0, 6].includes(weekday(d)) ? 'weekend' : ''}" data-act="ag.sel" data-d="${d}" aria-label="${esc(cap(fmtDate(d)))}: ${items.length} cosas"><span class="mo-n">${k}${isBlocked(d) ? '🚫' : ''}</span><span class="mo-dots">${items.slice(0, 3).map((i) => `<i style="${globalThis.__cat(i.kind, i.ref)}"></i>`).join('')}${imp ? '<b>★</b>' : ''}</span>${cyMarks(d)}</button>`);
   }
