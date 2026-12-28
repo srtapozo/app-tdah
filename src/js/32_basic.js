@@ -161,6 +161,7 @@ const MSET = {
     <div class="field"><label>Inicio del día</label><input type="time" value="${s.dayStart}" data-change="set.field" data-k="dayStart"></div>
     <div class="field"><label>Aviso tras «Ahorro de batería»</label><input type="time" value="${s.batteryHour}" data-change="set.field" data-k="batteryHour"></div>`); },
   gastos: () => globalThis.__gastosSet(),
+  salud: () => { const s = store.settings; return globalThis.__setSec('En la pantalla «Hoy»', `${tg('hoyCare', 'Tarjeta de autocuidado<small>Solo el próximo recordatorio, o los de la misma hora</small>', s.hoyCare !== false)}${tg('hoyWater', 'Botón de agua<small>Para contar vasos, tengas o no recordatorio</small>', s.hoyWater !== false)}`); },
   gente: () => m_gente.settingsHTML(),
   juego: () => globalThis.__setSec('Gamificación', tg('gamify', 'Gamificación activada', store.settings.gamify !== false).replace('data-change="set.bool"', 'data-change="set.mod"')),
   agenda: () => globalThis.__agendaSet(),
@@ -169,7 +170,7 @@ const MSET = {
   hogar: () => globalThis.__hogarSet(),
 };
 globalThis.__modSetBtn = (r) => (MSET[r.name] && !globalThis.__isBasic?.() ? `<div class="stack"><button type="button" class="btn ghost" data-act="mset.open" data-m="${r.name}">⚙️ Ajustes</button></div>` : '');
-const SET_NAMES = { hoy: 'Hoy', rescate: 'Rescate', get gastos() { return globalThis.__eris.name(); }, gente: 'Mi gente', juego: 'Gamificación', agenda: 'Agenda', avisos: 'Avisos', ejercicio: 'Ejercicio', hogar: 'Hogar' };
+const SET_NAMES = { get salud() { return globalThis.__space() ? 'Enfermería' : 'Salud'; }, hoy: 'Hoy', rescate: 'Rescate', get gastos() { return globalThis.__eris.name(); }, gente: 'Mi gente', juego: 'Gamificación', agenda: 'Agenda', avisos: 'Avisos', ejercicio: 'Ejercicio', hogar: 'Hogar' };
 globalThis.__setSec = (title, body) => `<section class="set-sec"><h4>${title}</h4>${body}</section>`;
 globalThis.__reopenSet = (m) => { const f = MSET[m]; if (f) m_ui.openSheet({ title: `⚙️ Ajustes de ${SET_NAMES[m]}`, body: f(), submit: 'Listo', onSubmit() {} }); };
 reg({ 'mset.open'(el) { globalThis.__reopenSet(el.dataset.m); } });

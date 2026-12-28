@@ -816,7 +816,7 @@ function upcoming(days = 3) {
   for (let n = 0; n <= days; n++) out.push(...paysOn(addDays(today(), n)).filter((p) => !p.paid));
   return out;
 }
-const schedule = () => [now(), addMonths(now(), 1)].flatMap(allItems).filter((i) => i.type === 'fixed' && open(i) && i.due && i.p?.rep !== 'dia')
+const schedule = () => [0, 1, 2, 3].map((n) => addMonths(now(), n)).flatMap(allItems).filter((i) => i.type === 'fixed' && open(i) && i.due && i.p?.rep !== 'dia')
   .map((i) => ({ key: `p:${i.id}`, day: i.due, name: i.name, amount: i.unit, url: `#/gastos/${i.key}`, reminders: i.p ? i.p.reminders : i.open?.reminders?.length ? i.open.reminders : store.settings.paymentReminders })).filter((x) => x.reminders?.length);
 
 // ---------- Lo que estaba apuntado solo en un mes pasa a repetirse ----------
@@ -1889,8 +1889,8 @@ globalThis.__erisFund = (bills, contrib) => {
   return `<section class="card er-fund"><div class="er-line"><h3>Fondo común</h3><b class="er-green">${money(have)}</b></div>${goal ? meter((have / goal) * 100, 'fuel', `Fondo común: ${money(have)} de ${money(goal)}`) : ''}<p class="small muted">${goal ? `de ${money(goal)} para este mes` : 'Aún no hay facturas este mes'}</p></section>
     ${!who && sums.size ? `<section class="card er-fund"><h3>Aportaciones</h3>${[...sums].map(([n, v]) => `<div class="er-line"><span><span data-noemo>${(store.settings.erisAvatars || [])[(globalThis.__crew?.() || []).indexOf(n)] || '🧑‍🚀'}</span> ${esc(n)}</span><b>${money(v)}</b></div>`).join('')}</section>` : ''}`;
 };
-// La misma nave del Hangar, en el Puente de mando
-globalThis.__bridgeShip = () => { const c = hangar(); return `<button type="button" class="pm-ship" data-act="er.hangar" aria-label="Abrir el Hangar"><svg viewBox="40 24 120 136" aria-hidden="true">${erShip(c)}</svg><span><b>«${esc(c.name)}»</b><small>Tocar para ir al Hangar</small></span></button>`; };
+// La nave del Hangar, en el recorrido del día (girada hacia donde va)
+globalThis.__shipSvg = (angle = 0) => `<svg viewBox="40 24 120 136" style="transform:rotate(${Number(angle) || 0}deg)" aria-hidden="true">${erShip(hangar())}</svg>`;
 // ---------- Hangar: tu nave, a tu gusto ----------
 const HULL = ['#eef0ff', '#ffd66b', '#ff9fc6', '#8ff0c2', '#8fb4ff'], FINS = ['#ff8a5c', '#c168ff', '#4fd1e0', '#ff5f7e', '#5fe39a', '#ffc24d'];
 const PILOTS = [['', '➖', 'Nadie'], ['🐶', '🐶', 'Perro'], ['🐱', '🐱', 'Gato'], ['🤖', '🤖', 'Robot'], ['👽', '👽', 'Alien']];

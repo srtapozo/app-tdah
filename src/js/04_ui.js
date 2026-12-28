@@ -137,26 +137,28 @@ const field = (label, input, hint = '') =>
 const toggle = (name, label, checked, hint = '') =>
   `<label class="toggle"><input type="checkbox" name="${name}" ${checked ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">${label}${hint ? `<small>${hint}</small>` : ''}</span></label>`;
 
-// ---------- Editor de avisos (hasta 5 por elemento) ----------
-const OFFSETS = [0, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 4320, 10080];
+// ---------- Editor de avisos (hasta 5 por elemento, como mucho 3 meses antes) ----------
+const REM_UNITS = [[1, 'minutos'], [60, 'horas'], [1440, 'días'], [10080, 'semanas']];
+const REM_MAX = 92 * 1440;
 function remRow(v) {
-  const opts = OFFSETS.includes(Number(v)) ? OFFSETS : [...OFFSETS, Number(v)].sort((a, b) => a - b);
-  return `<div class="rem-row">${svg('bell')}<select name="rem[]" aria-label="Aviso">${opts.map((o) =>
-    `<option value="${o}" ${Number(v) === o ? 'selected' : ''}>${fmtOffset(o)}</option>`).join('')}</select>
+  const min = Math.max(0, Number(v) || 0), unit = min ? [10080, 1440, 60, 1].find((u) => min % u === 0) || 1 : 1;
+  return `<div class="rem-row">${svg('bell')}<input type="number" name="remn[]" min="0" step="1" inputmode="numeric" value="${min / unit}" aria-label="Cantidad">
+    <select name="remu[]" aria-label="Unidad">${REM_UNITS.map(([u, l]) => `<option value="${u}" ${u === unit ? 'selected' : ''}>${l}</option>`).join('')}</select><span class="rem-before">antes</span>
     <button type="button" class="icon-btn sm" data-act="rem.del" aria-label="Quitar aviso">${svg('x')}</button></div>`;
 }
 function reminderEditor(list = [], { label = 'Avisos', hint = '' } = {}) {
   return `<div class="field"><label>${label} <small class="muted">(hasta 5)</small></label>
     <div class="rem-editor">${list.slice(0, 5).map(remRow).join('')}
       <button type="button" class="btn ghost sm add-rem" data-act="rem.add" ${list.length >= 5 ? 'hidden' : ''}>+ Añadir aviso</button>
-    </div>${hint ? `<small class="hint">${hint}</small>` : ''}</div>`;
+    </div><small class="hint">${hint ? `${hint} ` : ''}0 = en el momento. Como mucho, 3 meses antes.</small></div>`;
 }
-const readReminders = (o) => [...new Set((o.rem || []).map(Number))].sort((a, b) => b - a).slice(0, 5);
+const remMin = (n, u) => Math.min(REM_MAX, Math.max(0, Math.round((Number(n) || 0) * (Number(u) || 1))));
+const readReminders = (o) => [...new Set((o.remn || []).map((n, i) => (String(n).trim() === '' ? null : remMin(n, o.remu?.[i]))).filter((x) => x !== null))].sort((a, b) => b - a).slice(0, 5);
 
 reg({
   'rem.add'(el) {
     const ed = el.closest('.rem-editor');
-    const used = [...ed.querySelectorAll('select')].map((s) => Number(s.value));
+    const used = [...ed.querySelectorAll('.rem-row')].map((r) => remMin(r.querySelector('input').value, r.querySelector('select').value));
     const next = [10, 60, 1440, 30, 0, 120, 2880].find((o) => !used.includes(o)) ?? 15;
     el.insertAdjacentHTML('beforebegin', remRow(next));
     if (ed.querySelectorAll('.rem-row').length >= 5) el.hidden = true;
@@ -166,6 +168,13 @@ reg({
     el.closest('.rem-row').remove();
     ed.querySelector('.add-rem').hidden = false;
   },
+});
+// Si se pasan de 3 meses, se recorta a la vista
+document.addEventListener('change', (e) => {
+  const row = e.target.closest?.('.rem-row'); if (!row) return;
+  const n = row.querySelector('input'), u = Number(row.querySelector('select').value);
+  if (n.value !== '' && Number(n.value) * u > REM_MAX) { n.value = Math.floor(REM_MAX / u); toast('Como mucho, 3 meses antes.'); }
+  else if (Number(n.value) < 0) n.value = 0;
 });
 
 // ---------- Editor de micropasos + biblioteca de reglas por palabras clave ----------
@@ -348,6 +357,6 @@ function download(filename, text, type = 'application/json') {
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
-return { actions, changes, submits, reg, regChange, regSubmit, formData, openSheet, closeSheet, sheetHandles, isSheetOpen, confirmSheet, toast, buzz, empty, bar, tabs, chips, weekdayPicker, repeatField, field, toggle, OFFSETS, reminderEditor, readReminders, STEP_IDEAS, STEP_RULES, stepLib, setStepLib, allStepRules, suggestSteps, ideasHtml, stepsEditor, readSteps, readFileText, compressImage, download };
+return { actions, changes, submits, reg, regChange, regSubmit, formData, openSheet, closeSheet, sheetHandles, isSheetOpen, confirmSheet, toast, buzz, empty, bar, tabs, chips, weekdayPicker, repeatField, field, toggle, reminderEditor, readReminders, STEP_IDEAS, STEP_RULES, stepLib, setStepLib, allStepRules, suggestSteps, ideasHtml, stepsEditor, readSteps, readFileText, compressImage, download };
 })();
 

@@ -65,6 +65,47 @@ function dayRow(i) {
   return `<div class="row cat" style="${globalThis.__cat(i.kind, i.ref)}">${check}${edit && !i.shared ? `<button class="row-main" data-act="${edit}" data-id="${i.ref.id}" data-s="${i.ref.sid || ''}" data-c="${i.ref.c || ''}">${inner}</button>` : `<span class="row-main">${inner}</span>`}${soon}</div>`;
 }
 
+// ---------- Autocuidado y agua ----------
+const DROP = '<svg class="drop" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8c3.6 4.3 6.4 7.8 6.4 11.4a6.4 6.4 0 0 1-12.8 0c0-3.6 2.8-7.1 6.4-11.4z"/></svg>';
+const CARE_TITLE = () => (globalThis.__space() ? 'Soporte vital' : globalThis.__garden() ? 'Tu riego de hoy' : 'Cuidarte hoy');
+// Solo lo próximo: la primera hora que viene (con media hora de margen) o, si ya no queda ninguna, la última que pasó
+function nextCare(pending) {
+  const list = pending.slice().sort((a, b) => toMin(a.time) - toMin(b.time)), coming = list.filter((x) => toMin(x.time) >= nowMin() - 30);
+  const time = (coming[0] || list[list.length - 1])?.time;
+  return { time, rows: list.filter((x) => x.time === time), before: list.filter((x) => toMin(x.time) < toMin(time || '00:00')).length };
+}
+function careBlock(all) {
+  if (globalThis.__modOn && !globalThis.__modOn('salud')) return '';
+  const s = store.settings, glasses = Number(store.get('days', today())?.water) || 0;
+  const water = s.hoyWater !== false ? `<div class="water"><button type="button" class="water-btn" data-act="water.add">${DROP}<span><b>Agua</b><small>${glasses ? plural(glasses, 'vaso hoy', 'vasos hoy') : 'Toca al beber un vaso'}</small></span><i aria-hidden="true">+1</i></button>${glasses ? '<button type="button" class="water-undo" data-act="water.undo" aria-label="Quitar un vaso">−</button>' : ''}</div>` : '';
+  const pending = all.filter((x) => !x.done), done = all.length - pending.length;
+  const card = s.hoyCare !== false && all.length;
+  if (!card && !water) return '';
+  let body = '';
+  if (card) {
+    const { time, rows, before } = nextCare(pending);
+    body = pending.length ? `<div class="care-next"><p class="care-time"><b>${time}</b><small>${toMin(time) < nowMin() - 30 ? 'sin marcar' : 'lo próximo'}</small></p>
+      <div class="care-list">${rows.map((x) => `<button type="button" class="care-item" data-act="health.log" data-hid="${x.h.id}" data-time="${x.time}" aria-pressed="false"><span class="care-ico" data-noemo>${HEALTH_KINDS[x.h.kind]?.e || '💚'}</span><span class="care-name">${esc(x.h.title)}</span><span class="care-ok" aria-hidden="true"></span></button>`).join('')}</div></div>`
+      : '<p class="care-clear">Todo lo de hoy está hecho. Bien por cuidarte.</p>';
+    body += `<p class="care-foot small muted">${done ? `${done} de ${all.length} hechos. ` : ''}${before ? `${plural(before, 'anterior sin marcar', 'anteriores sin marcar')}. ` : ''}<a href="#/salud">Ver todo</a></p>`;
+  }
+  return `<section class="block care ${card ? '' : 'care-solo'}" aria-label="${CARE_TITLE()}">${card ? `<h3 class="section-title">${CARE_TITLE()}</h3>` : ''}${body}${water}</section>`;
+}
+
+// ---------- Paso del día en la temática espacial: tu nave va de la mañana a la noche ----------
+function orbit(prog) {
+  const t = Math.max(0, Math.min(1, prog.pct / 100)), P = [[26, 92], [170, -22], [314, 92]];
+  const at2 = (i) => (1 - t) ** 2 * P[0][i] + 2 * (1 - t) * t * P[1][i] + t ** 2 * P[2][i];
+  const dv = (i) => 2 * (1 - t) * (P[1][i] - P[0][i]) + 2 * t * (P[2][i] - P[1][i]);
+  const x = at2(0), y = at2(1), ang = (Math.atan2(dv(1), dv(0)) * 180) / Math.PI + 90, s = store.settings;
+  return `<div class="sp-orbit"><svg viewBox="0 0 340 112" aria-hidden="true">
+      <path class="sp-path" d="M26 92Q170 -22 314 92"/><path class="sp-done" d="M26 92Q170 -22 314 92" pathLength="100" stroke-dasharray="${(t * 100).toFixed(1)} 100"/>
+      <circle cx="26" cy="92" r="11" class="sp-sun"/><g class="sp-moon"><circle cx="314" cy="92" r="11"/><circle cx="310" cy="88" r="2.6"/><circle cx="318" cy="96" r="1.8"/></g></svg>
+    <button type="button" class="sp-ship" data-act="er.hangar" aria-label="Tu nave: abrir el Hangar" style="left:${((x / 340) * 100).toFixed(2)}%;top:${((y / 112) * 100).toFixed(2)}%">${globalThis.__shipSvg ? globalThis.__shipSvg(ang.toFixed(0)) : '🚀'}</button>
+    <span class="sp-from">${s.dayStart}</span><span class="sp-to">${s.dayEnd}</span>
+    <div class="sp-now"><span id="clock" class="clock">${fromMin(nowMin())}</span><span class="small" id="dayleft">${prog.txt}</span></div></div>`;
+}
+
 const __default = {
   title: 'Hoy',
   render() {
@@ -75,8 +116,6 @@ const __default = {
     const inbox = inboxTasks();
     const done = doneOn(today());
     const healthAll = healthToday();
-    const health = healthAll.filter((x) => !x.done);
-    const healthDone = healthAll.filter((x) => x.done).length;
     const pays = upcomingPayments(3);
     const nm = nowMin();
     // Todo lo de hoy, sin ocultar nada: lo que tiene hora, en orden, y lo que se puede hacer en cualquier momento
@@ -122,29 +161,34 @@ const __default = {
         </div>
       </section>`;
 
-    return `
-      <header class="page-head">
+    const space = globalThis.__space();
+    const head = `<header class="page-head">
         <div>
           <p class="eyebrow">${cap(fmtDate(today()))}</p>
-          <h1>${globalThis.__space() ? 'Órbita de hoy' : `${greeting()}${s.name ? `, ${esc(s.name)}` : ''}`}</h1>
-          ${globalThis.__space() ? `<p class="muted pm-hi">${greeting()}${s.name ? `, ${esc(s.name)}` : ''}</p>` : ''}
+          <h1>${space ? 'Órbita de hoy' : `${greeting()}${s.name ? `, ${esc(s.name)}` : ''}`}</h1>
+          ${space ? `<p class="muted pm-hi">${greeting()}${s.name ? `, ${esc(s.name)}` : ''}</p>` : ''}
         </div>
         <div class="head-stack"><a class="icon-btn badge-btn" href="#/bandeja" aria-label="Bandeja: ${inbox.length} pendientes">${icon('bandeja')}${inbox.length ? `<span class="badge">${inbox.length}</span>` : ''}</a><a class="icon-btn badge-btn" href="#/bandeja/cuaderno" aria-label="Cuaderno" title="Cuaderno">${icon('cuaderno')}</a></div>
-      </header>
-
-      <section class="day-block" aria-label="Inicio y final del día">
+      </header>`;
+    const dayCtl = `<section class="day-block" aria-label="Inicio y final del día">
         <div class="day-ctl">
           <button type="button" class="btn ${dd.started ? 'soft' : 'primary'}" data-act="day.start">${svg('sun')} ${dd.started ? `Día iniciado${dd.energy ? ` · ${(ENERGY.find((x) => x.v === dd.energy) || {}).l || ''}` : ''}` : 'Iniciar el día'}</button>
           <button type="button" class="btn ${dd.end ? 'soft' : ''}" data-act="day.end">${svg('moon')} ${dd.end ? 'Día terminado' : 'Terminar el día'}</button>
         </div>
         ${dd.end ? `<p class="small muted day-sum">${endSummary(dd)}</p>` : ''}
-      </section>
-
-      <section class="daybar" aria-label="Paso del tiempo">
+      </section>`;
+    const daybar = space ? '' : `<section class="daybar" aria-label="Paso del tiempo">
         ${globalThis.__garden() ? m_garden.scene({ pct: prog.pct, done: done.length, left: [now, ...rest].filter(Boolean) }) : ''}
         <div class="daybar-top"><span id="clock" class="clock">${fromMin(nm)}</span><span class="day-side">${globalThis.__garden() ? `<strong>${m_garden.capOf(done.length, done.length + rest.length + (now ? 1 : 0))}</strong>` : ''}<span class="muted small" id="dayleft">${prog.txt}</span></span></div>
         ${globalThis.__garden() ? '' : bar(prog.pct, 'thin time')}
-      </section>
+      </section>`;
+
+    return `
+      ${space ? `<div class="sp-hero">${head}${orbit(prog)}</div>${dayCtl}` : `${head}
+      ${dayCtl}
+      ${daybar}`}
+      ${globalThis.__loveCard?.() || ''}
+      ${globalThis.__noticeAskCard?.() || ''}
 
       ${isFresh ? welcome() : nowCard}
 
@@ -152,12 +196,7 @@ const __default = {
       ${anyTime.length ? `<section class="block"><h3 class="section-title">Hoy, cuando puedas</h3><div class="list">${anyTime.map((x) => x.html).join('')}</div></section>` : ''}
       ${now && rest.length ? '<p class="small pick-now"><button class="link" data-act="today.all">Elegir otra para «Ahora toca»</button></p>' : ''}
 
-      ${health.length ? `<section class="block">
-        <h3 class="section-title">Cuidarte hoy</h3>
-        <div class="chips">${health.map((x) => `<button class="chip-btn health" data-act="health.log" data-hid="${x.h.id}" data-time="${x.time}" aria-pressed="false">
-          ${HEALTH_KINDS[x.h.kind]?.e || '💚'} ${x.time} · ${esc(x.h.title)}</button>`).join('')}</div>
-        <p class="small muted">${healthDone ? `${healthDone} de ${healthAll.length} hechos hoy. ` : ''}Toca cuando lo hagas. <a href="#/salud">Ver todo</a></p>
-      </section>` : ''}
+      ${careBlock(healthAll)}
       ${globalThis.__routineCard?.() || ''}
       ${globalThis.__gente?.todayCard() || ''}
 
@@ -186,7 +225,6 @@ const __default = {
       ${globalThis.__lateHint?.() || ''}
       ${globalThis.__restock?.() || ''}
       ${globalThis.__paper?.() || ''}
-      ${globalThis.__space() ? globalThis.__bridgeShip() : ''}
 
       <section class="block tools">
         <a class="tool" href="#/crono">${icon('crono')}<span>Cronómetro libre</span></a>
@@ -201,7 +239,10 @@ const __default = {
     `;
   },
   mount() {
+    let asks = globalThis.__noticeAskCount?.();
     this.timer = setInterval(() => {
+      // Si llega la hora de un aviso, sale la pregunta sin recargar
+      const na = globalThis.__noticeAskCount?.(); if (na !== asks) { asks = na; store.emit({ ui: true }); }
       const c = document.getElementById('clock');
       if (c) c.textContent = fromMin(nowMin());
       const dl = document.getElementById('dayleft');
@@ -352,6 +393,15 @@ reg({
     if (store.get('hlog', id)) store.del('hlog', id);
     else { store.put('hlog', { id, done: true }); toast('Apuntado. Bien por cuidarte.', { emoji: '💚' }); }
   },
+  // Un vaso más: se cuenta en el día y, si tocaba un recordatorio de agua, queda marcado
+  'water.add'() {
+    const d = today(), n = (Number(store.get('days', d)?.water) || 0) + 1;
+    const due = healthToday().filter((x) => !x.done && x.h.kind === 'hidratacion' && toMin(x.time) <= nowMin() + 30).sort((a, b) => toMin(b.time) - toMin(a.time))[0];
+    if (due) store.put('hlog', { id: hlogId(due.h.id, d, due.time), done: true });
+    patchDay(d, { water: n });
+    toast(n === 1 ? 'Primer vaso del día.' : `Van ${n} vasos.`, { emoji: '💧' });
+  },
+  'water.undo'() { const d = today(), n = Number(store.get('days', d)?.water) || 0; if (n) patchDay(d, { water: n - 1 }); },
   'welcome.sample'() { loadSample(); toast('Datos de ejemplo cargados. ¡Explora!', { emoji: '✨' }); },
   async 'welcome.notif'() { await requestPermission(); },
 });

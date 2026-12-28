@@ -180,6 +180,7 @@ const COLLECTIONS = [
   'blocks', 'notices', 'calSources', 'calCache', 'settings', 'periods', 'symptoms', 'intim',
   'sky', 'monthsCasa', 'plan', 'wallets', 'cats', 'dayblocks', 'gpay', 'people',
   'notebooks', 'sections', 'dates',
+  'mensajes',
 ];
 
 const DEFAULT_SETTINGS = {
@@ -401,7 +402,7 @@ class Store {
 
   // ---------- Copia de seguridad ----------
   exportJSON() {
-    return { app: 'App TDAH', version: 1, appVersion: 'V2.48.2.0', exportedAt: new Date().toISOString(), data: this.data };
+    return { app: 'App TDAH', version: 1, appVersion: 'V2.49.0.0', exportedAt: new Date().toISOString(), data: this.data };
   }
   importJSON(obj) {
     if (!obj?.data) throw new Error('Archivo no válido');
@@ -667,26 +668,28 @@ const field = (label, input, hint = '') =>
 const toggle = (name, label, checked, hint = '') =>
   `<label class="toggle"><input type="checkbox" name="${name}" ${checked ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">${label}${hint ? `<small>${hint}</small>` : ''}</span></label>`;
 
-// ---------- Editor de avisos (hasta 5 por elemento) ----------
-const OFFSETS = [0, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 4320, 10080];
+// ---------- Editor de avisos (hasta 5 por elemento, como mucho 3 meses antes) ----------
+const REM_UNITS = [[1, 'minutos'], [60, 'horas'], [1440, 'días'], [10080, 'semanas']];
+const REM_MAX = 92 * 1440;
 function remRow(v) {
-  const opts = OFFSETS.includes(Number(v)) ? OFFSETS : [...OFFSETS, Number(v)].sort((a, b) => a - b);
-  return `<div class="rem-row">${svg('bell')}<select name="rem[]" aria-label="Aviso">${opts.map((o) =>
-    `<option value="${o}" ${Number(v) === o ? 'selected' : ''}>${fmtOffset(o)}</option>`).join('')}</select>
+  const min = Math.max(0, Number(v) || 0), unit = min ? [10080, 1440, 60, 1].find((u) => min % u === 0) || 1 : 1;
+  return `<div class="rem-row">${svg('bell')}<input type="number" name="remn[]" min="0" step="1" inputmode="numeric" value="${min / unit}" aria-label="Cantidad">
+    <select name="remu[]" aria-label="Unidad">${REM_UNITS.map(([u, l]) => `<option value="${u}" ${u === unit ? 'selected' : ''}>${l}</option>`).join('')}</select><span class="rem-before">antes</span>
     <button type="button" class="icon-btn sm" data-act="rem.del" aria-label="Quitar aviso">${svg('x')}</button></div>`;
 }
 function reminderEditor(list = [], { label = 'Avisos', hint = '' } = {}) {
   return `<div class="field"><label>${label} <small class="muted">(hasta 5)</small></label>
     <div class="rem-editor">${list.slice(0, 5).map(remRow).join('')}
       <button type="button" class="btn ghost sm add-rem" data-act="rem.add" ${list.length >= 5 ? 'hidden' : ''}>+ Añadir aviso</button>
-    </div>${hint ? `<small class="hint">${hint}</small>` : ''}</div>`;
+    </div><small class="hint">${hint ? `${hint} ` : ''}0 = en el momento. Como mucho, 3 meses antes.</small></div>`;
 }
-const readReminders = (o) => [...new Set((o.rem || []).map(Number))].sort((a, b) => b - a).slice(0, 5);
+const remMin = (n, u) => Math.min(REM_MAX, Math.max(0, Math.round((Number(n) || 0) * (Number(u) || 1))));
+const readReminders = (o) => [...new Set((o.remn || []).map((n, i) => (String(n).trim() === '' ? null : remMin(n, o.remu?.[i]))).filter((x) => x !== null))].sort((a, b) => b - a).slice(0, 5);
 
 reg({
   'rem.add'(el) {
     const ed = el.closest('.rem-editor');
-    const used = [...ed.querySelectorAll('select')].map((s) => Number(s.value));
+    const used = [...ed.querySelectorAll('.rem-row')].map((r) => remMin(r.querySelector('input').value, r.querySelector('select').value));
     const next = [10, 60, 1440, 30, 0, 120, 2880].find((o) => !used.includes(o)) ?? 15;
     el.insertAdjacentHTML('beforebegin', remRow(next));
     if (ed.querySelectorAll('.rem-row').length >= 5) el.hidden = true;
@@ -696,6 +699,13 @@ reg({
     el.closest('.rem-row').remove();
     ed.querySelector('.add-rem').hidden = false;
   },
+});
+// Si se pasan de 3 meses, se recorta a la vista
+document.addEventListener('change', (e) => {
+  const row = e.target.closest?.('.rem-row'); if (!row) return;
+  const n = row.querySelector('input'), u = Number(row.querySelector('select').value);
+  if (n.value !== '' && Number(n.value) * u > REM_MAX) { n.value = Math.floor(REM_MAX / u); toast('Como mucho, 3 meses antes.'); }
+  else if (Number(n.value) < 0) n.value = 0;
 });
 
 // ---------- Editor de micropasos + biblioteca de reglas por palabras clave ----------
@@ -878,7 +888,7 @@ function download(filename, text, type = 'application/json') {
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
-return { actions, changes, submits, reg, regChange, regSubmit, formData, openSheet, closeSheet, sheetHandles, isSheetOpen, confirmSheet, toast, buzz, empty, bar, tabs, chips, weekdayPicker, repeatField, field, toggle, OFFSETS, reminderEditor, readReminders, STEP_IDEAS, STEP_RULES, stepLib, setStepLib, allStepRules, suggestSteps, ideasHtml, stepsEditor, readSteps, readFileText, compressImage, download };
+return { actions, changes, submits, reg, regChange, regSubmit, formData, openSheet, closeSheet, sheetHandles, isSheetOpen, confirmSheet, toast, buzz, empty, bar, tabs, chips, weekdayPicker, repeatField, field, toggle, reminderEditor, readReminders, STEP_IDEAS, STEP_RULES, stepLib, setStepLib, allStepRules, suggestSteps, ideasHtml, stepsEditor, readSteps, readFileText, compressImage, download };
 })();
 
 // ===== js/messages.js =====
@@ -1536,7 +1546,7 @@ async function syncNow({ quiet = true } = {}) {
     let since = c.lastSeq || 0, joined = 0;
     if (c.join) { const first = await post(0, []); joined = store.meet(first.records || []); since = first.seq; }
     // Lo nuevo de la V2.48 va en un segundo envío: si un servidor antiguo no lo admite, el resto se sincroniza igual
-    const all = store.pendingChanges(), extra = all.filter((x) => ['notebooks', 'sections', 'dates'].includes(x.c));
+    const all = store.pendingChanges(), extra = all.filter((x) => ['notebooks', 'sections', 'dates', 'mensajes'].includes(x.c));
     let changes = all.filter((x) => !extra.includes(x)), data = await post(since, changes);
     if (extra.length) {
       try { const more = await post(data.seq, extra); data = { ...more, records: [...(data.records || []), ...(more.records || [])] }; changes = all; } catch (e) { console.warn('Cuadernos y Pareja, sin sincronizar:', e.message); }
@@ -1635,14 +1645,18 @@ function computeSchedule(from = Date.now() - 60000, to = Date.now() + 7 * 864000
   for (const e of store.all('events', (e) => e.date && e.reminders?.length)) {
     add(`e:${e.id}:${e.date}:${e.time || ''}`, at(e.date, e.time || s.defaultHour), e.reminders, `📌 ${e.title}`, `${e.time ? `a las ${e.time}` : ''}${e.location ? ` · ${e.location}` : ''}`, '#/agenda');
   }
-  for (const n of store.all('notices', (n) => n.date)) {
+  for (const n of store.all('notices', (n) => n.date && !n.radarOff)) {
+    add(`nq:${n.id}:${n.date}:${n.time || ''}`, at(n.date, n.time || s.defaultHour), [0], `📢 ${n.title}`, '¿Sacar del Radar?', '#/avisos');
     add(`n:${n.id}:${n.date}:${n.time || ''}`, at(n.date, n.time || s.defaultHour), [10080, 1440], `📢 ${n.title}`, n.time ? `a las ${n.time}` : '', '#/avisos');
   }
   const days = Math.min(9, Math.ceil((to - from) / 86400000) + 1);
   const d0 = addDays(today(), -1);
-  for (let i = 0; i <= days; i++) {
+  const reach = (l) => days + Math.min(93, Math.ceil(Math.max(0, ...(l || []).map(Number)) / 1440));
+  const far = Math.max(days, ...store.all('subjects').map((x) => reach(x.reminders || s.studyReminders)), ...store.all('health').map((x) => reach(x.reminders)));
+  for (let i = 0; i <= far; i++) {
     const d = addDays(d0, i);
     for (const sub of store.all('subjects')) {
+      if (i > reach(sub.reminders || s.studyReminders)) continue;
       for (const slot of sub.slots || []) {
         if (Number(slot.wd) === weekday(d) && (!sub.examDate || d <= sub.examDate)) {
           add(`s:${sub.id}:${d}:${slot.start}`, at(d, slot.start), sub.reminders || s.studyReminders, `📚 Estudio: ${sub.name}`, `${slot.start}–${slot.end}`, `#/estudio/${sub.id}`);
@@ -1650,7 +1664,7 @@ function computeSchedule(from = Date.now() - 60000, to = Date.now() + 7 * 864000
       }
     }
     for (const h of store.all('health')) {
-      if (h.noAlert || !healthOn(h, d)) continue;
+      if (h.noAlert || i > reach(h.reminders) || !healthOn(h, d)) continue;
       for (const time of h.times || []) {
         if (store.get('hlog', hlogId(h.id, d, time))) continue;
         add(`h:${h.id}:${d}:${time}`, at(d, time), h.reminders?.length ? h.reminders : [0], `${HEALTH_KINDS[h.kind]?.e || '💚'} ${h.title}`, `a las ${time}`, '#/salud');
@@ -2588,6 +2602,47 @@ function dayRow(i) {
   return `<div class="row cat" style="${globalThis.__cat(i.kind, i.ref)}">${check}${edit && !i.shared ? `<button class="row-main" data-act="${edit}" data-id="${i.ref.id}" data-s="${i.ref.sid || ''}" data-c="${i.ref.c || ''}">${inner}</button>` : `<span class="row-main">${inner}</span>`}${soon}</div>`;
 }
 
+// ---------- Autocuidado y agua ----------
+const DROP = '<svg class="drop" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8c3.6 4.3 6.4 7.8 6.4 11.4a6.4 6.4 0 0 1-12.8 0c0-3.6 2.8-7.1 6.4-11.4z"/></svg>';
+const CARE_TITLE = () => (globalThis.__space() ? 'Soporte vital' : globalThis.__garden() ? 'Tu riego de hoy' : 'Cuidarte hoy');
+// Solo lo próximo: la primera hora que viene (con media hora de margen) o, si ya no queda ninguna, la última que pasó
+function nextCare(pending) {
+  const list = pending.slice().sort((a, b) => toMin(a.time) - toMin(b.time)), coming = list.filter((x) => toMin(x.time) >= nowMin() - 30);
+  const time = (coming[0] || list[list.length - 1])?.time;
+  return { time, rows: list.filter((x) => x.time === time), before: list.filter((x) => toMin(x.time) < toMin(time || '00:00')).length };
+}
+function careBlock(all) {
+  if (globalThis.__modOn && !globalThis.__modOn('salud')) return '';
+  const s = store.settings, glasses = Number(store.get('days', today())?.water) || 0;
+  const water = s.hoyWater !== false ? `<div class="water"><button type="button" class="water-btn" data-act="water.add">${DROP}<span><b>Agua</b><small>${glasses ? plural(glasses, 'vaso hoy', 'vasos hoy') : 'Toca al beber un vaso'}</small></span><i aria-hidden="true">+1</i></button>${glasses ? '<button type="button" class="water-undo" data-act="water.undo" aria-label="Quitar un vaso">−</button>' : ''}</div>` : '';
+  const pending = all.filter((x) => !x.done), done = all.length - pending.length;
+  const card = s.hoyCare !== false && all.length;
+  if (!card && !water) return '';
+  let body = '';
+  if (card) {
+    const { time, rows, before } = nextCare(pending);
+    body = pending.length ? `<div class="care-next"><p class="care-time"><b>${time}</b><small>${toMin(time) < nowMin() - 30 ? 'sin marcar' : 'lo próximo'}</small></p>
+      <div class="care-list">${rows.map((x) => `<button type="button" class="care-item" data-act="health.log" data-hid="${x.h.id}" data-time="${x.time}" aria-pressed="false"><span class="care-ico" data-noemo>${HEALTH_KINDS[x.h.kind]?.e || '💚'}</span><span class="care-name">${esc(x.h.title)}</span><span class="care-ok" aria-hidden="true"></span></button>`).join('')}</div></div>`
+      : '<p class="care-clear">Todo lo de hoy está hecho. Bien por cuidarte.</p>';
+    body += `<p class="care-foot small muted">${done ? `${done} de ${all.length} hechos. ` : ''}${before ? `${plural(before, 'anterior sin marcar', 'anteriores sin marcar')}. ` : ''}<a href="#/salud">Ver todo</a></p>`;
+  }
+  return `<section class="block care ${card ? '' : 'care-solo'}" aria-label="${CARE_TITLE()}">${card ? `<h3 class="section-title">${CARE_TITLE()}</h3>` : ''}${body}${water}</section>`;
+}
+
+// ---------- Paso del día en la temática espacial: tu nave va de la mañana a la noche ----------
+function orbit(prog) {
+  const t = Math.max(0, Math.min(1, prog.pct / 100)), P = [[26, 92], [170, -22], [314, 92]];
+  const at2 = (i) => (1 - t) ** 2 * P[0][i] + 2 * (1 - t) * t * P[1][i] + t ** 2 * P[2][i];
+  const dv = (i) => 2 * (1 - t) * (P[1][i] - P[0][i]) + 2 * t * (P[2][i] - P[1][i]);
+  const x = at2(0), y = at2(1), ang = (Math.atan2(dv(1), dv(0)) * 180) / Math.PI + 90, s = store.settings;
+  return `<div class="sp-orbit"><svg viewBox="0 0 340 112" aria-hidden="true">
+      <path class="sp-path" d="M26 92Q170 -22 314 92"/><path class="sp-done" d="M26 92Q170 -22 314 92" pathLength="100" stroke-dasharray="${(t * 100).toFixed(1)} 100"/>
+      <circle cx="26" cy="92" r="11" class="sp-sun"/><g class="sp-moon"><circle cx="314" cy="92" r="11"/><circle cx="310" cy="88" r="2.6"/><circle cx="318" cy="96" r="1.8"/></g></svg>
+    <button type="button" class="sp-ship" data-act="er.hangar" aria-label="Tu nave: abrir el Hangar" style="left:${((x / 340) * 100).toFixed(2)}%;top:${((y / 112) * 100).toFixed(2)}%">${globalThis.__shipSvg ? globalThis.__shipSvg(ang.toFixed(0)) : '🚀'}</button>
+    <span class="sp-from">${s.dayStart}</span><span class="sp-to">${s.dayEnd}</span>
+    <div class="sp-now"><span id="clock" class="clock">${fromMin(nowMin())}</span><span class="small" id="dayleft">${prog.txt}</span></div></div>`;
+}
+
 const __default = {
   title: 'Hoy',
   render() {
@@ -2598,8 +2653,6 @@ const __default = {
     const inbox = inboxTasks();
     const done = doneOn(today());
     const healthAll = healthToday();
-    const health = healthAll.filter((x) => !x.done);
-    const healthDone = healthAll.filter((x) => x.done).length;
     const pays = upcomingPayments(3);
     const nm = nowMin();
     // Todo lo de hoy, sin ocultar nada: lo que tiene hora, en orden, y lo que se puede hacer en cualquier momento
@@ -2645,29 +2698,34 @@ const __default = {
         </div>
       </section>`;
 
-    return `
-      <header class="page-head">
+    const space = globalThis.__space();
+    const head = `<header class="page-head">
         <div>
           <p class="eyebrow">${cap(fmtDate(today()))}</p>
-          <h1>${globalThis.__space() ? 'Órbita de hoy' : `${greeting()}${s.name ? `, ${esc(s.name)}` : ''}`}</h1>
-          ${globalThis.__space() ? `<p class="muted pm-hi">${greeting()}${s.name ? `, ${esc(s.name)}` : ''}</p>` : ''}
+          <h1>${space ? 'Órbita de hoy' : `${greeting()}${s.name ? `, ${esc(s.name)}` : ''}`}</h1>
+          ${space ? `<p class="muted pm-hi">${greeting()}${s.name ? `, ${esc(s.name)}` : ''}</p>` : ''}
         </div>
         <div class="head-stack"><a class="icon-btn badge-btn" href="#/bandeja" aria-label="Bandeja: ${inbox.length} pendientes">${icon('bandeja')}${inbox.length ? `<span class="badge">${inbox.length}</span>` : ''}</a><a class="icon-btn badge-btn" href="#/bandeja/cuaderno" aria-label="Cuaderno" title="Cuaderno">${icon('cuaderno')}</a></div>
-      </header>
-
-      <section class="day-block" aria-label="Inicio y final del día">
+      </header>`;
+    const dayCtl = `<section class="day-block" aria-label="Inicio y final del día">
         <div class="day-ctl">
           <button type="button" class="btn ${dd.started ? 'soft' : 'primary'}" data-act="day.start">${svg('sun')} ${dd.started ? `Día iniciado${dd.energy ? ` · ${(ENERGY.find((x) => x.v === dd.energy) || {}).l || ''}` : ''}` : 'Iniciar el día'}</button>
           <button type="button" class="btn ${dd.end ? 'soft' : ''}" data-act="day.end">${svg('moon')} ${dd.end ? 'Día terminado' : 'Terminar el día'}</button>
         </div>
         ${dd.end ? `<p class="small muted day-sum">${endSummary(dd)}</p>` : ''}
-      </section>
-
-      <section class="daybar" aria-label="Paso del tiempo">
+      </section>`;
+    const daybar = space ? '' : `<section class="daybar" aria-label="Paso del tiempo">
         ${globalThis.__garden() ? m_garden.scene({ pct: prog.pct, done: done.length, left: [now, ...rest].filter(Boolean) }) : ''}
         <div class="daybar-top"><span id="clock" class="clock">${fromMin(nm)}</span><span class="day-side">${globalThis.__garden() ? `<strong>${m_garden.capOf(done.length, done.length + rest.length + (now ? 1 : 0))}</strong>` : ''}<span class="muted small" id="dayleft">${prog.txt}</span></span></div>
         ${globalThis.__garden() ? '' : bar(prog.pct, 'thin time')}
-      </section>
+      </section>`;
+
+    return `
+      ${space ? `<div class="sp-hero">${head}${orbit(prog)}</div>${dayCtl}` : `${head}
+      ${dayCtl}
+      ${daybar}`}
+      ${globalThis.__loveCard?.() || ''}
+      ${globalThis.__noticeAskCard?.() || ''}
 
       ${isFresh ? welcome() : nowCard}
 
@@ -2675,12 +2733,7 @@ const __default = {
       ${anyTime.length ? `<section class="block"><h3 class="section-title">Hoy, cuando puedas</h3><div class="list">${anyTime.map((x) => x.html).join('')}</div></section>` : ''}
       ${now && rest.length ? '<p class="small pick-now"><button class="link" data-act="today.all">Elegir otra para «Ahora toca»</button></p>' : ''}
 
-      ${health.length ? `<section class="block">
-        <h3 class="section-title">Cuidarte hoy</h3>
-        <div class="chips">${health.map((x) => `<button class="chip-btn health" data-act="health.log" data-hid="${x.h.id}" data-time="${x.time}" aria-pressed="false">
-          ${HEALTH_KINDS[x.h.kind]?.e || '💚'} ${x.time} · ${esc(x.h.title)}</button>`).join('')}</div>
-        <p class="small muted">${healthDone ? `${healthDone} de ${healthAll.length} hechos hoy. ` : ''}Toca cuando lo hagas. <a href="#/salud">Ver todo</a></p>
-      </section>` : ''}
+      ${careBlock(healthAll)}
       ${globalThis.__routineCard?.() || ''}
       ${globalThis.__gente?.todayCard() || ''}
 
@@ -2709,7 +2762,6 @@ const __default = {
       ${globalThis.__lateHint?.() || ''}
       ${globalThis.__restock?.() || ''}
       ${globalThis.__paper?.() || ''}
-      ${globalThis.__space() ? globalThis.__bridgeShip() : ''}
 
       <section class="block tools">
         <a class="tool" href="#/crono">${icon('crono')}<span>Cronómetro libre</span></a>
@@ -2724,7 +2776,10 @@ const __default = {
     `;
   },
   mount() {
+    let asks = globalThis.__noticeAskCount?.();
     this.timer = setInterval(() => {
+      // Si llega la hora de un aviso, sale la pregunta sin recargar
+      const na = globalThis.__noticeAskCount?.(); if (na !== asks) { asks = na; store.emit({ ui: true }); }
       const c = document.getElementById('clock');
       if (c) c.textContent = fromMin(nowMin());
       const dl = document.getElementById('dayleft');
@@ -2875,6 +2930,15 @@ reg({
     if (store.get('hlog', id)) store.del('hlog', id);
     else { store.put('hlog', { id, done: true }); toast('Apuntado. Bien por cuidarte.', { emoji: '💚' }); }
   },
+  // Un vaso más: se cuenta en el día y, si tocaba un recordatorio de agua, queda marcado
+  'water.add'() {
+    const d = today(), n = (Number(store.get('days', d)?.water) || 0) + 1;
+    const due = healthToday().filter((x) => !x.done && x.h.kind === 'hidratacion' && toMin(x.time) <= nowMin() + 30).sort((a, b) => toMin(b.time) - toMin(a.time))[0];
+    if (due) store.put('hlog', { id: hlogId(due.h.id, d, due.time), done: true });
+    patchDay(d, { water: n });
+    toast(n === 1 ? 'Primer vaso del día.' : `Van ${n} vasos.`, { emoji: '💧' });
+  },
+  'water.undo'() { const d = today(), n = Number(store.get('days', d)?.water) || 0; if (n) patchDay(d, { water: n - 1 }); },
   'welcome.sample'() { loadSample(); toast('Datos de ejemplo cargados. ¡Explora!', { emoji: '✨' }); },
   async 'welcome.notif'() { await requestPermission(); },
 });
@@ -3348,7 +3412,7 @@ return { default: __default };
 const m_views_agenda = (() => {
 const { store } = m_store;
 const { esc, today, addDays, addMonths, weekday, weekStart, monthKey, daysInMonth, dayOfMonth, fmtMonth, fmtShort, plural, DAYS_SHORT, DAYS_LONG, fmtDate, cap, toMin, fromMin, fmtDur, nowMin, parseDate, num, uid } = m_utils;
-const { itemsForDate, inboxTasks, tasksOn, completeTask, hlogId, newTask } = m_core;
+const { itemsForDate, inboxTasks, tasksOn, completeTask, hlogId, newTask, HEALTH_KINDS } = m_core;
 const { actions, reg, regChange, regSubmit, tabs, openSheet, closeSheet, toast, field, chips, weekdayPicker, confirmSheet, stepLib, setStepLib, allStepRules, STEP_RULES } = m_ui;
 const { icon, svg } = m_icons;
 const { openEventEditor, openTaskEditor } = m_editors;
@@ -3430,10 +3494,10 @@ function itemRowBase(i, d) {
 function hourView(d) {
   const s = store.settings;
   let start = toMin(s.dayStart), end = toMin(s.dayEnd);
-  const items = itemsForDate(d);
+  const items = itemsForDate(d).filter(agShow);
   const timed = items.filter((i) => i.time);
   for (const i of timed) { start = Math.min(start, Math.floor(toMin(i.time) / 60) * 60); end = Math.max(end, toMin(i.time) + (i.duration || 30)); }
-  const bl = blocksOn(d);
+  const bl = blocksOn(d).filter((b) => b.kind !== 'hide' || fixedInHours());
   for (const b of bl) { start = Math.min(start, toMin(b.start)); end = Math.max(end, toMin(b.end)); }
   start = Math.floor(start / 60) * 60; end = Math.ceil(end / 60) * 60;
   const hidden = bl.filter((b) => b.kind === 'hide').map((b) => ({ ...b, a: toMin(b.start), z: toMin(b.end) })).filter((b) => b.z > b.a);
@@ -3487,7 +3551,7 @@ function hourView(d) {
   for (const i of visible) {
     const top = yOf(i._a), h = Math.max(26, yOf(i._z) - top);
     const w = 100 / ncol;
-    const act = i.kind === 'task' ? `data-act="task.edit" data-id="${i.ref.id}"` : i.kind === 'event' ? `data-act="event.edit" data-id="${i.ref.id}"` : `data-act="ag.calInfo" data-key="${esc(i.key)}" data-d="${d}"`;
+    const act = i.kind === 'task' ? `data-act="task.edit" data-id="${i.ref.id}"` : i.kind === 'event' ? `data-act="event.edit" data-id="${i.ref.id}"` : i.kind === 'health' ? 'data-act="nav" data-href="#/salud"' : `data-act="ag.calInfo" data-key="${esc(i.key)}" data-d="${d}"`;
     html += `<button class="hv-item k-${i.kind} ${i.done ? 'is-done' : ''} ${i.important ? 'is-important' : ''}" style="top:${top}px;height:${h}px;left:calc(${i._col * w}% + 2px);width:calc(${w}% - 4px);${i.color ? `--ic:${esc(i.color)}` : ''};${globalThis.__cat(i.kind, i.ref)}" ${act}>
       <span>${i.time} ${i.emoji} ${esc(i.title)}</span>${i.duration ? `<small>${fmtDur(i.duration)}</small>` : ''}</button>`;
   }
@@ -3518,20 +3582,23 @@ function blockCard(b, inside, d) {
     ${b.suggestion && !inside.length ? `<p class="muted small">Ideal para: ${esc(b.suggestion)}</p>` : ''}
     ${rows ? `<div class="list">${rows}</div>` : ''}</section>`;
 }
-const MF = [['todo', 'Todo'], ['ess', 'Esenciales'], ['ev', 'Eventos'], ['blk', 'Bloques'], ['task', 'Tareas'], ['hab', 'Hábitos'], ['gente', 'Gente']];
+const MF = [['todo', 'Todo'], ['ess', 'Esenciales'], ['ev', 'Eventos'], ['task', 'Tareas'], ['hab', 'Hábitos'], ['gente', 'Gente']];
 const isTk = (i) => i.kind === 'task' || i.kind === 'step' || i.kind === 'chore';
 const mfTest = (i) => { const f = ui.mf; if (f.has('todo')) return true; return (f.has('gente') && i.kind === 'gente') || (f.has('ess') && i.kind === 'gente' && i.ref.cumple) || (f.has('ess') && isTk(i) && !!i.ref.basic) || (f.has('ev') && ['event', 'cal', 'exam', 'plan'].includes(i.kind)) || (f.has('task') && isTk(i)) || (f.has('hab') && i.kind === 'health'); };
-const mfBlocks = () => ui.mf.has('todo') || ui.mf.has('blk');
+// Lo que se ve en la Agenda: lo oculto en Ajustes no sale nunca; «Ciclo» va aparte de «Todo»
+const agHidden = (i) => i.kind === 'health' && (store.settings.agHide || []).includes(i.ref.kind);
+const agShow = (i) => !agHidden(i) && (i.kind === 'cycle' ? !!ui.cy : mfTest(i));
+const fixedInHours = () => store.settings.hvFixed !== false;
 const doneZone = (l, d) => (!l.length ? '' : `<details class="block done-today" data-donez ${ui.doneOpen ? 'open' : ''}><summary>✨ ${d === today() ? 'Hoy has hecho' : 'Este día hiciste'} ${plural(l.length, 'cosa', 'cosas')}. Eso cuenta.</summary><div class="list compact">${l.map((i) => `<div class="row ag-row is-done"><button class="check on" data-act="ag.undo" data-kind="${i.kind}" data-id="${i.ref.id}" ${i.shared ? 'disabled ' : ''}data-step="${i.step?.id || ''}" aria-label="Desmarcar, no estaba hecha"></button><button class="row-main" data-act="task.edit" data-id="${i.ref.id}"><span class="row-title">${i.emoji} ${esc(i.title)}</span></button></div>`).join('')}</div></details>`);
 function dayList(d, mf = false) {
   let items = itemsForDate(d);
   const doneT = items.filter((i) => i.done && isTk(i));
   items = items.filter((i) => !doneT.includes(i));
-  if (mf) items = items.filter((i) => (ui.cy || i.kind !== 'cycle') && mfTest(i));
-  const doneShown = mf ? doneT.filter(mfTest) : doneT;
+  if (mf) items = items.filter(agShow);
+  const doneShown = mf ? doneT.filter(agShow) : doneT;
   const used = new Set();
   const entries = [];
-  for (const b of (mf && !mfBlocks() ? [] : blocksOn(d))) {
+  for (const b of blocksOn(d)) {
     const a = toMin(b.start), z = toMin(b.end);
     const inside = items.filter((i) => i.time && toMin(i.time) >= a && toMin(i.time) < z);
     inside.forEach((i) => used.add(i.key));
@@ -3546,18 +3613,19 @@ function dayList(d, mf = false) {
 const wkStartOf = (d) => addDays(d, -((weekday(d) - Number(store.getLocal('wkStart', 1)) + 7) % 7));
 function weekBody(sel) {
   return Array.from({ length: 8 }, (_, i) => addDays(sel, i)).map((d) => {
-    const all = itemsForDate(d), items = all.filter((i) => !i.done), done = all.filter((i) => i.done);
+    const all = itemsForDate(d).filter(agShow), items = all.filter((i) => !i.done), done = all.filter((i) => i.done);
     return `<section class="wk-day ${d === today() ? 'is-today' : ''}">
-      <button type="button" class="wk-head" data-act="ag.pick" data-d="${d}"><strong>${isBlocked(d) ? '🚫 ' : ''}${cap(DAYS_LONG[weekday(d)])} ${parseDate(d).getDate()}</strong><span class="muted small">${items.length ? plural(items.length, 'cosa', 'cosas') : 'libre'}</span></button>
+      <button type="button" class="wk-head" data-act="ag.pick" data-d="${d}"><strong>${isBlocked(d) ? '🚫 ' : ''}${cap(DAYS_LONG[weekday(d)])} ${parseDate(d).getDate()}</strong>${cyMarks(d)}<span class="muted small">${items.length ? plural(items.length, 'cosa', 'cosas') : 'libre'}</span></button>
       ${items.length ? `<div class="list compact">${capRows(items.map((i) => itemRow(i, d)))}</div>` : ''}
       ${done.length ? `<details><summary class="btn ghost sm">Ver más (${done.length} hechas)</summary><div class="list compact">${done.map((i) => itemRow(i, d)).join('')}</div></details>` : ''}</section>`;
   }).join('');
 }
 
+const CY_ICO = '<svg class="cy-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8c3.6 4.3 6.4 7.8 6.4 11.4a6.4 6.4 0 0 1-12.8 0c0-3.6 2.8-7.1 6.4-11.4z"/><path d="M12 17.6s-3-1.8-3-3.8a1.6 1.6 0 0 1 3-.9 1.6 1.6 0 0 1 3 .9c0 2-3 3.8-3 3.8z"/></svg>';
 const cySym = (d) => store.all('symptoms', (x) => x.date === d && (x.list || []).length);
 const cyMarks = (d) => { if (!ui.cy) return ''; const m = (m_core.periodDay(d) ? '🩸' : '') + m_core.intimOn(d).slice(0, 2).map((x) => esc(x.ico || '🔒')).join('') + (cySym(d).length ? '🩺' : ''); return m ? `<span class="mo-cy" aria-hidden="true">${m}</span>` : ''; };
 function cyPanel(d) {
-  if (!ui.cy || !m_core.cycleOn()) return '';
+  if (!ui.cy) return '';
   const on = m_core.cycleOn(), p = m_core.periodDay(d), it = m_core.intimOn(d), sy = cySym(d);
   const row = (a, id, t) => `<button type="button" class="chip-btn" data-act="${a}" data-id="${esc(id)}">${t}</button>`;
   const add = (a, t) => `<button type="button" class="btn soft sm" data-act="${a}" data-d="${d}">${t}</button>`;
@@ -3572,12 +3640,11 @@ function monthBody(sel, below) {
   const cells = Array.from({ length: lead }, () => '<span class="mo-cell empty"></span>');
   for (let k = 1; k <= daysInMonth(key); k++) {
     const d = `${key}-${String(k).padStart(2, '0')}`;
-    const items = itemsForDate(d).filter((i) => !i.done && (ui.cy || i.kind !== 'cycle') && mfTest(i) && !(i.kind === 'health' && i.ref.kind === 'medicacion' && i.ref.sched === 'daily'));
-    const nb = !ui.mf.has('todo') && ui.mf.has('blk') ? blocksOn(d).length : 0;
+    const items = itemsForDate(d).filter((i) => !i.done && agShow(i) && !(i.kind === 'health' && i.ref.kind === 'medicacion' && i.ref.sched === 'daily'));
     const imp = items.some((i) => i.important);
-    cells.push(`<button type="button" class="mo-cell ${d === today() ? 'is-today' : ''} ${d === sel ? 'on' : ''} ${[0, 6].includes(weekday(d)) ? 'weekend' : ''}" data-act="ag.sel" data-d="${d}" aria-label="${esc(cap(fmtDate(d)))}: ${items.length + nb} cosas"><span class="mo-n">${k}${isBlocked(d) ? '🚫' : ''}</span><span class="mo-dots">${items.slice(0, 3).map((i) => `<i style="${globalThis.__cat(i.kind, i.ref)}"></i>`).join('')}${'<i></i>'.repeat(Math.max(0, Math.min(nb, 3 - items.length)))}${imp ? '<b>★</b>' : ''}</span>${cyMarks(d)}</button>`);
+    cells.push(`<button type="button" class="mo-cell ${d === today() ? 'is-today' : ''} ${d === sel ? 'on' : ''} ${[0, 6].includes(weekday(d)) ? 'weekend' : ''}" data-act="ag.sel" data-d="${d}" aria-label="${esc(cap(fmtDate(d)))}: ${items.length} cosas"><span class="mo-n">${k}${isBlocked(d) ? '🚫' : ''}</span><span class="mo-dots">${items.slice(0, 3).map((i) => `<i style="${globalThis.__cat(i.kind, i.ref)}"></i>`).join('')}${imp ? '<b>★</b>' : ''}</span>${cyMarks(d)}</button>`);
   }
-  const fchips = `<div class="chips mo-filter" id="ag-filter" role="group" aria-label="Qué mostrar">${MF.map(([k, l]) => `<button type="button" class="chip-btn ${ui.mf.has(k) ? 'on' : ''}" data-act="ag.mf" data-k="${k}" aria-pressed="${ui.mf.has(k)}">${l}</button>`).join('')}${m_core.cycleOn() ? `<button type="button" class="chip-btn ${ui.cy ? 'on' : ''}" data-act="ag.cy" aria-pressed="${!!ui.cy}">Ciclo</button>` : ''}</div>`;
+  const fchips = `<div class="chips mo-filter" id="ag-filter" role="group" aria-label="Qué mostrar">${MF.map(([k, l]) => `<button type="button" class="chip-btn ${ui.mf.has(k) ? 'on' : ''}" data-act="ag.mf" data-k="${k}" aria-pressed="${ui.mf.has(k)}">${l}</button>`).join('')}<button type="button" class="chip-btn chip-cy ${ui.cy ? 'on' : ''}" data-act="ag.cy" aria-pressed="${!!ui.cy}">${CY_ICO}Ciclo</button></div>`;
   // Los filtros van recogidos; si hay alguno puesto, se dice cuál y se quita de un toque
   const act = ui.mf.has('todo') ? '' : MF.filter(([k]) => ui.mf.has(k)).map(([, l]) => l).join(', ');
   const fbar = ui.fOpen ? fchips : act ? `<p class="ag-filtered"><span>Viendo solo: <strong>${act}</strong></span><button type="button" class="link" data-act="ag.mf" data-k="todo">Ver todo</button></p>` : '';
@@ -3660,7 +3727,11 @@ globalThis.__agendaSet = () => agendaSettings();
 function agendaSettings() {
   const w = Number(store.getLocal('wkStart', 1)), o = store.getLocal('agViews', {});
   const sec = globalThis.__setSec;
-  return sec('Vistas visibles', `<div class="chips">${MODES.map((m) => `<label class="chip"><input type="checkbox" data-change="ag.view" data-v="${m.id}" ${o[m.id] !== false ? 'checked' : ''}><span>${m.label}</span></label>`).join('')}</div>`)
+  const hid = store.settings.agHide || [];
+  const shows = Object.entries(HEALTH_KINDS).map(([k, v]) => `<label class="chip"><input type="checkbox" data-change="ag.show" data-v="${k}" ${hid.includes(k) ? '' : 'checked'}><span>${v.e} ${v.l}</span></label>`).join('');
+  return sec('Qué sale en la Agenda', `<p class="small muted">Lo que desmarques deja de verse en el calendario, la lista, las horas y la semana. En «Hoy» sigue saliendo.</p><div class="chips">${shows}</div>`)
+    + sec('Vista por horas', `<label class="toggle"><input type="checkbox" data-change="ag.hvfixed" ${fixedInHours() ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Mostrar los bloques fijos<small>Como el trabajo o las clases</small></span></label>`)
+    + sec('Vistas visibles', `<div class="chips">${MODES.map((m) => `<label class="chip"><input type="checkbox" data-change="ag.view" data-v="${m.id}" ${o[m.id] !== false ? 'checked' : ''}><span>${m.label}</span></label>`).join('')}</div>`)
     + sec('Bloques y pasos', `<div class="ag-set-row"><span>Bloques fijos y huecos útiles</span><button type="button" class="btn soft sm" data-act="ag.blocks">🧱 Abrir</button></div>
     <div class="ag-set-row"><span>Pasos sugeridos por palabras clave</span><button type="button" class="btn soft sm" data-act="ag.steprules">📚 Abrir</button></div>`)
     + sec('Semana y viajes', `
@@ -3756,6 +3827,10 @@ function yesterdayExtra(d) {
   const l = store.all('tasks', (t) => t.status !== 'dropped' && t.date !== d && (t.movedFrom === d || t.origDate === d));
   return l.length ? `<section class="block"><h3 class="section-title">↪️ Pospuestas desde ayer</h3><div class="list">${l.map((t) => `<div class="row"><span class="row-main"><span class="row-title">${esc(t.title)}</span><span class="row-meta">Inicial: ${fmtShort(t.origDate || d)} · Pospuesta a: ${t.date ? fmtShort(t.date) : 'Bandeja'}${t.deadline || t.endDate ? ` · Fin: ${fmtShort(t.deadline || t.endDate)}` : ''}</span></span></div>`).join('')}</div></section>` : '';
 }
+regChange({
+  'ag.show'(el) { const s = new Set(store.settings.agHide || []); if (el.checked) s.delete(el.dataset.v); else s.add(el.dataset.v); store.setSettings({ agHide: [...s] }); },
+  'ag.hvfixed'(el) { store.setSettings({ hvFixed: el.checked }); },
+});
 regChange({ 'ag.wkstart'(el) { store.setLocal('wkStart', Number(el.value)); } });
 {
   let drag = null;
@@ -3770,13 +3845,50 @@ regChange({ 'ag.wkstart'(el) { store.setLocal('wkStart', Number(el.value)); } })
     drag = null;
   });
 }
-const MODES = [{ id: 'lista', label: 'Lista' }, { id: 'horas', label: 'Horas' }, { id: 'semana', label: 'Semana' }, { id: 'mes', label: 'Mes' }];
+const MODES = [{ id: 'lista', label: 'Lista' }, { id: 'horas', label: 'Horas' }, { id: 'semana', label: 'Semana' }];
+
+// ---------- Buscar por palabras ----------
+const SEARCH_ICO = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';
+function searchPool() {
+  const out = [], add = (title, extra, date, time, kind, act) => out.push({ title, date: date || '', time: time || '', kind, act, hay: m_utils.norm(`${title} ${extra || ''} ${kind}`) });
+  for (const t of store.all('tasks', (t) => t.status !== 'dropped')) add(t.title, `${t.notes || ''} ${(t.steps || []).map((x) => x.text).join(' ')}`, t.date, t.time, t.status === 'done' ? 'Tarea hecha' : 'Tarea', `data-act="task.edit" data-id="${t.id}"`);
+  for (const e of store.all('events')) add(e.title, `${e.location || ''} ${e.notes || ''}`, e.date, e.time, 'Evento', `data-act="event.edit" data-id="${e.id}"`);
+  for (const p of store.all('plans')) add(p.title, p.notes, p.date, p.time, 'Plan', `data-act="plan.edit" data-id="${p.id}"`);
+  for (const n of store.all('notices')) add(n.title, n.notes, n.date, n.time, 'Aviso', `data-act="notice.edit" data-id="${n.id}"`);
+  for (const c of store.all('chores', (c) => !c.archived)) add(c.title, (c.steps || []).map((x) => x.text).join(' '), c.nextDue, c.time, 'Hogar', '');
+  for (const h of store.all('health')) add(h.title, h.notes, h.sched === 'once' ? h.date : '', '', 'Salud', `data-act="hl.edit" data-id="${h.id}"`);
+  for (const c of store.all('calCache')) { const src = store.get('calSources', c.id); if (src?.enabled === false) continue; for (const ev of c.events || []) add(ev.title, `${ev.location || ''} ${src?.name || ''}`, ev.date, ev.allDay ? '' : ev.time, 'Calendario', ''); }
+  return out;
+}
+function searchHits(pool, q) {
+  const words = m_utils.norm(q).split(' ').filter(Boolean);
+  if (!words.length) return '<p class="muted small">Escribe una o varias palabras.</p>';
+  const t = today(), hits = pool.filter((x) => words.every((w) => x.hay.includes(w)));
+  // Primero lo que viene (de más cerca a más lejos), luego lo pasado y al final lo que no tiene fecha
+  const rank = (x) => (!x.date ? 2 : x.date >= t ? 0 : 1);
+  hits.sort((a, b) => rank(a) - rank(b) || (rank(a) === 1 ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)) || a.time.localeCompare(b.time));
+  if (!hits.length) return '<p class="muted">No encuentro nada con esas palabras.</p>';
+  return `<div class="list compact">${hits.slice(0, 40).map((x) => `<div class="row ag-hit"><button type="button" class="row-main" ${x.date ? `data-act="ag.found" data-d="${x.date}"` : x.act || 'disabled'}><span class="row-title">${esc(x.title)}</span><span class="row-meta">${x.kind} · ${x.date ? `${cap(fmtShort(x.date))} ${x.date.slice(0, 4) === t.slice(0, 4) ? '' : x.date.slice(0, 4)}${x.time ? ` · ${x.time}` : ''}` : 'sin fecha'}</span></button></div>`).join('')}</div>${hits.length > 40 ? `<p class="muted small">Y ${hits.length - 40} más. Añade otra palabra para afinar.</p>` : ''}`;
+}
+reg({
+  'ag.search'() {
+    openSheet({
+      title: 'Buscar',
+      body: '<input type="search" name="q" placeholder="Ej.: dentista" aria-label="Palabras clave" autofocus><div data-hits aria-live="polite"></div>',
+      onOpen(form) {
+        const pool = searchPool(), box = form.querySelector('[data-hits]'), draw = () => { box.innerHTML = searchHits(pool, form.elements.q.value); };
+        form.elements.q.addEventListener('input', draw); draw();
+      },
+    });
+  },
+  'ag.found'(el) { closeSheet(); ui.sel = el.dataset.d; ui.start = ui.sel; store.emit({ ui: true }); },
+});
 
 const __default = {
   title: 'Agenda',
   render() {
     if (!ui.sel) ui.sel = today();
-    const subs = enabledModes().filter((m) => m.id !== 'mes'); if (!subs.length) subs.push(MODES[0]);
+    const subs = enabledModes();
     ui.mode = store.getLocal('agSub', 'lista'); if (!subs.some((m) => m.id === ui.mode)) ui.mode = subs[0].id;
     if (!ui.start) ui.start = ui.sel;
     const d = ui.sel;
@@ -3788,6 +3900,7 @@ const __default = {
     return `
       <header class="page-head">
         <div><p class="eyebrow ag-eyebrow">${fmtMonth(monthKey(d))}</p><h1>${icon('agenda')} Agenda</h1></div>
+        <button type="button" class="icon-btn" data-act="ag.search" aria-label="Buscar en la Agenda" title="Buscar">${SEARCH_ICO}</button>
         <button type="button" class="icon-btn ag-fbtn ${ui.mf.has('todo') ? '' : 'on'}" data-act="ag.fopen" aria-expanded="${!!ui.fOpen}" aria-controls="ag-filter" aria-label="Filtrar lo que se ve" title="Filtrar">${svg('filter')}</button>
       </header>
       <div class="ag-nav symnav" role="group" aria-label="Moverse en el tiempo">${navSym()}<input type="date" value="${d}" data-change="ag.goto" aria-label="Ir a una fecha"></div>
@@ -6780,7 +6893,7 @@ const __default = {
         <button class="btn ghost sm" data-act="welcome.sample">Cargar datos de ejemplo</button>
         <button class="btn ghost sm danger-text" data-act="data.reset">Borrar todos mis datos</button></div>`)}`)}
 
-      <p class="center small muted">App TDAH · V2.48.2.0 · Hecha con cariño, sin culpa 💛</p>`;
+      <p class="center small muted">App TDAH · V2.49.0.0 · Hecha con cariño, sin culpa 💛</p>`;
   },
 };
 
@@ -6912,7 +7025,7 @@ return { default: __default, DEFAULT_SETTINGS, chips, toggle, regSubmit, THEMES 
 // ===== js/views/board.js =====
 const m_views_board = (() => {
 const { store } = m_store;
-const { SW, esc, today, addDays, fmtDate, fmtShort, cap, plural, diffDays } = m_utils;
+const { SW, esc, today, addDays, fmtDate, fmtShort, cap, plural, diffDays, at } = m_utils;
 const { itemsForDate } = m_core;
 const { reg, regChange, openSheet, closeSheet, toast, field, empty, confirmSheet, compressImage } = m_ui;
 const { icon, svg } = m_icons;
@@ -6924,10 +7037,27 @@ const boardPays = () => (globalThis.__modOn?.('gastos') && globalThis.__eris?.pa
 const linked = () => store.settings.linkBoard !== false;
 const noticeItem = (n) => ({ key: `n-${n.id}`, kind: 'notice', title: n.title, time: n.time || null, duration: null, important: false, ref: n, emoji: '📢' });
 
+// Los avisos sueltos, llegado su día y hora, preguntan si ya se pueden quitar. Los anteriores a esta versión no preguntan
+const ASK_SINCE = '2026-12-28';
+const noticeAt = (n) => at(n.date, n.time || store.settings.defaultHour || '09:00');
+const askable = (n) => !!n.date && n.date >= ASK_SINCE && !n.radarOff && noticeAt(n) <= Date.now();
+const asking = (n) => askable(n) && !(n.askFrom > Date.now());
+const noticeAsks = () => store.all('notices', asking).sort((a, b) => noticeAt(a) - noticeAt(b));
+const radarName = () => (globalThis.__space() ? 'del Radar' : 'de Avisos');
+const askBtnsN = (n) => `<div class="ck-ask"><button type="button" class="btn primary sm" data-act="nq.off" data-id="${n.id}">Sí, sacarlo</button><button type="button" class="btn ghost sm" data-act="nq.keep" data-id="${n.id}">Todavía no</button></div>`;
+const askNotice = (n) => ({ ...corkItem({ d: n.date, i: noticeItem(n) }), t: `¿Sacar ${radarName()}? ${n.title}`, extra: askBtnsN(n) });
+globalThis.__noticeAskCount = () => noticeAsks().length;
+globalThis.__noticeAskCard = () => noticeAsks().map((n) => `<div class="hint-card nq"><p><strong>¿Sacar ${radarName()}?</strong> ${esc(n.title)} <span class="muted small">${n.date === today() ? 'Hoy' : cap(fmtShort(n.date))}${n.time ? ` · ${n.time}` : ''}</span></p>${askBtnsN(n)}</div>`).join('');
+reg({
+  'nq.off'(el) { const snap = store.snapshot('notices', el.dataset.id); store.patch('notices', el.dataset.id, { radarOff: true }); toast('Fuera. Sigue apuntado en la Agenda.', { undo: () => store.restore('notices', snap) }); },
+  'nq.keep'(el) { const t = new Date(); t.setDate(t.getDate() + 1); t.setHours(0, 0, 0, 0); store.patch('notices', el.dataset.id, { askFrom: t.getTime() }); toast('Ahí se queda. Mañana te lo vuelvo a preguntar.'); },
+});
+
 // «Ver en Radar» manda; en automático, las tareas solo si son importantes o de burocracia
 const onRadar = (x) => {
   const v = x.ref?.radar;
   if (v === 'no') return false;
+  if (x.kind === 'notice' && (x.ref.radarOff || asking(x.ref))) return false;
   if (x.kind === 'task') return v === 'si' || !!(x.ref.important || x.ref.buro);
   return v === 'si' || (x.kind !== 'step' && BOARD_KINDS.includes(x.kind)) || (x.kind === 'health' && x.ref.sched === 'once');
 };
@@ -6938,7 +7068,9 @@ function boardDays(from = 8, to = 30) {
     const d = addDays(today(), i);
     let items;
     if (linked()) items = itemsForDate(d).filter((x) => !x.done && x.kind !== 'gente' && onRadar(x));
-    else items = store.all('notices', (n) => n.date === d).map(noticeItem);
+    else items = store.all('notices', (n) => n.date === d && !n.radarOff && !asking(n)).map(noticeItem);
+    // Lo que se dijo que «todavía no» sigue a la vista, aunque su día ya pasara
+    if (i === 0) items.push(...store.all('notices', (n) => n.date < today() && askable(n) && !asking(n)).map(noticeItem));
     items.push(...(globalThis.__gente?.board(d) || []));
     for (const h of store.all('health', (h) => h.refill && h.active !== false)) {
       const a = addDays(h.refill, -(h.rBefore ?? 10)), z = addDays(h.refill, h.rAfter ?? 10), t = today();
@@ -6953,7 +7085,7 @@ function boardDays(from = 8, to = 30) {
 }
 const payItem = (p) => ({ key: `pay-${p.id}`, kind: 'payment', title: p.title, time: null, important: false, ref: p, emoji: '💶' });
 const erisAsks = () => (globalThis.__modOn?.('gastos') && globalThis.__eris?.questions()) || [];
-const boardCount = () => erisAsks().length + boardDays().reduce((a, x) => a + x.items.length, 0) + boardDays(0, 7).reduce((a, x) => a + x.items.filter((i) => i.kind === 'gente' || (i.kind === 'payment' && !i.ref.done && !i.ref.daily && i.ref.due <= today())).length, 0);
+const boardCount = () => noticeAsks().length + erisAsks().length + boardDays().reduce((a, x) => a + x.items.length, 0) + boardDays(0, 7).reduce((a, x) => a + x.items.filter((i) => i.kind === 'gente' || (i.kind === 'payment' && !i.ref.done && !i.ref.daily && i.ref.due <= today())).length, 0);
 // Pagos con recordatorio mensual: se ven todos juntos aunque toquen antes de 8 días
 const monthlyPays = () => boardPays().filter((p) => p.monthly && p.date <= addDays(today(), 7));
 // Cada pago lleva su «Hecho»; los diarios se quedan fijos y se vuelven a marcar al día siguiente
@@ -6995,6 +7127,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.49.0.0', 'Buscador en la Agenda, Ciclo aparte de «Todo» y elegir qué sale · Autocuidado con lo próximo y botón de agua · Paso del día espacial con tu nave · Avisos a tu medida (hasta 3 meses antes) · Mensajitos en pareja · El Radar pregunta si ya puede quitar un aviso'],
   ['V2.48.2.0', 'La app en un solo archivo funciona también al abrirla en el móvil: arranca bien, puede sincronizar y compartir, y avisa si ahí no se guarda lo que apuntas'],
   ['V2.48.1.0', 'Al estrenar otro móvil puedes traer tus cosas desde la bienvenida, con tu código o con una copia: se conservan tus ajustes y tus espacios compartidos · La app se actualiza sola'],
   ['V2.48.0.0 CUADERNOS Y PAREJA', 'Notas en cuadernos con nombre, divididos en apartados; se puede compartir el cuaderno entero, un apartado o una sola nota · Pareja, dentro de Mi gente: ideas para citas, un sorteo por precio, tipo, sitio y tiempo, y lo elegido va a Planes y a la Agenda · Lo que comparten contigo sale en su sitio: la compra en Compra, los planes en Planes, las notas en Cuadernos'],
@@ -7120,7 +7253,7 @@ regChange({ 'rd.setcat'(el) { const d = el.dataset; if (d.kind === 'notice') sto
 const rdLoad = () => { try { return JSON.parse(localStorage.getItem('tdah.rdSeen')) || {}; } catch { return {}; } };
 function rdState(active) {
   const now = Date.now(), old = rdLoad(), map = {};
-  const keys = [...boardDays(0, 7).flatMap(({ d, items }) => items.filter((i) => !i.done && !i.ref?.done).map((i) => `${rdKey(i)}:${d}`)), ...monthlyPays().filter((p) => !p.done).map((p) => `payment:${p.id}:${p.date}`), ...erisAsks().map((q) => `ask:${q.review ? q.key : q.i.id}`)];
+  const keys = [...boardDays(0, 7).flatMap(({ d, items }) => items.filter((i) => !i.done && !i.ref?.done).map((i) => `${rdKey(i)}:${d}`)), ...monthlyPays().filter((p) => !p.done).map((p) => `payment:${p.id}:${p.date}`), ...erisAsks().map((q) => `ask:${q.review ? q.key : q.i.id}`), ...noticeAsks().map((n) => `nq:${n.id}:${n.date}`)];
   keys.forEach((k) => { map[k] = old[k] || { t: now }; if (active === 'avisos') map[k].v = 1; });
   try { localStorage.setItem('tdah.rdSeen', JSON.stringify(map)); } catch {}
   return map;
@@ -7151,6 +7284,7 @@ function radarSpace(week, days, month) {
   return `<figure class="rd"><div class="rd-scope">${dots}</div><figcaption>${shown.length ? (sel ? '' : 'Toca un punto para ver qué es. Los del centro llegan antes.') : 'Sin señales en los próximos 7 días.'}</figcaption></figure>
     <div class="chips rd-tabs" role="group" aria-label="Categorías">${tabsRd}</div>
     <div aria-live="polite">${sel ? `<div class="rd-pick">${rdRow(corkItem(sel))}${rdSelect(sel.i)}<label class="rd-kw">Palabra en el radar <input data-change="rd.kw" data-k="${esc(rdKey(sel.i))}" value="${esc(rdWord(sel.i))}" maxlength="14"></label></div>` : ''}</div>
+    ${sec('¿Lo sacamos?', noticeAsks().map(askNotice))}
     ${ok('eris') ? sec('Te pregunto', erisAsks().map((q) => rdTint(askItem(q), 'eris'))) + sec('Pagos del mes', month.filter((p) => !paid.has(p.id)).map((p) => rdTint(corkItem({ d: p.date, i: payItem(p) }), rdOf(payItem(p))))) : ''}${sec('Más adelante', days.flatMap((x) => x.items.filter((i) => ok(rdOf(i))).map((i) => rdTint(corkItem({ d: x.d, i }), rdOf(i)))))}`;
 }
 const Avisos = {
@@ -7165,7 +7299,7 @@ const Avisos = {
         <button class="btn soft sm" data-act="notice.new">+ Aviso</button>
       </header>
       ${globalThis.__space() ? radarSpace(week, days, month) : globalThis.__cork([
-        { h: 'Te pregunto', items: erisAsks().map(askItem) },
+        { h: 'Te pregunto', items: [...noticeAsks().map(askNotice), ...erisAsks().map(askItem)] },
         { h: 'Esta semana', items: week.map(rdCard) },
         { h: 'Pagos del mes', small: true, items: month.map((p) => rdCard({ d: p.date, i: payItem(p) })) },
         { h: 'Más adelante', small: true, items: days.flatMap((x) => x.items.map((i) => rdCard({ d: x.d, i }))) },
@@ -8991,7 +9125,7 @@ function upcoming(days = 3) {
   for (let n = 0; n <= days; n++) out.push(...paysOn(addDays(today(), n)).filter((p) => !p.paid));
   return out;
 }
-const schedule = () => [now(), addMonths(now(), 1)].flatMap(allItems).filter((i) => i.type === 'fixed' && open(i) && i.due && i.p?.rep !== 'dia')
+const schedule = () => [0, 1, 2, 3].map((n) => addMonths(now(), n)).flatMap(allItems).filter((i) => i.type === 'fixed' && open(i) && i.due && i.p?.rep !== 'dia')
   .map((i) => ({ key: `p:${i.id}`, day: i.due, name: i.name, amount: i.unit, url: `#/gastos/${i.key}`, reminders: i.p ? i.p.reminders : i.open?.reminders?.length ? i.open.reminders : store.settings.paymentReminders })).filter((x) => x.reminders?.length);
 
 // ---------- Lo que estaba apuntado solo en un mes pasa a repetirse ----------
@@ -10064,8 +10198,8 @@ globalThis.__erisFund = (bills, contrib) => {
   return `<section class="card er-fund"><div class="er-line"><h3>Fondo común</h3><b class="er-green">${money(have)}</b></div>${goal ? meter((have / goal) * 100, 'fuel', `Fondo común: ${money(have)} de ${money(goal)}`) : ''}<p class="small muted">${goal ? `de ${money(goal)} para este mes` : 'Aún no hay facturas este mes'}</p></section>
     ${!who && sums.size ? `<section class="card er-fund"><h3>Aportaciones</h3>${[...sums].map(([n, v]) => `<div class="er-line"><span><span data-noemo>${(store.settings.erisAvatars || [])[(globalThis.__crew?.() || []).indexOf(n)] || '🧑‍🚀'}</span> ${esc(n)}</span><b>${money(v)}</b></div>`).join('')}</section>` : ''}`;
 };
-// La misma nave del Hangar, en el Puente de mando
-globalThis.__bridgeShip = () => { const c = hangar(); return `<button type="button" class="pm-ship" data-act="er.hangar" aria-label="Abrir el Hangar"><svg viewBox="40 24 120 136" aria-hidden="true">${erShip(c)}</svg><span><b>«${esc(c.name)}»</b><small>Tocar para ir al Hangar</small></span></button>`; };
+// La nave del Hangar, en el recorrido del día (girada hacia donde va)
+globalThis.__shipSvg = (angle = 0) => `<svg viewBox="40 24 120 136" style="transform:rotate(${Number(angle) || 0}deg)" aria-hidden="true">${erShip(hangar())}</svg>`;
 // ---------- Hangar: tu nave, a tu gusto ----------
 const HULL = ['#eef0ff', '#ffd66b', '#ff9fc6', '#8ff0c2', '#8fb4ff'], FINS = ['#ff8a5c', '#c168ff', '#4fd1e0', '#ff5f7e', '#5fe39a', '#ffc24d'];
 const PILOTS = [['', '➖', 'Nadie'], ['🐶', '🐶', 'Perro'], ['🐱', '🐱', 'Gato'], ['🤖', '🤖', 'Robot'], ['👽', '👽', 'Alien']];
@@ -10751,6 +10885,7 @@ const MSET = {
     <div class="field"><label>Inicio del día</label><input type="time" value="${s.dayStart}" data-change="set.field" data-k="dayStart"></div>
     <div class="field"><label>Aviso tras «Ahorro de batería»</label><input type="time" value="${s.batteryHour}" data-change="set.field" data-k="batteryHour"></div>`); },
   gastos: () => globalThis.__gastosSet(),
+  salud: () => { const s = store.settings; return globalThis.__setSec('En la pantalla «Hoy»', `${tg('hoyCare', 'Tarjeta de autocuidado<small>Solo el próximo recordatorio, o los de la misma hora</small>', s.hoyCare !== false)}${tg('hoyWater', 'Botón de agua<small>Para contar vasos, tengas o no recordatorio</small>', s.hoyWater !== false)}`); },
   gente: () => m_gente.settingsHTML(),
   juego: () => globalThis.__setSec('Gamificación', tg('gamify', 'Gamificación activada', store.settings.gamify !== false).replace('data-change="set.bool"', 'data-change="set.mod"')),
   agenda: () => globalThis.__agendaSet(),
@@ -10759,7 +10894,7 @@ const MSET = {
   hogar: () => globalThis.__hogarSet(),
 };
 globalThis.__modSetBtn = (r) => (MSET[r.name] && !globalThis.__isBasic?.() ? `<div class="stack"><button type="button" class="btn ghost" data-act="mset.open" data-m="${r.name}">⚙️ Ajustes</button></div>` : '');
-const SET_NAMES = { hoy: 'Hoy', rescate: 'Rescate', get gastos() { return globalThis.__eris.name(); }, gente: 'Mi gente', juego: 'Gamificación', agenda: 'Agenda', avisos: 'Avisos', ejercicio: 'Ejercicio', hogar: 'Hogar' };
+const SET_NAMES = { get salud() { return globalThis.__space() ? 'Enfermería' : 'Salud'; }, hoy: 'Hoy', rescate: 'Rescate', get gastos() { return globalThis.__eris.name(); }, gente: 'Mi gente', juego: 'Gamificación', agenda: 'Agenda', avisos: 'Avisos', ejercicio: 'Ejercicio', hogar: 'Hogar' };
 globalThis.__setSec = (title, body) => `<section class="set-sec"><h4>${title}</h4>${body}</section>`;
 globalThis.__reopenSet = (m) => { const f = MSET[m]; if (f) m_ui.openSheet({ title: `⚙️ Ajustes de ${SET_NAMES[m]}`, body: f(), submit: 'Listo', onSubmit() {} }); };
 reg({ 'mset.open'(el) { globalThis.__reopenSet(el.dataset.m); } });
@@ -11218,6 +11353,7 @@ const SHAPE = {
   notebooks: (r) => ({ name: str(r.name, 60), color: word(r.color), order: int(r.order) || 0, ...by(r) }),
   sections: (r) => ({ nbId: word(r.nbId), name: str(r.name, 60), order: int(r.order) || 0, ...by(r) }),
   dates: (r) => ({ ...(r.app ? { app: word(r.app) } : { title: str(r.title, 120), price: Math.min(3, int(r.price) || 0), kind: word(r.kind), place: word(r.place), dur: word(r.dur), notes: long(r.notes, 1000), by: str(r.by, 30) }), fav: !!r.fav, hide: !!r.hide, last: date(r.last) }),
+  mensajes: (r) => ({ text: str(r.text, 200), every: r.every === 'm' ? 'm' : Math.min(365, int(r.every) || 1), from: date(r.from), bid: word(r.bid), by: str(r.by, 30) }),
   events: (r) => ({ ...by(r), title: str(r.title), date: date(r.date), endDate: date(r.endDate), time: time(r.time), duration: int(r.duration), important: !!r.important, location: str(r.location, 120), notes: long(r.notes, 4000) }),
   menus: (r) => ({ days: menuDays(r.days) }),
   recipes: (r) => ({ name: str(r.name, 120), servings: int(r.servings) || 2, minutes: int(r.minutes) || 0, ingText: long(r.ingText, 5000), notes: long(r.notes, 5000) }),
@@ -11258,8 +11394,8 @@ function merge(c, records) {
 // ---------- Quien creó el espacio: sus datos <-> espacio ----------
 // Lo que se elige pieza a pieza (LIVE) puede compartirlo cualquiera que pueda cambiar cosas; lo demás son listas enteras de quien creó el espacio
 const LIVE = ['notebooks', 'sections', 'notes', 'chores', 'events'];
-const NEWER = ['notebooks', 'sections', 'dates']; // colecciones de la V2.48: van en un envío aparte
-const FLAG = { dates: 'pair', shopping: 'shop', pantry: 'pantry', menus: 'menus', recipes: 'recipes', media: 'leisure', plans: 'leisure' };
+const NEWER = ['notebooks', 'sections', 'dates', 'mensajes']; // colecciones nuevas (V2.48 y V2.49): van en un envío aparte
+const FLAG = { dates: 'pair', mensajes: 'pair', shopping: 'shop', pantry: 'pantry', menus: 'menus', recipes: 'recipes', media: 'leisure', plans: 'leisure' };
 const collOn = (sp, c) => !!sp[FLAG[c]];
 // Los planes en pareja viajan solo con «Pareja»: quien ve tu ocio no ve tus citas
 const scopeOn = (sp, c, r) => (c === 'plans' && r?.pair ? !!sp.pair : collOn(sp, c));
@@ -11323,7 +11459,7 @@ function myChanges(sp, c) {
   const out = [], guest = sp.role !== 'owner', want = new Map();
   // La otra persona sabe así qué zonas se comparten, aunque estén vacías
   if (!guest) want.set('meta/space', { c: 'meta', id: 'space', r: { name: sp.name, on: [...SWITCHES.map(([k]) => k), 'pair'].filter((k) => sp[k]) }, at: 1 });
-  for (const coll of guest ? LIVE : [...LIVE, 'shopping', 'pantry', 'menus', 'recipes', 'media', 'plans', 'dates']) {
+  for (const coll of guest ? LIVE : [...LIVE, 'shopping', 'pantry', 'menus', 'recipes', 'media', 'plans', 'dates', 'mensajes']) {
     for (const r of store.all(coll, (r) => inScope(sp, coll, r))) want.set(`${coll}/${r.id}`, { c: coll, id: r.id, r: shape(coll, pub(coll, r)), at: r.updatedAt || 1 });
   }
   for (const [k, w] of want) {
@@ -11644,7 +11780,7 @@ const guests = () => spaces().filter((sp) => sp.role !== 'owner');
 const ZONES = [
   ['menus', ['menus'], 'Menú', '#/cocina/menu', 'cocina'], ['recipes', ['recipes'], 'Recetas', '#/cocina/recetas', 'cocina'], ['pantry', ['pantry'], 'Despensa', '#/cocina/despensa', 'cocina'], ['shop', ['shopping'], 'Compra', '#/cocina/compra', 'cocina'],
   ['allChores', ['chores'], 'Tareas de casa', '#/hogar', 'hogar'], ['allEvents', ['events'], 'Eventos', '#/agenda', 'agenda'], ['leisure', ['media'], 'Series, libros y pelis', '#/ocio/cultura', 'ocio'], ['leisure', ['plans'], 'Planes', '#/ocio/planes', 'ocio'],
-  ['pair', ['dates'], 'Pareja', '#/gente/pareja', 'gente'], ['', ['notebooks', 'sections', 'notes'], 'Cuadernos', '#/bandeja/cuaderno', 'cuaderno'],
+  ['pair', ['dates', 'mensajes'], 'Pareja', '#/gente/pareja', 'gente'], ['', ['notebooks', 'sections', 'notes'], 'Cuadernos', '#/bandeja/cuaderno', 'cuaderno'],
 ];
 const flagsOf = (sp) => (sp.role === 'owner' ? null : cacheOf(sp.sid).recs['meta/space']?.r?.on);
 const flagOn = (sp, k) => !!k && (sp.role === 'owner' ? !!sp[k] : !!flagsOf(sp)?.includes(k));
@@ -11950,7 +12086,7 @@ window.__sharedRecipes = () => guests().flatMap((sp) => {
   const from = listOf(sp.sid, 'members').map((m) => m.name).find((n) => norm(n) !== norm(store.settings.name || '')) || nameOf(sp);
   return listOf(sp.sid, 'recipes').map((r) => ({ ...r, key: `sh:${sp.sid}:${r.id}`, from }));
 });
-return { View, shareField, spaces, guests, targets, seen, listOf, recOf, edit, whoOf, whoSees, flagOn, patchSpace, spaceById };
+return { View, shareField, spaces, guests, targets, pid, seen, listOf, recOf, edit, whoOf, whoSees, flagOn, patchSpace, spaceById };
 })();
 
 // ===== V2.6.0.0 · MI GENTE =====
@@ -12130,7 +12266,7 @@ return { View, settingsHTML, cfg, setCfg };
 // Ideas para citas y planes, un sorteo y una sugerencia suave. Lo que se elige es un plan normal: sale en Ocio › Planes y en la Agenda.
 const m_pair = (() => {
 const { store } = m_store;
-const { esc, uid, today, addDays, diffDays, weekday, fmtShort, relDay, plural, cap } = m_utils;
+const { esc, uid, today, addDays, diffDays, weekday, dayOfMonth, daysInMonth, monthKey, fmtShort, relDay, plural, cap } = m_utils;
 const { reg, regChange, openSheet, closeSheet, toast, field, chips, actions } = m_ui;
 const { svg } = m_icons;
 
@@ -12200,6 +12336,60 @@ function nudge() {
 const invite = (extra = '') => `<div class="row gt-row"><a class="row-main" href="#/gente/pareja"><span class="row-title">¿Os apetece planear una cita?</span><span class="row-meta">Hay ideas para todos los gustos</span></a><button type="button" class="btn soft sm" data-act="pair.later">Ahora no</button>${extra}</div>`;
 const todayRow = () => (nudge() ? invite() : '');
 
+// ---------- Mensajitos: los escribe una persona y la otra los ve en «Hoy» ----------
+const EVERY = [['1', 'Cada día'], ['7', 'Cada semana'], ['14', 'Cada 15 días'], ['m', 'Cada mes'], ['n', 'Cada … días']];
+const me = () => m_share.pid();
+const msgs = () => { const sid = theirs(); return (sid ? m_share.listOf(sid, 'mensajes') : store.all('mensajes')).filter((m) => m.text && m.from); };
+const myMsgs = () => msgs().filter((m) => m.bid === me()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+const toca = (m, d) => {
+  if (!m.from || d < m.from) return false;
+  if (m.every === 'm') return dayOfMonth(d) === Math.min(dayOfMonth(m.from), daysInMonth(monthKey(d)));
+  return diffDays(m.from, d) % (Number(m.every) || 1) === 0;
+};
+const everyLabel = (v) => (v === 'm' ? 'Cada mes' : Number(v) === 1 ? 'Cada día' : Number(v) === 7 ? 'Cada semana' : Number(v) === 14 ? 'Cada 15 días' : `Cada ${v} días`);
+const nextDay = (m) => { for (let i = 0; i < 370; i++) { const d = addDays(today(), i); if (toca(m, d)) return d; } return ''; };
+globalThis.__loveCard = () => {
+  if (!on()) return '';
+  const list = msgs().filter((m) => m.bid !== me() && toca(m, today()));
+  return list.length ? `<section class="love" aria-label="Mensajitos">${list.map((m) => `<p class="love-note"><span class="love-h" aria-hidden="true">${svg('heart')}</span><span class="love-t">${esc(m.text)}</span>${m.by ? `<small>${esc(m.by)}</small>` : ''}</p>`).join('')}</section>` : '';
+};
+function msgBlock() {
+  const sp = space(), ro = sp?.role === 'reader', l = myMsgs();
+  return `<section class="block"><div class="section-head"><h3 class="section-title">Mensajitos</h3>${ro ? '' : '<button type="button" class="btn soft sm" data-act="love.new">+ Mensajito</button>'}</div>
+    ${l.length ? `<div class="list">${l.map((m) => { const n = nextDay(m); return `<div class="row"><button type="button" class="row-main" data-act="love.edit" data-id="${m.id}"><span class="row-title">${esc(m.text)}</span><span class="row-meta">${everyLabel(m.every)}${n ? ` · le toca ${relDay(n).toLowerCase()}` : ''}</span></button></div>`; }).join('')}</div>` : ''}
+    <p class="muted small">${ro ? 'Con tu código de solo lectura puedes ver los suyos, pero no escribir.' : sp ? `${esc(who())} los verá en su pantalla «Hoy» los días que toquen. Tú no los ves en la tuya.` : 'Para que le lleguen, comparte Pareja con tu persona desde Ajustes, aquí abajo.'}</p></section>`;
+}
+function msgEditor(m = null) {
+  const v = m ? (['1', '7', '14', 'm'].includes(String(m.every)) ? String(m.every) : 'n') : '1';
+  const put = (id, r) => { const sid = theirs(); if (sid) m_share.edit(sid, 'mensajes', id, r); else if (r.deleted) store.del('mensajes', id); else store.put('mensajes', { ...r, id }); };
+  openSheet({
+    title: m ? 'Editar mensajito' : 'Mensajito nuevo',
+    body: `${field('¿Qué le quieres decir?', `<textarea name="text" rows="3" maxlength="200" required ${m ? '' : 'autofocus'}>${esc(m?.text || '')}</textarea>`)}
+      ${field('¿Cada cuánto?', chips('every', EVERY.map(([k, l]) => ({ v: k, l })), v))}
+      <div data-ndays ${v === 'n' ? '' : 'hidden'}>${field('Cada cuántos días', `<input type="number" name="ndays" min="2" max="365" inputmode="numeric" value="${v === 'n' ? Number(m.every) : 3}">`)}</div>
+      ${field('Desde el día', `<input type="date" name="from" value="${esc(m?.from || today())}">`)}`,
+    footer: m ? '<button type="button" class="btn ghost danger-text" data-act="love.del">Borrar</button>' : '',
+    onOpen(form) { const box = form.querySelector('[data-ndays]'); form.querySelectorAll('input[name=every]').forEach((r) => r.addEventListener('change', () => { box.hidden = r.value !== 'n'; })); },
+    onAction(act) {
+      if (act !== 'love.del') return false;
+      const r = { ...m }; put(m.id, { deleted: true }); closeSheet(); store.emit({ ui: true });
+      toast('Mensajito borrado.', { undo: () => { put(r.id, r); store.emit({ ui: true }); } });
+      return true;
+    },
+    onSubmit(o) {
+      const text = String(o.text || '').trim(); if (!text) { toast('Escribe el mensajito.'); return false; }
+      const every = o.every === 'm' ? 'm' : o.every === 'n' ? Math.max(2, Math.min(365, Math.round(Number(o.ndays) || 2))) : Number(o.every) || 1;
+      put(m?.id || uid(), { text, every, from: o.from || today(), bid: me(), by: store.settings.name || '' });
+      store.emit({ ui: true });
+      if (!m) toast('Guardado.', { emoji: '💌' });
+    },
+  });
+}
+reg({
+  'love.new'() { msgEditor(); },
+  'love.edit'(el) { const m = myMsgs().find((x) => x.id === el.dataset.id); if (m && space()?.role !== 'reader') msgEditor(m); },
+});
+
 // ---------- Pantalla ----------
 const ui = { pick: '', tab: 'todas', all: false, f: store.getLocal('pairF', { price: [], kind: [], place: [], dur: [] }) };
 const fits = (i) => ['price', 'kind', 'place', 'dur'].every((k) => !ui.f[k]?.length || ui.f[k].includes(String(i[k] ?? '')));
@@ -12230,6 +12420,7 @@ function view() {
   const TAB = [['todas', 'Todas'], ['nuestras', 'Nuestras'], ['favoritas', 'Favoritas']];
   return `${ask.length ? `<section class="block"><h3 class="section-title">¿Qué tal fue?</h3><div class="list">${ask.slice(0, 3).map((p) => `<div class="row"><button type="button" class="row-main" ${edit(p)}><span class="row-title">${esc(p.title)}</span><span class="row-meta">${cap(fmtShort(p.date))}</span></button>${p.src && !target() ? '' : `<button type="button" class="btn soft sm" data-act="pair.done" data-id="${p.id}">La hicimos</button>`}</div>`).join('')}</div><p class="muted small">Si se movió de día, tócala y cámbialo.</p></section>` : ''}
     ${next.length ? `<section class="block"><h3 class="section-title">${next.length > 1 ? 'Próximas citas' : 'Próxima cita'}</h3><div class="list">${next.map((p) => `<button type="button" class="row pair-next" ${edit(p)}><span class="row-main"><span class="row-title">${esc(p.title)}</span><span class="row-meta">${when(p)}</span></span>${svg('heart')}</button>`).join('')}</div></section>` : nudge() ? `<section class="block"><h3 class="section-title">Un hueco para dos</h3><div class="list">${invite()}</div></section>` : ''}
+    ${msgBlock()}
     ${drawCard(pool)}
     <section class="block"><div class="section-head"><h3 class="section-title">Ideas</h3><button type="button" class="btn soft sm" data-act="pair.new">+ Idea</button></div>
       <div class="seg small">${TAB.map(([k, l]) => `<button type="button" class="${ui.tab === k ? 'on' : ''}" data-act="pair.tab" data-v="${k}">${l}</button>`).join('')}</div>

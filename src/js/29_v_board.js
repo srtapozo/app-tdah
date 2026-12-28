@@ -1,7 +1,7 @@
 // ===== js/views/board.js =====
 const m_views_board = (() => {
 const { store } = m_store;
-const { SW, esc, today, addDays, fmtDate, fmtShort, cap, plural, diffDays } = m_utils;
+const { SW, esc, today, addDays, fmtDate, fmtShort, cap, plural, diffDays, at } = m_utils;
 const { itemsForDate } = m_core;
 const { reg, regChange, openSheet, closeSheet, toast, field, empty, confirmSheet, compressImage } = m_ui;
 const { icon, svg } = m_icons;
@@ -13,10 +13,27 @@ const boardPays = () => (globalThis.__modOn?.('gastos') && globalThis.__eris?.pa
 const linked = () => store.settings.linkBoard !== false;
 const noticeItem = (n) => ({ key: `n-${n.id}`, kind: 'notice', title: n.title, time: n.time || null, duration: null, important: false, ref: n, emoji: '📢' });
 
+// Los avisos sueltos, llegado su día y hora, preguntan si ya se pueden quitar. Los anteriores a esta versión no preguntan
+const ASK_SINCE = '2026-12-28';
+const noticeAt = (n) => at(n.date, n.time || store.settings.defaultHour || '09:00');
+const askable = (n) => !!n.date && n.date >= ASK_SINCE && !n.radarOff && noticeAt(n) <= Date.now();
+const asking = (n) => askable(n) && !(n.askFrom > Date.now());
+const noticeAsks = () => store.all('notices', asking).sort((a, b) => noticeAt(a) - noticeAt(b));
+const radarName = () => (globalThis.__space() ? 'del Radar' : 'de Avisos');
+const askBtnsN = (n) => `<div class="ck-ask"><button type="button" class="btn primary sm" data-act="nq.off" data-id="${n.id}">Sí, sacarlo</button><button type="button" class="btn ghost sm" data-act="nq.keep" data-id="${n.id}">Todavía no</button></div>`;
+const askNotice = (n) => ({ ...corkItem({ d: n.date, i: noticeItem(n) }), t: `¿Sacar ${radarName()}? ${n.title}`, extra: askBtnsN(n) });
+globalThis.__noticeAskCount = () => noticeAsks().length;
+globalThis.__noticeAskCard = () => noticeAsks().map((n) => `<div class="hint-card nq"><p><strong>¿Sacar ${radarName()}?</strong> ${esc(n.title)} <span class="muted small">${n.date === today() ? 'Hoy' : cap(fmtShort(n.date))}${n.time ? ` · ${n.time}` : ''}</span></p>${askBtnsN(n)}</div>`).join('');
+reg({
+  'nq.off'(el) { const snap = store.snapshot('notices', el.dataset.id); store.patch('notices', el.dataset.id, { radarOff: true }); toast('Fuera. Sigue apuntado en la Agenda.', { undo: () => store.restore('notices', snap) }); },
+  'nq.keep'(el) { const t = new Date(); t.setDate(t.getDate() + 1); t.setHours(0, 0, 0, 0); store.patch('notices', el.dataset.id, { askFrom: t.getTime() }); toast('Ahí se queda. Mañana te lo vuelvo a preguntar.'); },
+});
+
 // «Ver en Radar» manda; en automático, las tareas solo si son importantes o de burocracia
 const onRadar = (x) => {
   const v = x.ref?.radar;
   if (v === 'no') return false;
+  if (x.kind === 'notice' && (x.ref.radarOff || asking(x.ref))) return false;
   if (x.kind === 'task') return v === 'si' || !!(x.ref.important || x.ref.buro);
   return v === 'si' || (x.kind !== 'step' && BOARD_KINDS.includes(x.kind)) || (x.kind === 'health' && x.ref.sched === 'once');
 };
@@ -27,7 +44,9 @@ function boardDays(from = 8, to = 30) {
     const d = addDays(today(), i);
     let items;
     if (linked()) items = itemsForDate(d).filter((x) => !x.done && x.kind !== 'gente' && onRadar(x));
-    else items = store.all('notices', (n) => n.date === d).map(noticeItem);
+    else items = store.all('notices', (n) => n.date === d && !n.radarOff && !asking(n)).map(noticeItem);
+    // Lo que se dijo que «todavía no» sigue a la vista, aunque su día ya pasara
+    if (i === 0) items.push(...store.all('notices', (n) => n.date < today() && askable(n) && !asking(n)).map(noticeItem));
     items.push(...(globalThis.__gente?.board(d) || []));
     for (const h of store.all('health', (h) => h.refill && h.active !== false)) {
       const a = addDays(h.refill, -(h.rBefore ?? 10)), z = addDays(h.refill, h.rAfter ?? 10), t = today();
@@ -42,7 +61,7 @@ function boardDays(from = 8, to = 30) {
 }
 const payItem = (p) => ({ key: `pay-${p.id}`, kind: 'payment', title: p.title, time: null, important: false, ref: p, emoji: '💶' });
 const erisAsks = () => (globalThis.__modOn?.('gastos') && globalThis.__eris?.questions()) || [];
-const boardCount = () => erisAsks().length + boardDays().reduce((a, x) => a + x.items.length, 0) + boardDays(0, 7).reduce((a, x) => a + x.items.filter((i) => i.kind === 'gente' || (i.kind === 'payment' && !i.ref.done && !i.ref.daily && i.ref.due <= today())).length, 0);
+const boardCount = () => noticeAsks().length + erisAsks().length + boardDays().reduce((a, x) => a + x.items.length, 0) + boardDays(0, 7).reduce((a, x) => a + x.items.filter((i) => i.kind === 'gente' || (i.kind === 'payment' && !i.ref.done && !i.ref.daily && i.ref.due <= today())).length, 0);
 // Pagos con recordatorio mensual: se ven todos juntos aunque toquen antes de 8 días
 const monthlyPays = () => boardPays().filter((p) => p.monthly && p.date <= addDays(today(), 7));
 // Cada pago lleva su «Hecho»; los diarios se quedan fijos y se vuelven a marcar al día siguiente
@@ -84,6 +103,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.49.0.0', 'Buscador en la Agenda, Ciclo aparte de «Todo» y elegir qué sale · Autocuidado con lo próximo y botón de agua · Paso del día espacial con tu nave · Avisos a tu medida (hasta 3 meses antes) · Mensajitos en pareja · El Radar pregunta si ya puede quitar un aviso'],
   ['V2.48.2.0', 'La app en un solo archivo funciona también al abrirla en el móvil: arranca bien, puede sincronizar y compartir, y avisa si ahí no se guarda lo que apuntas'],
   ['V2.48.1.0', 'Al estrenar otro móvil puedes traer tus cosas desde la bienvenida, con tu código o con una copia: se conservan tus ajustes y tus espacios compartidos · La app se actualiza sola'],
   ['V2.48.0.0 CUADERNOS Y PAREJA', 'Notas en cuadernos con nombre, divididos en apartados; se puede compartir el cuaderno entero, un apartado o una sola nota · Pareja, dentro de Mi gente: ideas para citas, un sorteo por precio, tipo, sitio y tiempo, y lo elegido va a Planes y a la Agenda · Lo que comparten contigo sale en su sitio: la compra en Compra, los planes en Planes, las notas en Cuadernos'],
@@ -209,7 +229,7 @@ regChange({ 'rd.setcat'(el) { const d = el.dataset; if (d.kind === 'notice') sto
 const rdLoad = () => { try { return JSON.parse(localStorage.getItem('tdah.rdSeen')) || {}; } catch { return {}; } };
 function rdState(active) {
   const now = Date.now(), old = rdLoad(), map = {};
-  const keys = [...boardDays(0, 7).flatMap(({ d, items }) => items.filter((i) => !i.done && !i.ref?.done).map((i) => `${rdKey(i)}:${d}`)), ...monthlyPays().filter((p) => !p.done).map((p) => `payment:${p.id}:${p.date}`), ...erisAsks().map((q) => `ask:${q.review ? q.key : q.i.id}`)];
+  const keys = [...boardDays(0, 7).flatMap(({ d, items }) => items.filter((i) => !i.done && !i.ref?.done).map((i) => `${rdKey(i)}:${d}`)), ...monthlyPays().filter((p) => !p.done).map((p) => `payment:${p.id}:${p.date}`), ...erisAsks().map((q) => `ask:${q.review ? q.key : q.i.id}`), ...noticeAsks().map((n) => `nq:${n.id}:${n.date}`)];
   keys.forEach((k) => { map[k] = old[k] || { t: now }; if (active === 'avisos') map[k].v = 1; });
   try { localStorage.setItem('tdah.rdSeen', JSON.stringify(map)); } catch {}
   return map;
@@ -240,6 +260,7 @@ function radarSpace(week, days, month) {
   return `<figure class="rd"><div class="rd-scope">${dots}</div><figcaption>${shown.length ? (sel ? '' : 'Toca un punto para ver qué es. Los del centro llegan antes.') : 'Sin señales en los próximos 7 días.'}</figcaption></figure>
     <div class="chips rd-tabs" role="group" aria-label="Categorías">${tabsRd}</div>
     <div aria-live="polite">${sel ? `<div class="rd-pick">${rdRow(corkItem(sel))}${rdSelect(sel.i)}<label class="rd-kw">Palabra en el radar <input data-change="rd.kw" data-k="${esc(rdKey(sel.i))}" value="${esc(rdWord(sel.i))}" maxlength="14"></label></div>` : ''}</div>
+    ${sec('¿Lo sacamos?', noticeAsks().map(askNotice))}
     ${ok('eris') ? sec('Te pregunto', erisAsks().map((q) => rdTint(askItem(q), 'eris'))) + sec('Pagos del mes', month.filter((p) => !paid.has(p.id)).map((p) => rdTint(corkItem({ d: p.date, i: payItem(p) }), rdOf(payItem(p))))) : ''}${sec('Más adelante', days.flatMap((x) => x.items.filter((i) => ok(rdOf(i))).map((i) => rdTint(corkItem({ d: x.d, i }), rdOf(i)))))}`;
 }
 const Avisos = {
@@ -254,7 +275,7 @@ const Avisos = {
         <button class="btn soft sm" data-act="notice.new">+ Aviso</button>
       </header>
       ${globalThis.__space() ? radarSpace(week, days, month) : globalThis.__cork([
-        { h: 'Te pregunto', items: erisAsks().map(askItem) },
+        { h: 'Te pregunto', items: [...noticeAsks().map(askNotice), ...erisAsks().map(askItem)] },
         { h: 'Esta semana', items: week.map(rdCard) },
         { h: 'Pagos del mes', small: true, items: month.map((p) => rdCard({ d: p.date, i: payItem(p) })) },
         { h: 'Más adelante', small: true, items: days.flatMap((x) => x.items.map((i) => rdCard({ d: x.d, i }))) },

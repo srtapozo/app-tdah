@@ -48,6 +48,7 @@ const SHAPE = {
   notebooks: (r) => ({ name: str(r.name, 60), color: word(r.color), order: int(r.order) || 0, ...by(r) }),
   sections: (r) => ({ nbId: word(r.nbId), name: str(r.name, 60), order: int(r.order) || 0, ...by(r) }),
   dates: (r) => ({ ...(r.app ? { app: word(r.app) } : { title: str(r.title, 120), price: Math.min(3, int(r.price) || 0), kind: word(r.kind), place: word(r.place), dur: word(r.dur), notes: long(r.notes, 1000), by: str(r.by, 30) }), fav: !!r.fav, hide: !!r.hide, last: date(r.last) }),
+  mensajes: (r) => ({ text: str(r.text, 200), every: r.every === 'm' ? 'm' : Math.min(365, int(r.every) || 1), from: date(r.from), bid: word(r.bid), by: str(r.by, 30) }),
   events: (r) => ({ ...by(r), title: str(r.title), date: date(r.date), endDate: date(r.endDate), time: time(r.time), duration: int(r.duration), important: !!r.important, location: str(r.location, 120), notes: long(r.notes, 4000) }),
   menus: (r) => ({ days: menuDays(r.days) }),
   recipes: (r) => ({ name: str(r.name, 120), servings: int(r.servings) || 2, minutes: int(r.minutes) || 0, ingText: long(r.ingText, 5000), notes: long(r.notes, 5000) }),
@@ -88,8 +89,8 @@ function merge(c, records) {
 // ---------- Quien creó el espacio: sus datos <-> espacio ----------
 // Lo que se elige pieza a pieza (LIVE) puede compartirlo cualquiera que pueda cambiar cosas; lo demás son listas enteras de quien creó el espacio
 const LIVE = ['notebooks', 'sections', 'notes', 'chores', 'events'];
-const NEWER = ['notebooks', 'sections', 'dates']; // colecciones de la V2.48: van en un envío aparte
-const FLAG = { dates: 'pair', shopping: 'shop', pantry: 'pantry', menus: 'menus', recipes: 'recipes', media: 'leisure', plans: 'leisure' };
+const NEWER = ['notebooks', 'sections', 'dates', 'mensajes']; // colecciones nuevas (V2.48 y V2.49): van en un envío aparte
+const FLAG = { dates: 'pair', mensajes: 'pair', shopping: 'shop', pantry: 'pantry', menus: 'menus', recipes: 'recipes', media: 'leisure', plans: 'leisure' };
 const collOn = (sp, c) => !!sp[FLAG[c]];
 // Los planes en pareja viajan solo con «Pareja»: quien ve tu ocio no ve tus citas
 const scopeOn = (sp, c, r) => (c === 'plans' && r?.pair ? !!sp.pair : collOn(sp, c));
@@ -153,7 +154,7 @@ function myChanges(sp, c) {
   const out = [], guest = sp.role !== 'owner', want = new Map();
   // La otra persona sabe así qué zonas se comparten, aunque estén vacías
   if (!guest) want.set('meta/space', { c: 'meta', id: 'space', r: { name: sp.name, on: [...SWITCHES.map(([k]) => k), 'pair'].filter((k) => sp[k]) }, at: 1 });
-  for (const coll of guest ? LIVE : [...LIVE, 'shopping', 'pantry', 'menus', 'recipes', 'media', 'plans', 'dates']) {
+  for (const coll of guest ? LIVE : [...LIVE, 'shopping', 'pantry', 'menus', 'recipes', 'media', 'plans', 'dates', 'mensajes']) {
     for (const r of store.all(coll, (r) => inScope(sp, coll, r))) want.set(`${coll}/${r.id}`, { c: coll, id: r.id, r: shape(coll, pub(coll, r)), at: r.updatedAt || 1 });
   }
   for (const [k, w] of want) {
@@ -474,7 +475,7 @@ const guests = () => spaces().filter((sp) => sp.role !== 'owner');
 const ZONES = [
   ['menus', ['menus'], 'Menú', '#/cocina/menu', 'cocina'], ['recipes', ['recipes'], 'Recetas', '#/cocina/recetas', 'cocina'], ['pantry', ['pantry'], 'Despensa', '#/cocina/despensa', 'cocina'], ['shop', ['shopping'], 'Compra', '#/cocina/compra', 'cocina'],
   ['allChores', ['chores'], 'Tareas de casa', '#/hogar', 'hogar'], ['allEvents', ['events'], 'Eventos', '#/agenda', 'agenda'], ['leisure', ['media'], 'Series, libros y pelis', '#/ocio/cultura', 'ocio'], ['leisure', ['plans'], 'Planes', '#/ocio/planes', 'ocio'],
-  ['pair', ['dates'], 'Pareja', '#/gente/pareja', 'gente'], ['', ['notebooks', 'sections', 'notes'], 'Cuadernos', '#/bandeja/cuaderno', 'cuaderno'],
+  ['pair', ['dates', 'mensajes'], 'Pareja', '#/gente/pareja', 'gente'], ['', ['notebooks', 'sections', 'notes'], 'Cuadernos', '#/bandeja/cuaderno', 'cuaderno'],
 ];
 const flagsOf = (sp) => (sp.role === 'owner' ? null : cacheOf(sp.sid).recs['meta/space']?.r?.on);
 const flagOn = (sp, k) => !!k && (sp.role === 'owner' ? !!sp[k] : !!flagsOf(sp)?.includes(k));
@@ -780,6 +781,6 @@ window.__sharedRecipes = () => guests().flatMap((sp) => {
   const from = listOf(sp.sid, 'members').map((m) => m.name).find((n) => norm(n) !== norm(store.settings.name || '')) || nameOf(sp);
   return listOf(sp.sid, 'recipes').map((r) => ({ ...r, key: `sh:${sp.sid}:${r.id}`, from }));
 });
-return { View, shareField, spaces, guests, targets, seen, listOf, recOf, edit, whoOf, whoSees, flagOn, patchSpace, spaceById };
+return { View, shareField, spaces, guests, targets, pid, seen, listOf, recOf, edit, whoOf, whoSees, flagOn, patchSpace, spaceById };
 })();
 

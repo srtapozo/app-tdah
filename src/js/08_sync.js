@@ -41,7 +41,7 @@ async function syncNow({ quiet = true } = {}) {
     let since = c.lastSeq || 0, joined = 0;
     if (c.join) { const first = await post(0, []); joined = store.meet(first.records || []); since = first.seq; }
     // Lo nuevo de la V2.48 va en un segundo envío: si un servidor antiguo no lo admite, el resto se sincroniza igual
-    const all = store.pendingChanges(), extra = all.filter((x) => ['notebooks', 'sections', 'dates'].includes(x.c));
+    const all = store.pendingChanges(), extra = all.filter((x) => ['notebooks', 'sections', 'dates', 'mensajes'].includes(x.c));
     let changes = all.filter((x) => !extra.includes(x)), data = await post(since, changes);
     if (extra.length) {
       try { const more = await post(data.seq, extra); data = { ...more, records: [...(data.records || []), ...(more.records || [])] }; changes = all; } catch (e) { console.warn('Cuadernos y Pareja, sin sincronizar:', e.message); }

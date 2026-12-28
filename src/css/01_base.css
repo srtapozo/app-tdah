@@ -272,6 +272,7 @@ span.row-main { cursor: default; }
 .rem-editor, .steps-editor, .times-list { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
 .rem-row, .step-row, .time-row { display: flex; align-items: center; gap: 8px; }
 .rem-row .ico { color: var(--muted); }
+.rem-row input { width: 5.5em; flex: none; } .rem-row select { flex: 1; min-width: 0; } .rem-before { color: var(--muted); font-size: var(--t1); }
 .rem-editor > .btn, .steps-editor > .btn, .times-list > .btn { align-self: flex-start; }
 .quick-row .btn.soft { flex: 1 1 auto; }
 
@@ -1056,10 +1057,6 @@ body.eris-space .space-row .sr-ico { border-radius: 50%; color: #14102e; backgro
 body.eris-space .m-hogar { --planet: #8fb8ff; } body.eris-space .m-cocina { --planet: #7fe3b0; } body.eris-space .m-gastos { --planet: #ffd36b; } body.eris-space .m-salud { --planet: #ff9ec2; }
 body.eris-space .m-estudio { --planet: #6fe3ff; } body.eris-space .m-proyectos { --planet: #ffa06b; } body.eris-space .m-objetivos { --planet: #c79bff; } body.eris-space .m-gente { --planet: #ffc46b; } body.eris-space .m-ocio { --planet: #ff8fe0; }
 .pm-hi { margin: 2px 0 0; }
-.pm-ship { display: flex; align-items: center; gap: 12px; width: 100%; padding: 4px 0; margin: 2px 0 8px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.pm-ship svg { width: 64px; height: 72px; flex: none; }
-.pm-ship span { display: flex; flex-direction: column; }
-.pm-ship small { color: var(--muted); }
 body.eris-space .daybar, body.eris-space .hint-card, body.eris-space .now-card { background: rgba(255,255,255,.07); border: 1px solid rgba(180,165,255,.24); box-shadow: none; }
 body.eris-space .daybar { padding: 12px 14px 14px; border-radius: 18px; }
 body.eris-space .hint-card { border-left: 3px solid var(--warn); }

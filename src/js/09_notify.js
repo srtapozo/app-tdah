@@ -45,14 +45,18 @@ function computeSchedule(from = Date.now() - 60000, to = Date.now() + 7 * 864000
   for (const e of store.all('events', (e) => e.date && e.reminders?.length)) {
     add(`e:${e.id}:${e.date}:${e.time || ''}`, at(e.date, e.time || s.defaultHour), e.reminders, `📌 ${e.title}`, `${e.time ? `a las ${e.time}` : ''}${e.location ? ` · ${e.location}` : ''}`, '#/agenda');
   }
-  for (const n of store.all('notices', (n) => n.date)) {
+  for (const n of store.all('notices', (n) => n.date && !n.radarOff)) {
+    add(`nq:${n.id}:${n.date}:${n.time || ''}`, at(n.date, n.time || s.defaultHour), [0], `📢 ${n.title}`, '¿Sacar del Radar?', '#/avisos');
     add(`n:${n.id}:${n.date}:${n.time || ''}`, at(n.date, n.time || s.defaultHour), [10080, 1440], `📢 ${n.title}`, n.time ? `a las ${n.time}` : '', '#/avisos');
   }
   const days = Math.min(9, Math.ceil((to - from) / 86400000) + 1);
   const d0 = addDays(today(), -1);
-  for (let i = 0; i <= days; i++) {
+  const reach = (l) => days + Math.min(93, Math.ceil(Math.max(0, ...(l || []).map(Number)) / 1440));
+  const far = Math.max(days, ...store.all('subjects').map((x) => reach(x.reminders || s.studyReminders)), ...store.all('health').map((x) => reach(x.reminders)));
+  for (let i = 0; i <= far; i++) {
     const d = addDays(d0, i);
     for (const sub of store.all('subjects')) {
+      if (i > reach(sub.reminders || s.studyReminders)) continue;
       for (const slot of sub.slots || []) {
         if (Number(slot.wd) === weekday(d) && (!sub.examDate || d <= sub.examDate)) {
           add(`s:${sub.id}:${d}:${slot.start}`, at(d, slot.start), sub.reminders || s.studyReminders, `📚 Estudio: ${sub.name}`, `${slot.start}–${slot.end}`, `#/estudio/${sub.id}`);
@@ -60,7 +64,7 @@ function computeSchedule(from = Date.now() - 60000, to = Date.now() + 7 * 864000
       }
     }
     for (const h of store.all('health')) {
-      if (h.noAlert || !healthOn(h, d)) continue;
+      if (h.noAlert || i > reach(h.reminders) || !healthOn(h, d)) continue;
       for (const time of h.times || []) {
         if (store.get('hlog', hlogId(h.id, d, time))) continue;
         add(`h:${h.id}:${d}:${time}`, at(d, time), h.reminders?.length ? h.reminders : [0], `${HEALTH_KINDS[h.kind]?.e || '💚'} ${h.title}`, `a las ${time}`, '#/salud');

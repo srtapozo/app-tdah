@@ -2,7 +2,7 @@
 // Ideas para citas y planes, un sorteo y una sugerencia suave. Lo que se elige es un plan normal: sale en Ocio › Planes y en la Agenda.
 const m_pair = (() => {
 const { store } = m_store;
-const { esc, uid, today, addDays, diffDays, weekday, fmtShort, relDay, plural, cap } = m_utils;
+const { esc, uid, today, addDays, diffDays, weekday, dayOfMonth, daysInMonth, monthKey, fmtShort, relDay, plural, cap } = m_utils;
 const { reg, regChange, openSheet, closeSheet, toast, field, chips, actions } = m_ui;
 const { svg } = m_icons;
 
@@ -72,6 +72,60 @@ function nudge() {
 const invite = (extra = '') => `<div class="row gt-row"><a class="row-main" href="#/gente/pareja"><span class="row-title">¿Os apetece planear una cita?</span><span class="row-meta">Hay ideas para todos los gustos</span></a><button type="button" class="btn soft sm" data-act="pair.later">Ahora no</button>${extra}</div>`;
 const todayRow = () => (nudge() ? invite() : '');
 
+// ---------- Mensajitos: los escribe una persona y la otra los ve en «Hoy» ----------
+const EVERY = [['1', 'Cada día'], ['7', 'Cada semana'], ['14', 'Cada 15 días'], ['m', 'Cada mes'], ['n', 'Cada … días']];
+const me = () => m_share.pid();
+const msgs = () => { const sid = theirs(); return (sid ? m_share.listOf(sid, 'mensajes') : store.all('mensajes')).filter((m) => m.text && m.from); };
+const myMsgs = () => msgs().filter((m) => m.bid === me()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+const toca = (m, d) => {
+  if (!m.from || d < m.from) return false;
+  if (m.every === 'm') return dayOfMonth(d) === Math.min(dayOfMonth(m.from), daysInMonth(monthKey(d)));
+  return diffDays(m.from, d) % (Number(m.every) || 1) === 0;
+};
+const everyLabel = (v) => (v === 'm' ? 'Cada mes' : Number(v) === 1 ? 'Cada día' : Number(v) === 7 ? 'Cada semana' : Number(v) === 14 ? 'Cada 15 días' : `Cada ${v} días`);
+const nextDay = (m) => { for (let i = 0; i < 370; i++) { const d = addDays(today(), i); if (toca(m, d)) return d; } return ''; };
+globalThis.__loveCard = () => {
+  if (!on()) return '';
+  const list = msgs().filter((m) => m.bid !== me() && toca(m, today()));
+  return list.length ? `<section class="love" aria-label="Mensajitos">${list.map((m) => `<p class="love-note"><span class="love-h" aria-hidden="true">${svg('heart')}</span><span class="love-t">${esc(m.text)}</span>${m.by ? `<small>${esc(m.by)}</small>` : ''}</p>`).join('')}</section>` : '';
+};
+function msgBlock() {
+  const sp = space(), ro = sp?.role === 'reader', l = myMsgs();
+  return `<section class="block"><div class="section-head"><h3 class="section-title">Mensajitos</h3>${ro ? '' : '<button type="button" class="btn soft sm" data-act="love.new">+ Mensajito</button>'}</div>
+    ${l.length ? `<div class="list">${l.map((m) => { const n = nextDay(m); return `<div class="row"><button type="button" class="row-main" data-act="love.edit" data-id="${m.id}"><span class="row-title">${esc(m.text)}</span><span class="row-meta">${everyLabel(m.every)}${n ? ` · le toca ${relDay(n).toLowerCase()}` : ''}</span></button></div>`; }).join('')}</div>` : ''}
+    <p class="muted small">${ro ? 'Con tu código de solo lectura puedes ver los suyos, pero no escribir.' : sp ? `${esc(who())} los verá en su pantalla «Hoy» los días que toquen. Tú no los ves en la tuya.` : 'Para que le lleguen, comparte Pareja con tu persona desde Ajustes, aquí abajo.'}</p></section>`;
+}
+function msgEditor(m = null) {
+  const v = m ? (['1', '7', '14', 'm'].includes(String(m.every)) ? String(m.every) : 'n') : '1';
+  const put = (id, r) => { const sid = theirs(); if (sid) m_share.edit(sid, 'mensajes', id, r); else if (r.deleted) store.del('mensajes', id); else store.put('mensajes', { ...r, id }); };
+  openSheet({
+    title: m ? 'Editar mensajito' : 'Mensajito nuevo',
+    body: `${field('¿Qué le quieres decir?', `<textarea name="text" rows="3" maxlength="200" required ${m ? '' : 'autofocus'}>${esc(m?.text || '')}</textarea>`)}
+      ${field('¿Cada cuánto?', chips('every', EVERY.map(([k, l]) => ({ v: k, l })), v))}
+      <div data-ndays ${v === 'n' ? '' : 'hidden'}>${field('Cada cuántos días', `<input type="number" name="ndays" min="2" max="365" inputmode="numeric" value="${v === 'n' ? Number(m.every) : 3}">`)}</div>
+      ${field('Desde el día', `<input type="date" name="from" value="${esc(m?.from || today())}">`)}`,
+    footer: m ? '<button type="button" class="btn ghost danger-text" data-act="love.del">Borrar</button>' : '',
+    onOpen(form) { const box = form.querySelector('[data-ndays]'); form.querySelectorAll('input[name=every]').forEach((r) => r.addEventListener('change', () => { box.hidden = r.value !== 'n'; })); },
+    onAction(act) {
+      if (act !== 'love.del') return false;
+      const r = { ...m }; put(m.id, { deleted: true }); closeSheet(); store.emit({ ui: true });
+      toast('Mensajito borrado.', { undo: () => { put(r.id, r); store.emit({ ui: true }); } });
+      return true;
+    },
+    onSubmit(o) {
+      const text = String(o.text || '').trim(); if (!text) { toast('Escribe el mensajito.'); return false; }
+      const every = o.every === 'm' ? 'm' : o.every === 'n' ? Math.max(2, Math.min(365, Math.round(Number(o.ndays) || 2))) : Number(o.every) || 1;
+      put(m?.id || uid(), { text, every, from: o.from || today(), bid: me(), by: store.settings.name || '' });
+      store.emit({ ui: true });
+      if (!m) toast('Guardado.', { emoji: '💌' });
+    },
+  });
+}
+reg({
+  'love.new'() { msgEditor(); },
+  'love.edit'(el) { const m = myMsgs().find((x) => x.id === el.dataset.id); if (m && space()?.role !== 'reader') msgEditor(m); },
+});
+
 // ---------- Pantalla ----------
 const ui = { pick: '', tab: 'todas', all: false, f: store.getLocal('pairF', { price: [], kind: [], place: [], dur: [] }) };
 const fits = (i) => ['price', 'kind', 'place', 'dur'].every((k) => !ui.f[k]?.length || ui.f[k].includes(String(i[k] ?? '')));
@@ -102,6 +156,7 @@ function view() {
   const TAB = [['todas', 'Todas'], ['nuestras', 'Nuestras'], ['favoritas', 'Favoritas']];
   return `${ask.length ? `<section class="block"><h3 class="section-title">¿Qué tal fue?</h3><div class="list">${ask.slice(0, 3).map((p) => `<div class="row"><button type="button" class="row-main" ${edit(p)}><span class="row-title">${esc(p.title)}</span><span class="row-meta">${cap(fmtShort(p.date))}</span></button>${p.src && !target() ? '' : `<button type="button" class="btn soft sm" data-act="pair.done" data-id="${p.id}">La hicimos</button>`}</div>`).join('')}</div><p class="muted small">Si se movió de día, tócala y cámbialo.</p></section>` : ''}
     ${next.length ? `<section class="block"><h3 class="section-title">${next.length > 1 ? 'Próximas citas' : 'Próxima cita'}</h3><div class="list">${next.map((p) => `<button type="button" class="row pair-next" ${edit(p)}><span class="row-main"><span class="row-title">${esc(p.title)}</span><span class="row-meta">${when(p)}</span></span>${svg('heart')}</button>`).join('')}</div></section>` : nudge() ? `<section class="block"><h3 class="section-title">Un hueco para dos</h3><div class="list">${invite()}</div></section>` : ''}
+    ${msgBlock()}
     ${drawCard(pool)}
     <section class="block"><div class="section-head"><h3 class="section-title">Ideas</h3><button type="button" class="btn soft sm" data-act="pair.new">+ Idea</button></div>
       <div class="seg small">${TAB.map(([k, l]) => `<button type="button" class="${ui.tab === k ? 'on' : ''}" data-act="pair.tab" data-v="${k}">${l}</button>`).join('')}</div>
