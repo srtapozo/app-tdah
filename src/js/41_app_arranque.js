@@ -338,12 +338,12 @@ if (!ONE_FILE && 'serviceWorker' in navigator) {
 // ---------- «Hecho» desde una notificación ----------
 function notifDone(key) {
   const [kind, id, a, ...rest] = String(key || '').split('|')[0].split(':');
-  let ok = false;
+  let ok = false, asks = false;
   if (kind === 't') { const t = store.get('tasks', id); if (t && t.status !== 'done') { m_core.completeTask(id); ok = true; } }
   else if (kind === 'sp') { const t = store.get('tasks', id); if (t?.steps?.some((x) => x.id === a && !x.done)) { store.patch('tasks', id, { steps: t.steps.map((x) => (x.id === a ? { ...x, done: true } : x)) }); ok = true; } }
-  else if (kind === 'h') { const hid = m_core.hlogId(id, a, rest.join(':')); if (!store.get('hlog', hid)) { store.put('hlog', { id: hid, done: true }); ok = true; } globalThis.__dose?.(id, a, rest.join(':')); }
+  else if (kind === 'h') { const time = rest.join(':'), hid = m_core.hlogId(id, a, time), h = store.get('health', id); if (h ? m_core.doseOpen(h, a, time) : !store.get('hlog', hid)) { store.put('hlog', { id: hid, done: true }); ok = true; if (h?.kind === 'medicacion' && h.one == null && m_core.doseTimes(h).length > 1 && (asks = true)) setTimeout(() => globalThis.__askDose?.(h, a, time), 60); } globalThis.__dose?.(id, a, time); }
   else if (kind === 'p') { globalThis.__eris.payDone(String(key).split('|')[0]); return; }
-  if (ok) { toast('Marcado como hecho.', { emoji: '✅' }); render(true); }
+  if (ok) { if (!asks) toast('Marcado como hecho.', { emoji: '✅' }); render(true); }
 }
 function doneFromUrl() {
   const [path, query] = location.hash.split('?');

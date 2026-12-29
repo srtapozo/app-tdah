@@ -108,6 +108,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.54.2.0', 'Medicación con varias horas: si son la misma toma, al apuntarla ya no vuelve a salir ni a avisar ese día. La app te pregunta una vez si son la misma o tomas distintas'],
   ['V2.54.1.0', 'Radar y Avisos, con más calma: «Todo» ya no mezcla los pagos. Misión ERIS (o Mi dinero) va en su propio botón, con un número solo si hay algo que confirmar'],
   ['V2.54.0.0', '«¿Dónde puse…?»: si algo no aparece, te acompaño a buscarlo sitio a sitio, sin repetir y pudiendo parar · Al aparecer, se queda apuntado · «Se lo dejé a…», con la persona de Mi gente y un día para preguntarte si ha vuelto · Lo que tiene cada persona, también en su ficha'],
   ['V2.53.0.0', 'Módulo nuevo, «¿Dónde puse…?» (se activa en Configuración): una sola hoja para buscar y guardar, desde Hoy, Mi espacio, el «+» y Rescate · Entiende tildes, erratas y palabras parecidas, y aprende cómo llamas a cada cosa · Muebles con cajones, puertas y baldas, por habitaciones · «Terminar de rellenar más tarde», «Lo he movido» y «Recuérdamelo el…» · Cada cosa es tuya; si quieres, se comparte'],

@@ -86,7 +86,7 @@ function careBlock(all) {
   if (card) {
     const { time, rows, before } = nextCare(pending);
     body = pending.length ? `<div class="care-next"><p class="care-time"><b>${time}</b><small>${toMin(time) < nowMin() - 30 ? 'sin marcar' : 'lo próximo'}</small></p>
-      <div class="care-list">${rows.map((x) => `<button type="button" class="care-item" data-act="health.log" data-hid="${x.h.id}" data-time="${x.time}" aria-pressed="false"><span class="care-ico" data-noemo>${healthIcon(x.h)}</span><span class="care-name">${esc(x.h.title)}</span><span class="care-ok" aria-hidden="true"></span></button>`).join('')}</div></div>`
+      <div class="care-list">${rows.map((x) => `<button type="button" class="care-item" data-act="health.log" data-hid="${x.h.id}" data-time="${x.time}" aria-pressed="false"><span class="care-ico" data-noemo>${healthIcon(x.h)}</span><span class="care-name">${esc(x.h.title)}${x.left?.length ? `<small class="care-left">Falta: ${esc(x.left.join(', '))}</small>` : ''}</span><span class="care-ok" aria-hidden="true"></span></button>`).join('')}</div></div>`
       : '<p class="care-clear">Todo lo de hoy está hecho. Bien por cuidarte.</p>';
     body += `<p class="care-foot small muted">${done ? `${done} de ${all.length} hechos. ` : ''}${before ? `${plural(before, 'anterior sin marcar', 'anteriores sin marcar')}. ` : ''}<a href="#/salud">Ver todo</a></p>`;
   }
@@ -395,8 +395,9 @@ reg({
   },
   'health.log'(el) {
     const id = hlogId(el.dataset.hid, el.dataset.date || today(), el.dataset.time);
-    if (store.get('hlog', id)) store.del('hlog', id);
-    else { store.put('hlog', { id, done: true }); toast('Apuntado. Bien por cuidarte.', { emoji: '💚' }); }
+    const h = store.get('health', el.dataset.hid);
+    if (store.get('hlog', id)) { store.del('hlog', id); if (h?.one === true) m_core.doseLogs(h, el.dataset.date || today()).forEach((l) => store.del('hlog', l.id)); }
+    else { store.put('hlog', { id, done: true }); if (h?.kind !== 'medicacion') toast('Apuntado. Bien por cuidarte.', { emoji: '💚' }); } // en la medicación, al guardar la pregunta: si no, la tapaba
   },
   // Un vaso más: se cuenta en el día y, si tocaba un recordatorio de agua, queda marcado
   'water.add'() {

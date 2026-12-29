@@ -2,7 +2,7 @@
 const m_notify = (() => {
 const { store } = m_store;
 const { ONE_FILE, SW, today, addDays, at, weekday, fmtMoney, debounce, diffDays } = m_utils;
-const { healthOn, hlogId, healthIcon } = m_core;
+const { healthOn, hlogId, healthIcon, doseOpen } = m_core;
 const { apiBase, spaceId } = m_sync;
 const { toast } = m_ui;
 // Avisos: calcula todos los recordatorios (tareas, eventos, estudio, salud, pagos, ahorro de batería...)
@@ -66,7 +66,7 @@ function computeSchedule(from = Date.now() - 60000, to = Date.now() + 7 * 864000
     for (const h of store.all('health')) {
       if (h.noAlert || i > reach(h.reminders) || !healthOn(h, d)) continue;
       for (const time of h.times || []) {
-        if (store.get('hlog', hlogId(h.id, d, time))) continue;
+        if (!doseOpen(h, d, time)) continue;
         add(`h:${h.id}:${d}:${time}`, at(d, time), h.reminders?.length ? h.reminders : [0], `${healthIcon(h)} ${h.title}`, `a las ${time}`, '#/salud');
       }
     }
@@ -203,11 +203,12 @@ async function sendSchedule() {
 const uploadSchedule = debounce(sendSchedule, 4000);
 // Al marcar una toma: se avisa al servidor al momento y se retiran sus notificaciones ya mostradas
 async function doseDone(hid, d, time) {
+  const h = store.get('health', hid), own = `h:${hid}:${d}:`;
   if (!store.get('hlog', hlogId(hid, d, time))) { uploadSchedule(); return; }
   sendSchedule();
   try {
     const sw = await SW?.getRegistration();
-    for (const n of (await sw?.getNotifications()) || []) if ((n.tag || '').startsWith(`h:${hid}:${d}:${time}|`)) n.close();
+    for (const n of (await sw?.getNotifications()) || []) if ((n.tag || '').startsWith(own)) { const t = n.tag.slice(own.length).split('|')[0]; if (h ? !doseOpen(h, d, t) : t === time) n.close(); }
   } catch {}
 }
 globalThis.__dose = doseDone;

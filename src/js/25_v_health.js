@@ -13,7 +13,7 @@ const { icon, svg } = m_icons;
 
 
 function schedLabel(h) {
-  const times = (h.times || []).join(', ');
+  const times = (h.times || []).join(', ') + (h.one === true && h.times?.length > 1 ? ' (hasta apuntarla)' : '');
   if (h.sched === 'once') return `Una vez · ${h.date ? fmtShort(h.date) : ''} ${times}`;
   if (h.sched === 'daily') return `Cada día · ${times}`;
   if (h.sched === 'weekdays') return `${WEEK_ORDER.filter((d) => (h.days || []).map(Number).includes(d)).map((d) => DAYS_SHORT[d]).join(', ')} · ${times}`;
@@ -37,6 +37,7 @@ function healthEditor(h = null, preset = {}) {
       ${repeatField(v.sched === 'daily' ? 'every' : v.sched === 'everyN' ? 'every' : v.sched, v.sched === 'daily' ? 1 : v.n || 2, v.days, [{ v: 'once', l: 'Una vez' }])}
       ${field('Fecha (una vez) / inicio', `<input type="date" name="date" value="${esc(v.sched === 'once' ? v.date : v.start || today())}">`)}
       ${field('Horas', timesInputs(v.times?.length ? v.times : ['09:00']))}
+      <div data-one hidden>${field('Esas horas son', chips('one', [{ v: '1', l: 'La misma toma' }, { v: '0', l: 'Tomas distintas' }], v.one === true ? '1' : v.one === false ? '0' : ''))}<p class="muted small">«La misma toma»: te lo recuerdo a cada hora hasta que la apuntes, y ese día no más.</p></div>
       ${reminderEditor(v.reminders || [0], { label: 'Avisos', hint: '«En el momento» avisa a cada hora indicada. Añade otros para citas (ej.: 1 día antes).' })}
       ${toggle('noAlert', 'Sin avisos', !!v.noAlert)}
       <div data-med>${field('¿Qué tomas? (una por línea)', `<textarea name="meds" rows="3" placeholder="Nombre y dosis">${esc((v.meds || []).join('\n'))}</textarea>`)}
@@ -48,7 +49,8 @@ function healthEditor(h = null, preset = {}) {
     onOpen(form) {
       // Al escribir «comprar», «recoger» o «farmacia», pasa solo a Comprar medicación (si no has elegido tú otro tipo)
       let mine = !!h || !!(v.refill || v.meds?.length); const kind = () => form.querySelector('input[name=kind]:checked')?.value, set = (k) => { const r = form.querySelector(`input[name=kind][value=${k}]`); if (r) r.checked = true; };
-      const draw = () => { form.querySelector('[data-med]').hidden = !(kind() === 'medicacion' || v.refill || v.meds?.length); };
+      const draw = () => { form.querySelector('[data-med]').hidden = !(kind() === 'medicacion' || v.refill || v.meds?.length); form.querySelector('[data-one]').hidden = !(kind() === 'medicacion' && form.querySelectorAll('.time-row').length > 1); };
+      form.addEventListener('click', () => setTimeout(draw, 0));
       form.querySelectorAll('input[name=kind]').forEach((r) => r.addEventListener('change', () => { mine = true; draw(); }));
       form.elements.title.addEventListener('input', () => { if (mine) return; const buy = isBuy(form.elements.title.value); if (buy && kind() === 'medicacion') { set('compra'); draw(); } else if (!buy && kind() === 'compra' && !preset.kind) { set('medicacion'); draw(); } });
       draw();
@@ -63,7 +65,7 @@ function healthEditor(h = null, preset = {}) {
       const n = o.freq === 'other' ? num(o.nOther) || 2 : num(o.freq) || 1;
       const sched = o.freq === 'once' || o.freq === 'weekdays' ? o.freq : n === 1 ? 'daily' : 'everyN';
       store.put('health', {
-        ...(h || {}), title: o.title, kind: o.kind || 'cuidado', sched, times: times.length ? times : ['09:00'],
+        ...(h || {}), title: o.title, one: o.kind === 'medicacion' && times.length > 1 && o.one ? o.one === '1' : undefined, kind: o.kind || 'cuidado', sched, times: times.length ? times : ['09:00'],
         days: (o.days || []).map(Number), n, date: o.date || today(), start: sched === 'once' ? null : (o.date || today()),
         reminders: readReminders(o), active: !!o.active, notes: o.notes, refill: o.refill && o.picked ? addDays(o.refill, Number(o.refillEvery) || 30) : o.refill || '', refillEvery: Number(o.refillEvery) || 30, rBefore: Number(o.rBefore) || 0, rAfter: Number(o.rAfter) || 0, noAlert: !!o.noAlert, meds: String(o.meds || '').split('\n').map((x) => x.trim()).filter(Boolean),
       });
@@ -238,7 +240,7 @@ const __default = {
       <header class="page-head"><div><p class="eyebrow"><a href="#/inicio">Mi espacio</a></p><h1>${icon('salud')} ${healthName()}</h1></div>
         <button class="btn primary sm" data-act="hl.new">+ Añadir</button></header>
       <section class="card hl-today"><h3 class="section-title">${HN('Ronda de hoy', 'Hoy')}</h3>
-        ${todayList.length ? `<div class="chips">${todayList.map((x) => `<button class="chip-btn health ${x.done ? 'on' : ''}" data-act="health.log" data-hid="${x.h.id}" data-time="${x.time}" aria-pressed="${x.done}">${x.done ? '✓' : healthIcon(x.h)} ${x.time} · ${esc(x.h.title)}</button>`).join('')}</div>
+        ${todayList.length ? `<div class="chips">${todayList.map((x) => `<button class="chip-btn health ${x.done ? 'on' : ''}" data-act="health.log" data-hid="${x.h.id}" data-time="${x.time}" aria-pressed="${x.done}">${x.done ? '✓' : healthIcon(x.h)} ${x.time} · ${esc(x.h.title)}${x.left?.length ? ` (falta: ${esc(x.left.join(', '))})` : ''}</button>`).join('')}</div>
           <p class="small muted">${todayList.filter((x) => x.done).length} de ${todayList.length} hechos hoy. Cada uno cuenta.</p>` : '<p class="muted">Nada programado para hoy.</p>'}
       </section>
       ${fold('hm', `💊 ${HN('Botiquín y citas', 'Medicación y citas')}`, upcoming.length ? `Próxima cita: ${fmtShort(upcoming[0].date)}` : care.length ? plural(care.length, 'recordatorio', 'recordatorios') : 'Medicación, citas, agua, cuidados',

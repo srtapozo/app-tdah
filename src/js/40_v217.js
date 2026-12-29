@@ -1,7 +1,7 @@
 const m_v217 = (() => {
 const { store } = m_store;
 const { esc, today, norm } = m_utils;
-const { actions, reg, regSubmit, openSheet, closeSheet, toast, field, confirmSheet } = m_ui;
+const { actions, reg, regSubmit, openSheet, closeSheet, toast, field, chips, confirmSheet } = m_ui;
 const { newTask, inboxTasks, addToShopping, guessSection, hlogId } = m_core;
 globalThis.__more = (q, add) => {
   const re = /^\s*(\d+(?:[.,]\d+)?)\s*(.*)$/, a = String(q || '').match(re), b = String(add || '1').match(re);
@@ -82,10 +82,25 @@ reg({ 'health.log'(el) {
   prevLog(el);
   globalThis.__dose?.(hid, el.dataset.date || today(), time);
   if (was || h?.kind !== 'medicacion') return;
-  const meds = h.meds?.length ? h.meds : [h.title];
-  openSheet({ title: '¿Te lo has tomado todo?', submit: 'Guardar', body: `<p class="muted">Desmarca lo que te haya faltado.</p>${meds.map((m) => `<label class="check-line"><input type="checkbox" name="took[]" value="${esc(m)}" checked> <span>${esc(m)}</span></label>`).join('')}`,
-    onSubmit(o) { const missed = meds.filter((m) => !(o.took || []).includes(m)); store.put('hlog', { id, done: true, missed }); if (missed.length) toast('Apuntado lo que ha faltado.'); } });
+  askDose(h, el.dataset.date || today(), time);
 } });
+// Si la medicación tiene más horas ese día, pregunta una sola vez si son la misma toma o tomas distintas
+function askDose(h, d, time) {
+  const id = hlogId(h.id, d, time), before = m_core.doseLogs(h, d).filter((l) => l.id !== id), one = h.one === true;
+  const meds = one && before.length ? m_core.doseLeft(h, before) : h.meds?.length ? h.meds : [h.title], more = m_core.doseTimes(h).filter((t) => t !== time && !before.some((l) => l.time === t));
+  if (!meds.length) return;
+  const ask = h.one == null && more.length > 0;
+  openSheet({ title: '¿Te lo has tomado todo?', submit: 'Guardar', body: `<p class="muted">Desmarca lo que te haya faltado.</p>${meds.map((m) => `<label class="check-line"><input type="checkbox" name="took[]" value="${esc(m)}" checked> <span>${esc(m)}</span></label>`).join('')}${ask ? field(`También tienes puesta ${more.length > 1 ? 'las' : more[0].startsWith('01') ? 'la' : 'las'} ${more.length > 1 ? `${more.slice(0, -1).join(', ')} y ${more[more.length - 1]}` : more[0]}. ¿Qué ${more.length > 1 ? 'son' : 'es'}?`, chips('one', [{ v: '1', l: 'La misma toma: no me avises más' }, { v: '0', l: more.length > 1 ? 'Otras tomas: avísame también' : 'Otra toma: avísame también' }], '')) + '<p class="muted small">Cuando elijas, no te lo pregunto más. Se cambia al editarla en Salud.</p>' : ''}`,
+    onSubmit(o) {
+      const missed = meds.filter((m) => !(o.took || []).includes(m)); store.put('hlog', { id, done: true, missed });
+      if (ask && o.one) store.patch('health', h.id, { one: o.one === '1' });
+      const h2 = store.get('health', h.id), next = m_core.doseTimes(h2).filter((t) => t > time);
+      globalThis.__dose?.(h.id, d, time);
+      if (h2.one === true && next.length && d === today()) toast(missed.length ? `Apuntado. Te recuerdo lo que falta a las ${next[0]}.` : 'Apuntado. Hoy ya no te lo recuerdo más.', { emoji: '💚' });
+      else toast(missed.length ? 'Apuntado lo que ha faltado.' : 'Apuntado. Bien por cuidarte.', { emoji: '💚' });
+    } });
+}
+globalThis.__askDose = askDose;
 
 // Spotify: fuera de la pantalla para que no se corte al cambiar
 function player() {

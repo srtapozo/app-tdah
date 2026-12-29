@@ -77,7 +77,7 @@ globalThis.__walletChip = () => { if (!gOn()) return ''; const w = wallet(); ret
 // Hábitos: hitos por días cumplidos (no hace falta que sean seguidos)
 const HABIT_MS = [[7, 10], [30, 30], [100, 100]];
 function habitDays(h) {
-  const n = {}, need = h.times?.length || 1;
+  const n = {}, need = h.one === true ? 1 : h.times?.length || 1;
   for (const l of store.all('hlog')) { const [hid, d, time] = String(l.id).split('|'); if (hid === h.id) (n[d] ||= new Set()).add(time); }
   return Object.values(n).filter((x) => x.size >= need).length;
 }

@@ -1706,6 +1706,7 @@ body.eris-space .pair-pick { border:1px solid rgba(180,165,255,.3); background:r
 .care-list { flex:1; min-width:0; display:flex; flex-direction:column; gap:8px; justify-content:center; }
 .care-item { display:flex; align-items:center; gap:10px; width:100%; min-height:48px; padding:8px 12px; border:1px solid var(--border); border-radius:14px; background:transparent; color:var(--text); font:inherit; text-align:left; cursor:pointer; }
 .care-name { flex:1; min-width:0; overflow-wrap:anywhere; }
+.care-left { display:block; font-size:var(--t1); font-weight:400; }
 .care-ok { width:24px; height:24px; flex:none; border-radius:50%; border:2px solid var(--muted); }
 .care-clear { margin:0; } .care-foot { margin:10px 0 0; }
 .water { display:flex; gap:8px; align-items:center; margin-top:12px; }

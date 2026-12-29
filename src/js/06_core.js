@@ -260,13 +260,30 @@ function healthOn(h, d) {
   return false;
 }
 const hlogId = (hid, d, time) => `${hid}|${d}|${time}`;
+// Varias horas en una medicación pueden ser varias tomas o la misma, recordada hasta apuntarla (`one: true`).
+// Solo cuenta como una si la persona lo ha dicho: dar por hecha una toma que sí tocaba sería peor que avisar de más
+const doseTimes = (h) => (h.times?.length ? h.times : ['09:00']).slice().sort();
+const doseLogs = (h, d) => store.all('hlog', (l) => String(l.id).startsWith(`${h.id}|${d}|`)).map((l) => ({ ...l, time: String(l.id).split('|')[2] })).sort((a, b) => a.time.localeCompare(b.time));
+// Lo que sigue sin tomarse de una misma toma, si al apuntarla se desmarcó algo
+const doseLeft = (h, logs) => (h.meds?.length ? h.meds : [h.title]).filter((m) => logs.every((l) => (l.missed || []).includes(m)));
+function dosesOn(h, d) {
+  const times = doseTimes(h);
+  if (h.one !== true) return times.map((time) => ({ time, done: !!store.get('hlog', hlogId(h.id, d, time)) }));
+  const logs = doseLogs(h, d), last = logs[logs.length - 1]?.time, left = logs.length ? doseLeft(h, logs) : [], next = last ? times.filter((t) => t > last) : times;
+  if (last && (!left.length || !next.length || d !== today())) return [{ time: last, done: true }];
+  return [{ time: d === today() ? next.find((t) => toMin(t) >= nowMin() - 30) || next[next.length - 1] : next[0], done: false, left }];
+}
+// ¿Hay que seguir recordando esta hora?
+function doseOpen(h, d, time) {
+  if (h.one !== true) return !store.get('hlog', hlogId(h.id, d, time));
+  const logs = doseLogs(h, d);
+  return !logs.length || (time > logs[logs.length - 1].time && doseLeft(h, logs).length > 0);
+}
 function healthToday(d = today()) {
   const out = [];
   for (const h of store.all('health')) {
     if (!healthOn(h, d)) continue;
-    for (const time of (h.times?.length ? h.times : ['09:00'])) {
-      out.push({ h, time, done: !!store.get('hlog', hlogId(h.id, d, time)) });
-    }
+    for (const x of dosesOn(h, d)) out.push({ h, ...x });
   }
   return out.sort((a, b) => a.time.localeCompare(b.time));
 }
@@ -389,8 +406,8 @@ function itemsForDate(d) {
   items.push(...(window.__sharedChores?.(d) || []));
   for (const h of store.all('health')) {
     if (!healthOn(h, d)) continue;
-    for (const time of h.times?.length ? h.times : ['09:00']) {
-      items.push({ key: `m-${h.id}-${time}`, kind: 'health', title: h.title, time, duration: h.duration || null, important: h.sched === 'once', ref: h, emoji: healthIcon(h), done: !!store.get('hlog', hlogId(h.id, d, time)) });
+    for (const { time, done } of dosesOn(h, d)) {
+      items.push({ key: `m-${h.id}-${time}`, kind: 'health', title: h.title, time, duration: h.duration || null, important: h.sched === 'once', ref: h, emoji: healthIcon(h), done });
     }
   }
   for (const p of paymentsOn(d)) {
@@ -445,6 +462,6 @@ function addToShopping(name, extra = {}) {
   return true;
 }
 const inPantry = (name) => store.all('pantry', (p) => norm(p.name) === norm(name)).length > 0;
-return { cycleOn, cycleInfo, phaseOf, periodDay, intimOn, perEnd, uid, isOpen, tasksOn, overdueTasks, inboxTasks, doneOn, day, patchDay, newTask, rankTasks, todayPlan, completeTask, dropTask, moveTask, smartPostpone, nextChoreDate, choreOccurrences, freqLabel, REVIEW_STEPS, createReviews, removeFutureReviews, studyStats, HEALTH_KINDS, isBuy, healthKind, healthIcon, healthOn, hlogId, healthToday, monthRec, paymentsOn, upcomingPayments, ensureGenerated, itemsForDate, SECTIONS, guessSection, addToShopping, inPantry, choreMine, refreshChore, afterSteps };
+return { cycleOn, cycleInfo, phaseOf, periodDay, intimOn, perEnd, uid, isOpen, tasksOn, overdueTasks, inboxTasks, doneOn, day, patchDay, newTask, rankTasks, todayPlan, completeTask, dropTask, moveTask, smartPostpone, nextChoreDate, choreOccurrences, freqLabel, REVIEW_STEPS, createReviews, removeFutureReviews, studyStats, HEALTH_KINDS, isBuy, healthKind, healthIcon, healthOn, hlogId, healthToday, doseTimes, doseLogs, doseLeft, doseOpen, monthRec, paymentsOn, upcomingPayments, ensureGenerated, itemsForDate, SECTIONS, guessSection, addToShopping, inPantry, choreMine, refreshChore, afterSteps };
 })();
 

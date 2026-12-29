@@ -402,7 +402,7 @@ class Store {
 
   // ---------- Copia de seguridad ----------
   exportJSON() {
-    return { app: 'App TDAH', version: 1, appVersion: 'V2.54.1.0', exportedAt: new Date().toISOString(), data: this.data };
+    return { app: 'App TDAH', version: 1, appVersion: 'V2.54.2.0', exportedAt: new Date().toISOString(), data: this.data };
   }
   importJSON(obj) {
     if (!obj?.data) throw new Error('Archivo no válido');
@@ -1245,13 +1245,30 @@ function healthOn(h, d) {
   return false;
 }
 const hlogId = (hid, d, time) => `${hid}|${d}|${time}`;
+// Varias horas en una medicación pueden ser varias tomas o la misma, recordada hasta apuntarla (`one: true`).
+// Solo cuenta como una si la persona lo ha dicho: dar por hecha una toma que sí tocaba sería peor que avisar de más
+const doseTimes = (h) => (h.times?.length ? h.times : ['09:00']).slice().sort();
+const doseLogs = (h, d) => store.all('hlog', (l) => String(l.id).startsWith(`${h.id}|${d}|`)).map((l) => ({ ...l, time: String(l.id).split('|')[2] })).sort((a, b) => a.time.localeCompare(b.time));
+// Lo que sigue sin tomarse de una misma toma, si al apuntarla se desmarcó algo
+const doseLeft = (h, logs) => (h.meds?.length ? h.meds : [h.title]).filter((m) => logs.every((l) => (l.missed || []).includes(m)));
+function dosesOn(h, d) {
+  const times = doseTimes(h);
+  if (h.one !== true) return times.map((time) => ({ time, done: !!store.get('hlog', hlogId(h.id, d, time)) }));
+  const logs = doseLogs(h, d), last = logs[logs.length - 1]?.time, left = logs.length ? doseLeft(h, logs) : [], next = last ? times.filter((t) => t > last) : times;
+  if (last && (!left.length || !next.length || d !== today())) return [{ time: last, done: true }];
+  return [{ time: d === today() ? next.find((t) => toMin(t) >= nowMin() - 30) || next[next.length - 1] : next[0], done: false, left }];
+}
+// ¿Hay que seguir recordando esta hora?
+function doseOpen(h, d, time) {
+  if (h.one !== true) return !store.get('hlog', hlogId(h.id, d, time));
+  const logs = doseLogs(h, d);
+  return !logs.length || (time > logs[logs.length - 1].time && doseLeft(h, logs).length > 0);
+}
 function healthToday(d = today()) {
   const out = [];
   for (const h of store.all('health')) {
     if (!healthOn(h, d)) continue;
-    for (const time of (h.times?.length ? h.times : ['09:00'])) {
-      out.push({ h, time, done: !!store.get('hlog', hlogId(h.id, d, time)) });
-    }
+    for (const x of dosesOn(h, d)) out.push({ h, ...x });
   }
   return out.sort((a, b) => a.time.localeCompare(b.time));
 }
@@ -1374,8 +1391,8 @@ function itemsForDate(d) {
   items.push(...(window.__sharedChores?.(d) || []));
   for (const h of store.all('health')) {
     if (!healthOn(h, d)) continue;
-    for (const time of h.times?.length ? h.times : ['09:00']) {
-      items.push({ key: `m-${h.id}-${time}`, kind: 'health', title: h.title, time, duration: h.duration || null, important: h.sched === 'once', ref: h, emoji: healthIcon(h), done: !!store.get('hlog', hlogId(h.id, d, time)) });
+    for (const { time, done } of dosesOn(h, d)) {
+      items.push({ key: `m-${h.id}-${time}`, kind: 'health', title: h.title, time, duration: h.duration || null, important: h.sched === 'once', ref: h, emoji: healthIcon(h), done });
     }
   }
   for (const p of paymentsOn(d)) {
@@ -1430,7 +1447,7 @@ function addToShopping(name, extra = {}) {
   return true;
 }
 const inPantry = (name) => store.all('pantry', (p) => norm(p.name) === norm(name)).length > 0;
-return { cycleOn, cycleInfo, phaseOf, periodDay, intimOn, perEnd, uid, isOpen, tasksOn, overdueTasks, inboxTasks, doneOn, day, patchDay, newTask, rankTasks, todayPlan, completeTask, dropTask, moveTask, smartPostpone, nextChoreDate, choreOccurrences, freqLabel, REVIEW_STEPS, createReviews, removeFutureReviews, studyStats, HEALTH_KINDS, isBuy, healthKind, healthIcon, healthOn, hlogId, healthToday, monthRec, paymentsOn, upcomingPayments, ensureGenerated, itemsForDate, SECTIONS, guessSection, addToShopping, inPantry, choreMine, refreshChore, afterSteps };
+return { cycleOn, cycleInfo, phaseOf, periodDay, intimOn, perEnd, uid, isOpen, tasksOn, overdueTasks, inboxTasks, doneOn, day, patchDay, newTask, rankTasks, todayPlan, completeTask, dropTask, moveTask, smartPostpone, nextChoreDate, choreOccurrences, freqLabel, REVIEW_STEPS, createReviews, removeFutureReviews, studyStats, HEALTH_KINDS, isBuy, healthKind, healthIcon, healthOn, hlogId, healthToday, doseTimes, doseLogs, doseLeft, doseOpen, monthRec, paymentsOn, upcomingPayments, ensureGenerated, itemsForDate, SECTIONS, guessSection, addToShopping, inPantry, choreMine, refreshChore, afterSteps };
 })();
 
 // ===== js/theme.js =====
@@ -1620,7 +1637,7 @@ return { cfg, apiBase, spaceId, isConfigured, syncNow, syncSoon, setupSync, disa
 const m_notify = (() => {
 const { store } = m_store;
 const { ONE_FILE, SW, today, addDays, at, weekday, fmtMoney, debounce, diffDays } = m_utils;
-const { healthOn, hlogId, healthIcon } = m_core;
+const { healthOn, hlogId, healthIcon, doseOpen } = m_core;
 const { apiBase, spaceId } = m_sync;
 const { toast } = m_ui;
 // Avisos: calcula todos los recordatorios (tareas, eventos, estudio, salud, pagos, ahorro de batería...)
@@ -1684,7 +1701,7 @@ function computeSchedule(from = Date.now() - 60000, to = Date.now() + 7 * 864000
     for (const h of store.all('health')) {
       if (h.noAlert || i > reach(h.reminders) || !healthOn(h, d)) continue;
       for (const time of h.times || []) {
-        if (store.get('hlog', hlogId(h.id, d, time))) continue;
+        if (!doseOpen(h, d, time)) continue;
         add(`h:${h.id}:${d}:${time}`, at(d, time), h.reminders?.length ? h.reminders : [0], `${healthIcon(h)} ${h.title}`, `a las ${time}`, '#/salud');
       }
     }
@@ -1821,11 +1838,12 @@ async function sendSchedule() {
 const uploadSchedule = debounce(sendSchedule, 4000);
 // Al marcar una toma: se avisa al servidor al momento y se retiran sus notificaciones ya mostradas
 async function doseDone(hid, d, time) {
+  const h = store.get('health', hid), own = `h:${hid}:${d}:`;
   if (!store.get('hlog', hlogId(hid, d, time))) { uploadSchedule(); return; }
   sendSchedule();
   try {
     const sw = await SW?.getRegistration();
-    for (const n of (await sw?.getNotifications()) || []) if ((n.tag || '').startsWith(`h:${hid}:${d}:${time}|`)) n.close();
+    for (const n of (await sw?.getNotifications()) || []) if ((n.tag || '').startsWith(own)) { const t = n.tag.slice(own.length).split('|')[0]; if (h ? !doseOpen(h, d, t) : t === time) n.close(); }
   } catch {}
 }
 globalThis.__dose = doseDone;
@@ -2659,7 +2677,7 @@ function careBlock(all) {
   if (card) {
     const { time, rows, before } = nextCare(pending);
     body = pending.length ? `<div class="care-next"><p class="care-time"><b>${time}</b><small>${toMin(time) < nowMin() - 30 ? 'sin marcar' : 'lo próximo'}</small></p>
-      <div class="care-list">${rows.map((x) => `<button type="button" class="care-item" data-act="health.log" data-hid="${x.h.id}" data-time="${x.time}" aria-pressed="false"><span class="care-ico" data-noemo>${healthIcon(x.h)}</span><span class="care-name">${esc(x.h.title)}</span><span class="care-ok" aria-hidden="true"></span></button>`).join('')}</div></div>`
+      <div class="care-list">${rows.map((x) => `<button type="button" class="care-item" data-act="health.log" data-hid="${x.h.id}" data-time="${x.time}" aria-pressed="false"><span class="care-ico" data-noemo>${healthIcon(x.h)}</span><span class="care-name">${esc(x.h.title)}${x.left?.length ? `<small class="care-left">Falta: ${esc(x.left.join(', '))}</small>` : ''}</span><span class="care-ok" aria-hidden="true"></span></button>`).join('')}</div></div>`
       : '<p class="care-clear">Todo lo de hoy está hecho. Bien por cuidarte.</p>';
     body += `<p class="care-foot small muted">${done ? `${done} de ${all.length} hechos. ` : ''}${before ? `${plural(before, 'anterior sin marcar', 'anteriores sin marcar')}. ` : ''}<a href="#/salud">Ver todo</a></p>`;
   }
@@ -2968,8 +2986,9 @@ reg({
   },
   'health.log'(el) {
     const id = hlogId(el.dataset.hid, el.dataset.date || today(), el.dataset.time);
-    if (store.get('hlog', id)) store.del('hlog', id);
-    else { store.put('hlog', { id, done: true }); toast('Apuntado. Bien por cuidarte.', { emoji: '💚' }); }
+    const h = store.get('health', el.dataset.hid);
+    if (store.get('hlog', id)) { store.del('hlog', id); if (h?.one === true) m_core.doseLogs(h, el.dataset.date || today()).forEach((l) => store.del('hlog', l.id)); }
+    else { store.put('hlog', { id, done: true }); if (h?.kind !== 'medicacion') toast('Apuntado. Bien por cuidarte.', { emoji: '💚' }); } // en la medicación, al guardar la pregunta: si no, la tapaba
   },
   // Un vaso más: se cuenta en el día y, si tocaba un recordatorio de agua, queda marcado
   'water.add'() {
@@ -6044,7 +6063,7 @@ const { icon, svg } = m_icons;
 
 
 function schedLabel(h) {
-  const times = (h.times || []).join(', ');
+  const times = (h.times || []).join(', ') + (h.one === true && h.times?.length > 1 ? ' (hasta apuntarla)' : '');
   if (h.sched === 'once') return `Una vez · ${h.date ? fmtShort(h.date) : ''} ${times}`;
   if (h.sched === 'daily') return `Cada día · ${times}`;
   if (h.sched === 'weekdays') return `${WEEK_ORDER.filter((d) => (h.days || []).map(Number).includes(d)).map((d) => DAYS_SHORT[d]).join(', ')} · ${times}`;
@@ -6068,6 +6087,7 @@ function healthEditor(h = null, preset = {}) {
       ${repeatField(v.sched === 'daily' ? 'every' : v.sched === 'everyN' ? 'every' : v.sched, v.sched === 'daily' ? 1 : v.n || 2, v.days, [{ v: 'once', l: 'Una vez' }])}
       ${field('Fecha (una vez) / inicio', `<input type="date" name="date" value="${esc(v.sched === 'once' ? v.date : v.start || today())}">`)}
       ${field('Horas', timesInputs(v.times?.length ? v.times : ['09:00']))}
+      <div data-one hidden>${field('Esas horas son', chips('one', [{ v: '1', l: 'La misma toma' }, { v: '0', l: 'Tomas distintas' }], v.one === true ? '1' : v.one === false ? '0' : ''))}<p class="muted small">«La misma toma»: te lo recuerdo a cada hora hasta que la apuntes, y ese día no más.</p></div>
       ${reminderEditor(v.reminders || [0], { label: 'Avisos', hint: '«En el momento» avisa a cada hora indicada. Añade otros para citas (ej.: 1 día antes).' })}
       ${toggle('noAlert', 'Sin avisos', !!v.noAlert)}
       <div data-med>${field('¿Qué tomas? (una por línea)', `<textarea name="meds" rows="3" placeholder="Nombre y dosis">${esc((v.meds || []).join('\n'))}</textarea>`)}
@@ -6079,7 +6099,8 @@ function healthEditor(h = null, preset = {}) {
     onOpen(form) {
       // Al escribir «comprar», «recoger» o «farmacia», pasa solo a Comprar medicación (si no has elegido tú otro tipo)
       let mine = !!h || !!(v.refill || v.meds?.length); const kind = () => form.querySelector('input[name=kind]:checked')?.value, set = (k) => { const r = form.querySelector(`input[name=kind][value=${k}]`); if (r) r.checked = true; };
-      const draw = () => { form.querySelector('[data-med]').hidden = !(kind() === 'medicacion' || v.refill || v.meds?.length); };
+      const draw = () => { form.querySelector('[data-med]').hidden = !(kind() === 'medicacion' || v.refill || v.meds?.length); form.querySelector('[data-one]').hidden = !(kind() === 'medicacion' && form.querySelectorAll('.time-row').length > 1); };
+      form.addEventListener('click', () => setTimeout(draw, 0));
       form.querySelectorAll('input[name=kind]').forEach((r) => r.addEventListener('change', () => { mine = true; draw(); }));
       form.elements.title.addEventListener('input', () => { if (mine) return; const buy = isBuy(form.elements.title.value); if (buy && kind() === 'medicacion') { set('compra'); draw(); } else if (!buy && kind() === 'compra' && !preset.kind) { set('medicacion'); draw(); } });
       draw();
@@ -6094,7 +6115,7 @@ function healthEditor(h = null, preset = {}) {
       const n = o.freq === 'other' ? num(o.nOther) || 2 : num(o.freq) || 1;
       const sched = o.freq === 'once' || o.freq === 'weekdays' ? o.freq : n === 1 ? 'daily' : 'everyN';
       store.put('health', {
-        ...(h || {}), title: o.title, kind: o.kind || 'cuidado', sched, times: times.length ? times : ['09:00'],
+        ...(h || {}), title: o.title, one: o.kind === 'medicacion' && times.length > 1 && o.one ? o.one === '1' : undefined, kind: o.kind || 'cuidado', sched, times: times.length ? times : ['09:00'],
         days: (o.days || []).map(Number), n, date: o.date || today(), start: sched === 'once' ? null : (o.date || today()),
         reminders: readReminders(o), active: !!o.active, notes: o.notes, refill: o.refill && o.picked ? addDays(o.refill, Number(o.refillEvery) || 30) : o.refill || '', refillEvery: Number(o.refillEvery) || 30, rBefore: Number(o.rBefore) || 0, rAfter: Number(o.rAfter) || 0, noAlert: !!o.noAlert, meds: String(o.meds || '').split('\n').map((x) => x.trim()).filter(Boolean),
       });
@@ -6269,7 +6290,7 @@ const __default = {
       <header class="page-head"><div><p class="eyebrow"><a href="#/inicio">Mi espacio</a></p><h1>${icon('salud')} ${healthName()}</h1></div>
         <button class="btn primary sm" data-act="hl.new">+ Añadir</button></header>
       <section class="card hl-today"><h3 class="section-title">${HN('Ronda de hoy', 'Hoy')}</h3>
-        ${todayList.length ? `<div class="chips">${todayList.map((x) => `<button class="chip-btn health ${x.done ? 'on' : ''}" data-act="health.log" data-hid="${x.h.id}" data-time="${x.time}" aria-pressed="${x.done}">${x.done ? '✓' : healthIcon(x.h)} ${x.time} · ${esc(x.h.title)}</button>`).join('')}</div>
+        ${todayList.length ? `<div class="chips">${todayList.map((x) => `<button class="chip-btn health ${x.done ? 'on' : ''}" data-act="health.log" data-hid="${x.h.id}" data-time="${x.time}" aria-pressed="${x.done}">${x.done ? '✓' : healthIcon(x.h)} ${x.time} · ${esc(x.h.title)}${x.left?.length ? ` (falta: ${esc(x.left.join(', '))})` : ''}</button>`).join('')}</div>
           <p class="small muted">${todayList.filter((x) => x.done).length} de ${todayList.length} hechos hoy. Cada uno cuenta.</p>` : '<p class="muted">Nada programado para hoy.</p>'}
       </section>
       ${fold('hm', `💊 ${HN('Botiquín y citas', 'Medicación y citas')}`, upcoming.length ? `Próxima cita: ${fmtShort(upcoming[0].date)}` : care.length ? plural(care.length, 'recordatorio', 'recordatorios') : 'Medicación, citas, agua, cuidados',
@@ -6931,7 +6952,7 @@ const __default = {
         <button class="btn ghost sm" data-act="welcome.sample">Cargar datos de ejemplo</button>
         <button class="btn ghost sm danger-text" data-act="data.reset">Borrar todos mis datos</button></div>`)}`)}
 
-      <p class="center small muted">App TDAH · V2.54.1.0 · Hecha con cariño, sin culpa 💛</p>`;
+      <p class="center small muted">App TDAH · V2.54.2.0 · Hecha con cariño, sin culpa 💛</p>`;
   },
 };
 
@@ -7170,6 +7191,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.54.2.0', 'Medicación con varias horas: si son la misma toma, al apuntarla ya no vuelve a salir ni a avisar ese día. La app te pregunta una vez si son la misma o tomas distintas'],
   ['V2.54.1.0', 'Radar y Avisos, con más calma: «Todo» ya no mezcla los pagos. Misión ERIS (o Mi dinero) va en su propio botón, con un número solo si hay algo que confirmar'],
   ['V2.54.0.0', '«¿Dónde puse…?»: si algo no aparece, te acompaño a buscarlo sitio a sitio, sin repetir y pudiendo parar · Al aparecer, se queda apuntado · «Se lo dejé a…», con la persona de Mi gente y un día para preguntarte si ha vuelto · Lo que tiene cada persona, también en su ficha'],
   ['V2.53.0.0', 'Módulo nuevo, «¿Dónde puse…?» (se activa en Configuración): una sola hoja para buscar y guardar, desde Hoy, Mi espacio, el «+» y Rescate · Entiende tildes, erratas y palabras parecidas, y aprende cómo llamas a cada cosa · Muebles con cajones, puertas y baldas, por habitaciones · «Terminar de rellenar más tarde», «Lo he movido» y «Recuérdamelo el…» · Cada cosa es tuya; si quieres, se comparte'],
@@ -7519,7 +7541,7 @@ globalThis.__walletChip = () => { if (!gOn()) return ''; const w = wallet(); ret
 // Hábitos: hitos por días cumplidos (no hace falta que sean seguidos)
 const HABIT_MS = [[7, 10], [30, 30], [100, 100]];
 function habitDays(h) {
-  const n = {}, need = h.times?.length || 1;
+  const n = {}, need = h.one === true ? 1 : h.times?.length || 1;
   for (const l of store.all('hlog')) { const [hid, d, time] = String(l.id).split('|'); if (hid === h.id) (n[d] ||= new Set()).add(time); }
   return Object.values(n).filter((x) => x.size >= need).length;
 }
@@ -14683,7 +14705,7 @@ return { openAdd };
 const m_v217 = (() => {
 const { store } = m_store;
 const { esc, today, norm } = m_utils;
-const { actions, reg, regSubmit, openSheet, closeSheet, toast, field, confirmSheet } = m_ui;
+const { actions, reg, regSubmit, openSheet, closeSheet, toast, field, chips, confirmSheet } = m_ui;
 const { newTask, inboxTasks, addToShopping, guessSection, hlogId } = m_core;
 globalThis.__more = (q, add) => {
   const re = /^\s*(\d+(?:[.,]\d+)?)\s*(.*)$/, a = String(q || '').match(re), b = String(add || '1').match(re);
@@ -14764,10 +14786,25 @@ reg({ 'health.log'(el) {
   prevLog(el);
   globalThis.__dose?.(hid, el.dataset.date || today(), time);
   if (was || h?.kind !== 'medicacion') return;
-  const meds = h.meds?.length ? h.meds : [h.title];
-  openSheet({ title: '¿Te lo has tomado todo?', submit: 'Guardar', body: `<p class="muted">Desmarca lo que te haya faltado.</p>${meds.map((m) => `<label class="check-line"><input type="checkbox" name="took[]" value="${esc(m)}" checked> <span>${esc(m)}</span></label>`).join('')}`,
-    onSubmit(o) { const missed = meds.filter((m) => !(o.took || []).includes(m)); store.put('hlog', { id, done: true, missed }); if (missed.length) toast('Apuntado lo que ha faltado.'); } });
+  askDose(h, el.dataset.date || today(), time);
 } });
+// Si la medicación tiene más horas ese día, pregunta una sola vez si son la misma toma o tomas distintas
+function askDose(h, d, time) {
+  const id = hlogId(h.id, d, time), before = m_core.doseLogs(h, d).filter((l) => l.id !== id), one = h.one === true;
+  const meds = one && before.length ? m_core.doseLeft(h, before) : h.meds?.length ? h.meds : [h.title], more = m_core.doseTimes(h).filter((t) => t !== time && !before.some((l) => l.time === t));
+  if (!meds.length) return;
+  const ask = h.one == null && more.length > 0;
+  openSheet({ title: '¿Te lo has tomado todo?', submit: 'Guardar', body: `<p class="muted">Desmarca lo que te haya faltado.</p>${meds.map((m) => `<label class="check-line"><input type="checkbox" name="took[]" value="${esc(m)}" checked> <span>${esc(m)}</span></label>`).join('')}${ask ? field(`También tienes puesta ${more.length > 1 ? 'las' : more[0].startsWith('01') ? 'la' : 'las'} ${more.length > 1 ? `${more.slice(0, -1).join(', ')} y ${more[more.length - 1]}` : more[0]}. ¿Qué ${more.length > 1 ? 'son' : 'es'}?`, chips('one', [{ v: '1', l: 'La misma toma: no me avises más' }, { v: '0', l: more.length > 1 ? 'Otras tomas: avísame también' : 'Otra toma: avísame también' }], '')) + '<p class="muted small">Cuando elijas, no te lo pregunto más. Se cambia al editarla en Salud.</p>' : ''}`,
+    onSubmit(o) {
+      const missed = meds.filter((m) => !(o.took || []).includes(m)); store.put('hlog', { id, done: true, missed });
+      if (ask && o.one) store.patch('health', h.id, { one: o.one === '1' });
+      const h2 = store.get('health', h.id), next = m_core.doseTimes(h2).filter((t) => t > time);
+      globalThis.__dose?.(h.id, d, time);
+      if (h2.one === true && next.length && d === today()) toast(missed.length ? `Apuntado. Te recuerdo lo que falta a las ${next[0]}.` : 'Apuntado. Hoy ya no te lo recuerdo más.', { emoji: '💚' });
+      else toast(missed.length ? 'Apuntado lo que ha faltado.' : 'Apuntado. Bien por cuidarte.', { emoji: '💚' });
+    } });
+}
+globalThis.__askDose = askDose;
 
 // Spotify: fuera de la pantalla para que no se corte al cambiar
 function player() {
@@ -15129,12 +15166,12 @@ if (!ONE_FILE && 'serviceWorker' in navigator) {
 // ---------- «Hecho» desde una notificación ----------
 function notifDone(key) {
   const [kind, id, a, ...rest] = String(key || '').split('|')[0].split(':');
-  let ok = false;
+  let ok = false, asks = false;
   if (kind === 't') { const t = store.get('tasks', id); if (t && t.status !== 'done') { m_core.completeTask(id); ok = true; } }
   else if (kind === 'sp') { const t = store.get('tasks', id); if (t?.steps?.some((x) => x.id === a && !x.done)) { store.patch('tasks', id, { steps: t.steps.map((x) => (x.id === a ? { ...x, done: true } : x)) }); ok = true; } }
-  else if (kind === 'h') { const hid = m_core.hlogId(id, a, rest.join(':')); if (!store.get('hlog', hid)) { store.put('hlog', { id: hid, done: true }); ok = true; } globalThis.__dose?.(id, a, rest.join(':')); }
+  else if (kind === 'h') { const time = rest.join(':'), hid = m_core.hlogId(id, a, time), h = store.get('health', id); if (h ? m_core.doseOpen(h, a, time) : !store.get('hlog', hid)) { store.put('hlog', { id: hid, done: true }); ok = true; if (h?.kind === 'medicacion' && h.one == null && m_core.doseTimes(h).length > 1 && (asks = true)) setTimeout(() => globalThis.__askDose?.(h, a, time), 60); } globalThis.__dose?.(id, a, time); }
   else if (kind === 'p') { globalThis.__eris.payDone(String(key).split('|')[0]); return; }
-  if (ok) { toast('Marcado como hecho.', { emoji: '✅' }); render(true); }
+  if (ok) { if (!asks) toast('Marcado como hecho.', { emoji: '✅' }); render(true); }
 }
 function doneFromUrl() {
   const [path, query] = location.hash.split('?');
