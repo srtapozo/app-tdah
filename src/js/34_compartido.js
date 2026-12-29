@@ -128,7 +128,7 @@ function applyToMine(sp, c) {
       } else if (inMine) {
         next = { ...local, ...x.r };
         // La otra persona la ha movido: se enlaza con ese hueco si es mío o se queda el sitio escrito
-        if (x.c === 'cosas' && x.r.place !== shape('cosas', pub('cosas', local)).place) Object.assign(next, globalThis.__linkPlace(x.r.place), { prev: globalThis.__placeOf(local) });
+        if (x.c === 'cosas' && x.r.place !== shape('cosas', pub('cosas', local)).place) Object.assign(next, globalThis.__linkPlace(x.r.place), { loan: null, prev: local.place || '' });
         if (same(shape(x.c, pub(x.c, local)), x.r)) continue;
       } else {
         if (local && !(local.deleted && m_notes.other(x.r))) continue;

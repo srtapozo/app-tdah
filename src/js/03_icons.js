@@ -28,6 +28,7 @@ const P = {
   comoda: '<rect x="4" y="3" width="16" height="17" rx="2"/><path d="M4 8.7h16M4 14.3h16M10.500 5.800h3M10.500 11.500h3M10.500 17.200h3M6.500 20v1.500M17.500 20v1.500"/>',
   baliza: '<path d="M12 11v10M8.500 21h7"/><circle cx="12" cy="8.500" r="2.200"/><path d="M7.800 12.700a6 6 0 0 1 0-8.400M16.200 4.300a6 6 0 0 1 0 8.400M5 15.500a10 10 0 0 1 0-14M19 1.500a10 10 0 0 1 0 14"/>',
   get donde() { return globalThis.__space?.() ? P.baliza : P.comoda; },
+  pasos: '<circle cx="6" cy="18.500" r="2.500"/><circle cx="18" cy="5.500" r="2.500"/><path d="M8.500 18.500H15a3.500 3.500 0 0 0 0-7H9a3 3 0 0 1 0-6h6.500"/>',
   lupa: '<circle cx="11" cy="11" r="7"/><path d="M20.500 20.500 16 16"/>',
   pin: '<path d="M12 21.500s-7-6.300-7-11.500a7 7 0 0 1 14 0c0 5.200-7 11.500-7 11.500z"/><circle cx="12" cy="10" r="2.500"/>',
   m_gasto: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',

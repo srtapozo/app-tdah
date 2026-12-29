@@ -157,6 +157,7 @@ function detail(p) {
     <section class="block"><h3 class="section-title">Me gustaría</h3>
       <div class="list">${(p.wishes || []).map((w) => `<div class="row"><button type="button" class="row-main" data-act="gt.wish" data-id="${p.id}" data-w="${w.id}"><span class="row-title">${cap(VERB[w.action])}</span><span class="row-meta">${w.freq === 'fecha' ? when(w.date) : FREQ[w.freq]}</span></button></div>`).join('')}</div>
       <button class="btn soft wide" data-act="gt.wish" data-id="${p.id}">+ Llamar o escribir</button></section>
+    ${globalThis.__find?.person(p) || ''}
     ${isPartner(p) ? '' : m_friends.personBlock(p)}`;
 }
 const View = {

@@ -25,7 +25,7 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Los cambios se firman siempre como `srtapozo`, con su correo oculto de GitHub: `git config user.name` y `user.email`, antes de subir nada. Al publicar una petición de cambios desde Claude, avanzar `main` hasta la rama (`git push origin rama:main`, sin forzar) en vez de aceptarla con el botón: el botón firma con la cuenta que lo pulsa.
 - Editar `src/` y construir con `node tools/construir.mjs`. Genera `index.html`, `web/` y `sw.js` (lo que se publica, por piezas) y `App-TDAH.html` (todo en un archivo, no se sube). Los generados no se editan.
 - Los archivos de `src/css` y `src/js` se juntan por orden de nombre. `__VERSION__`, `__SERVER__` y `__WEB__` salen de `version.txt`, `servidor.txt` y `web.txt`.
-- **Si piden la app en un archivo** para pasársela a alguien: `node tools/archivo.mjs`. Construye, la abre suelta como lo haría un móvil (31 pantallas en las tres temáticas, guardar, sincronizar, y un móvil que no deja guardar) y la deja en `para probar/App-TDAH-V2_53_0_0.html` (con la versión que toque). Nunca dar `index.html` solo: necesita `web/` a su lado.
+- **Si piden la app en un archivo** para pasársela a alguien: `node tools/archivo.mjs`. Construye, la abre suelta como lo haría un móvil (31 pantallas en las tres temáticas, guardar, sincronizar, y un móvil que no deja guardar) y la deja en `para probar/App-TDAH-V2_54_0_0.html` (con la versión que toque). Nunca dar `index.html` solo: necesita `web/` a su lado.
 - Un archivo suelto en el móvil: en iPhone solo se ve una vista previa (la app no arranca: hay que usar la web); en Android se abre con Chrome y puede que no deje guardar (`noSave`, `02_store.js`). Nunca tiene avisos con la app cerrada. Por eso `navigator.serviceWorker` se usa siempre a través de `SW` (`01_utils.js`): preguntar por él ahí puede dar error y cortar el arranque.
 - Probar en el navegador integrado a 390 × 844 (móvil, lo principal) y a 1280 × 800. Datos de ejemplo: `m_sample.loadSample()`.
 - Español, breve, en listas. Decir siempre que las pruebas no juzgan la sensación de uso.
@@ -100,7 +100,9 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Buscar (`find`): tildes, plurales, erratas y palabras parecidas (`SYN`). Si algo se buscó con otra palabra, pregunta si también se llama así (`aka`).
 - «Terminar de rellenar más tarde» (`todo`, `askAt`): pregunta una hora antes de acabar el día o, si ya pasó, al empezar el siguiente. «Recuérdamelo el…» es `remind`. Los avisos no dicen qué es ni dónde está.
 - Cada cosa es de quien la apunta, también con «Compartir todo». Si se comparte (`shareId`), viajan el nombre, las otras formas de llamarla y el sitio en palabras; nunca el mueble, las notas ni el recordatorio. Quien no la creó no puede borrarla.
-- Para después, si se usa: búsqueda acompañada (ir tachando sitios), «Se lo dejé a…» y fotos (cuando haya otro servidor).
+- Búsqueda acompañada (V2.54, `hunt`): un sitio cada vez, se tacha lo mirado y se puede dejar para luego. Sale al no encontrar algo y en «No está ahí». Orden (`huntPlaces`): lo que añade la persona, donde hay cosas parecidas, habitación a habitación y los sitios de siempre (`USUAL`). Se guarda solo en el dispositivo (`dpHunts`, ocho como mucho); en Hoy se ve tres días y luego solo en el módulo. Al aparecer, propone el primer sitio donde se miró.
+- «Se lo dejé a…» (V2.54, `cosas.loan`: `pid`, `name`, `d`, `back`): el sitio de siempre no se borra, y «Ha vuelto» lo recupera (`homeOf` es el sitio; `placeOf`, lo que se enseña). El día `back` pregunta en Hoy, en la Agenda y con un aviso que no dice qué es; «Aún no» lo deja para dentro de dos semanas. Si la cosa está compartida, la otra persona ve «Lo tiene …», y si la mueve, deja de estar prestada.
+- Para después, si se usa: fotos (cuando haya otro servidor).
 
 ## Mi dinero (V2.50, `31_eris.js`)
 - No se presupuesta a más de 12 meses vista (`lastKey`).

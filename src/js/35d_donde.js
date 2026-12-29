@@ -4,7 +4,7 @@
 const m_donde = (() => {
 const { store } = m_store;
 const { esc, uid, today, addDays, norm, fmtShort, relDay, plural, cap, toMin, nowMin, at } = m_utils;
-const { reg, openSheet, closeSheet, confirmSheet, toast, field, chips, empty } = m_ui;
+const { reg, openSheet, closeSheet, confirmSheet, toast, field, chips, empty, bar } = m_ui;
 const { icon, svg } = m_icons;
 
 const cfg = () => store.settings.donde || {}, setCfg = (ch) => store.setSettings({ donde: { ...cfg(), ...ch } });
@@ -48,7 +48,10 @@ const mine = () => store.all('cosas');
 const theirs = () => globalThis.__shared?.list('cosas') || [];
 const all = () => [...mine(), ...theirs()];
 // El sitio en palabras: el del mueble, si existe; si no, lo último que se sabía
-const placeOf = (r) => { const m = !r.sp && muebleOf(r.mId); return m ? pathM(m, r.hId) : r.place || ''; };
+const homeOf = (r) => { const m = !r.sp && muebleOf(r.mId); return m ? pathM(m, r.hId) : r.place || ''; };
+// Lo prestado (`loan`): quién lo tiene, desde cuándo y qué día preguntar si ha vuelto. Su sitio de siempre se conserva
+const holder = (r) => (r.loan ? store.get('people', r.loan.pid)?.name || r.loan.name || 'otra persona' : '');
+const placeOf = (r) => (r.loan ? `Lo tiene ${holder(r)}` : homeOf(r));
 globalThis.__placeOf = placeOf;
 // Si el sitio escrito coincide con un hueco mío, se enlaza con él
 function linkOf(place) { for (const m of muebles()) for (const c of cellsOf(m)) if (norm(pathM(m, c.id)) === norm(place)) return { mId: m.id, hId: c.id }; return { mId: '', hId: '' }; }
@@ -57,7 +60,7 @@ const inside = (mId, hId) => mine().filter((r) => r.mId === mId && (!hId || r.hI
 const other = (r) => !!r.bid && r.bid !== store.settings.pid; // la apuntó otra persona
 const whoWith = (r) => (r.sp ? r.con : r.shareId && m_share.spaceById(r.shareId) ? m_share.whoOf(r.shareId) : '');
 // Al cambiar un mueble, lo que hay dentro va con él (y quien lo ve compartido, también)
-const resync = (mId) => inside(mId).forEach((r) => { const p = placeOf(r); if (p !== r.place) store.patch('cosas', r.id, { place: p }); });
+const resync = (mId) => inside(mId).forEach((r) => { const p = homeOf(r); if (p !== r.place) store.patch('cosas', r.id, { place: p }); });
 
 // Cuándo preguntar lo que se dejó a medias: una hora antes de acabar el día o, si ya es tarde, al empezar el siguiente
 function askTime() {
@@ -68,10 +71,12 @@ function askTime() {
 }
 const pending = () => mine().filter((r) => r.todo).sort((x, y) => (x.askAt || 0) - (y.askAt || 0));
 const dueAsk = () => (on() ? pending().filter((r) => (r.askAt || 0) <= Date.now()) : []);
+const lent = () => mine().filter((r) => r.loan).sort((a, b) => (a.loan.back || '9').localeCompare(b.loan.back || '9'));
+const dueLoan = () => (on() ? lent().filter((r) => r.loan.back && r.loan.back <= today()) : []);
 const dueRemind = () => (on() ? mine().filter((r) => r.remind && r.remind <= today() && r.remindOk !== r.remind) : []);
 
 // ---------- Buscar: sin tildes, con plurales, erratas y palabras parecidas ----------
-const STOP = new Set('donde puse esta estan estaba el la los las mi mis tu tus un una unos unas de del al en que hay lo le y o a por para con he guarde guardado guardada puesto deje tengo busco no encuentro cosa cosas'.split(' '));
+const STOP = new Set('donde puse esta estan estaba el la los las mi mis tu tus un una unos unas de del al en que hay lo le y o a por para con he guarde guardado guardada puesto deje tengo tiene tienen quien busco no encuentro cosa cosas'.split(' '));
 const words = (s) => norm(s).split(/[^a-z0-9]+/).filter(Boolean);
 const stem = (w) => (w.length > 4 ? w.replace(/(es|s)$/, '') : w.replace(/s$/, ''));
 const SYN = ['pasaporte dni carne documentacion documento papeles', 'llave llavero', 'gafas lentes anteojos', 'cargador cable enchufe adaptador', 'pilas baterias', 'medicinas medicamentos pastillas botiquin', 'auriculares cascos', 'cartera monedero billetera tarjetero',
@@ -89,12 +94,14 @@ function hit(t, w) {
   if (t.length > 3 && lev(t, w) <= (t.length > 6 ? 2 : 1)) return 2;
   const a = stem(t), b = stem(w); return t.length > 2 && SYN.some((g) => g.includes(a) && g.includes(b)) ? 1 : 0;
 }
+// «¿Dónde puse el pasaporte?» se apunta como «Pasaporte»
+const bare = (q) => { const t = clean(q), u = t.replace(/^[¿¡\s]+|[?!\s]+$/g, '').replace(/^(d[oó]nde\s+(he\s+)?\S+|no\s+encuentro|busco)\s+/i, ''); return u && u !== t.replace(/^[¿¡\s]+|[?!\s]+$/g, '') ? cap(u.replace(/^(el|la|los|las|mi|mis|un|una)\s+/i, '')) : t; };
 const key = (q) => { const l = words(q), k = l.filter((w) => !STOP.has(w)); return k.length ? k : l; };
 function find(q) {
   const ts = key(q); if (!ts.length) return { direct: [], similar: [] };
   const direct = [], similar = [];
   for (const r of all()) {
-    const F = [[words(r.title), 5], [words((r.aka || []).join(' ')), 4], [words(r.first), 2], [words(placeOf(r)), 2], [words(r.notes), 1]];
+    const F = [[words(r.title), 5], [words((r.aka || []).join(' ')), 4], [words(r.first), 2], [words(homeOf(r)), 2], [r.loan ? words(`prestado prestada dejado ${holder(r)}`) : [], 3], [words(r.notes), 1]];
     let min = 3, any = 0, score = 0;
     for (const t of ts) {
       let best = 0, w8 = 0;
@@ -108,8 +115,8 @@ function find(q) {
 }
 
 // ---------- Dibujo de un mueble ----------
-function drawing(m, { sel = '', act = 'dp.cell', count = null } = {}) {
-  return `<div class="dp-f k-${m.kind}">${(m.rows || []).map((r) => `<div class="dp-r">${r.cells.map((c) => { const n = count ? count(c.id) : 0; return `<button type="button" class="dp-c t-${r.t} ${sel === c.id ? 'on' : ''}" aria-pressed="${sel === c.id}" data-act="${act}" data-h="${c.id}"><span>${esc(c.n || 'Sin nombre')}</span>${n ? `<small>${plural(n, 'cosa', 'cosas')}</small>` : ''}</button>`; }).join('')}</div>`).join('')}</div>`;
+function drawing(m, { sel = '', act = 'dp.cell', count = null, done = [] } = {}) {
+  return `<div class="dp-f k-${m.kind}">${(m.rows || []).map((r) => `<div class="dp-r">${r.cells.map((c) => { const n = count ? count(c.id) : 0; return `<button type="button" class="dp-c t-${r.t} ${sel === c.id ? 'on' : ''} ${done.includes(c.id) ? 'looked' : ''}" aria-pressed="${sel === c.id || done.includes(c.id)}" data-act="${act}" data-h="${c.id}"><span>${esc(c.n || 'Sin nombre')}</span>${n ? `<small>${plural(n, 'cosa', 'cosas')}</small>` : ''}</button>`; }).join('')}</div>`).join('')}</div>`;
 }
 const mini = (m) => `<span class="dp-f mini k-${m.kind}" aria-hidden="true">${(m.rows || []).slice(0, 6).map((r) => `<span class="dp-r">${r.cells.map((c) => `<i class="dp-c t-${r.t} ${inside(m.id, c.id).length ? 'has' : ''}"></i>`).join('')}</span>`).join('')}</span>`;
 
@@ -120,8 +127,8 @@ const spotText = (s) => { const m = muebleOf(s.mId); return m ? pathM(m, s.hId) 
 const spotData = (s) => (muebleOf(s.mId) ? { mId: s.mId, hId: s.hId, place: spotText(s) } : { place: cap(clean(s.place, 160)), ...linkOf(s.place) });
 function recentSpots(skip) {
   const seen = new Set(), out = [];
-  for (const r of all().filter((x) => !x.todo && placeOf(x)).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))) {
-    const p = placeOf(r); if (seen.has(p) || p === skip) continue; seen.add(p);
+  for (const r of all().filter((x) => !x.todo && !(x.sp && /^Lo tiene /.test(x.place || '')) && homeOf(x)).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))) {
+    const p = homeOf(r); if (seen.has(p) || p === skip) continue; seen.add(p);
     out.push(muebleOf(r.mId) && !r.sp ? { t: p, mId: r.mId, hId: r.hId } : { t: p, mId: '', hId: '' });
     if (out.length === 3) break;
   }
@@ -172,6 +179,7 @@ function quick(keep = null, spot = null) {
       if (!direct.length && w.length > 2 && !st.miss.startsWith(w)) st.miss = w;
       box.innerHTML = `${direct.length ? `<div class="list">${direct.slice(0, 30).map((r) => row(r)).join('')}</div>` : ''}
         ${!direct.length && similar.length ? `<p class="label">¿Será esto?</p><div class="list">${similar.map((r) => row(r)).join('')}</div>` : ''}
+        ${saving && !st.force ? `<button type="button" class="btn soft wide dp-help" data-act="dp.hunt">${svg('pasos')} No sé dónde está: ayúdame a buscarlo</button>` : ''}
         ${saving ? `<p class="dp-new">${direct.length ? '' : similar.length ? 'Si no es eso, ' : 'No lo tienes apuntado. '}${similar.length && !direct.length ? 'guárdalo aquí:' : '¿Dónde lo pones?'}</p>` : `<button type="button" class="btn ghost wide" data-act="dp.force">+ Guardar «${esc(q)}» como algo nuevo</button>`}`;
     }
     save.hidden = !saving; foot.hidden = !saving; form.classList.toggle('dp-saving', saving);
@@ -182,7 +190,7 @@ function quick(keep = null, spot = null) {
     title: name(), size: 'dp-sheet', submit: 'Guardar',
     body: `<input id="dp-q" name="title" maxlength="120" value="${esc(st.q)}" placeholder="¿Qué buscas o qué guardas?" aria-label="¿Qué buscas o qué guardas?" enterkeyhint="search" autocapitalize="sentences">
       <div data-hits aria-live="polite"></div>
-      <div data-save hidden><div data-spot>${spotHTML(st.spot)}</div><details class="dp-more" ${st.moreOpen ? 'open' : ''}><summary>Más detalles</summary>${moreFields(st.more || {})}</details></div>`,
+      <div data-save hidden><div data-spot>${spotHTML(st.spot)}</div><button type="button" class="btn ghost sm" data-act="dp.lend">Se lo dejé a alguien</button><details class="dp-more" ${st.moreOpen ? 'open' : ''}><summary>Más detalles</summary>${moreFields(st.more || {})}</details></div>`,
     footer: '<button type="button" class="btn ghost" data-act="dp.later">Terminar de rellenar más tarde</button>',
     onOpen(f) {
       form = f; const q = f.querySelector('#dp-q');
@@ -193,16 +201,18 @@ function quick(keep = null, spot = null) {
     },
     onAction(act, el) {
       if (act === 'dp.force') { st.force = true; hits(); return true; }
+      if (act === 'dp.hunt') { const q = bare(st.q); draft = null; closeSheet(); setTimeout(() => hunt({ title: q }), 40); return true; }
+      if (act === 'dp.lend') { const title = bare(form.querySelector('#dp-q').value); stash(); const more = st.more; closeSheet(); setTimeout(() => lend({ title, ...more, ...(hasSpot(st.spot) ? spotData(st.spot) : {}) }), 40); return true; }
       if (act === 'dp.see') { const m = st.miss, r = getAny(el.dataset.id, el.dataset.s); closeSheet(); if (r) see(r, m); return true; }
       if (act === 'dp.later') {
-        const title = clean(form.querySelector('#dp-q').value); if (!title) { toast('Escribe al menos qué es.'); return true; }
+        const title = bare(form.querySelector('#dp-q').value); if (!title) { toast('Escribe al menos qué es.'); return true; }
         const askAt = askTime(); stash(); store.put('cosas', { title, ...st.more, ...spotData(st.spot), todo: true, askAt, createdAt: Date.now() }); draft = null; closeSheet();
         toast(`Apuntado. ${askAt > at(addDays(today(), 1), '00:00') - 1 ? 'Mañana por la mañana' : new Date(askAt).getHours() < 12 ? 'Por la mañana' : 'Esta noche'} te pregunto dónde está.`, { emoji: '🌙' }); return true;
       }
       return spotAct(act, el, st.spot, () => spotNow(), () => { quick(st); });
     },
     onSubmit(o) {
-      const title = clean(o.title); if (!title) { toast('Escribe qué es.'); return false; }
+      const title = bare(o.title); if (!title) { toast('Escribe qué es.'); return false; }
       if (form.querySelector('[data-save]').hidden) { const d = find(title).direct[0]; if (d) { const m = st.miss; setTimeout(() => see(d, m), 60); } return !!d; }
       if (!hasSpot(st.spot)) { toast('Falta el sitio. Si vas con prisa, pulsa «Terminar de rellenar más tarde».'); return false; }
       const d = spotData(st.spot); store.put('cosas', { title, ...readMore(o), ...d, todo: false, createdAt: Date.now() }); draft = null;
@@ -219,19 +229,23 @@ const save = (r, ch) => { if (r.sp) m_share.edit(r.sp, 'cosas', r.id, { ...m_sha
 function see(r, miss = '') {
   if (r.todo && !r.sp) { complete(r); return; }
   const m = !r.sp && muebleOf(r.mId), p = placeOf(r), can = !r.sp || r.can, asks = miss && !r.sp && !words([r.title, ...(r.aka || [])].join(' ')).some((w) => key(miss).some((t) => hit(t, w) > 1));
-  const facts = [whoWith(r) && `Con ${esc(whoWith(r))}`, r.seenOn ? `Comprobado: ${relDay(r.seenOn).toLowerCase()}` : r.createdAt && !r.sp ? `Guardado: ${relDay(new Date(r.createdAt).toLocaleDateString('sv')).toLowerCase()}` : '', r.prev && `Antes: ${esc(r.prev)}`, r.remind && r.remindOk !== r.remind && `Te lo recuerdo el ${fmtShort(r.remind)}`, r.aka?.length && `También: ${esc(r.aka.join(', '))}`].filter(Boolean);
+  const facts = [whoWith(r) && `Con ${esc(whoWith(r))}`, r.loan && `Desde: ${relDay(r.loan.d).toLowerCase()}`, r.loan && homeOf(r) && `Su sitio: ${esc(homeOf(r))}`, r.loan?.back && `Te pregunto el ${fmtShort(r.loan.back)}`, r.seenOn ? `Comprobado: ${relDay(r.seenOn).toLowerCase()}` : r.createdAt && !r.sp ? `Guardado: ${relDay(new Date(r.createdAt).toLocaleDateString('sv')).toLowerCase()}` : '', r.prev && `Antes: ${esc(r.prev)}`, r.remind && r.remindOk !== r.remind && `Te lo recuerdo el ${fmtShort(r.remind)}`, r.aka?.length && `También: ${esc(r.aka.join(', '))}`].filter(Boolean);
   openSheet({
     title: r.title, size: 'compact',
-    body: `<p class="dp-at big">${svg('pin')}<span>${esc(p || 'Sin sitio apuntado')}</span></p>${m ? drawing(m, { sel: r.hId, act: 'dp.none' }) : ''}
+    body: `<p class="dp-at big">${svg('pin')}<span>${esc(p || 'Sin sitio apuntado')}</span></p>${m && !r.loan ? drawing(m, { sel: r.hId, act: 'dp.none' }) : ''}
       ${asks ? `<div class="hint-card dp-also"><p>¿También lo llamas «${esc(miss)}»?</p><div class="quick-row"><button type="button" class="btn soft sm" data-act="dp.also">Sí</button><button type="button" class="btn ghost sm" data-act="dp.noalso">No</button></div></div>` : ''}
-      ${facts.length ? `<p class="muted small dp-facts">${facts.map((x) => `<span>${x}</span>`).join('')}</p>` : ''}${r.notes ? `<p class="gt-note">${esc(r.notes)}</p>` : ''}`,
-    footer: can ? `<button type="button" class="btn ghost" data-act="dp.edit1">Editar</button><button type="button" class="btn soft" data-act="dp.still">Sigue ahí</button><button type="button" class="btn primary" data-act="dp.moved">Lo he movido</button>` : '',
+      ${facts.length ? `<p class="muted small dp-facts">${facts.map((x) => `<span>${x}</span>`).join('')}</p>` : ''}${r.notes ? `<p class="gt-note">${esc(r.notes)}</p>` : ''}
+      ${can && !r.loan ? `<div class="quick-row dp-extra"><button type="button" class="btn ghost sm" data-act="dp.lost">No está ahí</button>${r.sp ? '' : '<button type="button" class="btn ghost sm" data-act="dp.lend1">Se lo dejé a alguien</button>'}</div>` : ''}`,
+    footer: r.loan ? '<button type="button" class="btn ghost" data-act="dp.edit1">Editar</button><button type="button" class="btn soft" data-act="dp.lend1">Cambiar</button><button type="button" class="btn primary" data-act="dp.back">Ha vuelto</button>' : can ? `<button type="button" class="btn ghost" data-act="dp.edit1">Editar</button><button type="button" class="btn soft" data-act="dp.still">Sigue ahí</button><button type="button" class="btn primary" data-act="dp.moved">Lo he movido</button>` : '',
     onAction(act, el) {
       if (act === 'dp.none') return true;
       if (act === 'dp.also') { store.patch('cosas', r.id, { aka: [...(r.aka || []), miss].slice(0, 12) }); el.closest('.dp-also').remove(); toast(`Hecho. Si buscas «${miss}», también sale.`); return true; }
       if (act === 'dp.noalso') { el.closest('.dp-also').remove(); return true; }
       if (act === 'dp.still') { if (!r.sp) store.patch('cosas', r.id, { seenOn: today() }); closeSheet(); toast('Perfecto. Ahí sigue.', { emoji: '📍' }); return true; }
       if (act === 'dp.moved') { closeSheet(); setTimeout(() => move(r), 40); return true; }
+      if (act === 'dp.lost') { closeSheet(); setTimeout(() => hunt({ title: r.title, id: r.id, sp: r.sp || '' }), 40); return true; }
+      if (act === 'dp.lend1') { closeSheet(); setTimeout(() => lend(r), 40); return true; }
+      if (act === 'dp.back') { closeSheet(); setTimeout(() => returned(r), 40); return true; }
       if (act === 'dp.edit1') { closeSheet(); setTimeout(() => (r.sp ? move(r) : edit(r)), 40); return true; }
       return false;
     },
@@ -249,14 +263,14 @@ function spotSheet({ title, r, s, before = '', after = '', footer = '', more = n
       const o = Object.fromEntries(new FormData(form)), typed = more ? { ...('title' in o ? { title: o.title } : {}), ...readMore(o) } : {};
       return spotAct(act, el, s, draw, () => again(typed)) || onAct?.(act, el, r) === true;
     },
-    onSubmit(o) { if (!hasSpot(s) && !r.todo) { toast('Falta el sitio: elige uno o escríbelo.'); return false; } return onSave(o, spotData(s)); },
+    onSubmit(o) { if (!hasSpot(s) && !r.todo && !r.loan) { toast('Falta el sitio: elige uno o escríbelo.'); return false; } return onSave(o, spotData(s)); },
   });
 }
 function move(r) {
-  const p = placeOf(r);
-  spotSheet({ title: `¿Dónde está ahora?`, r, s: { ...spotOf({}), open: '' }, before: `<p class="muted">${esc(r.title)}${p ? ` · Estaba en ${esc(p)}` : ''}</p>`,
+  const p = homeOf(r), out = r.sp && /^Lo tiene /.test(p);
+  spotSheet({ title: `¿Dónde está ahora?`, r, s: { ...spotOf({}), open: '' }, before: `<p class="muted">${esc(r.title)}${out ? ` · ${esc(p)}` : r.loan ? ` · Lo tenía ${esc(holder(r))}` : p ? ` · Estaba en ${esc(p)}` : ''}</p>`,
     onSave(o, d) {
-      if (r.sp) save(r, { place: d.place, todo: false }); else { const snap = store.snapshot('cosas', r.id); store.patch('cosas', r.id, { ...d, todo: false, seenOn: today(), ...(p && p !== d.place ? { prev: p } : {}) }); toast(`Apuntado: ${d.place}.`, { emoji: '📍', undo: () => store.restore('cosas', snap) }); return true; }
+      if (r.sp) save(r, { place: d.place, todo: false }); else { const snap = store.snapshot('cosas', r.id); store.patch('cosas', r.id, { ...d, todo: false, loan: null, seenOn: today(), ...(p && p !== d.place ? { prev: p } : {}) }); toast(`Apuntado: ${d.place}.`, { emoji: '📍', undo: () => store.restore('cosas', snap) }); return true; }
       toast(`Apuntado: ${d.place}.`, { emoji: '📍' }); return true;
     } });
 }
@@ -268,11 +282,121 @@ const del = (act, el, r) => {
 const delBtn = (l) => `<button type="button" class="btn ghost danger-text" data-act="dp.del">${l}</button>`;
 function edit(r) {
   spotSheet({ title: 'Editar', r, s: spotOf(r), more: true, before: titleField, after: moreFields, footer: other(r) ? '' : delBtn('Borrar'), onAct: del,
-    onSave(o, d) { const title = clean(o.title); if (!title) return false; const p = placeOf(r); store.patch('cosas', r.id, { title, ...readMore(o), ...d, ...(hasSpot(spotOf(d)) ? { todo: false } : {}), ...(p && d.place && p !== d.place ? { prev: p } : {}) }); toast('Cambios guardados.'); return true; } });
+    onSave(o, d) { const title = clean(o.title); if (!title) return false; const p = homeOf(r); store.patch('cosas', r.id, { title, ...readMore(o), ...d, ...(hasSpot(spotOf(d)) ? { todo: false } : {}), ...(p && d.place && p !== d.place ? { prev: p } : {}) }); toast('Cambios guardados.'); return true; } });
 }
 function complete(r) {
-  spotSheet({ title: `¿Dónde está «${r.title}»?`, r, s: spotOf(r), more: true, after: (x) => `<details class="dp-more"><summary>Más detalles</summary>${moreFields(x)}</details>`, footer: delBtn('Ya no hace falta'), onAct: del,
+  spotSheet({ title: `¿Dónde está «${r.title}»?`, r, s: spotOf(r), more: true, after: (x) => `<details class="dp-more"><summary>Más detalles</summary>${moreFields(x)}</details><button type="button" class="btn ghost sm" data-act="dp.lend1">Se lo dejé a alguien</button>`, footer: delBtn('Ya no hace falta'),
+    onAct(act, el, x) { if (act === 'dp.lend1') { closeSheet(); setTimeout(() => lend(r), 40); return true; } return del(act, el, x); },
     onSave(o, d) { if (!d.place) { toast('Falta el sitio: elige uno o escríbelo.'); return false; } store.patch('cosas', r.id, { ...readMore(o), ...d, todo: false }); toast(`Guardado: ${d.place}.`, { emoji: '📍' }); return true; } });
+}
+
+// ---------- Se lo dejé a… ----------
+const inDays = (n) => addDays(today(), n);
+function lend(r) {
+  const ppl = globalThis.__modOn('gente') ? m_gente.people() : [], l = r.loan || {}, back = r.loan ? l.back || '' : inDays(30), d0 = [[inDays(14), 'En 2 semanas'], [inDays(30), 'En un mes'], ['', 'No preguntar']];
+  openSheet({
+    title: '¿A quién se lo dejaste?', submit: 'Guardar',
+    body: `${r.id ? `<p class="muted">${esc(r.title)}</p>` : field('¿Qué es?', `<input name="title" maxlength="120" required value="${esc(r.title || '')}">`)}
+      ${field('¿Quién lo tiene?', `${ppl.length ? chips('pid', ppl.map((p) => ({ v: p.id, l: esc(p.name) })), l.pid || '') : ''}<input name="who" maxlength="40" value="${esc(l.pid && ppl.some((p) => p.id === l.pid) ? '' : l.name || '')}" placeholder="${ppl.length ? 'O alguien más' : 'Su nombre'}" aria-label="Nombre de quien lo tiene">`)}
+      ${r.id && whoWith(r) ? `<p class="muted small">Está compartido: también se verá quién lo tiene.</p>` : ''}
+      <p class="label">Preguntarme si ha vuelto</p><div class="chips">${d0.map(([v, t]) => `<button type="button" class="chip-btn" data-act="dp.bk" data-v="${v}">${t}</button>`).join('')}</div>
+      <div class="field"><input type="date" name="back" min="${today()}" value="${esc(back)}" aria-label="Qué día preguntarlo"></div>`,
+    onOpen(f) {
+      const d = f.elements.back, paint = () => f.querySelectorAll('[data-act="dp.bk"]').forEach((b) => { const x = b.dataset.v === d.value; b.classList.toggle('on', x); b.setAttribute('aria-pressed', x); });
+      d.addEventListener('change', paint); paint();
+      f.elements.who.addEventListener('input', () => { if (f.elements.who.value) f.querySelectorAll('input[name=pid]').forEach((x) => { x.checked = false; }); });
+      f.querySelectorAll('input[name=pid]').forEach((x) => x.addEventListener('change', () => { f.elements.who.value = ''; }));
+    },
+    onAction(act, el) { if (act !== 'dp.bk') return false; const d = document.querySelector('#sheet-root input[name=back]'); d.value = el.dataset.v; d.dispatchEvent(new Event('change')); return true; },
+    onSubmit(o) {
+      const title = r.id ? r.title : clean(o.title), who = clean(o.who, 40), p = who ? ppl.find((x) => norm(x.name) === norm(who)) : ppl.find((x) => x.id === o.pid);
+      if (!title) { toast('Escribe qué es.'); return false; }
+      if (!p && !who) { toast('Elige quién lo tiene o escribe su nombre.'); return false; }
+      const loan = { pid: p?.id || '', name: p?.name || who, d: l.d || today(), back: o.back || '' };
+      if (r.id) { const snap = store.snapshot('cosas', r.id); store.patch('cosas', r.id, { loan, todo: false }); toast(`Apuntado: lo tiene ${loan.name}.`, { emoji: '🤝', undo: () => store.restore('cosas', snap) }); }
+      else { const { id, ...rest } = r; store.put('cosas', { place: '', ...rest, title, loan, todo: false, createdAt: Date.now() }); draft = null; toast(`Apuntado: lo tiene ${loan.name}.`, { emoji: '🤝' }); }
+      return true;
+    },
+  });
+}
+// De vuelta a su sitio de siempre; si nunca tuvo uno, se pregunta
+function returned(r) {
+  const snap = store.snapshot('cosas', r.id), home = homeOf(r);
+  if (!home) { move(r); return; }
+  store.patch('cosas', r.id, { loan: null, seenOn: today() });
+  toast(`De vuelta en ${home}.`, { emoji: '📍', undo: () => store.restore('cosas', snap) });
+}
+
+// ---------- Búsqueda acompañada: un sitio cada vez, sin repetir, y se puede dejar para luego ----------
+// Se guarda en este dispositivo: es algo que se hace con el móvil en la mano
+const hunts = () => store.getLocal('dpHunts', []), setHunts = (l) => { store.setLocal('dpHunts', l.slice(0, 8), { silent: true }); store.emit({ ui: true }); };
+const saveHunt = (h) => setHunts([{ ...h, at: Date.now() }, ...hunts().filter((x) => x.k !== h.k)]);
+const dropHunt = (k) => setHunts(hunts().filter((x) => x.k !== k));
+const USUAL = [['bolsillos', 'Bolsillos de abrigos y pantalones'], ['bolso', 'El bolso o la mochila de cada día', 'mochila'], ['entrada', 'La entrada: percha, bandeja y zapatero'], ['sofa', 'Entre los cojines del sofá'], ['cama', 'La cama: debajo, detrás y en la mesilla'], ['mesa', 'La mesa donde sueles estar, debajo de los papeles'], ['cocina', 'La cocina: encimera, nevera y encima de los muebles'], ['bano', 'El baño'], ['ropa', 'La ropa sucia y la recién lavada'], ['bolsas', 'Bolsas de la compra o de viaje sin vaciar'], ['coche', 'El coche', 'coche']];
+// En qué orden mirar: primero donde hay cosas parecidas o donde lo buscarías, habitación a habitación para no dar vueltas
+function huntPlaces(h) {
+  const r = h.id && getAny(h.id, h.sp), ts = key(h.title), like = (t) => words(t).some((w) => ts.some((x) => hit(x, w))), ms = muebles();
+  const near = [...find(h.title).direct, ...find(h.title).similar].filter((x) => x.id !== h.id), first = words(r?.first).filter((w) => !STOP.has(w));
+  const pts = (m) => (r && r.mId === m.id ? 100 : 0) + near.filter((x) => x.mId === m.id).length * 10 + (cellsOf(m).some((c) => like(c.n)) ? 8 : 0) + (first.length && words(pathM(m, '')).some((w) => first.some((f) => hit(f, w) === 3)) ? 12 : 0) + Math.min(5, inside(m.id).length);
+  const best = {}; ms.forEach((m) => { const k = m.room || ''; best[k] = Math.max(best[k] ?? -1, pts(m) - (m.room ? 0 : 1)); });
+  const fur = ms.slice().sort((a, b) => best[b.room || ''] - best[a.room || ''] || (a.room || '').localeCompare(b.room || '') || pts(b) - pts(a)).map((m) => ({ k: `m:${m.id}`, t: full(m), m }));
+  const txt = [...new Map(all().filter((x) => (x.sp || !muebleOf(x.mId)) && !x.loan && x.place && !/^Lo tiene /.test(x.place)).map((x) => [norm(x.place), x.place])).entries()].slice(0, 8).map(([k, t]) => ({ k: `t:${k}`, t }));
+  const own = (h.extra || []).map((t) => ({ k: `t:${norm(t)}`, t })), usual = USUAL.filter(([, , kind]) => !kind || !ms.some((m) => m.kind === kind)).map(([k, t]) => ({ k: `u:${k}`, t }));
+  const out = [], seen = new Set(); for (const x of [...own, ...fur, ...txt, ...usual]) if (!seen.has(x.k)) { seen.add(x.k); out.push(x); }
+  return out;
+}
+function hunt(o) {
+  const k = o.k || (o.id ? `c:${o.id}` : `q:${norm(o.title)}`), old = hunts().find((x) => x.k === k), r = o.id ? getAny(o.id, o.sp) : null;
+  const h = old || { k, title: o.title, id: o.id || '', sp: o.sp || '', seen: [], cells: {}, extra: [], start: today() };
+  // «No está ahí»: su hueco ya está mirado; lo primero, los de al lado
+  if (!old && r && !r.sp) { const m = muebleOf(r.mId); if (m) { if (cellsOf(m).length > 1) h.cells[m.id] = [r.hId]; else h.seen.push(`m:${m.id}`); } else if (r.place) h.seen.push(`t:${norm(r.place)}`); }
+  let form, cur = '', rest = false;
+  const now = () => { const l = huntPlaces(h), left = l.filter((x) => !h.seen.includes(x.k)); return { l, left, x: left.find((y) => y.k === cur) || left[0] || null }; };
+  const paint = () => {
+    const { l, left, x } = now(), done = l.length - left.length; cur = x?.k || '';
+    form.querySelector('[data-hunt]').innerHTML = `<p class="small muted dp-count" aria-live="polite">${done ? `${done} de ${plural(l.length, 'sitio mirado', 'sitios mirados')}` : 'Vamos sitio a sitio. Piensa en la última vez que lo usaste: ¿dónde estabas?'}</p>${bar((done / Math.max(1, l.length)) * 100, 'thin')}
+      ${rest && x ? '<p class="hint-card">Llevas un buen rato. Si te apetece, bebe agua, respira y seguimos.</p>' : ''}
+      ${x ? `<div class="dp-step"><p class="eyebrow">Mira en</p><h3>${esc(x.t)}</h3>${x.m ? `${drawing(x.m, { act: 'dp.look', done: h.cells[x.m.id] || [] })}${cellsOf(x.m).length > 1 ? '<p class="muted small">Toca cada hueco cuando lo hayas mirado.</p>' : ''}` : ''}</div>` : '<div class="dp-step"><h3>Ya has mirado en todos</h3><p class="muted">Muchas cosas aparecen al dejar de buscarlas. Puedes añadir otro sitio o dejarlo por ahora: lo mirado se queda apuntado.</p></div>'}
+      <div class="dp-add"><input name="extra" maxlength="80" placeholder="Otro sitio donde mirar" aria-label="Otro sitio donde mirar"><button type="button" class="btn soft" data-act="dp.addp" aria-label="Añadir sitio">${svg('plus')}</button></div>
+      <details class="dp-more" ${h.open ? 'open' : ''}><summary>Todos los sitios</summary><div class="chips">${l.map((y) => { const s = h.seen.includes(y.k); return `<button type="button" class="chip-btn ${y.k === cur ? 'on' : ''} ${s ? 'dp-seen' : ''}" aria-pressed="${s}" data-act="dp.jump" data-k="${esc(y.k)}">${s ? '✓ ' : ''}${esc(y.t)}</button>`; }).join('')}</div></details>`;
+    form.querySelector('[data-act="dp.nope"]').hidden = !x;
+    form.querySelector('.dp-more').addEventListener('toggle', (e) => { h.open = e.target.open; });
+  };
+  const next = () => { if (cur && !h.seen.includes(cur)) h.seen.push(cur); cur = ''; rest = h.seen.length > 0 && h.seen.length % 6 === 0; saveHunt(h); paint(); form.querySelector('.sheet-body').scrollTop = 0; };
+  openSheet({
+    title: `Buscamos: ${h.title}`, size: 'dp-sheet dp-hunt', body: '<div data-hunt></div>',
+    footer: '<button type="button" class="btn ghost" data-act="dp.pause">Dejarlo por ahora</button><button type="button" class="btn soft" data-act="dp.nope">Aquí no</button><button type="button" class="btn primary" data-act="dp.yes">¡Aquí está!</button>',
+    onOpen(f) { form = f; paint(); f.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.name === 'extra') { e.preventDefault(); f.querySelector('[data-act="dp.addp"]').click(); } }); },
+    onAction(act, el) {
+      const { x } = now();
+      if (act === 'dp.look') {
+        const l = h.cells[x.m.id] ||= [], c = el.dataset.h, i = l.indexOf(c); if (i >= 0) l.splice(i, 1); else l.push(c);
+        if (cellsOf(x.m).every((y) => l.includes(y.id))) next(); else { saveHunt(h); paint(); } return true;
+      }
+      if (act === 'dp.nope') { next(); return true; }
+      if (act === 'dp.jump') { const kk = el.dataset.k; if (h.seen.includes(kk)) { h.seen = h.seen.filter((y) => y !== kk); if (kk.startsWith('m:')) delete h.cells[kk.slice(2)]; } cur = kk; h.first ||= kk; rest = false; saveHunt(h); paint(); form.querySelector('.sheet-body').scrollTop = 0; return true; }
+      if (act === 'dp.addp') { const i = form.elements.extra, t = cap(clean(i.value, 80)); if (!t) { toast('Escribe el sitio.'); return true; } h.extra = [...h.extra.filter((y) => norm(y) !== norm(t)), t]; h.seen = h.seen.filter((y) => y !== `t:${norm(t)}`); cur = `t:${norm(t)}`; h.first ||= cur; saveHunt(h); paint(); return true; }
+      if (act === 'dp.pause') { saveHunt(h); closeSheet(); toast('Lo mirado se queda apuntado. Sigues cuando quieras.', { emoji: '🌿' }); return true; }
+      if (act === 'dp.yes') { closeSheet(); setTimeout(() => found(h, x), 40); return true; }
+      return false;
+    },
+  });
+}
+// ¡Apareció! Se apunta dónde se queda. El primer sitio que se le ocurrió mirar suele ser el mejor para la próxima vez
+function found(h, x) {
+  const r = h.id ? getAny(h.id, h.sp) : null, s = spotOf({}), cs = x?.m ? cellsOf(x.m) : [], left = cs.filter((c) => !(h.cells[x?.m?.id] || []).includes(c.id));
+  if (x?.m) Object.assign(s, { open: x.m.id, room: x.m.room || 'Otros sitios', ...(left.length === 1 || cs.length === 1 ? { mId: x.m.id, hId: (left[0] || cs[0]).id } : {}) }); else if (x) s.place = x.t;
+  const f = huntPlaces(h).find((y) => y.k === h.first), tip = f && f.k !== x?.k ? f : null;
+  spotSheet({
+    title: '¡Apareció!', r: r || { title: h.title }, s,
+    before: `<p class="lead">${esc(h.title)}. ¿Dónde lo dejas a partir de ahora?</p>${tip ? `<button type="button" class="hint-card dp-tip" data-act="dp.tip">Lo primero que se te ocurrió mirar fue <strong>${esc(tip.t)}</strong>. Quizá sea su mejor sitio.</button>` : ''}`,
+    onAct(act) { if (act !== 'dp.tip') return false; const c = tip.m ? cellsOf(tip.m) : []; Object.assign(s, tip.m ? { open: tip.m.id, room: tip.m.room || 'Otros sitios', place: '', mId: c.length === 1 ? tip.m.id : '', hId: c.length === 1 ? c[0].id : '' } : { mId: '', hId: '', open: '', place: tip.t }); document.querySelector('#sheet-root [data-spot]').innerHTML = spotHTML(s); return true; },
+    onSave(o, d) {
+      const p = r ? homeOf(r) : '';
+      if (r?.sp) save(r, { place: d.place, todo: false }); else if (r) store.patch('cosas', r.id, { ...d, todo: false, loan: null, seenOn: today(), ...(p && p !== d.place ? { prev: p } : {}) }); else store.put('cosas', { title: h.title, aka: [], ...d, todo: false, seenOn: today(), createdAt: Date.now() });
+      dropHunt(h.k); toast(`¡Bien! Apuntado: ${d.place}.`, { emoji: '🎉' }); return true;
+    },
+  });
 }
 
 // ---------- Crear o cambiar un mueble ----------
@@ -346,7 +470,7 @@ async function removeMueble(m) {
   const l = inside(m.id);
   if (!(await confirmSheet(l.length ? `Dentro ${l.length === 1 ? 'hay una cosa' : `hay ${l.length} cosas`}. No se ${l.length === 1 ? 'borra: se queda apuntada' : 'borran: se quedan apuntadas'} con el sitio escrito.` : `Se quita «${full(m)}».`, { ok: 'Quitar mueble', title: `¿Quitar «${full(m)}»?` }))) return;
   const snaps = l.map((r) => store.snapshot('cosas', r.id)), sm = store.snapshot('muebles', m.id);
-  l.forEach((r) => store.patch('cosas', r.id, { place: placeOf(r), mId: '', hId: '' }));
+  l.forEach((r) => store.patch('cosas', r.id, { place: homeOf(r), mId: '', hId: '' }));
   store.del('muebles', m.id); if (location.hash.startsWith('#/donde/')) location.hash = '#/donde';
   toast('Mueble quitado.', { undo: () => { store.restore('muebles', sm); snaps.forEach((s) => store.restore('cosas', s)); } });
 }
@@ -355,12 +479,15 @@ async function removeMueble(m) {
 const openBtn = () => (on() ? `<button type="button" class="dp-open" data-act="dp.open">${svg('lupa')}<span><strong>${name()}</strong><small>${globalThis.__skin() === 'clasica' ? 'Buscar o guardar algo' : '¿Dónde puse…? Buscar o guardar algo'}</small></span></button>` : '');
 const askRow = (r) => row(r, `<button type="button" class="btn soft sm" data-act="dp.done" data-id="${r.id}">Completar</button>`);
 const remRow = (r) => `<div class="row"><button type="button" class="row-main" data-act="dp.see" data-id="${r.id}"><span class="row-title">${esc(r.title)}</span><span class="row-meta">${esc(placeOf(r) || 'Sin sitio apuntado')}</span></button><button type="button" class="btn soft sm" data-act="dp.seen" data-id="${r.id}">Visto</button></div>`;
+const loanRow = (r, ask) => `<div class="row"><button type="button" class="row-main" data-act="dp.see" data-id="${r.id}"><span class="row-title">${ask ? `¿Ha vuelto? ${esc(r.title)}` : esc(r.title)}</span><span class="row-meta">${esc(placeOf(r))}, desde ${esc(relDay(r.loan.d).toLowerCase())}</span></button>${ask ? `<button type="button" class="btn ghost sm" data-act="dp.notyet" data-id="${r.id}">Aún no</button>` : ''}<button type="button" class="btn soft sm" data-act="dp.back1" data-id="${r.id}">Ha vuelto</button></div>`;
+const huntRow = (h) => `<div class="row"><button type="button" class="row-main" data-act="dp.go" data-k="${esc(h.k)}"><span class="row-title">${esc(h.title)}</span><span class="row-meta">${h.seen.length ? plural(h.seen.length, 'sitio mirado', 'sitios mirados') : 'Sin empezar'}</span></button><button type="button" class="btn ghost sm" data-act="dp.stop" data-k="${esc(h.k)}">Ya no</button><button type="button" class="btn soft sm" data-act="dp.go" data-k="${esc(h.k)}">Seguir</button></div>`;
 // En Hoy: lo que ya toca preguntar, arriba; lo demás, en su sitio de la lista
 function todayTop() { const l = dueAsk(); return l.length ? `<section class="block dp-ask"><h3 class="section-title">¿Dónde lo pusiste?</h3><div class="list">${l.map(askRow).join('')}</div></section>` : ''; }
 function todayCard() {
   if (!on()) return '';
-  const l = pending().filter((r) => (r.askAt || 0) > Date.now()), m = dueRemind(); if (!l.length && !m.length) return '';
-  return `${m.length ? `<section class="block"><h3 class="section-title">Lo tienes guardado para hoy</h3><div class="list">${m.map(remRow).join('')}</div></section>` : ''}${l.length ? `<section class="block"><h3 class="section-title">Falta decir dónde está</h3><div class="list">${l.map(askRow).join('')}</div></section>` : ''}`;
+  // Lo que se busca sale en Hoy tres días; después sigue en el módulo, sin insistir
+  const l = pending().filter((r) => (r.askAt || 0) > Date.now()), m = dueRemind(), b = dueLoan(), hs = hunts().filter((h) => h.at > Date.now() - 3 * 86400000); if (!l.length && !m.length && !b.length && !hs.length) return '';
+  return `${hs.length ? `<section class="block"><h3 class="section-title">Lo estás buscando</h3><div class="list">${hs.map(huntRow).join('')}</div></section>` : ''}${b.length ? `<section class="block"><h3 class="section-title">Lo dejaste a alguien</h3><div class="list">${b.map((r) => loanRow(r, true)).join('')}</div></section>` : ''}${m.length ? `<section class="block"><h3 class="section-title">Lo tienes guardado para hoy</h3><div class="list">${m.map(remRow).join('')}</div></section>` : ''}${l.length ? `<section class="block"><h3 class="section-title">Falta decir dónde está</h3><div class="list">${l.map(askRow).join('')}</div></section>` : ''}`;
 }
 // Se ofrece una sola vez, a quien ya usa la app
 const offer = () => (on() || cfg().visto || store.count('days') < 3 || store.settings.rt?.mode === 'ritmo' ? '' : `<section class="card dp-offer"><h2>¿Dónde puse…?</h2><p class="muted">Para lo que guardas muy bien y luego no aparece: apuntas dónde está en un momento y, cuando lo busques, te lo digo.</p><div class="quick-row"><button type="button" class="btn primary sm" data-act="dp.on">Activarlo</button><button type="button" class="btn ghost sm" data-act="dp.off">Ahora no</button></div></section>`);
@@ -379,12 +506,14 @@ const View = {
   render({ params }) {
     if (!cfg().visto) setTimeout(() => setCfg({ visto: true }), 0);
     const m = params[0] && muebleOf(params[0]); if (m) return muebleView(m);
-    const ms = muebles(), l = all().filter((r) => !r.todo), ask = pending(), byRoom = [...new Set(ms.map((x) => x.room || ''))].sort((a, b) => (a === '') - (b === ''));
-    const last = l.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 5), out = l.filter((r) => r.sp || !muebleOf(r.mId)), abc = l.slice().sort((a, b) => a.title.localeCompare(b.title, 'es'));
+    const ms = muebles(), l = all().filter((r) => !r.todo), ask = pending(), hs = hunts(), lo = lent(), byRoom = [...new Set(ms.map((x) => x.room || ''))].sort((a, b) => (a === '') - (b === ''));
+    const last = l.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 5), out = l.filter((r) => !r.loan && (r.sp || !muebleOf(r.mId))), abc = l.slice().sort((a, b) => a.title.localeCompare(b.title, 'es'));
     const soon = mine().filter((r) => r.remind && r.remind > today()).sort((a, b) => a.remind.localeCompare(b.remind));
     return `<header class="page-head"><div><h1>${icon('donde')} ${name()}</h1></div><button type="button" class="btn soft sm" data-act="dp.mnew">+ Mueble</button></header>
       <button type="button" class="dp-open" data-act="dp.open">${svg('lupa')}<span><strong>Buscar o guardar algo</strong><small>Pasaporte, pilas, un regalo…</small></span></button>
+      ${hs.length ? `<section class="block"><h3 class="section-title">Lo estás buscando</h3><div class="list">${hs.map(huntRow).join('')}</div></section>` : ''}
       ${ask.length ? `<section class="block"><h3 class="section-title">Falta decir dónde está</h3><div class="list">${ask.map(askRow).join('')}</div></section>` : ''}
+      ${lo.length ? `<section class="block"><h3 class="section-title">Lo dejaste a alguien</h3><div class="list">${lo.map((r) => loanRow(r)).join('')}</div></section>` : ''}
       ${!l.length && !ms.length && !ask.length ? empty('🔎', 'Para lo que guardas muy bien y luego no aparece. Apunta una cosa o empieza por dibujar un mueble.', '<button type="button" class="btn soft" data-act="dp.mnew">Crear mi primer mueble</button>') : ''}
       ${last.length ? `<section class="block"><h3 class="section-title">Lo último</h3><div class="list">${last.map((r) => row(r)).join('')}</div></section>` : ''}
       ${byRoom.map((rm) => `<section class="block"><div class="section-head"><h3 class="section-title">${esc(rm || 'Otros sitios')}</h3>${rm ? `<button type="button" class="icon-btn sm" data-act="dp.rroom" data-v="${esc(rm)}" aria-label="Cambiar el nombre de ${esc(rm)}">${svg('edit')}</button>` : ''}</div><div class="dp-tiles">${ms.filter((x) => (x.room || '') === rm).map(tile).join('')}</div></section>`).join('')}
@@ -402,6 +531,10 @@ reg({
   'dp.see'(el) { const r = getAny(el.dataset.id, el.dataset.s); if (r) see(r); },
   'dp.done'(el) { const r = store.get('cosas', el.dataset.id); if (r) complete(r); },
   'dp.seen'(el) { const r = store.get('cosas', el.dataset.id); if (!r) return; const snap = store.snapshot('cosas', r.id); store.patch('cosas', r.id, { remindOk: r.remind }); toast('Visto. Sigue guardado.', { undo: () => store.restore('cosas', snap) }); },
+  'dp.back1'(el) { const r = store.get('cosas', el.dataset.id); if (r) returned(r); },
+  'dp.notyet'(el) { const r = store.get('cosas', el.dataset.id); if (!r?.loan) return; const d = inDays(14); store.patch('cosas', r.id, { loan: { ...r.loan, back: d } }); toast(`Sin prisa. Te lo vuelvo a preguntar el ${fmtShort(d)}.`); },
+  'dp.go'(el) { const h = hunts().find((x) => x.k === el.dataset.k); if (h) hunt(h); },
+  'dp.stop'(el) { const l = hunts(); dropHunt(el.dataset.k); toast('Quitado de la lista.', { undo: () => setHunts(l) }); },
   'dp.mnew'() { muebleEditor(null, { back: (m) => { if (m) location.hash = `#/donde/${m.id}`; } }); },
   'dp.medit'(el) { const m = muebleOf(el.dataset.id); if (m) muebleEditor(m); },
   'dp.pick'(el) { picked = picked === el.dataset.h ? '' : el.dataset.h; again(); },
@@ -421,12 +554,15 @@ globalThis.__findSchedule = () => {
   const old = Date.now() - 2 * 86400000, out = [];
   for (const t of new Set(pending().map((r) => r.askAt || 0))) if (t > old) out.push({ key: `dp:${t}`, at: t, title: `🔎 ${name()}`, body: 'Te falta decir dónde pusiste algo. Es un momento.', url: '#/hoy' });
   for (const d of new Set(mine().filter((r) => r.remind && r.remindOk !== r.remind).map((r) => r.remind))) { const t = at(d, '09:00'); if (t > old) out.push({ key: `dr:${d}`, at: t, title: `🔎 ${name()}`, body: 'Tienes algo guardado para hoy. Ábrelo y te digo dónde.', url: '#/hoy' }); }
+  for (const d of new Set(lent().map((r) => r.loan.back).filter(Boolean))) { const t = at(d, '09:00'); if (t > old) out.push({ key: `dl:${d}`, at: t, title: `🔎 ${name()}`, body: 'Dejaste algo a alguien. ¿Ha vuelto?', url: '#/hoy' }); }
   return out;
 };
 globalThis.__find = {
   btn: openBtn, top: todayTop, card: todayCard, offer, due: () => dueAsk().length,
   line: () => { const n = all().filter((r) => !r.todo).length; return n ? plural(n, 'cosa apuntada', 'cosas apuntadas') : 'Lo que guardas muy bien'; },
-  items: (d) => (on() ? mine().filter((r) => r.remind === d).map((r) => ({ key: `dp-${r.id}`, kind: 'cosa', title: `Lo tienes guardado: ${r.title}`, time: null, duration: null, important: false, done: r.remindOk === r.remind, ref: r, emoji: '🔎' })) : []),
+  items: (d) => (on() ? mine().filter((r) => r.remind === d).map((r) => ({ key: `dp-${r.id}`, kind: 'cosa', title: `Lo tienes guardado: ${r.title}`, time: null, duration: null, important: false, done: r.remindOk === r.remind, ref: r, emoji: '🔎' })).concat(lent().filter((r) => r.loan.back === d).map((r) => ({ key: `dl-${r.id}`, kind: 'cosa', title: `¿Ha vuelto? ${r.title} (lo tiene ${holder(r)})`, time: null, duration: null, important: false, done: false, ref: r, emoji: '🤝' }))) : []),
+  // En la ficha de cada persona: lo que tiene tuyo
+  person: (p) => { const l = on() ? lent().filter((r) => r.loan.pid === p.id) : []; return l.length ? `<section class="block"><h3 class="section-title">Tiene cosas tuyas</h3><div class="list">${l.map((r) => loanRow(r)).join('')}</div></section>` : ''; },
 };
 return { View, find, on, quick };
 })();
