@@ -1794,3 +1794,48 @@ body.eris-space .pl-day { border:1px solid rgba(180,165,255,.3); background:rgba
 .fr-nudge { flex-wrap:wrap; } .fr-nudge > .row-main { flex:1 1 100%; }
 :is(.row-main,.meal-main,.meal):disabled { opacity:1; color:inherit; cursor:default; }
 .fr-who .link::after { content:""; position:absolute; inset:-10px -12px; }
+/* =========================================================
+   ¿Dónde puse…? (V2.53): el botón de buscar o guardar, los
+   muebles dibujados y la hoja rápida. Cada temática, su madera.
+   ========================================================= */
+.dp-open { display:flex; align-items:center; gap:var(--e3); width:100%; min-height:56px; margin:var(--e3) 0; padding:8px 16px; border:1px solid var(--border); border-radius:var(--r-card); background:var(--surface); color:var(--text); font:inherit; text-align:left; cursor:pointer; }
+.dp-open > .ico { flex:none; width:22px; height:22px; color:var(--primary); } .dp-open span { display:flex; flex-direction:column; min-width:0; } .dp-open strong { font-size:var(--t3); font-weight:600; line-height:1.25; } .dp-open small { color:var(--muted); font-size:var(--t1); line-height:1.35; }
+.dp-at { display:flex; align-items:center; gap:var(--e2); margin:var(--e2) 0; font-size:var(--t3); font-weight:600; } .dp-at .ico { flex:none; width:20px; height:20px; color:var(--primary); } .dp-at.big { margin-top:0; font-size:var(--t4); line-height:1.3; } .dp-at span { min-width:0; overflow-wrap:anywhere; }
+.dp-new { margin:var(--e3) 0 0; color:var(--muted); } .dp-facts { display:flex; flex-wrap:wrap; gap:4px 16px; } .dp-more { margin-top:var(--e3); } .dp-more > summary { color:var(--primary); font-weight:600; }
+.dp-also p { margin:0 0 var(--e2); } .dp-tools { margin-top:var(--e3); } .dp-tools .field { margin-bottom:var(--e2); } .dp-here { margin-top:var(--e4); }
+[data-spot] .label:first-child, [data-hits] > .label:first-child { margin-top:var(--e3); } [data-spot] .chip-btn { max-width:100%; height:auto; text-align:left; white-space:normal; }
+[data-spot] .chips + .chips { margin-top:var(--e3); padding-top:var(--e3); border-top:1px solid var(--border); } .dp-sheet [data-hits] { margin-top:var(--e3); } .sheet-foot[hidden] { display:none; } .dp-sheet .sheet-foot .btn { flex:1 1 auto; }
+
+/* El mueble */
+.dp-f { --dp-frame:color-mix(in srgb,var(--text) 26%,var(--surface)); --dp-face:var(--surface); --dp-line:var(--border); --dp-knob:color-mix(in srgb,var(--text) 45%,var(--surface)); --dp-ink:var(--text); --dp-sub:var(--muted);
+  display:flex; flex-direction:column; gap:6px; margin:var(--e3) 0; padding:8px; border:3px solid var(--dp-frame); border-radius:12px; background:color-mix(in srgb,var(--dp-frame) 18%,var(--surface)); }
+.dp-r { display:flex; gap:6px; }
+.dp-c { position:relative; display:flex; flex:1 1 0; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-width:0; min-height:62px; padding:8px 10px; border:1px solid var(--dp-line); border-radius:6px; background:var(--dp-face); color:var(--dp-ink); font:inherit; font-size:var(--t2); font-weight:600; line-height:1.25; text-align:center; overflow-wrap:anywhere; cursor:pointer; }
+.dp-c small { color:var(--dp-sub); font-size:var(--t1); font-weight:500; }
+.dp-c.t-cajon { padding-bottom:18px; } .dp-c.t-cajon::after { content:""; position:absolute; bottom:8px; left:50%; width:34px; height:5px; border-radius:3px; background:var(--dp-knob); transform:translateX(-50%); }
+.dp-c.t-puerta { min-height:116px; padding:8px 18px; } .dp-c.t-puerta::after { content:""; position:absolute; top:50%; right:8px; width:5px; height:26px; border-radius:3px; background:var(--dp-knob); transform:translateY(-50%); } .dp-c.t-puerta:nth-child(even)::after { right:auto; left:8px; }
+.dp-c.t-balda { min-height:58px; border-width:0 0 5px; border-color:var(--dp-frame); border-radius:0; background:transparent; }
+.dp-c.t-caja { min-height:66px; border:2px dashed var(--dp-knob); }
+.dp-c.on { outline:3px solid var(--primary); outline-offset:-1px; background:color-mix(in srgb,var(--primary) 16%,var(--dp-face)); } .dp-c.on::before { content:""; position:absolute; top:6px; right:6px; width:10px; height:10px; border-radius:50%; background:var(--primary); }
+.k-comoda, .k-mesilla, .k-escritorio { border-bottom-width:7px; } .k-coche { border-radius:26px 26px 12px 12px; } .k-mochila { border-radius:28px 28px 14px 14px; }
+
+/* En pequeño, para las habitaciones */
+.dp-tiles { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--e3); } @media (min-width:640px) { .dp-tiles { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+.dp-tile { display:flex; flex-direction:column; padding:var(--e3); border:1px solid var(--border); border-radius:var(--r-card); background:var(--surface); color:var(--text); text-decoration:none; } .dp-tile strong { margin-top:var(--e2); font-size:var(--t3); line-height:1.25; overflow-wrap:anywhere; } .dp-tile small { color:var(--muted); font-size:var(--t1); }
+.dp-f.mini { height:96px; gap:3px; margin:0; padding:4px; border-width:2px; border-radius:8px; } .mini.k-comoda, .mini.k-mesilla, .mini.k-escritorio { border-bottom-width:4px; } .mini .dp-r { flex:1 1 0; gap:3px; min-height:0; }
+.mini .dp-c { min-height:0; padding:0; border-radius:3px; cursor:inherit; } .mini .dp-c.t-balda { min-height:0; border-width:0 0 3px; border-radius:0; } .mini .dp-c.t-caja { border-width:1px; } .mini .dp-c.t-puerta { min-height:0; }
+.mini .dp-r:has(.t-puerta) { flex-grow:1.8; } .mini .dp-c.t-cajon::after { bottom:3px; width:12px; height:3px; } .mini .dp-c.t-puerta::after { right:3px; width:3px; height:10px; } .mini .dp-c.t-puerta:nth-child(even)::after { right:auto; left:3px; }
+.mini .dp-c.has { background:color-mix(in srgb,var(--primary) 30%,var(--dp-face)); }
+
+/* Espacial: taquillas de a bordo, con su piloto encendido */
+body.eris-space .dp-f { --dp-frame:#5b6a9c; --dp-face:rgba(150,175,255,.13); --dp-line:rgba(143,234,243,.38); --dp-knob:#8feaf3; --dp-ink:#f2efff; --dp-sub:#c6c0e6; background:rgba(16,24,58,.6); }
+body.eris-space .dp-c.on { background:rgba(143,234,243,.24); outline-color:#8feaf3; } body.eris-space .dp-c.on::before { background:#8feaf3; box-shadow:0 0 8px #8feaf3; }
+body.eris-space .dp-open, body.eris-space .dp-tile { border-color:rgba(180,165,255,.3); background:rgba(255,255,255,.07); } body.eris-space .dp-open > .ico, body.eris-space .dp-at .ico { color:#8feaf3; } body.eris-space .m-donde { --planet:#8feaf3; }
+body.eris-space .mini .dp-c.has { background:rgba(143,234,243,.45); }
+
+/* Jardín: muebles de madera clara, con sus tiradores */
+.skin-jardin .dp-f { --dp-frame:#a8743f; --dp-face:#f6e6c9; --dp-line:#d9b98a; --dp-knob:#8a5a2c; --dp-ink:#3d2c19; --dp-sub:#6b5230; background:#e3c597; }
+.skin-jardin .dp-c { text-shadow:none; } .skin-jardin .dp-c.on { background:#dcebc4; outline-color:#3d6f47; } .skin-jardin .dp-c.on::before { background:#c8567a; }
+.skin-jardin .mini .dp-c.has { background:#a9c98a; } .skin-jardin :is(.dp-open,.dp-tile) { text-shadow:none; } .skin-jardin .dp-tile strong { font-family:"Iowan Old Style","Palatino Linotype",Palatino,"Noto Serif",Georgia,serif; }
+.m-donde { --pk:#f1dfc4; }
+.theme-jardin-noche .dp-f { --dp-frame:#8a6238; --dp-face:#4a3a28; --dp-line:#7a5c3a; --dp-knob:#d2a56a; --dp-ink:#f6ead6; --dp-sub:#dcc6a2; background:#2f261b; } .theme-jardin-noche .dp-c.on { background:#3f5a3a; outline-color:#a9d08e; } .theme-jardin-noche .mini .dp-c.has { background:#6f8f56; }

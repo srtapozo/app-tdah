@@ -88,6 +88,13 @@ function loadSample() {
   store.put('blocks', { name: 'Trabajo', kind: 'hide', start: '09:30', end: '15:00', days: [1, 2, 3, 4, 5], suggestion: '', color: '#cbd5e1' });
   store.put('blocks', { name: 'Trayecto en bus', kind: 'block', start: '08:35', end: '09:20', days: [1, 2, 3, 4, 5], suggestion: 'Lectura o repasar tarjetas', color: '#8ecae6' });
 
+  const hueco = (n) => ({ id: uid(), n }), c1 = hueco('Papeles'), c2 = hueco('Pilas y cables');
+  const m1 = store.put('muebles', { kind: 'comoda', room: 'Dormitorio', name: '', label: '', createdAt: Date.now(), rows: [{ t: 'cajon', cells: [c1, c2] }, { t: 'cajon', cells: [hueco('Camisetas')] }, { t: 'cajon', cells: [hueco('Ropa de cama')] }] });
+  store.put('muebles', { kind: 'estanteria', room: 'Salón', name: '', label: '', createdAt: Date.now() + 1, rows: ['Libros', 'Juegos de mesa', 'Fotos'].map((n) => ({ t: 'balda', cells: [hueco(n)] })) });
+  const guardar = (title, c, extra = {}) => store.put('cosas', { title, mId: c ? m1.id : '', hId: c?.id || '', place: c ? `Dormitorio › Cómoda › ${c.n}` : '', aka: [], createdAt: Date.now(), ...extra });
+  guardar('Pasaporte', c1, { aka: ['documentación'] }); guardar('Garantía de la lavadora', c1); guardar('Cargador de la cámara', c2); guardar('Adornos de Navidad', null, { place: 'Trastero, balda de arriba' });
+  const mods = store.settings.mods || {}; if (!('donde' in mods)) store.setSettings({ mods: { ...mods, donde: true } });
+
   ensureGenerated();
   store.setLocal('welcomed', true);
 }

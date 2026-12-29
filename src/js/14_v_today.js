@@ -122,7 +122,7 @@ const __default = {
     // Todo lo de hoy, sin ocultar nada: lo que tiene hora, en orden, y lo que se puede hacer en cualquier momento
     const shownTasks = new Set([now, ...rest].filter(Boolean).map((t) => t.id));
     const ends = ['event', 'cal', 'study', 'exam'];
-    const extra = itemsForDate(today()).filter((i) => !i.done && !['task', 'health', 'payment'].includes(i.kind)
+    const extra = itemsForDate(today()).filter((i) => !i.done && !['task', 'health', 'payment', 'cosa'].includes(i.kind)
       && !(i.kind === 'step' && !i.time && shownTasks.has(i.ref.id))
       && !(ends.includes(i.kind) && i.time && toMin(i.time) + (i.duration || 0) < nm));
     const dayItems = [...rest.map((t) => ({ time: t.time || null, html: taskRow(t, { actions: `<button class="icon-btn sm" data-act="task.start" data-id="${t.id}" aria-label="Empezar">${svg('play')}</button>` }) })),
@@ -188,7 +188,9 @@ const __default = {
       ${space ? `<div class="sp-hero">${head}${orbit(prog)}</div>${dayCtl}` : `${head}
       ${dayCtl}
       ${daybar}`}
+      ${globalThis.__find?.btn() || ''}
       ${globalThis.__loveCard?.() || ''}
+      ${globalThis.__find?.top() || ''}
       ${globalThis.__noticeAskCard?.() || ''}
 
       ${isFresh ? welcome() : nowCard}
@@ -200,6 +202,7 @@ const __default = {
       ${careBlock(healthAll)}
       ${globalThis.__routineCard?.() || ''}
       ${globalThis.__gente?.todayCard() || ''}
+      ${globalThis.__find?.card() || ''}
 
       ${pays.length ? `<section class="block">
         <h3 class="section-title">Pagos cerca</h3>
@@ -225,6 +228,7 @@ const __default = {
       ${dd.rest === 'no' && lv !== 'ahorro' ? '<div class="hint-card">🥱 Si no has descansado, hoy puedes ir con lo justo. <button class="link" data-act="energy.open">Cambiar mi energía</button></div>' : ''}
       ${globalThis.__lateHint?.() || ''}
       ${globalThis.__restock?.() || ''}
+      ${globalThis.__find?.offer() || ''}
 
       <section class="block tools">
         <a class="tool" href="#/crono">${icon('crono')}<span>Cronómetro libre</span></a>
@@ -239,10 +243,11 @@ const __default = {
     `;
   },
   mount() {
-    let asks = globalThis.__noticeAskCount?.();
+    const waits = () => (globalThis.__noticeAskCount?.() || 0) + (globalThis.__find?.due() || 0);
+    let asks = waits();
     this.timer = setInterval(() => {
       // Si llega la hora de un aviso, sale la pregunta sin recargar
-      const na = globalThis.__noticeAskCount?.(); if (na !== asks) { asks = na; store.emit({ ui: true }); }
+      const na = waits(); if (na !== asks) { asks = na; store.emit({ ui: true }); }
       const c = document.getElementById('clock');
       if (c) c.textContent = fromMin(nowMin());
       const dl = document.getElementById('dayleft');

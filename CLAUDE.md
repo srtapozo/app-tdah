@@ -25,7 +25,7 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Los cambios se firman siempre como `srtapozo`, con su correo oculto de GitHub: `git config user.name` y `user.email`, antes de subir nada. Al publicar una petición de cambios desde Claude, avanzar `main` hasta la rama (`git push origin rama:main`, sin forzar) en vez de aceptarla con el botón: el botón firma con la cuenta que lo pulsa.
 - Editar `src/` y construir con `node tools/construir.mjs`. Genera `index.html`, `web/` y `sw.js` (lo que se publica, por piezas) y `App-TDAH.html` (todo en un archivo, no se sube). Los generados no se editan.
 - Los archivos de `src/css` y `src/js` se juntan por orden de nombre. `__VERSION__`, `__SERVER__` y `__WEB__` salen de `version.txt`, `servidor.txt` y `web.txt`.
-- **Si piden la app en un archivo** para pasársela a alguien: `node tools/archivo.mjs`. Construye, la abre suelta como lo haría un móvil (30 pantallas en las tres temáticas, guardar, sincronizar, y un móvil que no deja guardar) y la deja en `para probar/App-TDAH-V2_52_0_0.html` (con la versión que toque). Nunca dar `index.html` solo: necesita `web/` a su lado.
+- **Si piden la app en un archivo** para pasársela a alguien: `node tools/archivo.mjs`. Construye, la abre suelta como lo haría un móvil (31 pantallas en las tres temáticas, guardar, sincronizar, y un móvil que no deja guardar) y la deja en `para probar/App-TDAH-V2_53_0_0.html` (con la versión que toque). Nunca dar `index.html` solo: necesita `web/` a su lado.
 - Un archivo suelto en el móvil: en iPhone solo se ve una vista previa (la app no arranca: hay que usar la web); en Android se abre con Chrome y puede que no deje guardar (`noSave`, `02_store.js`). Nunca tiene avisos con la app cerrada. Por eso `navigator.serviceWorker` se usa siempre a través de `SW` (`01_utils.js`): preguntar por él ahí puede dar error y cortar el arranque.
 - Probar en el navegador integrado a 390 × 844 (móvil, lo principal) y a 1280 × 800. Datos de ejemplo: `m_sample.loadSample()`.
 - Español, breve, en listas. Decir siempre que las pruebas no juzgan la sensación de uso.
@@ -91,6 +91,16 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Planes con amigos (`35c_amigos.js`): «Planes con amigos» en la clásica, «Salidas de la tripulación» en la espacial y «Tardes en el jardín» en el Jardín. Tarjeta en Mi gente y pantalla propia (`#/gente/amigos`). Las ideas van en `ideas`; un plan es un `plans` con `amigos: true` y `con` (las personas). La pareja vinculada no sale en el sorteo.
 - Son privados: `scopeOn` los deja fuera de lo compartido aunque esté «Compartir todo» (podría ser una fiesta sorpresa).
 - Sugiere uno en Hoy a los 14 días sin planes (se cambia en Ajustes). La idea y la persona son las mismas todo el día (`seed`).
+
+## ¿Dónde puse…? (V2.53, `35d_donde.js`)
+- Módulo propio (`donde`): «¿Dónde puse…?» en la clásica, «Baliza» en la espacial y «El escondite de la ardilla» en el Jardín. Viene apagado (`OFF`, `32_basic.js`) y se ofrece una vez (`settings.donde.visto`). Apagado desaparecen botones y avisos, y no se borra nada.
+- Se entra desde un botón a la vista en Hoy y en Mi espacio, desde «Más opciones» del «+» y desde Rescate (también en ahorro de batería). Siempre es la misma hoja (`quick`): al escribir busca y, si no está, guarda.
+- `muebles`: `kind`, `room` y filas de huecos (`rows`: cajón, puerta, balda o caja). La habitación es obligatoria, salvo en lo que ya es un sitio (coche, mochila, trastero). El nombre se pone solo (`full`); dos iguales en la misma habitación piden distinguirse.
+- `cosas`: en un hueco (`mId`, `hId`) o en un sitio escrito (`place`). `place` guarda siempre el camino en palabras: al cambiar un mueble, `resync` lo pone al día. Quitar un mueble no borra lo de dentro.
+- Buscar (`find`): tildes, plurales, erratas y palabras parecidas (`SYN`). Si algo se buscó con otra palabra, pregunta si también se llama así (`aka`).
+- «Terminar de rellenar más tarde» (`todo`, `askAt`): pregunta una hora antes de acabar el día o, si ya pasó, al empezar el siguiente. «Recuérdamelo el…» es `remind`. Los avisos no dicen qué es ni dónde está.
+- Cada cosa es de quien la apunta, también con «Compartir todo». Si se comparte (`shareId`), viajan el nombre, las otras formas de llamarla y el sitio en palabras; nunca el mueble, las notas ni el recordatorio. Quien no la creó no puede borrarla.
+- Para después, si se usa: búsqueda acompañada (ir tachando sitios), «Se lo dejé a…» y fotos (cuando haya otro servidor).
 
 ## Mi dinero (V2.50, `31_eris.js`)
 - No se presupuesta a más de 12 meses vista (`lastKey`).

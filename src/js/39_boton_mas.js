@@ -66,6 +66,7 @@ const E = {
   salud: ['Recordatorio de salud', () => icon('salud'), () => openKind('salud')],
   sesion: ['Sesión', () => icon('ejercicio'), () => run('ex.new')],
   persona: ['Persona', () => icon('gente'), () => run('gt.new')],
+  guardado: ['He guardado algo', () => icon('donde'), () => run('dp.open')],
   quedada: ['Plan con amigos', () => svg('heart'), () => run('fr.free')],
   cita: ['Idea para dos', () => svg('heart'), () => run('pair.new')],
   espacio: ['Espacio compartido', () => svg('send'), () => run('sh.new')],
@@ -77,8 +78,8 @@ const lab = (id) => (typeof E[id][0] === 'function' ? E[id][0]() : E[id][0]);
 // El icono grande de arriba es siempre lo propio de la pantalla (y de la pestaña) en la que estás
 const MONEY_TAB = { radar: 'm_pago', misiones: 'm_mision', gravedad: 'm_deuda' };
 const FOOD_TAB = { recetas: 'cocina', despensa: 'producto', compra: 'compra' };
-const MODOF = { estudio: 'estudio', gastos: 'gastos', media: 'ocio', plan: 'ocio', proyectos: 'proyectos', cocina: 'cocina', objetivos: 'objetivos', hogar: 'hogar', salud: 'salud' };
-const MAIN = { hoy: 'tareahoy', agenda: 'tarev', avisos: 'aviso', objetivos: 'objetivos', hogar: 'hogar', salud: 'salud', ejercicio: 'sesion', gente: 'persona', compartido: 'espacio' };
+const MODOF = { guardado: 'donde', estudio: 'estudio', gastos: 'gastos', media: 'ocio', plan: 'ocio', proyectos: 'proyectos', cocina: 'cocina', objetivos: 'objetivos', hogar: 'hogar', salud: 'salud' };
+const MAIN = { donde: 'guardado', hoy: 'tareahoy', agenda: 'tarev', avisos: 'aviso', objetivos: 'objetivos', hogar: 'hogar', salud: 'salud', ejercicio: 'sesion', gente: 'persona', compartido: 'espacio' };
 const third = (r) => {
   const [, a] = parts();
   if (r === 'gastos') return MONEY_TAB[a] || 'm_gasto';
@@ -91,7 +92,7 @@ const third = (r) => {
   if (r === 'gente' && a === 'amigos') return 'quedada';
   return MAIN[r] || 'idea';
 };
-const boxIds = (r, th) => ['planificar', 'aviso', 'bloque', 'dias', 'nota', 'hogar', 'salud', 'gastos', 'compra', 'cocina', 'estudio', 'proyectos', 'objetivos', 'media', 'plan']
+const boxIds = (r, th) => ['planificar', 'aviso', 'bloque', 'dias', 'nota', 'hogar', 'salud', 'gastos', 'compra', 'cocina', 'estudio', 'proyectos', 'objetivos', 'media', 'plan', 'guardado']
   .filter((id) => id !== th && !(id === 'planificar' && ['tareahoy', 'tarev'].includes(th)) && !(id === 'gastos' && r === 'gastos') && !(id === 'compra' && !on('cocina')) && !(['bloque', 'dias'].includes(id) && r !== 'agenda') && !(id === 'nota' && r === 'agenda') && (!MODOF[id] || on(MODOF[id])));
 // ---- Abanico: solo 3 iconos ----
 let fan = null;

@@ -38,13 +38,14 @@ const __default = {
       ['proyectos', 'Proyectos', proj ? plural(proj, 'proyecto activo', 'proyectos activos') : 'Iniciativas largas'],
       ['ocio', 'Ocio', media ? `${media} en curso` : 'Series, libros, pelis y planes'],
       ['gente', 'Mi gente', 'Cumpleaños y ganas de estar'],
+      ['donde', '¿Dónde puse…?', globalThis.__find.line()],
       ['objetivos', 'Objetivos del año', goals.length ? `${gAvg}% de media` : 'Metas con avance simple'],
     ];
     const tools = [['bandeja', 'Bandeja', inboxTasks().length], ['cuaderno', 'Cuaderno', 0], ['crono', 'Cronómetro', 0], ['archivo', 'Archivo', 0]];
     const { name, plain } = m_names, garden = globalThis.__garden();
     const info = Object.fromEntries(cards.map(([id, , s]) => [id, [name(id), plain(id) ? `${plain(id)} · ${s}` : s]]));
     info.compartido = [name('compartido'), plain('compartido') ? 'Compartido · Con quién y qué' : 'Con quién y qué se comparte'];
-    const GROUPS = [['Día a día', ['hogar', 'cocina', 'gastos', 'salud']], ['Construir', ['estudio', 'proyectos', 'objetivos']], ['Para mí', ['gente', 'ocio']]];
+    const GROUPS = [['Día a día', ['hogar', 'cocina', 'gastos', 'salud', 'donde']], ['Construir', ['estudio', 'proyectos', 'objetivos']], ['Para mí', ['gente', 'ocio']]];
     const pend = [h && plural(h, 'recordatorio de salud', 'recordatorios de salud'), shop && `${plural(shop, 'cosa', 'cosas')} en la compra`, choresToday && plural(choresToday, 'tarea de casa', 'tareas de casa')].filter(Boolean);
     const calm = garden ? 'Todo tranquilo en tu jardín.' : 'Nada urgente en tus módulos.';
     // En el Jardín cada módulo es un sobre de semillas; en las otras temáticas, una fila
@@ -57,9 +58,11 @@ const __default = {
     return `
       <header class="page-head"><div><p class="eyebrow">${garden ? 'Tu rincón' : globalThis.__space() ? 'Tu nave' : 'Tu espacio'}</p><h1>${icon('inicio')} ${name('inicio')}</h1>
         <p class="space-sum">${pend.length ? `Hoy: ${pend.join(' · ')}.` : calm}</p></div></header>
+      ${globalThis.__find.btn()}
       ${qt.length ? `<div class="tool-row quick">${qt.map(([id, t, n]) => `<a class="tool" href="#/${id === 'cuaderno' ? 'bandeja/cuaderno' : id}">${garden ? m_garden.art(id) : globalThis.__space() ? globalThis.__badge(id) : icon(id)}<span>${name(id) || t}</span>${n ? `<b class="tool-n">${n}</b>` : ''}</a>`).join('')}</div>` : ''}
       ${groups.map(([g, ids]) => `<section class="space-group"><h3 class="section-title">${g}</h3><div class="${box}">${ids.map(row).join('')}</div></section>`).join('')}
       <section class="space-group"><h3 class="section-title">Con otras personas</h3><div class="${box}">${row('compartido')}</div></section>
+      ${globalThis.__find.offer()}
       ${!groups.length ? '<p class="muted">Aún no tienes módulos activos. Puedes activarlos en Configuración.</p>' : ''}
     `;
   },

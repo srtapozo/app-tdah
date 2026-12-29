@@ -59,6 +59,8 @@ const SHAPE = {
   contrib: (r) => ({ who: str(r.who, 30), amount: eurNum(r.amount), month: ym(r.month) }),
   saving: (r) => ({ who: str(r.who, 30), amount: eurNum(r.amount), date: date(r.date), ...(r.g ? { g: word(r.g) } : {}) }),
   goal: (r) => ({ name: str(r.name, 60), amount: eurNum(r.amount), ...(r.term ? { term: word(r.term) } : {}), ...(r.review ? { review: true } : {}), ...Object.fromEntries(['deadline', 'snooze', 'done'].filter((k) => date(r[k])).map((k) => [k, r[k]])) }),
+  // Una cosa guardada: qué es y dónde está, en palabras. Nunca el mueble, sus huecos ni las notas
+  cosas: (r) => ({ ...by(r), title: str(r.title, 120), place: str(r.place), aka: (Array.isArray(r.aka) ? r.aka : []).slice(0, 12).map((x) => str(x, 40)).filter(Boolean), todo: !!r.todo }),
   notes: (r) => ({ ...by(r), ...('nbId' in r ? { nbId: word(r.nbId), secId: word(r.secId) } : {}), title: str(r.title), kind: r.kind === 'list' ? 'list' : 'text', body: String(r.body || '').slice(0, 20000), items: (Array.isArray(r.items) ? r.items : []).slice(0, 300).map((i) => ({ t: str(i?.t, 300), done: !!i?.done })), links: (Array.isArray(r.links) ? r.links : []).slice(0, 30).map((l) => str(l, 500)) }),
   chores: (r) => ({ ...by(r), ...(r.rota?.every ? { rota: { every: int(r.rota.every), start: date(r.rota.start), people: names(r.rota.people) } } : {}), ...(r.hist?.length ? { hist: r.hist.slice(-40).map((h) => ({ id: word(h.id), give: !!h.give, by: str(h.by, 30), min: int(h.min), diff: Math.min(3, Number(h.diff) || 0), at: date(h.at) })) } : {}), title: str(r.title), emoji: str(r.emoji, 8), who: str(r.who, 30), steps: (Array.isArray(r.steps) ? r.steps : []).slice(0, 40).map((x) => ({ id: word(x?.id), text: str(x?.text, 120) })), prog: { due: date(r.prog?.due), done: (Array.isArray(r.prog?.done) ? r.prog.done : []).slice(0, 40).map(word) }, mode: r.mode === 'weekdays' ? 'weekdays' : 'every', every: int(r.every) || 7, days: (Array.isArray(r.days) ? r.days : []).map(Number).filter((d) => d >= 0 && d <= 7), nextDue: date(r.nextDue), time: time(r.time), duration: int(r.duration), lastDone: date(r.lastDone), archived: !!r.archived }),
   shopping: (r) => ({ name: str(r.name), section: word(r.section), qty: str(r.qty, 40), price: str(r.price, 20), store: str(r.store, 60), bought: !!r.bought }),
@@ -88,8 +90,8 @@ function merge(c, records) {
 
 // ---------- Quien creó el espacio: sus datos <-> espacio ----------
 // Lo que se elige pieza a pieza (LIVE) puede compartirlo cualquiera que pueda cambiar cosas; lo demás son listas enteras de quien creó el espacio
-const LIVE = ['notebooks', 'sections', 'notes', 'chores', 'events'];
-const NEWER = ['notebooks', 'sections', 'dates', 'mensajes']; // colecciones nuevas (V2.48 y V2.49): van en un envío aparte
+const LIVE = ['notebooks', 'sections', 'notes', 'chores', 'events', 'cosas'];
+const NEWER = ['notebooks', 'sections', 'dates', 'mensajes', 'cosas']; // colecciones nuevas (V2.48 y V2.49): van en un envío aparte
 const FLAG = { dates: 'pair', mensajes: 'pair', shopping: 'shop', pantry: 'pantry', menus: 'menus', recipes: 'recipes', media: 'leisure', plans: 'leisure' };
 const collOn = (sp, c) => !!sp[FLAG[c]];
 // Los planes en pareja viajan solo con «Pareja»: quien ve tu ocio no ve tus citas
@@ -106,7 +108,7 @@ const inScope = (sp, c, r) => {
   return scopeOn(sp, c, r);
 };
 // Lo mío, listo para enviar: con quién lo creó y, en las notas, dónde está
-const pub = (c, r) => (!LIVE.includes(c) ? r : { ...r, bid: r.bid || pid(), by: r.by || str(store.settings.name, 30).trim(), ...(c === 'notes' ? { nbId: m_notes.nbIdOf(r) || r.nbId || '', secId: m_notes.secIdOf(r) || (m_notes.other(r) ? r.secId : '') || '' } : {}) });
+const pub = (c, r) => (!LIVE.includes(c) ? r : { ...r, bid: r.bid || pid(), by: r.by || str(store.settings.name, 30).trim(), ...(c === 'cosas' ? { place: globalThis.__placeOf(r) } : {}), ...(c === 'notes' ? { nbId: m_notes.nbIdOf(r) || r.nbId || '', secId: m_notes.secIdOf(r) || (m_notes.other(r) ? r.secId : '') || '' } : {}) });
 // Al llegar algo nuevo, primero el cuaderno y luego lo de dentro; al irse, al revés
 const rank = (x) => { const k = { notebooks: 0, sections: 1 }[x.c] ?? 2; return x.r.deleted ? -k : k + 1; };
 
@@ -125,6 +127,8 @@ function applyToMine(sp, c) {
         next = { id: x.id, deleted: true };
       } else if (inMine) {
         next = { ...local, ...x.r };
+        // La otra persona la ha movido: se enlaza con ese hueco si es mío o se queda el sitio escrito
+        if (x.c === 'cosas' && x.r.place !== shape('cosas', pub('cosas', local)).place) Object.assign(next, globalThis.__linkPlace(x.r.place), { prev: globalThis.__placeOf(local) });
         if (same(shape(x.c, pub(x.c, local)), x.r)) continue;
       } else {
         if (local && !(local.deleted && m_notes.other(x.r))) continue;
@@ -206,12 +210,12 @@ async function send(sp, since, changes) {
     return { ...more, records: [...(res.records || []), ...(more.records || [])] };
   } catch (e) {
     if (!e.status) throw e;
-    return { ...res, note: 'El servidor todavía no admite cuadernos, apartados ni Pareja. Lo demás sí se comparte.' };
+    return { ...res, note: 'El servidor todavía no admite cuadernos, apartados, Pareja ni «¿Dónde puse…?». Lo demás sí se comparte.' };
   }
 }
 async function syncSpace(sp) {
   const before = JSON.stringify(cacheOf(sp.sid));
-  if (cacheOf(sp.sid).v !== 4) putCache(sp.sid, { ...cacheOf(sp.sid), seq: 0, v: 4 });
+  if (cacheOf(sp.sid).v !== 5) putCache(sp.sid, { ...cacheOf(sp.sid), seq: 0, v: 5 }); // con colecciones nuevas, se pide todo una vez
   try {
     publishMine(spaceById(sp.sid) || sp);
     if (sp.role === 'reader') {
@@ -466,7 +470,7 @@ const guests = () => spaces().filter((sp) => sp.role !== 'owner');
 // Cada cosa compartida, en su módulo: [interruptor, colecciones, módulo]
 const ZONES = [
   ['menus', ['menus'], 'cocina'], ['recipes', ['recipes'], 'cocina'], ['pantry', ['pantry'], 'cocina'], ['shop', ['shopping'], 'cocina'], ['allChores', ['chores'], 'hogar'], ['allEvents', ['events'], 'agenda'],
-  ['leisure', ['media', 'plans'], 'ocio'], ['pair', ['dates', 'mensajes'], 'gente'], ['', ['bills', 'contrib', 'saving', 'goal', 'gpay', 'gplan'], 'gastos'],
+  ['leisure', ['media', 'plans'], 'ocio'], ['pair', ['dates', 'mensajes'], 'gente'], ['', ['bills', 'contrib', 'saving', 'goal', 'gpay', 'gplan'], 'gastos'], ['', ['cosas'], 'donde'],
 ];
 const flagsOf = (sp) => (sp.role === 'owner' ? null : cacheOf(sp.sid).recs['meta/space']?.r?.on);
 const flagOn = (sp, k) => !!k && (sp.role === 'owner' ? !!sp[k] : !!flagsOf(sp)?.includes(k));

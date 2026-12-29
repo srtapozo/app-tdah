@@ -149,6 +149,7 @@ function hubNew() {
     full && card('r-houston', icon('houston'), 'Houston, tengo un problema', 'No consigo empezar. Elige tú por mí; el tiempo solo corre cuando pulse «Empezar».', '<button data-act="rescue.houston">') + (full ? '</button>' : ''),
     full && card('r-urgente', icon('urgente'), 'Semáforo', 'Tengo demasiado. Ayúdame a decidir: hoy, después o soltar.', '<a href="#/rescate/urgente">') + (full ? '</a>' : ''),
     card('r-ancla', icon('ancla'), 'Anclaje', 'Necesito volver al presente o un chute de dopamina.', '<a href="#/rescate/ancla">') + '</a>',
+    globalThis.__modOn('donde') && card('r-ancla', icon('donde'), 'No encuentro algo', 'Míralo entre lo que guardaste, sin dar vueltas.', '<button data-act="dp.open">') + '</button>',
     card('r-bateria', svg('sofa'), 'Descanso sin culpa', 'Parar también suma: un rato de descanso con temporizador.', '<a href="#/rescate/descanso">') + '</a>',
     card('r-ancla', svg('chat'), 'Necesito unas palabras de ánimo', 'Una frase amable, y las que quieras después.', '<a href="#/rescate/animo">') + '</a>',
     full && card('r-urgente', svg('notes'), 'Vaciar la cabeza', 'Escribirlo todo sin orden. Se guarda en tu cuaderno.', '<a href="#/rescate/cabeza">') + (full ? '</a>' : ''),

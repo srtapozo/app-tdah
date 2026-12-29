@@ -25,6 +25,11 @@ const P = {
   cocina: '<path d="M5 10h14v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z"/><path d="M3 12h2M19 12h2M4 10h16M9 7c0-1.5 1-1.5 1-3M14 7c0-1.5 1-1.5 1-3"/>',
   compra: '<circle cx="9" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2 3h3l2.7 12.4a2 2 0 0 0 2 1.6h8.6a2 2 0 0 0 2-1.6L22 7H6"/>',
   gente: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  comoda: '<rect x="4" y="3" width="16" height="17" rx="2"/><path d="M4 8.7h16M4 14.3h16M10.500 5.800h3M10.500 11.500h3M10.500 17.200h3M6.500 20v1.500M17.500 20v1.500"/>',
+  baliza: '<path d="M12 11v10M8.500 21h7"/><circle cx="12" cy="8.500" r="2.200"/><path d="M7.800 12.700a6 6 0 0 1 0-8.400M16.200 4.300a6 6 0 0 1 0 8.400M5 15.500a10 10 0 0 1 0-14M19 1.500a10 10 0 0 1 0 14"/>',
+  get donde() { return globalThis.__space?.() ? P.baliza : P.comoda; },
+  lupa: '<circle cx="11" cy="11" r="7"/><path d="M20.500 20.500 16 16"/>',
+  pin: '<path d="M12 21.500s-7-6.300-7-11.500a7 7 0 0 1 14 0c0 5.200-7 11.500-7 11.500z"/><circle cx="12" cy="10" r="2.500"/>',
   m_gasto: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
   m_ingreso: '<path d="M12 3v11M7.5 9.5 12 14l4.5-4.5"/><path d="M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>',
   m_pago: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 15.5l2 2 4-4"/>',
@@ -78,11 +83,11 @@ const EMOJI = {
   bandeja: '📥', crono: '⏱️', estudio: '📚', hogar: '🏠', cocina: '🍲', gastos: '💶',
   salud: '💚', proyectos: '🗂️', ocio: '🎬', objetivos: '🎯', archivo: '🗃️',
   houston: '🚀', urgente: '🚦', bateria: '🪫', ancla: '⚓', star: '⭐', bell: '🔔',
-  clock: '🕒', energia: '⚡', ejercicio: '🌌', juego: '🎮',
+  clock: '🕒', donde: '🔎', energia: '⚡', ejercicio: '🌌', juego: '🎮',
 };
 
 // Módulos cuyo emoji puede personalizar el usuario
-const CUSTOM_ICONS = ['inicio', 'hoy', 'agenda', 'avisos', 'rescate', 'bandeja', 'crono', 'estudio', 'hogar', 'cocina', 'gastos', 'salud', 'proyectos', 'ocio', 'objetivos', 'archivo', 'houston', 'urgente', 'bateria', 'ancla'];
+const CUSTOM_ICONS = ['inicio', 'hoy', 'agenda', 'avisos', 'rescate', 'bandeja', 'crono', 'estudio', 'hogar', 'cocina', 'gastos', 'salud', 'donde', 'proyectos', 'ocio', 'objetivos', 'archivo', 'houston', 'urgente', 'bateria', 'ancla'];
 const DEFAULT_EMOJI = EMOJI;
 
 // Icono de interfaz (respeta el estilo elegido). `force` = 'line' para iconos de botones.

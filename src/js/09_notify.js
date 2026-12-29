@@ -83,7 +83,7 @@ function computeSchedule(from = Date.now() - 60000, to = Date.now() + 7 * 864000
     const t = at(n.remind, '09:00');
     if (t >= from && t <= to) out.push({ key: `n:${n.id}:${n.remind}`, at: t, title: `📓 Revisar nota: ${n.title || 'sin título'}`, body: 'Cuando quieras, échale un vistazo.', url: '#/bandeja/cuaderno' });
   }
-  for (const m of [...(globalThis.__loveSchedule?.() || []), ...(globalThis.__pairSchedule?.() || [])]) if (m.at >= from && m.at <= to) out.push(m);
+  for (const m of [...(globalThis.__loveSchedule?.() || []), ...(globalThis.__pairSchedule?.() || []), ...(globalThis.__findSchedule?.() || [])]) if (m.at >= from && m.at <= to) out.push(m);
   const dd0 = store.get('days', today());
   if (s.remEndOn === false && dd0?.rescue && !dd0.moodEnd) { const t0 = at(today(), '21:00'); if (t0 >= from && t0 <= to) out.push({ key: `me:${today()}`, at: t0, title: '🌙 ¿Cómo cierras el día?', body: 'Un momento para anotar cómo te sientes ahora.', url: '#/hoy' }); }
   // Recordatorios de iniciar y terminar el día (se activan y se eligen las horas en Ajustes)
@@ -112,10 +112,10 @@ async function showNow(title, body, url = '#/hoy', tag) {
   } catch (e) { console.warn('Notificación', e); toast(`${title} — ${body}`); }
 }
 
-// Mensajitos y pasos de citas de hoy: a su hora o, si la app estaba cerrada, al abrirla. Sin permiso de notificaciones, salen dentro de la app
+// Mensajitos, pasos de citas y «¿Dónde puse…?»: a su hora o, si la app estaba cerrada, al abrirla. Sin permiso de notificaciones, salen dentro de la app
 function loveTick() {
   if (document.hidden && permission() !== 'granted') return;
-  const now = Date.now(), fired = store.getLocal('fired', {}), l = (m_core.day()?.battery ? [] : [...(globalThis.__loveSchedule?.(0) || []), ...(globalThis.__pairSchedule?.(0) || [])]).filter((x) => x.at <= now + 1000 && !fired[x.key]);
+  const now = Date.now(), fired = store.getLocal('fired', {}), l = (m_core.day()?.battery ? [] : [...(globalThis.__loveSchedule?.(0) || []), ...(globalThis.__pairSchedule?.(0) || []), ...(globalThis.__findSchedule?.() || [])]).filter((x) => x.at <= now + 1000 && !fired[x.key]);
   if (!l.length) return;
   store.setLocal('fired', { ...fired, ...Object.fromEntries(l.map((x) => [x.key, now])) }, { silent: true });
   l.forEach((x) => showNow(x.title, x.body, x.url, x.key));

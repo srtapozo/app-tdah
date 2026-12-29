@@ -180,7 +180,7 @@ const COLLECTIONS = [
   'blocks', 'notices', 'calSources', 'calCache', 'settings', 'periods', 'symptoms', 'intim',
   'sky', 'monthsCasa', 'plan', 'wallets', 'cats', 'dayblocks', 'gpay', 'people',
   'notebooks', 'sections', 'dates',
-  'mensajes', 'ideas',
+  'mensajes', 'ideas', 'muebles', 'cosas',
 ];
 
 const DEFAULT_SETTINGS = {
@@ -402,7 +402,7 @@ class Store {
 
   // ---------- Copia de seguridad ----------
   exportJSON() {
-    return { app: 'App TDAH', version: 1, appVersion: 'V2.52.0.0', exportedAt: new Date().toISOString(), data: this.data };
+    return { app: 'App TDAH', version: 1, appVersion: 'V2.53.0.0', exportedAt: new Date().toISOString(), data: this.data };
   }
   importJSON(obj) {
     if (!obj?.data) throw new Error('Archivo no válido');
@@ -453,6 +453,11 @@ const P = {
   cocina: '<path d="M5 10h14v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z"/><path d="M3 12h2M19 12h2M4 10h16M9 7c0-1.5 1-1.5 1-3M14 7c0-1.5 1-1.5 1-3"/>',
   compra: '<circle cx="9" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2 3h3l2.7 12.4a2 2 0 0 0 2 1.6h8.6a2 2 0 0 0 2-1.6L22 7H6"/>',
   gente: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  comoda: '<rect x="4" y="3" width="16" height="17" rx="2"/><path d="M4 8.7h16M4 14.3h16M10.500 5.800h3M10.500 11.500h3M10.500 17.200h3M6.500 20v1.500M17.500 20v1.500"/>',
+  baliza: '<path d="M12 11v10M8.500 21h7"/><circle cx="12" cy="8.500" r="2.200"/><path d="M7.800 12.700a6 6 0 0 1 0-8.400M16.200 4.300a6 6 0 0 1 0 8.400M5 15.500a10 10 0 0 1 0-14M19 1.500a10 10 0 0 1 0 14"/>',
+  get donde() { return globalThis.__space?.() ? P.baliza : P.comoda; },
+  lupa: '<circle cx="11" cy="11" r="7"/><path d="M20.500 20.500 16 16"/>',
+  pin: '<path d="M12 21.500s-7-6.300-7-11.500a7 7 0 0 1 14 0c0 5.200-7 11.500-7 11.500z"/><circle cx="12" cy="10" r="2.500"/>',
   m_gasto: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
   m_ingreso: '<path d="M12 3v11M7.5 9.5 12 14l4.5-4.5"/><path d="M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>',
   m_pago: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 15.5l2 2 4-4"/>',
@@ -506,11 +511,11 @@ const EMOJI = {
   bandeja: '📥', crono: '⏱️', estudio: '📚', hogar: '🏠', cocina: '🍲', gastos: '💶',
   salud: '💚', proyectos: '🗂️', ocio: '🎬', objetivos: '🎯', archivo: '🗃️',
   houston: '🚀', urgente: '🚦', bateria: '🪫', ancla: '⚓', star: '⭐', bell: '🔔',
-  clock: '🕒', energia: '⚡', ejercicio: '🌌', juego: '🎮',
+  clock: '🕒', donde: '🔎', energia: '⚡', ejercicio: '🌌', juego: '🎮',
 };
 
 // Módulos cuyo emoji puede personalizar el usuario
-const CUSTOM_ICONS = ['inicio', 'hoy', 'agenda', 'avisos', 'rescate', 'bandeja', 'crono', 'estudio', 'hogar', 'cocina', 'gastos', 'salud', 'proyectos', 'ocio', 'objetivos', 'archivo', 'houston', 'urgente', 'bateria', 'ancla'];
+const CUSTOM_ICONS = ['inicio', 'hoy', 'agenda', 'avisos', 'rescate', 'bandeja', 'crono', 'estudio', 'hogar', 'cocina', 'gastos', 'salud', 'donde', 'proyectos', 'ocio', 'objetivos', 'archivo', 'houston', 'urgente', 'bateria', 'ancla'];
 const DEFAULT_EMOJI = EMOJI;
 
 // Icono de interfaz (respeta el estilo elegido). `force` = 'line' para iconos de botones.
@@ -1334,6 +1339,7 @@ function itemsForDate(d) {
   items.push(...(window.__sharedEvents?.(d) || []));
   items.push(...(globalThis.__gente?.items(d) || []));
   items.push(...(globalThis.__pairSteps?.(d) || []));
+  items.push(...(globalThis.__find?.items(d) || []));
   for (const cache of store.all('calCache')) {
     const src = store.get('calSources', cache.id);
     if (src && src.enabled === false) continue;
@@ -1501,10 +1507,11 @@ const N = {
   rescate: ['Rescate', 'Cápsula de rescate', 'El refugio'], ajustes: ['Configuración', 'Sala de máquinas', 'El cobertizo'], perfil: ['Perfil', 'Ficha de tripulante', 'Perfil'],
   compartido: ['Compartido', 'Canal abierto', 'Compartido'],
   mensajitos: ['Mensajitos', 'Frecuencia Corazón', 'Flores prensadas'],
+  donde: ['¿Dónde puse…?', 'Baliza', 'El escondite de la ardilla'],
   amigos: ['Planes con amigos', 'Salidas de la tripulación', 'Tardes en el jardín'],
 };
 // Nombre de siempre, en pequeño, bajo el nombre de la temática
-const P = { bandeja: 'Bandeja', cuaderno: 'Cuadernos', crono: 'Cronómetro', hogar: 'Hogar', cocina: 'Cocina', gastos: 'Dinero', salud: 'Salud', estudio: 'Estudio', proyectos: 'Proyectos', objetivos: 'Objetivos', gente: 'Mi gente', ocio: 'Ocio', ejercicio: 'Ejercicio', rescate: 'Rescate', ajustes: 'Configuración', perfil: 'Perfil', agenda: 'Agenda', avisos: 'Avisos', inicio: 'Mi espacio', archivo: 'Archivo', compartido: 'Compartido' };
+const P = { donde: '¿Dónde puse…?', bandeja: 'Bandeja', cuaderno: 'Cuadernos', crono: 'Cronómetro', hogar: 'Hogar', cocina: 'Cocina', gastos: 'Dinero', salud: 'Salud', estudio: 'Estudio', proyectos: 'Proyectos', objetivos: 'Objetivos', gente: 'Mi gente', ocio: 'Ocio', ejercicio: 'Ejercicio', rescate: 'Rescate', ajustes: 'Configuración', perfil: 'Perfil', agenda: 'Agenda', avisos: 'Avisos', inicio: 'Mi espacio', archivo: 'Archivo', compartido: 'Compartido' };
 const at = { clasica: 0, espacial: 1, jardin: 2 };
 const name = (id) => N[id]?.[at[globalThis.__skin()]] || N[id]?.[0] || '';
 const plain = (id) => { const n = name(id); return globalThis.__skin() === 'clasica' || !P[id] || n.toLowerCase().includes(P[id].toLowerCase()) ? '' : P[id]; };
@@ -1693,7 +1700,7 @@ function computeSchedule(from = Date.now() - 60000, to = Date.now() + 7 * 864000
     const t = at(n.remind, '09:00');
     if (t >= from && t <= to) out.push({ key: `n:${n.id}:${n.remind}`, at: t, title: `📓 Revisar nota: ${n.title || 'sin título'}`, body: 'Cuando quieras, échale un vistazo.', url: '#/bandeja/cuaderno' });
   }
-  for (const m of [...(globalThis.__loveSchedule?.() || []), ...(globalThis.__pairSchedule?.() || [])]) if (m.at >= from && m.at <= to) out.push(m);
+  for (const m of [...(globalThis.__loveSchedule?.() || []), ...(globalThis.__pairSchedule?.() || []), ...(globalThis.__findSchedule?.() || [])]) if (m.at >= from && m.at <= to) out.push(m);
   const dd0 = store.get('days', today());
   if (s.remEndOn === false && dd0?.rescue && !dd0.moodEnd) { const t0 = at(today(), '21:00'); if (t0 >= from && t0 <= to) out.push({ key: `me:${today()}`, at: t0, title: '🌙 ¿Cómo cierras el día?', body: 'Un momento para anotar cómo te sientes ahora.', url: '#/hoy' }); }
   // Recordatorios de iniciar y terminar el día (se activan y se eligen las horas en Ajustes)
@@ -1722,10 +1729,10 @@ async function showNow(title, body, url = '#/hoy', tag) {
   } catch (e) { console.warn('Notificación', e); toast(`${title} — ${body}`); }
 }
 
-// Mensajitos y pasos de citas de hoy: a su hora o, si la app estaba cerrada, al abrirla. Sin permiso de notificaciones, salen dentro de la app
+// Mensajitos, pasos de citas y «¿Dónde puse…?»: a su hora o, si la app estaba cerrada, al abrirla. Sin permiso de notificaciones, salen dentro de la app
 function loveTick() {
   if (document.hidden && permission() !== 'granted') return;
-  const now = Date.now(), fired = store.getLocal('fired', {}), l = (m_core.day()?.battery ? [] : [...(globalThis.__loveSchedule?.(0) || []), ...(globalThis.__pairSchedule?.(0) || [])]).filter((x) => x.at <= now + 1000 && !fired[x.key]);
+  const now = Date.now(), fired = store.getLocal('fired', {}), l = (m_core.day()?.battery ? [] : [...(globalThis.__loveSchedule?.(0) || []), ...(globalThis.__pairSchedule?.(0) || []), ...(globalThis.__findSchedule?.() || [])]).filter((x) => x.at <= now + 1000 && !fired[x.key]);
   if (!l.length) return;
   store.setLocal('fired', { ...fired, ...Object.fromEntries(l.map((x) => [x.key, now])) }, { silent: true });
   l.forEach((x) => showNow(x.title, x.body, x.url, x.key));
@@ -2451,6 +2458,13 @@ function loadSample() {
   store.put('blocks', { name: 'Trabajo', kind: 'hide', start: '09:30', end: '15:00', days: [1, 2, 3, 4, 5], suggestion: '', color: '#cbd5e1' });
   store.put('blocks', { name: 'Trayecto en bus', kind: 'block', start: '08:35', end: '09:20', days: [1, 2, 3, 4, 5], suggestion: 'Lectura o repasar tarjetas', color: '#8ecae6' });
 
+  const hueco = (n) => ({ id: uid(), n }), c1 = hueco('Papeles'), c2 = hueco('Pilas y cables');
+  const m1 = store.put('muebles', { kind: 'comoda', room: 'Dormitorio', name: '', label: '', createdAt: Date.now(), rows: [{ t: 'cajon', cells: [c1, c2] }, { t: 'cajon', cells: [hueco('Camisetas')] }, { t: 'cajon', cells: [hueco('Ropa de cama')] }] });
+  store.put('muebles', { kind: 'estanteria', room: 'Salón', name: '', label: '', createdAt: Date.now() + 1, rows: ['Libros', 'Juegos de mesa', 'Fotos'].map((n) => ({ t: 'balda', cells: [hueco(n)] })) });
+  const guardar = (title, c, extra = {}) => store.put('cosas', { title, mId: c ? m1.id : '', hId: c?.id || '', place: c ? `Dormitorio › Cómoda › ${c.n}` : '', aka: [], createdAt: Date.now(), ...extra });
+  guardar('Pasaporte', c1, { aka: ['documentación'] }); guardar('Garantía de la lavadora', c1); guardar('Cargador de la cámara', c2); guardar('Adornos de Navidad', null, { place: 'Trastero, balda de arriba' });
+  const mods = store.settings.mods || {}; if (!('donde' in mods)) store.setSettings({ mods: { ...mods, donde: true } });
+
   ensureGenerated();
   store.setLocal('welcomed', true);
 }
@@ -2517,6 +2531,7 @@ const ART = {
   estudio: `<path d="M24 20q-8-5-18-3v22q10-2 18 3 8-5 18-3V17q-10-2-18 3z" fill="${C.crema}"/><path d="M24 20v22M10 23q5-.500 10 2M10 29q5-.500 10 2M28 25q5-2.5 10-2M28 31q5-2.5 10-2" fill="none" stroke="#b7a27a" stroke-width="1.5" stroke-linecap="round"/><path d="M24 21V11" stroke="${C.oscura}" stroke-width="2" stroke-linecap="round"/>${L2(24, 14, 1.3)}`,
   proyectos: `${[13, 24, 35].map((x, i) => `<path d="M${x} 30V${i === 1 ? 14 : 19}" stroke="${C.oscura}" stroke-width="1.8" stroke-linecap="round"/>${L2(x, i === 1 ? 17 : 22, i === 1 ? 1.2 : 0.9)}`).join('')}<path d="M5 29h38l-3 12H8z" fill="#b98352"/><path d="M5 29h38v3.5H5z" fill="${C.tierra}"/><path d="M17.5 33v8M30.5 33v8" stroke="${C.madera}" stroke-width="1.5"/>`,
   objetivos: `<path d="M24 43q2-9 0-17" stroke="${C.madera}" stroke-width="5" stroke-linecap="round" fill="none"/><g fill="${C.hoja}"><circle cx="24" cy="15" r="10"/><circle cx="14" cy="22" r="8"/><circle cx="34" cy="22" r="8.5"/></g><g fill="${C.teja}"><circle cx="18" cy="18" r="2.3"/><circle cx="30" cy="14" r="2.3"/><circle cx="34" cy="24" r="2.3"/><circle cx="24" cy="24" r="2.3"/></g>`,
+  donde: `<path d="M30 42q13-2 13-15 0-13-9-18-7-4-10 2 8 1 8 9 0 6-5 10z" fill="${C.teja}"/><path d="M31 38q8-3 8-12 0-9-6-13 3 6 1 13-2 5-6 7z" fill="#e2a06c"/><ellipse cx="21" cy="34" rx="9.500" ry="9.500" fill="#b9793f"/><ellipse cx="18.500" cy="36" rx="5" ry="6.500" fill="${C.crema}"/><path d="M12 12l1.500-6 4.500 4zM19 11l4-5 1.500 7z" fill="#b9793f"/><circle cx="17.500" cy="18" r="8.500" fill="#b9793f"/><circle cx="14.500" cy="17" r="1.500" fill="#3b2a1c"/><circle cx="9.800" cy="19.500" r="1.200" fill="#3b2a1c"/><path d="M8 30q0 8 4.500 8.500Q17 38 17 30z" fill="${C.miel}"/><path d="M6.800 30.500q0-4.500 5.700-4.500t5.700 4.500z" fill="${C.madera}"/><path d="M12.500 26v-2.500" stroke="${C.madera}" stroke-width="1.800" stroke-linecap="round"/><path d="M5 43.500h36" stroke="${C.hoja}" stroke-width="2.500" stroke-linecap="round"/>`,
   gente: `<path d="M9 43V20a15 15 0 0 1 30 0v23" fill="none" stroke="#b98352" stroke-width="3.5" stroke-linecap="round"/><path d="M9 39q6-6 0-12t3-14 12-8 13 8 2 14 0 12" fill="none" stroke="${C.oscura}" stroke-width="1.6"/>${leaf(10, 32, 1)}${leaf(9, 24, 0.9, -1)}${leaf(39, 32, 1, -1)}${leaf(39, 23, 0.9)}${petals(14, 11, 5, 2, 2.2, C.rosa)}${petals(34, 11, 5, 2, 2.2, C.lav)}<path d="M24 37s-7-4-7-9a3.8 3.8 0 0 1 7-2 3.8 3.8 0 0 1 7 2c0 5-7 9-7 9z" fill="${C.rosa}"/>`,
   ocio: `<path d="M18 13q-3-4 0-8M26 13q-3-4 0-8" fill="none" stroke="${C.madera}" stroke-opacity=".45" stroke-width="2" stroke-linecap="round"/><path d="M34 21h4a5 5 0 0 1 0 12h-5" fill="none" stroke="${C.lav}" stroke-width="3.5"/><path d="M9 17h26v13q0 9-9 9h-8q-9 0-9-9z" fill="${C.lav}"/>${petals(22, 27, 6, 2.3, 3.4, '#fffaf0')}<circle cx="22" cy="27" r="2.2" fill="${C.miel}"/><path d="M6 42h32" stroke="${C.madera}" stroke-width="3" stroke-linecap="round"/>`,
   compartido: `<path d="M6 14h36v25H6z" fill="${C.crema}"/><path d="M6 14l18 14 18-14" fill="none" stroke="#c9b78f" stroke-width="2" stroke-linejoin="round"/><path d="M6 39l13-14M42 39L29 25" stroke="#c9b78f" stroke-width="1.5"/><circle cx="24" cy="28" r="5.5" fill="${C.teja}"/><path d="M24 31.5s-3-1.8-3-4a1.7 1.7 0 0 1 3-1 1.7 1.7 0 0 1 3 1c0 2.2-3 4-3 4z" fill="${C.crema}"/>`,
@@ -2679,7 +2694,7 @@ const __default = {
     // Todo lo de hoy, sin ocultar nada: lo que tiene hora, en orden, y lo que se puede hacer en cualquier momento
     const shownTasks = new Set([now, ...rest].filter(Boolean).map((t) => t.id));
     const ends = ['event', 'cal', 'study', 'exam'];
-    const extra = itemsForDate(today()).filter((i) => !i.done && !['task', 'health', 'payment'].includes(i.kind)
+    const extra = itemsForDate(today()).filter((i) => !i.done && !['task', 'health', 'payment', 'cosa'].includes(i.kind)
       && !(i.kind === 'step' && !i.time && shownTasks.has(i.ref.id))
       && !(ends.includes(i.kind) && i.time && toMin(i.time) + (i.duration || 0) < nm));
     const dayItems = [...rest.map((t) => ({ time: t.time || null, html: taskRow(t, { actions: `<button class="icon-btn sm" data-act="task.start" data-id="${t.id}" aria-label="Empezar">${svg('play')}</button>` }) })),
@@ -2745,7 +2760,9 @@ const __default = {
       ${space ? `<div class="sp-hero">${head}${orbit(prog)}</div>${dayCtl}` : `${head}
       ${dayCtl}
       ${daybar}`}
+      ${globalThis.__find?.btn() || ''}
       ${globalThis.__loveCard?.() || ''}
+      ${globalThis.__find?.top() || ''}
       ${globalThis.__noticeAskCard?.() || ''}
 
       ${isFresh ? welcome() : nowCard}
@@ -2757,6 +2774,7 @@ const __default = {
       ${careBlock(healthAll)}
       ${globalThis.__routineCard?.() || ''}
       ${globalThis.__gente?.todayCard() || ''}
+      ${globalThis.__find?.card() || ''}
 
       ${pays.length ? `<section class="block">
         <h3 class="section-title">Pagos cerca</h3>
@@ -2782,6 +2800,7 @@ const __default = {
       ${dd.rest === 'no' && lv !== 'ahorro' ? '<div class="hint-card">🥱 Si no has descansado, hoy puedes ir con lo justo. <button class="link" data-act="energy.open">Cambiar mi energía</button></div>' : ''}
       ${globalThis.__lateHint?.() || ''}
       ${globalThis.__restock?.() || ''}
+      ${globalThis.__find?.offer() || ''}
 
       <section class="block tools">
         <a class="tool" href="#/crono">${icon('crono')}<span>Cronómetro libre</span></a>
@@ -2796,10 +2815,11 @@ const __default = {
     `;
   },
   mount() {
-    let asks = globalThis.__noticeAskCount?.();
+    const waits = () => (globalThis.__noticeAskCount?.() || 0) + (globalThis.__find?.due() || 0);
+    let asks = waits();
     this.timer = setInterval(() => {
       // Si llega la hora de un aviso, sale la pregunta sin recargar
-      const na = globalThis.__noticeAskCount?.(); if (na !== asks) { asks = na; store.emit({ ui: true }); }
+      const na = waits(); if (na !== asks) { asks = na; store.emit({ ui: true }); }
       const c = document.getElementById('clock');
       if (c) c.textContent = fromMin(nowMin());
       const dl = document.getElementById('dayleft');
@@ -3445,7 +3465,7 @@ const { openEventEditor, openTaskEditor } = m_editors;
 
 
 const ui = { sel: null, mode: 'lista', start: null, stp: new Set(), mf: new Set(['todo']), doneOpen: false, more: false };
-const KIND_LABEL = { step: 'Paso', task: 'Tarea', event: 'Evento', cal: 'Calendario', study: 'Estudio', exam: 'Examen', review: 'Repaso', get chore() { return (globalThis.__space?.() ? 'Hábitat' : 'Hogar'); }, health: 'Salud', payment: 'Pago', plan: 'Plan', notice: 'Aviso', cycle: '' };
+const KIND_LABEL = { step: 'Paso', task: 'Tarea', event: 'Evento', cal: 'Calendario', study: 'Estudio', exam: 'Examen', review: 'Repaso', get chore() { return (globalThis.__space?.() ? 'Hábitat' : 'Hogar'); }, health: 'Salud', payment: 'Pago', plan: 'Plan', notice: 'Aviso', get cosa() { return globalThis.__name('donde'); }, cycle: '' };
 const PX_PER_MIN = 1; // 60px por hora
 const COLLAPSED = 34;
 
@@ -3493,6 +3513,7 @@ function itemRowBase(i, d) {
     : i.kind === 'payment' ? `data-act="nav" data-href="#/gastos/${i.ref.month}"`
     : i.kind === 'plan' ? `data-act="plan.edit" data-id="${i.ref.id}"`
     : i.kind === 'gente' ? `data-act="nav" data-href="#/gente/${i.ref.id}"`
+    : i.kind === 'cosa' ? `data-act="dp.see" data-id="${i.ref.id}"`
     : i.kind === 'cycle' ? 'data-act="nav" data-href="#/salud"'
     : i.kind === 'notice' ? `data-act="notice.edit" data-id="${i.ref.id}"` : '';
   const check = i.shared ? `<button class="check ${i.done ? 'on' : ''}" data-act="${i.shared.step ? 'sh.chorestep' : 'sh.done'}" data-s="${i.shared.sid}" data-id="${i.shared.id}" data-step="${i.shared.step || ''}" aria-label="Hecho"></button>` : i.kind === 'step' ? `<button class="check ${i.done ? 'on' : ''}" data-act="ag.stepCheck" data-id="${i.ref.id}" data-step="${i.step.id}" aria-label="Paso hecho"></button>` : i.kind === 'pstep' && i.can ? `<button class="check" data-act="pair.step" data-id="${i.ref.id}" data-step="${i.step.id}" aria-label="Paso hecho"></button>` : i.kind === 'task' && !i.done ? `<button class="check" data-act="task.done" data-id="${i.ref.id}" aria-label="Hecha"></button>`
@@ -4502,13 +4523,14 @@ const __default = {
       ['proyectos', 'Proyectos', proj ? plural(proj, 'proyecto activo', 'proyectos activos') : 'Iniciativas largas'],
       ['ocio', 'Ocio', media ? `${media} en curso` : 'Series, libros, pelis y planes'],
       ['gente', 'Mi gente', 'Cumpleaños y ganas de estar'],
+      ['donde', '¿Dónde puse…?', globalThis.__find.line()],
       ['objetivos', 'Objetivos del año', goals.length ? `${gAvg}% de media` : 'Metas con avance simple'],
     ];
     const tools = [['bandeja', 'Bandeja', inboxTasks().length], ['cuaderno', 'Cuaderno', 0], ['crono', 'Cronómetro', 0], ['archivo', 'Archivo', 0]];
     const { name, plain } = m_names, garden = globalThis.__garden();
     const info = Object.fromEntries(cards.map(([id, , s]) => [id, [name(id), plain(id) ? `${plain(id)} · ${s}` : s]]));
     info.compartido = [name('compartido'), plain('compartido') ? 'Compartido · Con quién y qué' : 'Con quién y qué se comparte'];
-    const GROUPS = [['Día a día', ['hogar', 'cocina', 'gastos', 'salud']], ['Construir', ['estudio', 'proyectos', 'objetivos']], ['Para mí', ['gente', 'ocio']]];
+    const GROUPS = [['Día a día', ['hogar', 'cocina', 'gastos', 'salud', 'donde']], ['Construir', ['estudio', 'proyectos', 'objetivos']], ['Para mí', ['gente', 'ocio']]];
     const pend = [h && plural(h, 'recordatorio de salud', 'recordatorios de salud'), shop && `${plural(shop, 'cosa', 'cosas')} en la compra`, choresToday && plural(choresToday, 'tarea de casa', 'tareas de casa')].filter(Boolean);
     const calm = garden ? 'Todo tranquilo en tu jardín.' : 'Nada urgente en tus módulos.';
     // En el Jardín cada módulo es un sobre de semillas; en las otras temáticas, una fila
@@ -4521,9 +4543,11 @@ const __default = {
     return `
       <header class="page-head"><div><p class="eyebrow">${garden ? 'Tu rincón' : globalThis.__space() ? 'Tu nave' : 'Tu espacio'}</p><h1>${icon('inicio')} ${name('inicio')}</h1>
         <p class="space-sum">${pend.length ? `Hoy: ${pend.join(' · ')}.` : calm}</p></div></header>
+      ${globalThis.__find.btn()}
       ${qt.length ? `<div class="tool-row quick">${qt.map(([id, t, n]) => `<a class="tool" href="#/${id === 'cuaderno' ? 'bandeja/cuaderno' : id}">${garden ? m_garden.art(id) : globalThis.__space() ? globalThis.__badge(id) : icon(id)}<span>${name(id) || t}</span>${n ? `<b class="tool-n">${n}</b>` : ''}</a>`).join('')}</div>` : ''}
       ${groups.map(([g, ids]) => `<section class="space-group"><h3 class="section-title">${g}</h3><div class="${box}">${ids.map(row).join('')}</div></section>`).join('')}
       <section class="space-group"><h3 class="section-title">Con otras personas</h3><div class="${box}">${row('compartido')}</div></section>
+      ${globalThis.__find.offer()}
       ${!groups.length ? '<p class="muted">Aún no tienes módulos activos. Puedes activarlos en Configuración.</p>' : ''}
     `;
   },
@@ -6906,7 +6930,7 @@ const __default = {
         <button class="btn ghost sm" data-act="welcome.sample">Cargar datos de ejemplo</button>
         <button class="btn ghost sm danger-text" data-act="data.reset">Borrar todos mis datos</button></div>`)}`)}
 
-      <p class="center small muted">App TDAH · V2.52.0.0 · Hecha con cariño, sin culpa 💛</p>`;
+      <p class="center small muted">App TDAH · V2.53.0.0 · Hecha con cariño, sin culpa 💛</p>`;
   },
 };
 
@@ -7145,6 +7169,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.53.0.0', 'Módulo nuevo, «¿Dónde puse…?» (se activa en Configuración): una sola hoja para buscar y guardar, desde Hoy, Mi espacio, el «+» y Rescate · Entiende tildes, erratas y palabras parecidas, y aprende cómo llamas a cada cosa · Muebles con cajones, puertas y baldas, por habitaciones · «Terminar de rellenar más tarde», «Lo he movido» y «Recuérdamelo el…» · Cada cosa es tuya; si quieres, se comparte'],
   ['V2.52.0.0', 'Lo compartido sale en la lista de cada módulo, con su marca; Compartido queda solo para elegir con quién y qué · Mi gente: notas de cada persona, aniversarios y planes con amigos (ideas al azar, con quién y una sugerencia de vez en cuando) · Pareja vinculada con su ficha y vuestro aniversario a la vista · «Revisar mañana» en los avisos que preguntan · Las fechas se escriben bien con el teclado'],
   ['V2.51.0.0', 'Citas con pasos: día, hora y quién se encarga · Un sitio para los mensajitos enviados y recibidos, con «Dejar de enviarlo» o «Borrarlo del todo» · Radar y Avisos: varias categorías a la vez, o «Todo» y el dinero aparte (se elige en Ajustes) · Comprar medicación, con su propio icono · Revisar la despensa cada semana, 15 días o mes · Lo que caduca sale el día exacto · Fuera la pregunta de los rollos de papel'],
   ['V2.50.0.0', 'Mensajitos para un solo día y a su hora, con aviso y un corazoncito en Hoy · Misión ERIS con el menú general abajo y sus apartados arriba · Carta de navegación con su nombre entero · Deslizar en la Agenda cambia de mes · Mi dinero: borrar un mes o los presupuestos (preguntando antes), un año como máximo, lo que aportas a cada misión a la vista, tirar de misiones si un mes no llega y decidir qué hacer con lo que sobró'],
@@ -11063,8 +11088,9 @@ const { endSummary } = m_views_today;
 const isBasic = () => !!day().battery;
 const ld = () => globalThis.__bday?.() || today();
 // Módulos activables (Configuración): por defecto solo Agenda y Gamificación
-const MODS_LIST = [['agenda', '🗓️ Agenda'], ['estudio', '📚 Estudio'], ['hogar', '🏠 Hogar'], ['cocina', '🛒 La nevera'], Object.defineProperty(['gastos', ''], 1, { get: () => `💶 ${globalThis.__eris.name()}` }), Object.defineProperty(['salud', ''], 1, { get: () => `💚 ${globalThis.__space() ? 'Enfermería' : 'Salud'}` }), ['gente', '💛 Mi gente'], ['proyectos', '🗂️ Proyectos'], ['ocio', '🎬 Ocio'], ['objetivos', '🎯 Objetivos del año'], ['crono', '⏱️ Cronómetro'], ['archivo', '🗃️ Archivo'], ['gamify', '🎮 Gamificación']];
+const MODS_LIST = [['agenda', '🗓️ Agenda'], ['estudio', '📚 Estudio'], ['hogar', '🏠 Hogar'], ['cocina', '🛒 La nevera'], Object.defineProperty(['gastos', ''], 1, { get: () => `💶 ${globalThis.__eris.name()}` }), Object.defineProperty(['salud', ''], 1, { get: () => `💚 ${globalThis.__space() ? 'Enfermería' : 'Salud'}` }), ['gente', '💛 Mi gente'], ['donde', '🔎 ¿Dónde puse…?'], ['proyectos', '🗂️ Proyectos'], ['ocio', '🎬 Ocio'], ['objetivos', '🎯 Objetivos del año'], ['crono', '⏱️ Cronómetro'], ['archivo', '🗃️ Archivo'], ['gamify', '🎮 Gamificación']];
 globalThis.__MODS_LIST = MODS_LIST;
+const OFF = ['donde']; // los módulos que llegan después vienen apagados: nadie se los encuentra puestos
 globalThis.__modOn = (id) => {
   if (id === 'juego') id = 'gamify';
   if (id === 'ejercicio') id = 'salud'; // Ejercicio vive dentro de Salud
@@ -11072,7 +11098,7 @@ globalThis.__modOn = (id) => {
   const st = store.settings;
   if (id === 'gamify') return st.gamify !== false;
   const m = st.mods || {};
-  return id in m ? !!m[id] : true;
+  return id in m ? !!m[id] : !OFF.includes(id);
 };
 globalThis.__isBasic = isBasic;
 const OPEN = ['hoy', 'agenda', 'salud', 'crono', 'ejercicio', 'juego', 'enfoque'];
@@ -11691,6 +11717,8 @@ const SHAPE = {
   contrib: (r) => ({ who: str(r.who, 30), amount: eurNum(r.amount), month: ym(r.month) }),
   saving: (r) => ({ who: str(r.who, 30), amount: eurNum(r.amount), date: date(r.date), ...(r.g ? { g: word(r.g) } : {}) }),
   goal: (r) => ({ name: str(r.name, 60), amount: eurNum(r.amount), ...(r.term ? { term: word(r.term) } : {}), ...(r.review ? { review: true } : {}), ...Object.fromEntries(['deadline', 'snooze', 'done'].filter((k) => date(r[k])).map((k) => [k, r[k]])) }),
+  // Una cosa guardada: qué es y dónde está, en palabras. Nunca el mueble, sus huecos ni las notas
+  cosas: (r) => ({ ...by(r), title: str(r.title, 120), place: str(r.place), aka: (Array.isArray(r.aka) ? r.aka : []).slice(0, 12).map((x) => str(x, 40)).filter(Boolean), todo: !!r.todo }),
   notes: (r) => ({ ...by(r), ...('nbId' in r ? { nbId: word(r.nbId), secId: word(r.secId) } : {}), title: str(r.title), kind: r.kind === 'list' ? 'list' : 'text', body: String(r.body || '').slice(0, 20000), items: (Array.isArray(r.items) ? r.items : []).slice(0, 300).map((i) => ({ t: str(i?.t, 300), done: !!i?.done })), links: (Array.isArray(r.links) ? r.links : []).slice(0, 30).map((l) => str(l, 500)) }),
   chores: (r) => ({ ...by(r), ...(r.rota?.every ? { rota: { every: int(r.rota.every), start: date(r.rota.start), people: names(r.rota.people) } } : {}), ...(r.hist?.length ? { hist: r.hist.slice(-40).map((h) => ({ id: word(h.id), give: !!h.give, by: str(h.by, 30), min: int(h.min), diff: Math.min(3, Number(h.diff) || 0), at: date(h.at) })) } : {}), title: str(r.title), emoji: str(r.emoji, 8), who: str(r.who, 30), steps: (Array.isArray(r.steps) ? r.steps : []).slice(0, 40).map((x) => ({ id: word(x?.id), text: str(x?.text, 120) })), prog: { due: date(r.prog?.due), done: (Array.isArray(r.prog?.done) ? r.prog.done : []).slice(0, 40).map(word) }, mode: r.mode === 'weekdays' ? 'weekdays' : 'every', every: int(r.every) || 7, days: (Array.isArray(r.days) ? r.days : []).map(Number).filter((d) => d >= 0 && d <= 7), nextDue: date(r.nextDue), time: time(r.time), duration: int(r.duration), lastDone: date(r.lastDone), archived: !!r.archived }),
   shopping: (r) => ({ name: str(r.name), section: word(r.section), qty: str(r.qty, 40), price: str(r.price, 20), store: str(r.store, 60), bought: !!r.bought }),
@@ -11720,8 +11748,8 @@ function merge(c, records) {
 
 // ---------- Quien creó el espacio: sus datos <-> espacio ----------
 // Lo que se elige pieza a pieza (LIVE) puede compartirlo cualquiera que pueda cambiar cosas; lo demás son listas enteras de quien creó el espacio
-const LIVE = ['notebooks', 'sections', 'notes', 'chores', 'events'];
-const NEWER = ['notebooks', 'sections', 'dates', 'mensajes']; // colecciones nuevas (V2.48 y V2.49): van en un envío aparte
+const LIVE = ['notebooks', 'sections', 'notes', 'chores', 'events', 'cosas'];
+const NEWER = ['notebooks', 'sections', 'dates', 'mensajes', 'cosas']; // colecciones nuevas (V2.48 y V2.49): van en un envío aparte
 const FLAG = { dates: 'pair', mensajes: 'pair', shopping: 'shop', pantry: 'pantry', menus: 'menus', recipes: 'recipes', media: 'leisure', plans: 'leisure' };
 const collOn = (sp, c) => !!sp[FLAG[c]];
 // Los planes en pareja viajan solo con «Pareja»: quien ve tu ocio no ve tus citas
@@ -11738,7 +11766,7 @@ const inScope = (sp, c, r) => {
   return scopeOn(sp, c, r);
 };
 // Lo mío, listo para enviar: con quién lo creó y, en las notas, dónde está
-const pub = (c, r) => (!LIVE.includes(c) ? r : { ...r, bid: r.bid || pid(), by: r.by || str(store.settings.name, 30).trim(), ...(c === 'notes' ? { nbId: m_notes.nbIdOf(r) || r.nbId || '', secId: m_notes.secIdOf(r) || (m_notes.other(r) ? r.secId : '') || '' } : {}) });
+const pub = (c, r) => (!LIVE.includes(c) ? r : { ...r, bid: r.bid || pid(), by: r.by || str(store.settings.name, 30).trim(), ...(c === 'cosas' ? { place: globalThis.__placeOf(r) } : {}), ...(c === 'notes' ? { nbId: m_notes.nbIdOf(r) || r.nbId || '', secId: m_notes.secIdOf(r) || (m_notes.other(r) ? r.secId : '') || '' } : {}) });
 // Al llegar algo nuevo, primero el cuaderno y luego lo de dentro; al irse, al revés
 const rank = (x) => { const k = { notebooks: 0, sections: 1 }[x.c] ?? 2; return x.r.deleted ? -k : k + 1; };
 
@@ -11757,6 +11785,8 @@ function applyToMine(sp, c) {
         next = { id: x.id, deleted: true };
       } else if (inMine) {
         next = { ...local, ...x.r };
+        // La otra persona la ha movido: se enlaza con ese hueco si es mío o se queda el sitio escrito
+        if (x.c === 'cosas' && x.r.place !== shape('cosas', pub('cosas', local)).place) Object.assign(next, globalThis.__linkPlace(x.r.place), { prev: globalThis.__placeOf(local) });
         if (same(shape(x.c, pub(x.c, local)), x.r)) continue;
       } else {
         if (local && !(local.deleted && m_notes.other(x.r))) continue;
@@ -11838,12 +11868,12 @@ async function send(sp, since, changes) {
     return { ...more, records: [...(res.records || []), ...(more.records || [])] };
   } catch (e) {
     if (!e.status) throw e;
-    return { ...res, note: 'El servidor todavía no admite cuadernos, apartados ni Pareja. Lo demás sí se comparte.' };
+    return { ...res, note: 'El servidor todavía no admite cuadernos, apartados, Pareja ni «¿Dónde puse…?». Lo demás sí se comparte.' };
   }
 }
 async function syncSpace(sp) {
   const before = JSON.stringify(cacheOf(sp.sid));
-  if (cacheOf(sp.sid).v !== 4) putCache(sp.sid, { ...cacheOf(sp.sid), seq: 0, v: 4 });
+  if (cacheOf(sp.sid).v !== 5) putCache(sp.sid, { ...cacheOf(sp.sid), seq: 0, v: 5 }); // con colecciones nuevas, se pide todo una vez
   try {
     publishMine(spaceById(sp.sid) || sp);
     if (sp.role === 'reader') {
@@ -12098,7 +12128,7 @@ const guests = () => spaces().filter((sp) => sp.role !== 'owner');
 // Cada cosa compartida, en su módulo: [interruptor, colecciones, módulo]
 const ZONES = [
   ['menus', ['menus'], 'cocina'], ['recipes', ['recipes'], 'cocina'], ['pantry', ['pantry'], 'cocina'], ['shop', ['shopping'], 'cocina'], ['allChores', ['chores'], 'hogar'], ['allEvents', ['events'], 'agenda'],
-  ['leisure', ['media', 'plans'], 'ocio'], ['pair', ['dates', 'mensajes'], 'gente'], ['', ['bills', 'contrib', 'saving', 'goal', 'gpay', 'gplan'], 'gastos'],
+  ['leisure', ['media', 'plans'], 'ocio'], ['pair', ['dates', 'mensajes'], 'gente'], ['', ['bills', 'contrib', 'saving', 'goal', 'gpay', 'gplan'], 'gastos'], ['', ['cosas'], 'donde'],
 ];
 const flagsOf = (sp) => (sp.role === 'owner' ? null : cacheOf(sp.sid).recs['meta/space']?.r?.on);
 const flagOn = (sp, k) => !!k && (sp.role === 'owner' ? !!sp[k] : !!flagsOf(sp)?.includes(k));
@@ -13294,6 +13324,438 @@ reg({
 const settingsHTML = () => globalThis.__setSec(name(), `<p class="label">Si no hay ninguno a la vista, sugerirme uno en ${esc(globalThis.__name('hoy'))}</p><div class="chips">${[[7, 'A la semana'], [14, 'A las 2 semanas'], [30, 'Al mes'], [0, 'Nunca']].map(([v, l]) => `<button type="button" class="chip-btn ${every() === v ? 'on' : ''}" aria-pressed="${every() === v}" data-act="fr.cada" data-v="${v}">${l}</button>`).join('')}</div>`);
 return { card, view, todayRow, personBlock, settingsHTML };
 })();
+// ===== V2.53 · ¿DÓNDE PUSE…? (módulo propio, apagado hasta que se activa) =====
+// Una sola hoja para buscar y para guardar. Cada cosa (`cosas`) está en un hueco de un mueble (`muebles`) o en un sitio escrito a mano.
+// Es de quien la apunta. Si se comparte, la otra persona ve la cosa y su sitio en palabras, nunca lo demás que haya en el mueble.
+const m_donde = (() => {
+const { store } = m_store;
+const { esc, uid, today, addDays, norm, fmtShort, relDay, plural, cap, toMin, nowMin, at } = m_utils;
+const { reg, openSheet, closeSheet, confirmSheet, toast, field, chips, empty } = m_ui;
+const { icon, svg } = m_icons;
+
+const cfg = () => store.settings.donde || {}, setCfg = (ch) => store.setSettings({ donde: { ...cfg(), ...ch } });
+const on = () => !!globalThis.__modOn?.('donde');
+const name = () => globalThis.__name('donde');
+const clean = (s, n = 120) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
+
+// ---------- Muebles ----------
+const cell = (n) => ({ id: uid(), n });
+const R = (t, ...n) => ({ t, n });
+// [clave, nombre, huecos de serie, si ya es un sitio por sí mismo (no lleva habitación)]
+const KINDS = [
+  ['comoda', 'Cómoda', [R('cajon', 'Cajón de arriba'), R('cajon', 'Cajón de en medio'), R('cajon', 'Cajón de abajo')]],
+  ['armario', 'Armario', [R('balda', 'Parte de arriba'), R('puerta', 'Puerta izquierda', 'Puerta derecha'), R('cajon', 'Cajón')]],
+  ['estanteria', 'Estantería', [R('balda', 'Balda de arriba'), R('balda', 'Segunda balda'), R('balda', 'Tercera balda'), R('balda', 'Balda de abajo')]],
+  ['mesilla', 'Mesilla', [R('cajon', 'Cajón de arriba'), R('cajon', 'Cajón de abajo')]],
+  ['escritorio', 'Escritorio', [R('balda', 'Encima'), R('cajon', 'Cajón izquierdo', 'Cajón derecho')]],
+  ['cocina', 'Mueble de cocina', [R('puerta', 'Arriba izquierda', 'Arriba derecha'), R('cajon', 'Cajón'), R('puerta', 'Abajo izquierda', 'Abajo derecha')]],
+  ['caja', 'Caja', [R('caja', 'Dentro')]],
+  ['otro', 'Otro mueble', [R('balda', 'Dentro')]],
+  ['coche', 'Coche', [R('cajon', 'Guantera'), R('balda', 'Asientos'), R('puerta', 'Maletero')], true],
+  ['mochila', 'Mochila o bolso', [R('caja', 'Bolsillo grande'), R('caja', 'Bolsillo pequeño')], true],
+  ['trastero', 'Trastero', [R('balda', 'Estantería'), R('caja', 'Cajas'), R('balda', 'Suelo')], true],
+  ['sitio', 'Otro sitio', [R('caja', 'Dentro')], true],
+];
+const kindOf = (k) => KINDS.find((x) => x[0] === k) || KINDS[7];
+const solo = (k) => !!kindOf(k)[3], free = (k) => k === 'otro' || k === 'sitio';
+const template = (k) => kindOf(k)[2].map((r) => ({ t: r.t, cells: r.n.map(cell) }));
+const ROOMS = { Dormitorio: 'del dormitorio', 'Salón': 'del salón', Cocina: 'de la cocina', 'Baño': 'del baño', Entrada: 'de la entrada', Despacho: 'del despacho', 'Habitación de invitados': 'de invitados', Pasillo: 'del pasillo', Terraza: 'de la terraza' };
+const muebles = () => store.all('muebles').sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+const muebleOf = (id) => (id ? store.get('muebles', id) : null);
+const cellsOf = (m) => (m.rows || []).flatMap((r) => r.cells || []);
+const short = (m) => m.name || m.label || kindOf(m.kind)[1];
+// «Cómoda del dormitorio»: el nombre se pone solo; si se escribe otro, se le añade la habitación solo si no la dice ya
+const full = (m) => { const b = short(m); return !m.room || norm(b).includes(norm(m.room)) ? b : ROOMS[m.room] ? `${b} ${ROOMS[m.room]}` : `${b} · ${m.room}`; };
+const rooms = () => [...new Set([...Object.keys(ROOMS), ...muebles().map((m) => m.room).filter(Boolean)])];
+const pathM = (m, hId) => [m.room, short(m), cellsOf(m).length > 1 && cellsOf(m).find((c) => c.id === hId)?.n].filter(Boolean).join(' › ');
+
+// ---------- Cosas ----------
+const mine = () => store.all('cosas');
+const theirs = () => globalThis.__shared?.list('cosas') || [];
+const all = () => [...mine(), ...theirs()];
+// El sitio en palabras: el del mueble, si existe; si no, lo último que se sabía
+const placeOf = (r) => { const m = !r.sp && muebleOf(r.mId); return m ? pathM(m, r.hId) : r.place || ''; };
+globalThis.__placeOf = placeOf;
+// Si el sitio escrito coincide con un hueco mío, se enlaza con él
+function linkOf(place) { for (const m of muebles()) for (const c of cellsOf(m)) if (norm(pathM(m, c.id)) === norm(place)) return { mId: m.id, hId: c.id }; return { mId: '', hId: '' }; }
+globalThis.__linkPlace = linkOf;
+const inside = (mId, hId) => mine().filter((r) => r.mId === mId && (!hId || r.hId === hId));
+const other = (r) => !!r.bid && r.bid !== store.settings.pid; // la apuntó otra persona
+const whoWith = (r) => (r.sp ? r.con : r.shareId && m_share.spaceById(r.shareId) ? m_share.whoOf(r.shareId) : '');
+// Al cambiar un mueble, lo que hay dentro va con él (y quien lo ve compartido, también)
+const resync = (mId) => inside(mId).forEach((r) => { const p = placeOf(r); if (p !== r.place) store.patch('cosas', r.id, { place: p }); });
+
+// Cuándo preguntar lo que se dejó a medias: una hora antes de acabar el día o, si ya es tarde, al empezar el siguiente
+function askTime() {
+  const s = store.settings, a = toMin(s.dayStart || '08:00'); let z = toMin(s.dayEnd || '23:00'); if (z <= a) z += 1440;
+  const d0 = at(today(), '00:00'), last = d0 + (z - 60) * 60000;
+  if (nowMin() < a) return d0 + a * 60000;
+  return Date.now() < last ? last : at(addDays(today(), 1), s.dayStart || '08:00');
+}
+const pending = () => mine().filter((r) => r.todo).sort((x, y) => (x.askAt || 0) - (y.askAt || 0));
+const dueAsk = () => (on() ? pending().filter((r) => (r.askAt || 0) <= Date.now()) : []);
+const dueRemind = () => (on() ? mine().filter((r) => r.remind && r.remind <= today() && r.remindOk !== r.remind) : []);
+
+// ---------- Buscar: sin tildes, con plurales, erratas y palabras parecidas ----------
+const STOP = new Set('donde puse esta estan estaba el la los las mi mis tu tus un una unos unas de del al en que hay lo le y o a por para con he guarde guardado guardada puesto deje tengo busco no encuentro cosa cosas'.split(' '));
+const words = (s) => norm(s).split(/[^a-z0-9]+/).filter(Boolean);
+const stem = (w) => (w.length > 4 ? w.replace(/(es|s)$/, '') : w.replace(/s$/, ''));
+const SYN = ['pasaporte dni carne documentacion documento papeles', 'llave llavero', 'gafas lentes anteojos', 'cargador cable enchufe adaptador', 'pilas baterias', 'medicinas medicamentos pastillas botiquin', 'auriculares cascos', 'cartera monedero billetera tarjetero',
+  'bolso mochila bolsa rinonera', 'maleta equipaje', 'celo cinta adhesivo precinto', 'boli boligrafo lapiz rotulador', 'abrigo chaqueta cazadora anorak', 'manta edredon nordico', 'regalo sorpresa detalle', 'factura ticket garantia recibo', 'contrato escrituras papeles', 'movil telefono',
+  'ordenador portatil pc', 'navidad adornos belen luces', 'banador bikini playa', 'paraguas chubasquero', 'herramientas destornillador martillo taladro alicates', 'costura hilo agujas costurero', 'mando control', 'usb pendrive pincho disco', 'joyas pendientes anillo collar pulsera', 'cartilla libreta', 'velas mechero cerillas', 'bombilla lampara foco', 'zapatos zapatillas deportivas botas', 'cuadernos apuntes'].map((l) => l.split(' ').map(stem));
+function lev(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { const row = [i]; for (let j = 1; j <= b.length; j++) row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = row; }
+  return prev[b.length];
+}
+// 3: es esa palabra; 2: casi (una errata); 1: se parece en lo que significa
+function hit(t, w) {
+  if (w.startsWith(t) || (t.length > 2 && (stem(w).startsWith(stem(t)) || (stem(w).length > 3 && stem(t).startsWith(stem(w)))))) return 3;
+  if (t.length > 3 && lev(t, w) <= (t.length > 6 ? 2 : 1)) return 2;
+  const a = stem(t), b = stem(w); return t.length > 2 && SYN.some((g) => g.includes(a) && g.includes(b)) ? 1 : 0;
+}
+const key = (q) => { const l = words(q), k = l.filter((w) => !STOP.has(w)); return k.length ? k : l; };
+function find(q) {
+  const ts = key(q); if (!ts.length) return { direct: [], similar: [] };
+  const direct = [], similar = [];
+  for (const r of all()) {
+    const F = [[words(r.title), 5], [words((r.aka || []).join(' ')), 4], [words(r.first), 2], [words(placeOf(r)), 2], [words(r.notes), 1]];
+    let min = 3, any = 0, score = 0;
+    for (const t of ts) {
+      let best = 0, w8 = 0;
+      for (const [l, k] of F) for (const w of l) { const h = hit(t, w); if (h > best || (h === best && h && k > w8)) { best = h; w8 = k; } }
+      min = Math.min(min, best); if (best && w8 >= 2) any++; score += best * w8;
+    }
+    if (min === 3) direct.push([score, r]); else if (any) similar.push([score + min * 5, r]);
+  }
+  const sort = (l) => l.sort((a, b) => b[0] - a[0] || (b[1].updatedAt || 0) - (a[1].updatedAt || 0)).map((x) => x[1]);
+  return { direct: sort(direct), similar: sort(similar).slice(0, 4) };
+}
+
+// ---------- Dibujo de un mueble ----------
+function drawing(m, { sel = '', act = 'dp.cell', count = null } = {}) {
+  return `<div class="dp-f k-${m.kind}">${(m.rows || []).map((r) => `<div class="dp-r">${r.cells.map((c) => { const n = count ? count(c.id) : 0; return `<button type="button" class="dp-c t-${r.t} ${sel === c.id ? 'on' : ''}" aria-pressed="${sel === c.id}" data-act="${act}" data-h="${c.id}"><span>${esc(c.n || 'Sin nombre')}</span>${n ? `<small>${plural(n, 'cosa', 'cosas')}</small>` : ''}</button>`; }).join('')}</div>`).join('')}</div>`;
+}
+const mini = (m) => `<span class="dp-f mini k-${m.kind}" aria-hidden="true">${(m.rows || []).slice(0, 6).map((r) => `<span class="dp-r">${r.cells.map((c) => `<i class="dp-c t-${r.t} ${inside(m.id, c.id).length ? 'has' : ''}"></i>`).join('')}</span>`).join('')}</span>`;
+
+// ---------- Elegir el sitio: los últimos, un mueble o escribirlo ----------
+const spotOf = (r) => ({ mId: r.mId || '', hId: r.hId || '', place: r.mId ? '' : r.place || '', open: r.mId || '', room: '' });
+const hasSpot = (s) => !!(s.mId || clean(s.place));
+const spotText = (s) => { const m = muebleOf(s.mId); return m ? pathM(m, s.hId) : clean(s.place, 160); };
+const spotData = (s) => (muebleOf(s.mId) ? { mId: s.mId, hId: s.hId, place: spotText(s) } : { place: cap(clean(s.place, 160)), ...linkOf(s.place) });
+function recentSpots(skip) {
+  const seen = new Set(), out = [];
+  for (const r of all().filter((x) => !x.todo && placeOf(x)).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))) {
+    const p = placeOf(r); if (seen.has(p) || p === skip) continue; seen.add(p);
+    out.push(muebleOf(r.mId) && !r.sp ? { t: p, mId: r.mId, hId: r.hId } : { t: p, mId: '', hId: '' });
+    if (out.length === 3) break;
+  }
+  return out;
+}
+function spotHTML(s) {
+  const l = muebles(), many = l.length > 6, rs = [...new Set(l.map((m) => m.room || 'Otros sitios'))], shown = many ? l.filter((m) => (m.room || 'Otros sitios') === s.room) : l, open = muebleOf(s.open), last = recentSpots();
+  const chip = (cls, act, d, t) => `<button type="button" class="chip-btn ${cls ? 'on' : ''}" aria-pressed="${!!cls}" data-act="${act}" ${d}>${t}</button>`;
+  return `${hasSpot(s) ? `<p class="dp-at">${svg('pin')}<span>${esc(spotText(s))}</span></p>` : ''}
+    ${last.length ? `<p class="label">Los últimos sitios</p><div class="chips">${last.map((x, i) => chip(spotText(s) === x.t, 'dp.last', `data-i="${i}"`, esc(x.t))).join('')}</div>` : ''}
+    <p class="label">${l.length ? 'En un mueble' : '¿En un mueble?'}</p>
+    ${many ? `<div class="chips">${rs.map((r) => chip(s.room === r, 'dp.room', `data-v="${esc(r)}"`, esc(r))).join('')}</div>` : ''}
+    <div class="chips">${shown.map((m) => chip(s.open === m.id, 'dp.open1', `data-id="${m.id}"`, esc(many ? short(m) : full(m)))).join('')}${chip(false, 'dp.newm', '', '+ Mueble nuevo')}</div>
+    ${open ? drawing(open, { sel: s.mId === open.id ? s.hId : '' }) : ''}
+    ${field('O escríbelo', `<input name="place" maxlength="160" value="${esc(s.mId ? '' : s.place)}" placeholder="Ej.: encima de la nevera">`)}`;
+}
+// Devuelve true si la pulsación era del selector de sitio
+function spotAct(act, el, s, again, back) {
+  if (act === 'dp.last') { const x = recentSpots()[Number(el.dataset.i)]; if (x) Object.assign(s, { mId: x.mId, hId: x.hId, place: x.mId ? '' : x.t, open: x.mId }); again(); return true; }
+  if (act === 'dp.room') { s.room = s.room === el.dataset.v ? '' : el.dataset.v; s.open = ''; again(); return true; }
+  if (act === 'dp.open1') { s.open = s.open === el.dataset.id ? '' : el.dataset.id; const m = muebleOf(s.open), c = m && cellsOf(m); if (c?.length === 1) Object.assign(s, { mId: m.id, hId: c[0].id, place: '' }); again(); return true; }
+  if (act === 'dp.cell') { Object.assign(s, { mId: s.open, hId: el.dataset.h, place: '' }); again(); return true; }
+  if (act === 'dp.newm') { muebleEditor(null, { back(m) { if (m) { const c = cellsOf(m); Object.assign(s, { open: m.id, room: m.room || 'Otros sitios', ...(c.length === 1 ? { mId: m.id, hId: c[0].id, place: '' } : {}) }); } back(); } }); return true; }
+  return false;
+}
+const moreFields = (r) => `${field('Otras formas en las que lo llamo', `<input name="aka" maxlength="200" value="${esc((r.aka || []).join(', '))}" placeholder="Ej.: carné, documentación">`, 'Separadas por comas. También las aprende sola cuando buscas.')}
+  ${field('¿Dónde lo buscarías primero?', `<input name="first" maxlength="120" value="${esc(r.first || '')}" placeholder="Ej.: en la mesilla">`, 'Si es otro sitio, quizá sea mejor guardarlo ahí. Y si no, también te servirá para encontrarlo.')}
+  ${field('Recuérdamelo el…', `<input type="date" name="remind" min="${today()}" value="${esc(r.remind || '')}">`, 'Para regalos comprados con tiempo o ropa de otra temporada.')}
+  ${field('Notas', `<textarea name="notes" rows="2" maxlength="600">${esc(r.notes || '')}</textarea>`)}
+  ${other(r) ? '' : window.__shareField?.(r.shareId || '') || ''}`;
+const readMore = (o) => ({ aka: [...new Set(String(o.aka || '').split(',').map((x) => clean(x, 40)).filter(Boolean))].slice(0, 12), first: clean(o.first), remind: o.remind || '', notes: String(o.notes || '').trim().slice(0, 600), ...('shareId' in o ? { shareId: o.shareId || '' } : {}) });
+
+// ---------- La hoja rápida: escribir busca y, si no está, guarda ----------
+const row = (r, extra = '') => `<div class="row"><button type="button" class="row-main" data-act="dp.see" data-id="${r.id}" data-s="${r.sp || ''}"><span class="row-title">${esc(r.title)}</span><span class="row-meta">${[whoWith(r) && `<span class="with-tag">Con ${esc(whoWith(r))}</span>`, r.todo ? 'Falta decir dónde está' : esc(placeOf(r))].filter(Boolean).join(' · ')}</span></button>${extra}</div>`;
+let draft = null;
+function quick(keep = null, spot = null) {
+  const st = draft = keep || { q: '', force: false, miss: '', spot: spot || { mId: '', hId: '', place: '', open: '', room: '' }, more: null };
+  let form;
+  const hits = () => {
+    const q = clean(st.q), box = form.querySelector('[data-hits]'), save = form.querySelector('[data-save]'), foot = form.querySelector('.sheet-foot');
+    let saving = false;
+    if (!q) {
+      const last = all().filter((r) => !r.todo).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 3);
+      box.innerHTML = hasSpot(st.spot) ? `<p class="dp-at">${svg('pin')}<span>${esc(spotText(st.spot))}</span></p><p class="muted small">Escribe qué guardas ahí.</p>` : last.length ? `<p class="label">Lo último que guardaste</p><div class="list">${last.map((r) => row(r)).join('')}</div>` : '<p class="muted small">Escribe qué es. Si ya está apuntado, te digo dónde. Si no, lo guardamos en un momento.</p>';
+    } else {
+      const { direct, similar } = find(q); saving = st.force || !direct.length;
+      const w = key(q).join(' ');
+      if (!direct.length && w.length > 2 && !st.miss.startsWith(w)) st.miss = w;
+      box.innerHTML = `${direct.length ? `<div class="list">${direct.slice(0, 30).map((r) => row(r)).join('')}</div>` : ''}
+        ${!direct.length && similar.length ? `<p class="label">¿Será esto?</p><div class="list">${similar.map((r) => row(r)).join('')}</div>` : ''}
+        ${saving ? `<p class="dp-new">${direct.length ? '' : similar.length ? 'Si no es eso, ' : 'No lo tienes apuntado. '}${similar.length && !direct.length ? 'guárdalo aquí:' : '¿Dónde lo pones?'}</p>` : `<button type="button" class="btn ghost wide" data-act="dp.force">+ Guardar «${esc(q)}» como algo nuevo</button>`}`;
+    }
+    save.hidden = !saving; foot.hidden = !saving; form.classList.toggle('dp-saving', saving);
+  };
+  const spotNow = () => { form.querySelector('[data-spot]').innerHTML = spotHTML(st.spot); };
+  const stash = () => { const f = new FormData(form); st.more = readMore(Object.fromEntries(f)); st.place = f.get('place'); };
+  openSheet({
+    title: name(), size: 'dp-sheet', submit: 'Guardar',
+    body: `<input id="dp-q" name="title" maxlength="120" value="${esc(st.q)}" placeholder="¿Qué buscas o qué guardas?" aria-label="¿Qué buscas o qué guardas?" enterkeyhint="search" autocapitalize="sentences">
+      <div data-hits aria-live="polite"></div>
+      <div data-save hidden><div data-spot>${spotHTML(st.spot)}</div><details class="dp-more" ${st.moreOpen ? 'open' : ''}><summary>Más detalles</summary>${moreFields(st.more || {})}</details></div>`,
+    footer: '<button type="button" class="btn ghost" data-act="dp.later">Terminar de rellenar más tarde</button>',
+    onOpen(f) {
+      form = f; const q = f.querySelector('#dp-q');
+      q.addEventListener('input', () => { st.q = q.value; st.force = false; hits(); });
+      f.addEventListener('input', (e) => { if (e.target.name === 'place') Object.assign(st.spot, { place: e.target.value, ...(e.target.value ? { mId: '', hId: '' } : {}) }); });
+      f.querySelector('.dp-more').addEventListener('toggle', (e) => { st.moreOpen = e.target.open; });
+      hits(); q.focus();
+    },
+    onAction(act, el) {
+      if (act === 'dp.force') { st.force = true; hits(); return true; }
+      if (act === 'dp.see') { const m = st.miss, r = getAny(el.dataset.id, el.dataset.s); closeSheet(); if (r) see(r, m); return true; }
+      if (act === 'dp.later') {
+        const title = clean(form.querySelector('#dp-q').value); if (!title) { toast('Escribe al menos qué es.'); return true; }
+        const askAt = askTime(); stash(); store.put('cosas', { title, ...st.more, ...spotData(st.spot), todo: true, askAt, createdAt: Date.now() }); draft = null; closeSheet();
+        toast(`Apuntado. ${askAt > at(addDays(today(), 1), '00:00') - 1 ? 'Mañana por la mañana' : new Date(askAt).getHours() < 12 ? 'Por la mañana' : 'Esta noche'} te pregunto dónde está.`, { emoji: '🌙' }); return true;
+      }
+      return spotAct(act, el, st.spot, () => spotNow(), () => { quick(st); });
+    },
+    onSubmit(o) {
+      const title = clean(o.title); if (!title) { toast('Escribe qué es.'); return false; }
+      if (form.querySelector('[data-save]').hidden) { const d = find(title).direct[0]; if (d) { const m = st.miss; setTimeout(() => see(d, m), 60); } return !!d; }
+      if (!hasSpot(st.spot)) { toast('Falta el sitio. Si vas con prisa, pulsa «Terminar de rellenar más tarde».'); return false; }
+      const d = spotData(st.spot); store.put('cosas', { title, ...readMore(o), ...d, todo: false, createdAt: Date.now() }); draft = null;
+      toast(`Guardado: ${d.place}.`, { emoji: '📍' }); return true;
+    },
+  });
+  // Antes de ir a crear un mueble, se guarda lo escrito para seguir donde estaba
+  form.addEventListener('click', (e) => { if (e.target.closest('[data-act="dp.newm"]')) stash(); }, true);
+}
+const getAny = (id, sp) => (sp ? theirs().find((r) => r.id === id && r.sp === sp) : store.get('cosas', id));
+const save = (r, ch) => { if (r.sp) m_share.edit(r.sp, 'cosas', r.id, { ...m_share.recOf(r.sp, 'cosas', r.id), ...ch }); else store.patch('cosas', r.id, ch); };
+
+// ---------- Una cosa: dónde está, y si sigue ahí ----------
+function see(r, miss = '') {
+  if (r.todo && !r.sp) { complete(r); return; }
+  const m = !r.sp && muebleOf(r.mId), p = placeOf(r), can = !r.sp || r.can, asks = miss && !r.sp && !words([r.title, ...(r.aka || [])].join(' ')).some((w) => key(miss).some((t) => hit(t, w) > 1));
+  const facts = [whoWith(r) && `Con ${esc(whoWith(r))}`, r.seenOn ? `Comprobado: ${relDay(r.seenOn).toLowerCase()}` : r.createdAt && !r.sp ? `Guardado: ${relDay(new Date(r.createdAt).toLocaleDateString('sv')).toLowerCase()}` : '', r.prev && `Antes: ${esc(r.prev)}`, r.remind && r.remindOk !== r.remind && `Te lo recuerdo el ${fmtShort(r.remind)}`, r.aka?.length && `También: ${esc(r.aka.join(', '))}`].filter(Boolean);
+  openSheet({
+    title: r.title, size: 'compact',
+    body: `<p class="dp-at big">${svg('pin')}<span>${esc(p || 'Sin sitio apuntado')}</span></p>${m ? drawing(m, { sel: r.hId, act: 'dp.none' }) : ''}
+      ${asks ? `<div class="hint-card dp-also"><p>¿También lo llamas «${esc(miss)}»?</p><div class="quick-row"><button type="button" class="btn soft sm" data-act="dp.also">Sí</button><button type="button" class="btn ghost sm" data-act="dp.noalso">No</button></div></div>` : ''}
+      ${facts.length ? `<p class="muted small dp-facts">${facts.map((x) => `<span>${x}</span>`).join('')}</p>` : ''}${r.notes ? `<p class="gt-note">${esc(r.notes)}</p>` : ''}`,
+    footer: can ? `<button type="button" class="btn ghost" data-act="dp.edit1">Editar</button><button type="button" class="btn soft" data-act="dp.still">Sigue ahí</button><button type="button" class="btn primary" data-act="dp.moved">Lo he movido</button>` : '',
+    onAction(act, el) {
+      if (act === 'dp.none') return true;
+      if (act === 'dp.also') { store.patch('cosas', r.id, { aka: [...(r.aka || []), miss].slice(0, 12) }); el.closest('.dp-also').remove(); toast(`Hecho. Si buscas «${miss}», también sale.`); return true; }
+      if (act === 'dp.noalso') { el.closest('.dp-also').remove(); return true; }
+      if (act === 'dp.still') { if (!r.sp) store.patch('cosas', r.id, { seenOn: today() }); closeSheet(); toast('Perfecto. Ahí sigue.', { emoji: '📍' }); return true; }
+      if (act === 'dp.moved') { closeSheet(); setTimeout(() => move(r), 40); return true; }
+      if (act === 'dp.edit1') { closeSheet(); setTimeout(() => (r.sp ? move(r) : edit(r)), 40); return true; }
+      return false;
+    },
+  });
+}
+// Una hoja con el selector de sitio dentro. Sirve para mover, terminar de rellenar y editar
+function spotSheet({ title, r, s, before = '', after = '', footer = '', more = null, onSave, onAct }) {
+  let form;
+  const again = (o) => spotSheet({ title, r: { ...r, ...(o || {}) }, s, before, after, footer, more, onSave, onAct });
+  const draw = () => { form.querySelector('[data-spot]').innerHTML = spotHTML(s); };
+  openSheet({
+    title, body: `${typeof before === 'function' ? before(r) : before}<div data-spot>${spotHTML(s)}</div>${typeof after === 'function' ? after(r) : after}`, footer,
+    onOpen(f) { form = f; f.addEventListener('input', (e) => { if (e.target.name === 'place') Object.assign(s, { place: e.target.value, ...(e.target.value ? { mId: '', hId: '' } : {}) }); }); },
+    onAction(act, el) {
+      const o = Object.fromEntries(new FormData(form)), typed = more ? { ...('title' in o ? { title: o.title } : {}), ...readMore(o) } : {};
+      return spotAct(act, el, s, draw, () => again(typed)) || onAct?.(act, el, r) === true;
+    },
+    onSubmit(o) { if (!hasSpot(s) && !r.todo) { toast('Falta el sitio: elige uno o escríbelo.'); return false; } return onSave(o, spotData(s)); },
+  });
+}
+function move(r) {
+  const p = placeOf(r);
+  spotSheet({ title: `¿Dónde está ahora?`, r, s: { ...spotOf({}), open: '' }, before: `<p class="muted">${esc(r.title)}${p ? ` · Estaba en ${esc(p)}` : ''}</p>`,
+    onSave(o, d) {
+      if (r.sp) save(r, { place: d.place, todo: false }); else { const snap = store.snapshot('cosas', r.id); store.patch('cosas', r.id, { ...d, todo: false, seenOn: today(), ...(p && p !== d.place ? { prev: p } : {}) }); toast(`Apuntado: ${d.place}.`, { emoji: '📍', undo: () => store.restore('cosas', snap) }); return true; }
+      toast(`Apuntado: ${d.place}.`, { emoji: '📍' }); return true;
+    } });
+}
+const titleField = (r) => field('¿Qué es?', `<input name="title" maxlength="120" required value="${esc(r.title || '')}">`);
+const del = (act, el, r) => {
+  if (act !== 'dp.del') return false;
+  const snap = store.snapshot('cosas', r.id); store.del('cosas', r.id); closeSheet(); toast('Quitado.', { undo: () => store.restore('cosas', snap) }); return true;
+};
+const delBtn = (l) => `<button type="button" class="btn ghost danger-text" data-act="dp.del">${l}</button>`;
+function edit(r) {
+  spotSheet({ title: 'Editar', r, s: spotOf(r), more: true, before: titleField, after: moreFields, footer: other(r) ? '' : delBtn('Borrar'), onAct: del,
+    onSave(o, d) { const title = clean(o.title); if (!title) return false; const p = placeOf(r); store.patch('cosas', r.id, { title, ...readMore(o), ...d, ...(hasSpot(spotOf(d)) ? { todo: false } : {}), ...(p && d.place && p !== d.place ? { prev: p } : {}) }); toast('Cambios guardados.'); return true; } });
+}
+function complete(r) {
+  spotSheet({ title: `¿Dónde está «${r.title}»?`, r, s: spotOf(r), more: true, after: (x) => `<details class="dp-more"><summary>Más detalles</summary>${moreFields(x)}</details>`, footer: delBtn('Ya no hace falta'), onAct: del,
+    onSave(o, d) { if (!d.place) { toast('Falta el sitio: elige uno o escríbelo.'); return false; } store.patch('cosas', r.id, { ...readMore(o), ...d, todo: false }); toast(`Guardado: ${d.place}.`, { emoji: '📍' }); return true; } });
+}
+
+// ---------- Crear o cambiar un mueble ----------
+const TYPES = [['cajon', '+ Cajón', ['Cajón nuevo']], ['puerta', '+ Puertas', ['Puerta izquierda', 'Puerta derecha']], ['balda', '+ Balda', ['Balda nueva']], ['caja', '+ Caja', ['Caja nueva']]];
+function muebleEditor(m = null, { back = null } = {}) {
+  const st = m ? { ...m, rows: structuredClone(m.rows || []) } : { kind: '', room: '', name: '', label: '', rows: [] };
+  let form, touched = !!m, sel = cellsOf(st)[0]?.id || '', saved = null;
+  const auto = () => { const x = { ...st, name: '' }; return st.kind && (!free(st.kind) || st.label) ? short(x) : 'Se pone solo'; };
+  const where = () => { for (let i = 0; i < st.rows.length; i++) { const j = st.rows[i].cells.findIndex((c) => c.id === sel); if (j >= 0) return [i, j]; } return [-1, -1]; };
+  const parts = () => {
+    const k = st.kind, z = form.querySelector('[data-parts]'), [i, j] = where(), c = i >= 0 ? st.rows[i].cells[j] : null;
+    form.querySelector('[data-label]').hidden = !free(k); form.querySelector('[data-room]').hidden = !k || solo(k); form.querySelector('[data-rest]').hidden = !k;
+    form.querySelector('input[name=name]').placeholder = auto();
+    z.innerHTML = k ? `${drawing(st, { sel, count: m ? (h) => inside(m.id, h).length : null })}
+      ${c ? `<div class="dp-tools">${field('Nombre del hueco marcado', `<input name="cellname" maxlength="40" value="${esc(c.n)}">`)}<div class="quick-row">${st.rows[i].cells.length < 3 ? '<button type="button" class="btn ghost sm" data-act="dp.split">Partir en dos</button>' : ''}${i ? '<button type="button" class="btn ghost sm" data-act="dp.up">Subir</button>' : ''}${i < st.rows.length - 1 ? '<button type="button" class="btn ghost sm" data-act="dp.down">Bajar</button>' : ''}<button type="button" class="btn ghost sm danger-text" data-act="dp.cut">Quitar</button></div></div>` : ''}
+      <div class="chips">${TYPES.map(([t, l]) => `<button type="button" class="chip-btn" data-act="dp.add" data-v="${t}">${l}</button>`).join('')}</div>` : '';
+  };
+  openSheet({
+    title: m ? 'Editar mueble' : 'Mueble nuevo', submit: m ? 'Guardar cambios' : 'Crear',
+    body: `${field('¿Qué es?', chips('kind', KINDS.map(([v, l]) => ({ v, l })), st.kind))}
+      <div data-label hidden>${field('¿Cómo se llama?', `<input name="label" maxlength="40" value="${esc(st.label || '')}" placeholder="Ej.: vitrina, casa de la playa">`)}</div>
+      <div data-room hidden>${field('¿En qué habitación está?', `${chips('room', rooms().map((r) => ({ v: esc(r), l: esc(r) })), esc(st.room))}<input name="room2" maxlength="40" placeholder="Otra habitación" aria-label="Otra habitación">`)}</div>
+      <div data-rest hidden><p class="label">Por dentro: toca un hueco para ponerle nombre</p><div data-parts></div>
+      ${field('Nombre del mueble', `<input name="name" maxlength="40" value="${esc(st.name || '')}">`, 'Déjalo vacío y se pone solo. Si tienes dos iguales en la misma habitación, distínguelos: «Cómoda blanca».')}</div>`,
+    footer: m ? '<button type="button" class="btn ghost danger-text" data-act="dp.mdel">Quitar</button>' : '',
+    onOpen(f) {
+      form = f;
+      f.addEventListener('change', (e) => { if (e.target.name === 'kind') { st.kind = e.target.value; if (!touched) { st.rows = template(st.kind); sel = cellsOf(st)[0].id; } parts(); } if (e.target.name === 'room') { st.room = e.target.value; f.elements.room2.value = ''; } });
+      f.addEventListener('input', (e) => {
+        if (e.target.name === 'cellname') { const [i, j] = where(); if (i >= 0) { st.rows[i].cells[j].n = e.target.value; touched = true; const b = f.querySelector(`[data-h="${sel}"] span`); if (b) b.textContent = e.target.value || 'Sin nombre'; } }
+        if (e.target.name === 'label') { st.label = clean(e.target.value, 40); f.elements.name.placeholder = auto(); }
+        if (e.target.name === 'room2' && e.target.value) f.querySelectorAll('input[name=room]').forEach((r) => { r.checked = false; });
+      });
+      parts();
+    },
+    onAction(act, el) {
+      const [i, j] = where();
+      if (act === 'dp.cell') { sel = el.dataset.h; parts(); return true; }
+      if (act === 'dp.add') { if (st.rows.length >= 12) { toast('Como mucho, 12 filas.'); return true; } const t = TYPES.find((x) => x[0] === el.dataset.v), r = { t: t[0], cells: t[2].map(cell) }; st.rows.push(r); sel = r.cells[0].id; touched = true; parts(); return true; }
+      if (act === 'dp.split') { const c = cell(`${st.rows[i].cells[j].n} 2`.slice(0, 40)); st.rows[i].cells.splice(j + 1, 0, c); sel = c.id; touched = true; parts(); return true; }
+      if (act === 'dp.up' || act === 'dp.down') { const k = act === 'dp.up' ? i - 1 : i + 1; [st.rows[i], st.rows[k]] = [st.rows[k], st.rows[i]]; touched = true; parts(); return true; }
+      if (act === 'dp.cut') {
+        const n = m ? inside(m.id, sel).length : 0;
+        if (n) { toast(`Ahí ${n === 1 ? 'hay una cosa' : `hay ${n} cosas`}. Muévelas antes de quitar el hueco.`); return true; }
+        if (cellsOf(st).length < 2) { toast('Tiene que quedar al menos un hueco.'); return true; }
+        st.rows[i].cells.splice(j, 1); st.rows = st.rows.filter((r) => r.cells.length); sel = cellsOf(st)[0].id; touched = true; parts(); return true;
+      }
+      if (act === 'dp.mdel') { removeMueble(m); return true; }
+      if (act === 'sheet.close' && back) { closeSheet(); setTimeout(() => back(null), 40); return true; }
+      return false;
+    },
+    onSubmit(o) {
+      if (!o.kind) { toast('Elige qué es.'); return false; }
+      const label = free(o.kind) ? clean(o.label, 40) : '', room = solo(o.kind) ? '' : clean(o.room2, 40) || o.room || '', nm = clean(o.name, 40);
+      if (free(o.kind) && !label) { toast('Escribe cómo se llama.'); form.elements.label.focus(); return false; }
+      if (!solo(o.kind) && !room) { toast('Elige en qué habitación está.'); return false; }
+      const known = rooms().find((r) => norm(r) === norm(room)) || cap(room);
+      const rec = { kind: o.kind, label, room: solo(o.kind) ? '' : known, name: nm, rows: st.rows.map((r) => ({ t: r.t, cells: r.cells.map((c) => ({ id: c.id, n: clean(c.n, 40) })) })) };
+      const twin = muebles().find((x) => x.id !== m?.id && norm(full(x)) === norm(full(rec)));
+      if (twin) { toast(`Ya tienes «${full(twin)}». Ponle otro nombre a este: por su color, por su tamaño…`, { ms: 6000 }); form.elements.name.focus(); return false; }
+      saved = m ? store.patch('muebles', m.id, rec) : store.put('muebles', { ...rec, createdAt: Date.now() });
+      if (m) resync(m.id);
+      toast(m ? 'Cambios guardados.' : `Creado: ${full(saved)}.`, { emoji: m ? '' : '🗄️' });
+      if (back) setTimeout(() => back(saved), 40);
+      return true;
+    },
+  });
+}
+// Quitar un mueble no borra lo que hay dentro: se queda apuntado con el sitio escrito
+async function removeMueble(m) {
+  const l = inside(m.id);
+  if (!(await confirmSheet(l.length ? `Dentro ${l.length === 1 ? 'hay una cosa' : `hay ${l.length} cosas`}. No se ${l.length === 1 ? 'borra: se queda apuntada' : 'borran: se quedan apuntadas'} con el sitio escrito.` : `Se quita «${full(m)}».`, { ok: 'Quitar mueble', title: `¿Quitar «${full(m)}»?` }))) return;
+  const snaps = l.map((r) => store.snapshot('cosas', r.id)), sm = store.snapshot('muebles', m.id);
+  l.forEach((r) => store.patch('cosas', r.id, { place: placeOf(r), mId: '', hId: '' }));
+  store.del('muebles', m.id); if (location.hash.startsWith('#/donde/')) location.hash = '#/donde';
+  toast('Mueble quitado.', { undo: () => { store.restore('muebles', sm); snaps.forEach((s) => store.restore('cosas', s)); } });
+}
+
+// ---------- Pantallas ----------
+const openBtn = () => (on() ? `<button type="button" class="dp-open" data-act="dp.open">${svg('lupa')}<span><strong>${name()}</strong><small>${globalThis.__skin() === 'clasica' ? 'Buscar o guardar algo' : '¿Dónde puse…? Buscar o guardar algo'}</small></span></button>` : '');
+const askRow = (r) => row(r, `<button type="button" class="btn soft sm" data-act="dp.done" data-id="${r.id}">Completar</button>`);
+const remRow = (r) => `<div class="row"><button type="button" class="row-main" data-act="dp.see" data-id="${r.id}"><span class="row-title">${esc(r.title)}</span><span class="row-meta">${esc(placeOf(r) || 'Sin sitio apuntado')}</span></button><button type="button" class="btn soft sm" data-act="dp.seen" data-id="${r.id}">Visto</button></div>`;
+// En Hoy: lo que ya toca preguntar, arriba; lo demás, en su sitio de la lista
+function todayTop() { const l = dueAsk(); return l.length ? `<section class="block dp-ask"><h3 class="section-title">¿Dónde lo pusiste?</h3><div class="list">${l.map(askRow).join('')}</div></section>` : ''; }
+function todayCard() {
+  if (!on()) return '';
+  const l = pending().filter((r) => (r.askAt || 0) > Date.now()), m = dueRemind(); if (!l.length && !m.length) return '';
+  return `${m.length ? `<section class="block"><h3 class="section-title">Lo tienes guardado para hoy</h3><div class="list">${m.map(remRow).join('')}</div></section>` : ''}${l.length ? `<section class="block"><h3 class="section-title">Falta decir dónde está</h3><div class="list">${l.map(askRow).join('')}</div></section>` : ''}`;
+}
+// Se ofrece una sola vez, a quien ya usa la app
+const offer = () => (on() || cfg().visto || store.count('days') < 3 || store.settings.rt?.mode === 'ritmo' ? '' : `<section class="card dp-offer"><h2>¿Dónde puse…?</h2><p class="muted">Para lo que guardas muy bien y luego no aparece: apuntas dónde está en un momento y, cuando lo busques, te lo digo.</p><div class="quick-row"><button type="button" class="btn primary sm" data-act="dp.on">Activarlo</button><button type="button" class="btn ghost sm" data-act="dp.off">Ahora no</button></div></section>`);
+const tile = (m) => { const n = inside(m.id).length; return `<a class="dp-tile" href="#/donde/${m.id}">${mini(m)}<strong>${esc(short(m))}</strong><small>${n ? plural(n, 'cosa', 'cosas') : 'Sin nada apuntado'}</small></a>`; };
+let picked = '';
+function muebleView(m) {
+  const l = inside(m.id), cs = cellsOf(m), c = cs.find((x) => x.id === picked), list = c ? inside(m.id, c.id) : l;
+  const lost = l.filter((r) => !cs.some((x) => x.id === r.hId));
+  return `<header class="page-head"><div><p class="eyebrow"><a href="#/donde">${name()}</a></p><h1>${esc(full(m))}</h1></div><button type="button" class="icon-btn" data-act="dp.medit" data-id="${m.id}" aria-label="Editar mueble">${svg('edit')}</button></header>
+    ${drawing(m, { sel: c?.id || '', act: 'dp.pick', count: (h) => inside(m.id, h).length })}
+    <button type="button" class="btn primary wide dp-here" data-act="dp.here" data-m="${m.id}" data-h="${c?.id || (cs.length === 1 ? cs[0].id : '')}">Guardar algo ${c ? 'en este hueco' : 'aquí'}</button>
+    <section class="block"><h3 class="section-title">${c ? esc(c.n || 'Este hueco') : 'Todo lo que hay'}</h3>${list.length ? `<div class="list">${(c ? list : [...cs.flatMap((x) => l.filter((r) => r.hId === x.id)), ...lost]).map((r) => row(r)).join('')}</div>` : `<p class="muted">${c ? 'Nada apuntado aquí todavía.' : 'Nada apuntado todavía. Toca un hueco y guarda algo.'}</p>`}</section>`;
+}
+const View = {
+  title: '¿Dónde puse…?',
+  render({ params }) {
+    if (!cfg().visto) setTimeout(() => setCfg({ visto: true }), 0);
+    const m = params[0] && muebleOf(params[0]); if (m) return muebleView(m);
+    const ms = muebles(), l = all().filter((r) => !r.todo), ask = pending(), byRoom = [...new Set(ms.map((x) => x.room || ''))].sort((a, b) => (a === '') - (b === ''));
+    const last = l.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 5), out = l.filter((r) => r.sp || !muebleOf(r.mId)), abc = l.slice().sort((a, b) => a.title.localeCompare(b.title, 'es'));
+    const soon = mine().filter((r) => r.remind && r.remind > today()).sort((a, b) => a.remind.localeCompare(b.remind));
+    return `<header class="page-head"><div><h1>${icon('donde')} ${name()}</h1></div><button type="button" class="btn soft sm" data-act="dp.mnew">+ Mueble</button></header>
+      <button type="button" class="dp-open" data-act="dp.open">${svg('lupa')}<span><strong>Buscar o guardar algo</strong><small>Pasaporte, pilas, un regalo…</small></span></button>
+      ${ask.length ? `<section class="block"><h3 class="section-title">Falta decir dónde está</h3><div class="list">${ask.map(askRow).join('')}</div></section>` : ''}
+      ${!l.length && !ms.length && !ask.length ? empty('🔎', 'Para lo que guardas muy bien y luego no aparece. Apunta una cosa o empieza por dibujar un mueble.', '<button type="button" class="btn soft" data-act="dp.mnew">Crear mi primer mueble</button>') : ''}
+      ${last.length ? `<section class="block"><h3 class="section-title">Lo último</h3><div class="list">${last.map((r) => row(r)).join('')}</div></section>` : ''}
+      ${byRoom.map((rm) => `<section class="block"><div class="section-head"><h3 class="section-title">${esc(rm || 'Otros sitios')}</h3>${rm ? `<button type="button" class="icon-btn sm" data-act="dp.rroom" data-v="${esc(rm)}" aria-label="Cambiar el nombre de ${esc(rm)}">${svg('edit')}</button>` : ''}</div><div class="dp-tiles">${ms.filter((x) => (x.room || '') === rm).map(tile).join('')}</div></section>`).join('')}
+      ${l.length && !ms.length ? '<button type="button" class="btn soft wide" data-act="dp.mnew">Dibujar un mueble</button>' : ''}
+      ${out.length && ms.length ? `<section class="block"><h3 class="section-title">Fuera de tus muebles</h3><div class="list">${out.slice(0, 8).map((r) => row(r)).join('')}</div></section>` : ''}
+      ${soon.length ? `<section class="block"><h3 class="section-title">Te lo recordaré</h3><div class="list">${soon.map((r) => row(r, `<span class="small muted">${esc(fmtShort(r.remind))}</span>`)).join('')}</div></section>` : ''}
+      ${abc.length > 5 ? `<details class="card"><summary>Todo lo guardado (${abc.length})</summary><div class="list">${abc.map((r) => row(r)).join('')}</div></details>` : ''}`;
+  },
+};
+window.addEventListener('hashchange', () => { picked = ''; });
+
+const again = () => store.emit({ ui: true });
+reg({
+  'dp.open'() { quick(); },
+  'dp.see'(el) { const r = getAny(el.dataset.id, el.dataset.s); if (r) see(r); },
+  'dp.done'(el) { const r = store.get('cosas', el.dataset.id); if (r) complete(r); },
+  'dp.seen'(el) { const r = store.get('cosas', el.dataset.id); if (!r) return; const snap = store.snapshot('cosas', r.id); store.patch('cosas', r.id, { remindOk: r.remind }); toast('Visto. Sigue guardado.', { undo: () => store.restore('cosas', snap) }); },
+  'dp.mnew'() { muebleEditor(null, { back: (m) => { if (m) location.hash = `#/donde/${m.id}`; } }); },
+  'dp.medit'(el) { const m = muebleOf(el.dataset.id); if (m) muebleEditor(m); },
+  'dp.pick'(el) { picked = picked === el.dataset.h ? '' : el.dataset.h; again(); },
+  'dp.here'(el) { const { m, h } = el.dataset; quick(null, { mId: h ? m : '', hId: h, place: '', open: m, room: muebleOf(m)?.room || 'Otros sitios' }); },
+  'dp.rroom'(el) {
+    const old = el.dataset.v;
+    openSheet({ title: 'Habitación', size: 'compact', body: field('Nombre', `<input name="name" maxlength="40" required value="${esc(old)}" autofocus>`, 'Cambia en todos los muebles que están ahí.'),
+      onSubmit(o) { const n = clean(o.name, 40); if (!n) return false; muebles().filter((m) => m.room === old).forEach((m) => { store.patch('muebles', m.id, { room: n }); resync(m.id); }); return true; } });
+  },
+  'dp.on'() { const cur = {}; globalThis.__MODS_LIST.forEach(([id]) => { if (id !== 'gamify') cur[id] = globalThis.__modOn(id); }); store.setSettings({ mods: { ...cur, donde: true }, donde: { ...cfg(), visto: true } }); toast('Activado. Lo tienes en Hoy y en Mi espacio.', { emoji: '🔎' }); },
+  'dp.off'() { setCfg({ visto: true }); toast('Vale. Si lo quieres más adelante, está en Configuración › Módulos.'); },
+});
+
+// ---------- Avisos: sin decir qué es ni dónde está, por si alguien ve la pantalla ----------
+globalThis.__findSchedule = () => {
+  if (!on()) return [];
+  const old = Date.now() - 2 * 86400000, out = [];
+  for (const t of new Set(pending().map((r) => r.askAt || 0))) if (t > old) out.push({ key: `dp:${t}`, at: t, title: `🔎 ${name()}`, body: 'Te falta decir dónde pusiste algo. Es un momento.', url: '#/hoy' });
+  for (const d of new Set(mine().filter((r) => r.remind && r.remindOk !== r.remind).map((r) => r.remind))) { const t = at(d, '09:00'); if (t > old) out.push({ key: `dr:${d}`, at: t, title: `🔎 ${name()}`, body: 'Tienes algo guardado para hoy. Ábrelo y te digo dónde.', url: '#/hoy' }); }
+  return out;
+};
+globalThis.__find = {
+  btn: openBtn, top: todayTop, card: todayCard, offer, due: () => dueAsk().length,
+  line: () => { const n = all().filter((r) => !r.todo).length; return n ? plural(n, 'cosa apuntada', 'cosas apuntadas') : 'Lo que guardas muy bien'; },
+  items: (d) => (on() ? mine().filter((r) => r.remind === d).map((r) => ({ key: `dp-${r.id}`, kind: 'cosa', title: `Lo tienes guardado: ${r.title}`, time: null, duration: null, important: false, done: r.remindOk === r.remind, ref: r, emoji: '🔎' })) : []),
+};
+return { View, find, on, quick };
+})();
 // ===== js/app.js =====
 // ===== V2.4.3.0 · ENERGÍA Y RESCATE =====
 const m_energy = (() => {
@@ -13446,6 +13908,7 @@ function hubNew() {
     full && card('r-houston', icon('houston'), 'Houston, tengo un problema', 'No consigo empezar. Elige tú por mí; el tiempo solo corre cuando pulse «Empezar».', '<button data-act="rescue.houston">') + (full ? '</button>' : ''),
     full && card('r-urgente', icon('urgente'), 'Semáforo', 'Tengo demasiado. Ayúdame a decidir: hoy, después o soltar.', '<a href="#/rescate/urgente">') + (full ? '</a>' : ''),
     card('r-ancla', icon('ancla'), 'Anclaje', 'Necesito volver al presente o un chute de dopamina.', '<a href="#/rescate/ancla">') + '</a>',
+    globalThis.__modOn('donde') && card('r-ancla', icon('donde'), 'No encuentro algo', 'Míralo entre lo que guardaste, sin dar vueltas.', '<button data-act="dp.open">') + '</button>',
     card('r-bateria', svg('sofa'), 'Descanso sin culpa', 'Parar también suma: un rato de descanso con temporizador.', '<a href="#/rescate/descanso">') + '</a>',
     card('r-ancla', svg('chat'), 'Necesito unas palabras de ánimo', 'Una frase amable, y las que quieras después.', '<a href="#/rescate/animo">') + '</a>',
     full && card('r-urgente', svg('notes'), 'Vaciar la cabeza', 'Escribirlo todo sin orden. Se guarda en tu cuaderno.', '<a href="#/rescate/cabeza">') + (full ? '</a>' : ''),
@@ -13626,7 +14089,7 @@ const AREAS = [
     { t: 'Cerrar el día con «Terminar el día»', sp: 'endday' },
     { t: 'Un descanso sin culpa de 10 minutos', go: '#/rescate/descanso' }] },
 ];
-const OFFER_ORDER = ['salud', 'cocina', 'hogar', 'estudio', 'ocio', 'proyectos', 'gastos'];
+const OFFER_ORDER = ['salud', 'cocina', 'hogar', 'estudio', 'ocio', 'proyectos', 'gastos', 'donde'];
 const A = (id) => AREAS.find((a) => a.id === id);
 const rt = () => store.settings.rt || null;
 const setRt = (p) => store.setSettings({ rt: { ...(rt() || {}), ...p } });
@@ -13973,6 +14436,7 @@ const E = {
   salud: ['Recordatorio de salud', () => icon('salud'), () => openKind('salud')],
   sesion: ['Sesión', () => icon('ejercicio'), () => run('ex.new')],
   persona: ['Persona', () => icon('gente'), () => run('gt.new')],
+  guardado: ['He guardado algo', () => icon('donde'), () => run('dp.open')],
   quedada: ['Plan con amigos', () => svg('heart'), () => run('fr.free')],
   cita: ['Idea para dos', () => svg('heart'), () => run('pair.new')],
   espacio: ['Espacio compartido', () => svg('send'), () => run('sh.new')],
@@ -13984,8 +14448,8 @@ const lab = (id) => (typeof E[id][0] === 'function' ? E[id][0]() : E[id][0]);
 // El icono grande de arriba es siempre lo propio de la pantalla (y de la pestaña) en la que estás
 const MONEY_TAB = { radar: 'm_pago', misiones: 'm_mision', gravedad: 'm_deuda' };
 const FOOD_TAB = { recetas: 'cocina', despensa: 'producto', compra: 'compra' };
-const MODOF = { estudio: 'estudio', gastos: 'gastos', media: 'ocio', plan: 'ocio', proyectos: 'proyectos', cocina: 'cocina', objetivos: 'objetivos', hogar: 'hogar', salud: 'salud' };
-const MAIN = { hoy: 'tareahoy', agenda: 'tarev', avisos: 'aviso', objetivos: 'objetivos', hogar: 'hogar', salud: 'salud', ejercicio: 'sesion', gente: 'persona', compartido: 'espacio' };
+const MODOF = { guardado: 'donde', estudio: 'estudio', gastos: 'gastos', media: 'ocio', plan: 'ocio', proyectos: 'proyectos', cocina: 'cocina', objetivos: 'objetivos', hogar: 'hogar', salud: 'salud' };
+const MAIN = { donde: 'guardado', hoy: 'tareahoy', agenda: 'tarev', avisos: 'aviso', objetivos: 'objetivos', hogar: 'hogar', salud: 'salud', ejercicio: 'sesion', gente: 'persona', compartido: 'espacio' };
 const third = (r) => {
   const [, a] = parts();
   if (r === 'gastos') return MONEY_TAB[a] || 'm_gasto';
@@ -13998,7 +14462,7 @@ const third = (r) => {
   if (r === 'gente' && a === 'amigos') return 'quedada';
   return MAIN[r] || 'idea';
 };
-const boxIds = (r, th) => ['planificar', 'aviso', 'bloque', 'dias', 'nota', 'hogar', 'salud', 'gastos', 'compra', 'cocina', 'estudio', 'proyectos', 'objetivos', 'media', 'plan']
+const boxIds = (r, th) => ['planificar', 'aviso', 'bloque', 'dias', 'nota', 'hogar', 'salud', 'gastos', 'compra', 'cocina', 'estudio', 'proyectos', 'objetivos', 'media', 'plan', 'guardado']
   .filter((id) => id !== th && !(id === 'planificar' && ['tareahoy', 'tarev'].includes(th)) && !(id === 'gastos' && r === 'gastos') && !(id === 'compra' && !on('cocina')) && !(['bloque', 'dias'].includes(id) && r !== 'agenda') && !(id === 'nota' && r === 'agenda') && (!MODOF[id] || on(MODOF[id])));
 // ---- Abanico: solo 3 iconos ----
 let fan = null;
@@ -14239,10 +14703,10 @@ const { Avisos, Perfil, boardCount, avatarHTML } = m_views_board;
 const ROUTES = {
   hoy: Today, bandeja: Inbox, enfoque: Focus, crono: Stopwatch, agenda: Agenda, rescate: Rescue, inicio: Life, vida: Life, avisos: Avisos, perfil: Perfil,
   estudio: Study, hogar: Home, cocina: Food, gastos: Money, salud: Health, proyectos: Projects, ocio: Leisure,
-  objetivos: Goals, archivo: Archive, ajustes: Settings, gente: m_gente.View, ejercicio: Extra.Exercise, juego: Extra.Game, compartido: m_share.View,
+  objetivos: Goals, archivo: Archive, ajustes: Settings, gente: m_gente.View, ejercicio: Extra.Exercise, juego: Extra.Game, compartido: m_share.View, donde: m_donde.View,
 };
 const NAV = [['hoy', 'Hoy'], ['agenda', 'Agenda'], ['avisos', 'Avisos'], ['inicio', 'Mi espacio']];
-const NAV_OF = { gente: 'inicio', compartido: 'inicio', bandeja: 'hoy', enfoque: 'hoy', crono: 'hoy', vida: 'inicio', estudio: 'inicio', hogar: 'inicio', cocina: 'inicio', gastos: 'inicio', salud: 'inicio', proyectos: 'inicio', ocio: 'inicio', objetivos: 'inicio', archivo: 'inicio', ejercicio: 'inicio', juego: 'inicio' };
+const NAV_OF = { donde: 'inicio', gente: 'inicio', compartido: 'inicio', bandeja: 'hoy', enfoque: 'hoy', crono: 'hoy', vida: 'inicio', estudio: 'inicio', hogar: 'inicio', cocina: 'inicio', gastos: 'inicio', salud: 'inicio', proyectos: 'inicio', ocio: 'inicio', objetivos: 'inicio', archivo: 'inicio', ejercicio: 'inicio', juego: 'inicio' };
 
 function parseRoute() {
   const h = location.hash.replace(/^#\/?/, '');
@@ -14256,7 +14720,7 @@ let lastKey = '';
 
 // ---------- Volver: a la pantalla anterior de verdad (cambiar de pestaña no cuenta como pantalla) ----------
 const TOP = ['hoy', 'agenda', 'avisos', 'inicio', 'vida'];
-const DETAIL = ['estudio', 'proyectos', 'rescate', 'gente', 'compartido', 'enfoque'];
+const DETAIL = ['estudio', 'proyectos', 'rescate', 'gente', 'compartido', 'enfoque', 'donde'];
 const inBook = (r) => r.name === 'bandeja' && r.params[0] === 'cuaderno'; // la estantería, un cuaderno y una nota son pantallas distintas
 const inNotes = (r) => r.name === 'gente' && r.params[0] === 'pareja' && !!r.params[1]; // los mensajitos, dentro de Pareja
 const isDetail = (r) => (DETAIL.includes(r.name) && !!r.params[0] && r.params[0] !== 'pareja') || (inBook(r) && !!r.params[1]) || inNotes(r);

@@ -57,10 +57,10 @@ const { Avisos, Perfil, boardCount, avatarHTML } = m_views_board;
 const ROUTES = {
   hoy: Today, bandeja: Inbox, enfoque: Focus, crono: Stopwatch, agenda: Agenda, rescate: Rescue, inicio: Life, vida: Life, avisos: Avisos, perfil: Perfil,
   estudio: Study, hogar: Home, cocina: Food, gastos: Money, salud: Health, proyectos: Projects, ocio: Leisure,
-  objetivos: Goals, archivo: Archive, ajustes: Settings, gente: m_gente.View, ejercicio: Extra.Exercise, juego: Extra.Game, compartido: m_share.View,
+  objetivos: Goals, archivo: Archive, ajustes: Settings, gente: m_gente.View, ejercicio: Extra.Exercise, juego: Extra.Game, compartido: m_share.View, donde: m_donde.View,
 };
 const NAV = [['hoy', 'Hoy'], ['agenda', 'Agenda'], ['avisos', 'Avisos'], ['inicio', 'Mi espacio']];
-const NAV_OF = { gente: 'inicio', compartido: 'inicio', bandeja: 'hoy', enfoque: 'hoy', crono: 'hoy', vida: 'inicio', estudio: 'inicio', hogar: 'inicio', cocina: 'inicio', gastos: 'inicio', salud: 'inicio', proyectos: 'inicio', ocio: 'inicio', objetivos: 'inicio', archivo: 'inicio', ejercicio: 'inicio', juego: 'inicio' };
+const NAV_OF = { donde: 'inicio', gente: 'inicio', compartido: 'inicio', bandeja: 'hoy', enfoque: 'hoy', crono: 'hoy', vida: 'inicio', estudio: 'inicio', hogar: 'inicio', cocina: 'inicio', gastos: 'inicio', salud: 'inicio', proyectos: 'inicio', ocio: 'inicio', objetivos: 'inicio', archivo: 'inicio', ejercicio: 'inicio', juego: 'inicio' };
 
 function parseRoute() {
   const h = location.hash.replace(/^#\/?/, '');
@@ -74,7 +74,7 @@ let lastKey = '';
 
 // ---------- Volver: a la pantalla anterior de verdad (cambiar de pestaña no cuenta como pantalla) ----------
 const TOP = ['hoy', 'agenda', 'avisos', 'inicio', 'vida'];
-const DETAIL = ['estudio', 'proyectos', 'rescate', 'gente', 'compartido', 'enfoque'];
+const DETAIL = ['estudio', 'proyectos', 'rescate', 'gente', 'compartido', 'enfoque', 'donde'];
 const inBook = (r) => r.name === 'bandeja' && r.params[0] === 'cuaderno'; // la estantería, un cuaderno y una nota son pantallas distintas
 const inNotes = (r) => r.name === 'gente' && r.params[0] === 'pareja' && !!r.params[1]; // los mensajitos, dentro de Pareja
 const isDetail = (r) => (DETAIL.includes(r.name) && !!r.params[0] && r.params[0] !== 'pareja') || (inBook(r) && !!r.params[1]) || inNotes(r);

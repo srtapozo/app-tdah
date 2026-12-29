@@ -15,7 +15,7 @@ const { openEventEditor, openTaskEditor } = m_editors;
 
 
 const ui = { sel: null, mode: 'lista', start: null, stp: new Set(), mf: new Set(['todo']), doneOpen: false, more: false };
-const KIND_LABEL = { step: 'Paso', task: 'Tarea', event: 'Evento', cal: 'Calendario', study: 'Estudio', exam: 'Examen', review: 'Repaso', get chore() { return (globalThis.__space?.() ? 'Hábitat' : 'Hogar'); }, health: 'Salud', payment: 'Pago', plan: 'Plan', notice: 'Aviso', cycle: '' };
+const KIND_LABEL = { step: 'Paso', task: 'Tarea', event: 'Evento', cal: 'Calendario', study: 'Estudio', exam: 'Examen', review: 'Repaso', get chore() { return (globalThis.__space?.() ? 'Hábitat' : 'Hogar'); }, health: 'Salud', payment: 'Pago', plan: 'Plan', notice: 'Aviso', get cosa() { return globalThis.__name('donde'); }, cycle: '' };
 const PX_PER_MIN = 1; // 60px por hora
 const COLLAPSED = 34;
 
@@ -63,6 +63,7 @@ function itemRowBase(i, d) {
     : i.kind === 'payment' ? `data-act="nav" data-href="#/gastos/${i.ref.month}"`
     : i.kind === 'plan' ? `data-act="plan.edit" data-id="${i.ref.id}"`
     : i.kind === 'gente' ? `data-act="nav" data-href="#/gente/${i.ref.id}"`
+    : i.kind === 'cosa' ? `data-act="dp.see" data-id="${i.ref.id}"`
     : i.kind === 'cycle' ? 'data-act="nav" data-href="#/salud"'
     : i.kind === 'notice' ? `data-act="notice.edit" data-id="${i.ref.id}"` : '';
   const check = i.shared ? `<button class="check ${i.done ? 'on' : ''}" data-act="${i.shared.step ? 'sh.chorestep' : 'sh.done'}" data-s="${i.shared.sid}" data-id="${i.shared.id}" data-step="${i.shared.step || ''}" aria-label="Hecho"></button>` : i.kind === 'step' ? `<button class="check ${i.done ? 'on' : ''}" data-act="ag.stepCheck" data-id="${i.ref.id}" data-step="${i.step.id}" aria-label="Paso hecho"></button>` : i.kind === 'pstep' && i.can ? `<button class="check" data-act="pair.step" data-id="${i.ref.id}" data-step="${i.step.id}" aria-label="Paso hecho"></button>` : i.kind === 'task' && !i.done ? `<button class="check" data-act="task.done" data-id="${i.ref.id}" aria-label="Hecha"></button>`

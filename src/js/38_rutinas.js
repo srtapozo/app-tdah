@@ -32,7 +32,7 @@ const AREAS = [
     { t: 'Cerrar el día con «Terminar el día»', sp: 'endday' },
     { t: 'Un descanso sin culpa de 10 minutos', go: '#/rescate/descanso' }] },
 ];
-const OFFER_ORDER = ['salud', 'cocina', 'hogar', 'estudio', 'ocio', 'proyectos', 'gastos'];
+const OFFER_ORDER = ['salud', 'cocina', 'hogar', 'estudio', 'ocio', 'proyectos', 'gastos', 'donde'];
 const A = (id) => AREAS.find((a) => a.id === id);
 const rt = () => store.settings.rt || null;
 const setRt = (p) => store.setSettings({ rt: { ...(rt() || {}), ...p } });
