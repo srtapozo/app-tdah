@@ -108,6 +108,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.54.1.0', 'Radar y Avisos, con más calma: «Todo» ya no mezcla los pagos. Misión ERIS (o Mi dinero) va en su propio botón, con un número solo si hay algo que confirmar'],
   ['V2.54.0.0', '«¿Dónde puse…?»: si algo no aparece, te acompaño a buscarlo sitio a sitio, sin repetir y pudiendo parar · Al aparecer, se queda apuntado · «Se lo dejé a…», con la persona de Mi gente y un día para preguntarte si ha vuelto · Lo que tiene cada persona, también en su ficha'],
   ['V2.53.0.0', 'Módulo nuevo, «¿Dónde puse…?» (se activa en Configuración): una sola hoja para buscar y guardar, desde Hoy, Mi espacio, el «+» y Rescate · Entiende tildes, erratas y palabras parecidas, y aprende cómo llamas a cada cosa · Muebles con cajones, puertas y baldas, por habitaciones · «Terminar de rellenar más tarde», «Lo he movido» y «Recuérdamelo el…» · Cada cosa es tuya; si quieres, se comparte'],
   ['V2.52.0.0', 'Lo compartido sale en la lista de cada módulo, con su marca; Compartido queda solo para elegir con quién y qué · Mi gente: notas de cada persona, aniversarios y planes con amigos (ideas al azar, con quién y una sugerencia de vez en cuando) · Pareja vinculada con su ficha y vuestro aniversario a la vista · «Revisar mañana» en los avisos que preguntan · Las fechas se escriben bien con el teclado'],
@@ -195,7 +196,7 @@ const CHANGELOG = [
 ];
 const linkedNow = () => store.settings.linkBoard !== false;
 globalThis.__avisosSet = () => { const linked = linkedNow; return globalThis.__setSec('Avisos y Agenda', `<label class="toggle board-switch"><input type="checkbox" data-change="board.link" ${linked() ? 'checked' : ''}><span class="switch"></span>
-        <span class="toggle-text">Avisos y Agenda se reflejan<small>${linked() ? 'Aquí ves también lo de tu agenda, y tus avisos aparecen en ella.' : 'Separados: aquí solo ves tus avisos y la agenda no los muestra.'}</small></span></label>`) + globalThis.__setSec('Filtrar por categorías', `<div class="chips">${[['cats', 'Varias a la vez'], ['dos', `«Todo» y «${esc(globalThis.__eris.name())}»`]].map(([v, l]) => { const on = (store.settings.rdMode === 'dos' ? 'dos' : 'cats') === v; return `<button type="button" class="chip-btn ${on ? 'on' : ''}" aria-pressed="${on}" data-act="rd.mode" data-v="${v}">${l}</button>`; }).join('')}</div><small class="hint">${store.settings.rdMode === 'dos' ? `«Todo» deja fuera ${esc(globalThis.__eris.name())}, que va en su propio botón${globalThis.__modOn('gastos') ? '' : '. Ahora ese módulo está desactivado'}.` : 'Marca las que quieras ver juntas. «Todo» las quita todas.'}</small>`) + globalThis.__setSec('Radar', `<label class="toggle"><input type="checkbox" data-change="rd.notif" ${store.settings.rdNotify !== false ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Notificaciones a las 15h y 21h<small>Si hay avisos nuevos sin mirar. Necesita las notificaciones permitidas y la app abierta o en segundo plano.</small></span></label>`) + globalThis.__setSec('Con la app cerrada', `<p class="small muted">Avisos con la app cerrada: <strong>${store.getLocal('push') ? 'activados en este móvil' : 'sin activar'}</strong>${store.getLocal('pushErr') ? ` · ${esc(store.getLocal('pushErr'))}` : ''}</p>
+        <span class="toggle-text">Avisos y Agenda se reflejan<small>${linked() ? 'Aquí ves también lo de tu agenda, y tus avisos aparecen en ella.' : 'Separados: aquí solo ves tus avisos y la agenda no los muestra.'}</small></span></label>`) + globalThis.__setSec('Filtrar por categorías', `<div class="chips">${[['cats', 'Varias a la vez'], ['dos', `«Todo» y «${esc(globalThis.__eris.name())}»`]].map(([v, l]) => { const on = (store.settings.rdMode === 'dos' ? 'dos' : 'cats') === v; return `<button type="button" class="chip-btn ${on ? 'on' : ''}" aria-pressed="${on}" data-act="rd.mode" data-v="${v}">${l}</button>`; }).join('')}</div><small class="hint">${store.settings.rdMode === 'dos' ? `Solo esos dos botones${rdSplit() ? '' : '. Ahora ese módulo está desactivado'}.` : `Marca las que quieras ver juntas. ${rdSplit() ? `«Todo» son todas menos ${esc(globalThis.__eris.name())}, que va en su propio botón.` : '«Todo» las quita todas.'}`}</small>`) + globalThis.__setSec('Radar', `<label class="toggle"><input type="checkbox" data-change="rd.notif" ${store.settings.rdNotify !== false ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Notificaciones a las 15h y 21h<small>Si hay avisos nuevos sin mirar. Necesita las notificaciones permitidas y la app abierta o en segundo plano.</small></span></label>`) + globalThis.__setSec('Con la app cerrada', `<p class="small muted">Avisos con la app cerrada: <strong>${store.getLocal('push') ? 'activados en este móvil' : 'sin activar'}</strong>${store.getLocal('pushErr') ? ` · ${esc(store.getLocal('pushErr'))}` : ''}</p>
       <button class="btn primary sm" data-act="set.push">${store.getLocal('push') ? 'Volver a conectar' : 'Activar avisos con la app cerrada'}</button>`); };
 const novedades = () => `<details class="card" ${globalThis.__newsOpen ? 'open' : ''} ontoggle="globalThis.__newsOpen=this.open"><summary class="section-title">🆕 Novedades</summary>${CHANGELOG.slice(0, 3).map(([v, t], i) => `<details ${i === 0 ? 'open' : ''}><summary><strong>${v}</strong></summary><p class="small">${esc(t)}</p></details>`).join('')}</details>`;
 const catOf = (kind, ref) => {
@@ -203,32 +204,37 @@ const catOf = (kind, ref) => {
   return { chore: 'hogar', event: 'evento', cal: 'evento', shared: ref?.c === 'plans' ? 'plan' : 'evento', study: 'estudio', exam: 'estudio', review: 'estudio', health: 'salud', payment: 'pago', plan: 'plan', notice: 'aviso', gente: ref?.cumple ? 'cumple' : 'gente' }[kind] || 'aviso';
 };
 const CK = { buro: ['Burocracia', '#8c6d46'], hogar: ['Hogar', '#b4573c'], estudio: ['Estudio', '#4f46b8'], tarea: ['Tarea', '#3f8f63'], evento: ['Evento', '#3f73c4'], plan: ['Ocio', '#8560bd'], pago: ['Pago', '#d08a1e'], cumple: ['Cumple', '#d35d8c'], salud: ['Salud', '#23959a'], gente: ['Gente', '#8a6d3b'], aviso: ['Aviso', '#6b7280'], nota: ['Nota', '#c2a011'], get dinero() { return [globalThis.__eris.name(), '#5b47d6']; } };
-// Dos formas de filtrar, a elegir en Ajustes: varias categorías a la vez, o «Todo» y el dinero aparte
-const rdTwo = () => store.settings.rdMode === 'dos' && !!globalThis.__modOn?.('gastos');
-const rdPick = () => (store.getLocal('rdTwo') === 'dinero' ? 'dinero' : 'todo');
+// El dinero va siempre en su propio botón (V2.54.1): mezclado con lo demás, confirmar pagos agobiaba.
+// En Ajustes se elige si al lado de «Todo» salen las demás categorías (varias a la vez) o solo esos dos botones
+const rdSplit = () => !!globalThis.__modOn?.('gastos');
+const rdTwo = () => store.settings.rdMode === 'dos' && rdSplit();
+const rdPick = () => (rdSplit() && store.getLocal('rdTwo') === 'dinero' ? 'dinero' : 'todo');
+// El número del botón: solo lo que hay que confirmar ya, no lo que está por venir
+const toConfirm = () => erisAsks().length + boardPays().filter((p) => !p.done && !p.daily && p.due <= today() && rdOf(payItem(p)) === 'eris').length;
+const rdClear = () => { for (const k of ['ckCats', 'ckShare', 'rdCats']) store.setLocal(k, [], { silent: true }); };
 // Marcarlas todas es lo mismo que «Todo»: como mucho, una menos de las que hay
 function rdToggle(key, v, all) {
   const cur = store.getLocal(key, []).filter((k) => all.includes(k)), next = !v ? [] : cur.includes(v) ? cur.filter((k) => k !== v) : [...cur, v];
-  store.setLocal(key, next.length >= all.length ? [] : next, { silent: true }); store.emit({ ui: true });
+  store.setLocal(key, next.length >= all.length ? [] : next, { silent: true }); store.setLocal('rdTwo', 'todo', { silent: true }); store.emit({ ui: true });
 }
 reg({
-  'rd.two'(el) { store.setLocal('rdTwo', el.dataset.v, { silent: true }); rdSel = ''; store.emit({ ui: true }); },
+  'rd.two'(el) { const v = el.dataset.v; rdClear(); store.setLocal('rdTwo', v === 'dinero' && rdPick() === 'dinero' ? 'todo' : v, { silent: true }); rdSel = ''; store.emit({ ui: true }); },
   'rd.mode'(el) { store.setSettings({ rdMode: el.dataset.v }); globalThis.__reopenSet('avisos'); },
 });
 globalThis.__cat = (kind, ref) => { const k = catOf(kind, ref); return `--cat:${CK[k][1]}`; };
 globalThis.__catName = (kind, ref) => CK[catOf(kind, ref)][0];
 globalThis.__cork = (secs, key = 'ckShare') => {
-  const all = secs.flatMap((x) => x.items), types = [...new Set(all.map((i) => i.k))], isM = (i) => i.k === 'pago' || i.k === 'dinero', two = key === 'ckCats' && rdTwo(), pick = rdPick();
-  const f = store.getLocal(key, []).filter((k) => types.includes(k)), ok = (i) => (two ? isM(i) === (pick === 'dinero') : !f.length || f.includes(i.k));
+  const split = key === 'ckCats' && rdSplit(), two = split && rdTwo(), eris = split && rdPick() === 'dinero', isM = (i) => split && (i.k === 'pago' || i.k === 'dinero');
+  const types = [...new Set(secs.flatMap((x) => x.items).filter((i) => !isM(i)).map((i) => i.k))];
+  const f = two || eris ? [] : store.getLocal(key, []).filter((k) => types.includes(k)), ok = (i) => isM(i) === eris && (!f.length || f.includes(i.k)), n = split ? toConfirm() : 0;
   const tag = (on, c, act, v, l) => `<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on}" ${c ? `style="--c:${c}"` : ''} ${act} data-v="${v}">${c ? '<i></i>' : ''}${l}</button>`;
-  const more = (m) => { const n = all.filter((i) => isM(i) === m).length; return n && (pick === 'dinero') !== m ? ` · ${n}` : ''; };
-  const tags = two ? tag(pick === 'todo', '', 'data-act="rd.two"', 'todo', `Todo${more(false)}`) + tag(pick === 'dinero', CK.dinero[1], 'data-act="rd.two"', 'dinero', `${esc(CK.dinero[0])}${more(true)}`)
-    : types.length > 1 ? tag(!f.length, '', 'data-act="cork.f"', '', 'Todo') + types.map((k) => tag(f.includes(k), CK[k][1], `data-act="cork.f" data-key="${key}" data-all="${types.join(',')}"`, k, CK[k][0])).join('') : '';
+  const tags = !split && types.length < 2 ? '' : tag(!f.length && !eris, '', 'data-act="cork.f"', '', 'Todo') + (split ? tag(eris, CK.dinero[1], `data-act="rd.two"${n ? ` aria-label="${esc(CK.dinero[0])}, ${n} por confirmar"` : ''}`, 'dinero', `${esc(CK.dinero[0])}${n ? ` · ${n}` : ''}`) : '')
+    + (two || types.length < 2 ? '' : types.map((k) => tag(f.includes(k), CK[k][1], `data-act="cork.f" data-key="${key}" data-all="${types.join(',')}"`, k, CK[k][0])).join(''));
   const card = (i) => `<div class="ck-n ${i.k === 'nota' ? 'post' : ''}" style="--c:${CK[i.k][1]}"><${i.act ? `button type="button" ${i.act}` : 'div'} class="ck-b"><span class="ck-t">${i.tag || CK[i.k][0]}</span>${i.w ? `<span class="ck-w">${esc(i.w)}</span>` : ''}<strong>${i.ico ? `<span data-noemo>${i.ico}</span> ` : ''}${esc(i.t)}</strong></${i.act ? 'button' : 'div'}>${i.extra || ''}</div>`;
   const body = secs.map((x) => { const l = x.items.filter(ok); return l.length ? `<section class="ck-sec"><h3>${x.h}</h3><div class="ck-grid ${x.small ? 'sm' : ''}">${l.map(card).join('')}</div></section>` : ''; }).join('');
   return `<div class="ck-tags" role="group" aria-label="Categorías">${tags}</div><div class="ck">${body || '<section class="ck-sec"><h3>Todo despejado</h3></section>'}</div>`;
 };
-reg({ 'cork.f'(el) { const { v, key, all } = el.dataset; if (v) rdToggle(key, v, all.split(',')); else { for (const k of ['ckCats', 'ckShare']) store.setLocal(k, [], { silent: true }); store.emit({ ui: true }); } } });
+reg({ 'cork.f'(el) { const { v, key, all } = el.dataset; if (v) rdToggle(key, v, all.split(',')); else { rdClear(); store.setLocal('rdTwo', 'todo', { silent: true }); store.emit({ ui: true }); } } });
 const corkItem = ({ d, i }) => ({
   k: rdSet(i) ? { eris: 'pago', estudio: 'estudio', carta: 'evento', trip: 'gente', salud: 'salud', ocio: 'plan', buro: 'buro' }[rdSet(i)] : catOf(i.kind, i.ref),
   ico: i.ico || (i.kind === 'health' ? i.emoji : ''), t: i.title, w: `${i.ref?.late ? `Desde el ${fmtShort(i.ref.due)}` : d === today() ? 'Hoy' : d === addDays(today(), 1) ? 'Mañana' : cap(fmtShort(d))}${i.time ? ` · ${i.time}` : ''}${i.ref?.rep && i.kind === 'payment' ? ` · ${i.ref.rep}` : ''}`,
@@ -273,19 +279,19 @@ globalThis.__rdTick = async () => {
   try { const r = await SW?.getRegistration(); if (r) await r.showNotification(title, opts); else new Notification(title, opts).onclick = () => { window.focus(); location.hash = '#/avisos'; }; } catch {}
 };
 const rdCats = () => RD.filter((c) => globalThis.__modOn(c[3]));
-reg({ 'rd.cat'(el) { rdSel = ''; rdToggle('rdCats', el.dataset.v, rdCats().map((c) => c[0])); } });
+reg({ 'rd.cat'(el) { rdSel = ''; rdToggle('rdCats', el.dataset.v, rdCats().map((c) => c[0]).filter((k) => k !== 'eris')); } });
 regChange({ 'rd.kw'(el) { store.setSettings({ rdKw: { ...(store.settings.rdKw || {}), [el.dataset.k]: el.value.trim().slice(0, 14) } }); } });
 function radarSpace(week, days, month) {
-  const cats = rdCats(), two = rdTwo(), pick = rdPick(), f = store.getLocal('rdCats', []).filter((k) => cats.some((c) => c[0] === k)), ok = (k) => (two ? (k === 'eris') === (pick === 'dinero') : !f.length || f.includes(k));
+  const split = rdSplit(), two = rdTwo(), eris = rdPick() === 'dinero', cats = rdCats().filter((c) => c[0] !== 'eris'), f = two || eris ? [] : store.getLocal('rdCats', []).filter((k) => cats.some((c) => c[0] === k)), ok = (k) => (split && (k === 'eris') !== eris ? false : !f.length || f.includes(k));
   const id = (x) => `${rdKey(x.i)}:${x.d}`, shown = week.filter((x) => ok(rdOf(x.i))), sel = shown.find((x) => id(x) === rdSel);
   const col = (i) => RD.find((c) => c[0] === rdOf(i))[2];
   const dots = shown.map((x, n) => { const r = 8 + Math.max(0, Math.min(7, Math.round((new Date(x.d) - new Date(today())) / 864e5))) * 4.6, a = n * 2.4; return `<button type="button" class="${x === sel ? 'on' : ''}" data-act="rd.sel" data-k="${esc(id(x))}" aria-label="${esc(x.i.title)}" aria-pressed="${x === sel}" style="--cat:${col(x.i)};left:${50 + r * Math.cos(a)}%;top:${50 + r * Math.sin(a)}%"><span>${esc(rdWord(x.i))}</span></button>`; }).join('');
   const sec = (h, l) => (l.length ? `<section class="rd-sec"><h3>${h}</h3>${l.map(rdRow).join('')}</section>` : '');
   const paid = new Set(week.filter((x) => x.i.kind === 'payment').map((x) => x.i.ref.id));
-  const chip = (on, act, k, l, c) => `<button type="button" class="chip-btn ${on ? 'on' : ''}" data-act="${act}" data-v="${k}" aria-pressed="${on}"><i style="background:${c}"></i>${l}</button>`;
-  const later = days.flatMap((x) => x.items.map((i) => ({ i }))), inE = (l) => l.filter((x) => rdOf(x.i) === 'eris').length, nE = inE(week) + inE(later) + erisAsks().length + month.filter((p) => !paid.has(p.id)).length, nT = week.length + later.length - inE(week) - inE(later);
-  const tabsRd = two ? chip(pick === 'todo', 'rd.two', 'todo', `Todo${pick !== 'todo' && nT ? ` · ${nT}` : ''}`, '#f3f1ff') + chip(pick === 'dinero', 'rd.two', 'dinero', `${RD[0][1]}${pick !== 'dinero' && nE ? ` · ${nE}` : ''}`, RD[0][2])
-    : [['', 'Todo', '#f3f1ff'], ...cats].map(([k, l, c]) => chip(k ? f.includes(k) : !f.length, 'rd.cat', k, l, c)).join('');
+  const chip = (on, act, k, l, c, aria = '') => `<button type="button" class="chip-btn ${on ? 'on' : ''}" data-act="${act}" data-v="${k}" aria-pressed="${on}"${aria ? ` aria-label="${aria}"` : ''}><i style="background:${c}"></i>${l}</button>`;
+  const n = split ? toConfirm() : 0;
+  const tabsRd = chip(!f.length && !eris, 'rd.cat', '', 'Todo', '#f3f1ff') + (split ? chip(eris, 'rd.two', 'dinero', `${RD[0][1]}${n ? ` · ${n}` : ''}`, RD[0][2], n ? `${RD[0][1]}, ${n} por confirmar` : '') : '')
+    + (two ? '' : cats.map(([k, l, c]) => chip(f.includes(k), 'rd.cat', k, l, c)).join(''));
   return `<figure class="rd"><div class="rd-scope">${dots}</div><figcaption>${shown.length ? (sel ? '' : 'Toca un punto para ver qué es. Los del centro llegan antes.') : 'Sin señales en los próximos 7 días.'}</figcaption></figure>
     <div class="chips rd-tabs" role="group" aria-label="Categorías">${tabsRd}</div>
     <div aria-live="polite">${sel ? `<div class="rd-pick">${rdRow(corkItem(sel))}${rdSelect(sel.i)}<label class="rd-kw">Palabra en el radar <input data-change="rd.kw" data-k="${esc(rdKey(sel.i))}" value="${esc(rdWord(sel.i))}" maxlength="14"></label></div>` : ''}</div>
