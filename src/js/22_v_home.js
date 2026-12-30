@@ -127,15 +127,15 @@ const __default = {
     const archived = store.all('chores', (c) => c.archived).sort((a, b) => a.title.localeCompare(b.title));
     const openOf = (c) => store.all('tasks', (t) => t.choreId === c.id && isOpen(t))[0];
     const due = active.filter((c) => openOf(c) || (c.nextDue && c.nextDue <= today()));
-    const later = active.filter((c) => !due.includes(c));
+    const later = active.filter((c) => !due.includes(c)), exp = globalThis.__caduca?.homeRows() || ''; // lo que caduca hoy
     return `
       <header class="page-head"><div><p class="eyebrow"><a href="#/inicio">Mi espacio</a></p><h1>${icon('hogar')} ${globalThis.__space() ? 'Hábitat' : 'Hogar'}</h1></div>
         <div class="quick-row"><a class="icon-btn" href="#/compartido" aria-label="Compartir" title="Compartir">${svg('send')}</a><button class="btn primary sm" data-act="chore.new">+ Tarea</button></div></header>
 
       <div class="ag-modes gx-tabs">${tabs([{ id: 'next', label: 'Próximas' }, { id: 'all', label: 'Todas' }], hui.tab, 'chore.tab')}</div>
       ${hui.tab === 'all' ? allChores() : `
-      ${!active.length && !shared.length ? empty('🏠', 'Aquí verás las tareas de casa que elijas. Empieza por una o dos.', '<button class="btn primary" data-act="chore.tab" data-v="all">Elegir tareas</button>') : `
-      <section class="block"><h3 class="section-title">Toca hoy</h3>${due.length || sDue.length ? `<div class="list">${due.map((c) => {
+      ${!active.length && !shared.length && !exp ? empty('🏠', 'Aquí verás las tareas de casa que elijas. Empieza por una o dos.', '<button class="btn primary" data-act="chore.tab" data-v="all">Elegir tareas</button>') : `
+      <section class="block"><h3 class="section-title">Toca hoy</h3>${due.length || sDue.length || exp ? `<div class="list">${exp}${due.map((c) => {
         const t = openOf(c);
         return `<div class="row">
           <button class="check" data-act="${t ? 'task.done' : 'chore.doneNow'}" data-id="${t ? t.id : c.id}" aria-label="Hecha"></button>

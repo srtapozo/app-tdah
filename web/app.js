@@ -410,7 +410,7 @@ class Store {
 
   // ---------- Copia de seguridad ----------
   exportJSON() {
-    return { app: 'App TDAH', version: 1, appVersion: 'V2.56.0.0', exportedAt: new Date().toISOString(), data: this.data };
+    return { app: 'App TDAH', version: 1, appVersion: 'V2.56.1.0', exportedAt: new Date().toISOString(), data: this.data };
   }
   importJSON(obj) {
     if (!obj?.data) throw new Error('Archivo no válido');
@@ -3731,7 +3731,7 @@ const { openEventEditor, openTaskEditor } = m_editors;
 
 
 const ui = { sel: null, mode: 'lista', start: null, stp: new Set(), mf: new Set(['todo']), doneOpen: false, more: false };
-const KIND_LABEL = { step: 'Paso', task: 'Tarea', event: 'Evento', cal: 'Calendario', study: 'Estudio', exam: 'Examen', review: 'Repaso', get chore() { return (globalThis.__space?.() ? 'Hábitat' : 'Hogar'); }, health: 'Salud', payment: 'Pago', plan: 'Plan', notice: 'Aviso', get cosa() { return globalThis.__name('donde'); }, get caduca() { return globalThis.__name('cocina'); }, cycle: '' };
+const KIND_LABEL = { step: 'Paso', task: 'Tarea', event: 'Evento', cal: 'Calendario', study: 'Estudio', exam: 'Examen', review: 'Repaso', get chore() { return (globalThis.__space?.() ? 'Hábitat' : 'Hogar'); }, health: 'Salud', payment: 'Pago', plan: 'Plan', notice: 'Aviso', get cosa() { return globalThis.__name('donde'); }, get caduca() { return globalThis.__name('hogar'); }, cycle: '' };
 const PX_PER_MIN = 1; // 60px por hora
 const COLLAPSED = 34;
 
@@ -5251,15 +5251,15 @@ const __default = {
     const archived = store.all('chores', (c) => c.archived).sort((a, b) => a.title.localeCompare(b.title));
     const openOf = (c) => store.all('tasks', (t) => t.choreId === c.id && isOpen(t))[0];
     const due = active.filter((c) => openOf(c) || (c.nextDue && c.nextDue <= today()));
-    const later = active.filter((c) => !due.includes(c));
+    const later = active.filter((c) => !due.includes(c)), exp = globalThis.__caduca?.homeRows() || ''; // lo que caduca hoy
     return `
       <header class="page-head"><div><p class="eyebrow"><a href="#/inicio">Mi espacio</a></p><h1>${icon('hogar')} ${globalThis.__space() ? 'Hábitat' : 'Hogar'}</h1></div>
         <div class="quick-row"><a class="icon-btn" href="#/compartido" aria-label="Compartir" title="Compartir">${svg('send')}</a><button class="btn primary sm" data-act="chore.new">+ Tarea</button></div></header>
 
       <div class="ag-modes gx-tabs">${tabs([{ id: 'next', label: 'Próximas' }, { id: 'all', label: 'Todas' }], hui.tab, 'chore.tab')}</div>
       ${hui.tab === 'all' ? allChores() : `
-      ${!active.length && !shared.length ? empty('🏠', 'Aquí verás las tareas de casa que elijas. Empieza por una o dos.', '<button class="btn primary" data-act="chore.tab" data-v="all">Elegir tareas</button>') : `
-      <section class="block"><h3 class="section-title">Toca hoy</h3>${due.length || sDue.length ? `<div class="list">${due.map((c) => {
+      ${!active.length && !shared.length && !exp ? empty('🏠', 'Aquí verás las tareas de casa que elijas. Empieza por una o dos.', '<button class="btn primary" data-act="chore.tab" data-v="all">Elegir tareas</button>') : `
+      <section class="block"><h3 class="section-title">Toca hoy</h3>${due.length || sDue.length || exp ? `<div class="list">${exp}${due.map((c) => {
         const t = openOf(c);
         return `<div class="row">
           <button class="check" data-act="${t ? 'task.done' : 'chore.doneNow'}" data-id="${t ? t.id : c.id}" aria-label="Hecha"></button>
@@ -5601,7 +5601,7 @@ globalThis.__cocinaSet = () => {
   const c = revChore(), n = c ? Number(c.every) || 0 : 0, own = c && (c.mode === 'weekdays' || !REV_OPT.some(([v]) => v === n));
   return globalThis.__setSec('Revisar la despensa', `<div class="chips">${REV_OPT.map(([v, l]) => { const on = !own && n === v; return `<button type="button" class="chip-btn ${on ? 'on' : ''}" aria-pressed="${on}" data-act="pan.rev" data-v="${v}">${l}</button>`; }).join('')}</div>
     ${c ? `${own ? `<p class="small">Ahora: ${esc(m_core.freqLabel(c))}.</p>` : ''}${field('Próxima revisión', `<input type="date" value="${esc(c.nextDue || today())}" min="${today()}" data-change="pan.revday">`)}` : ''}
-    <small class="hint">${c ? `Sale como tarea de ${esc(globalThis.__name('hogar'))} el día que toca y, al hacerla, vuelve sola.` : `Si eliges una, saldrá como tarea de ${esc(globalThis.__name('hogar'))} cuando toque.`} Lo que caduca va aparte: te aviso tres días antes y el último día.</small>`);
+    <small class="hint">${c ? `Sale como tarea de ${esc(globalThis.__name('hogar'))} el día que toca y, al hacerla, vuelve sola.` : `Si eliges una, saldrá como tarea de ${esc(globalThis.__name('hogar'))} cuando toque.`} Lo que caduca va aparte: te aviso tres días antes y sale en ${esc(globalThis.__name('hogar'))} el día que caduca.</small>`);
 };
 reg({
   'pan.rev'(el) {
@@ -6377,8 +6377,8 @@ return { default: __default, fmtDate, MEALS, dishHistory, dayMeals, putDish };
 })();
 
 // ===== V2.56 · Lo que caduca =====
-// Un producto no es una tarea del hogar: es de La nevera. Avisa tres días antes y el último día, sale en Avisos desde una semana antes
-// y propone qué cocinar con él. Los avisos no se repiten: en Hoy, cada uno se ve un solo día.
+// Es una tarea de casa, pero solo aparece (en Hogar y en Hoy) el día en que caduca. Antes: una notificación tres días antes y,
+// en Avisos y Radar, desde una semana antes. En La nevera, la semana entera, con ideas para ponerlo en el menú.
 const m_caduca = (() => {
 const { store } = m_store;
 const { esc, today, addDays, diffDays, norm, fmtShort, cap, plural, relDay, weekStart, at } = m_utils;
@@ -6503,9 +6503,9 @@ function toss(p) {
   toast(`«${p.name}», fuera.`, { emoji: '🗑️', undo: () => store.restore('pantry', snap) });
 }
 
-// ---------- Hoy: tres días antes y el último día ----------
-// Si ese día no se abrió la app, sale el primero que se abra después; en cualquier caso, cada aviso se ve un solo día
-const stage = (n) => (n <= PRE && n > 0 ? 'pre' : n <= 0 && n >= -2 ? 'fin' : '');
+// ---------- Hogar y Hoy: solo el día en que caduca ----------
+// Si ese día no se abrió la app, sale el primero que se abra después (dos como mucho), y se ve un solo día
+const stage = (n) => (n <= 0 && n >= -2 ? 'fin' : '');
 function forToday() {
   const seen = store.getLocal('cadDia', {}), ok = store.settings.cadVisto || {}, out = [], next = {};
   for (const p of soon()) {
@@ -6516,13 +6516,14 @@ function forToday() {
   if (JSON.stringify(next) !== JSON.stringify(seen)) store.setLocal('cadDia', next, { silent: true });
   return out;
 }
-const row = (p, btns) => `<div class="row cad-row ${left(p) <= 0 ? 'now' : ''}"><button type="button" class="row-main" data-act="cad.see" ${attr(p)}><span class="row-title">${esc(p.name)}</span><span class="row-meta">${when(left(p))}${p.sp ? ` · ${X().tag(p)}` : ''}</span></button>${btns}</div>`;
+const dayRow = (p) => `<div class="row cad-row now"><button type="button" class="check" data-act="cad.ok" ${attr(p)} aria-label="Hecho: ${esc(p.name)}"></button><button type="button" class="row-main" data-act="cad.see" ${attr(p)}><span class="row-title">⏳ ${esc(p.name)}</span><span class="row-meta">${when(left(p))}${p.sp ? ` · ${X().tag(p)}` : ''}</span></button>${ideaBtn(p)}</div>`;
 const ideaBtn = (p) => (food(p) && left(p) >= 0 ? `<button type="button" class="btn soft sm" data-act="cad.see" ${attr(p)} aria-label="Ideas para gastar: ${esc(p.name)}">Ideas</button>` : '');
 function todayCard() {
   const l = forToday(); if (!l.length) return '';
   const show = l.slice(0, 3);
-  return `<section class="block cad-today"><h3 class="section-title">Para gastar pronto</h3><div class="list">${show.map((p) => row(p, `${ideaBtn(p)}<button type="button" class="btn ghost sm" data-act="cad.ok" ${attr(p)}>Visto</button>`)).join('')}</div>${l.length > 3 ? `<p class="small more-note"><a href="#/cocina">Y ${l.length - 3} más en ${esc(globalThis.__name('cocina'))}</a></p>` : ''}</section>`;
+  return `<section class="block cad-today"><h3 class="section-title">Lo que caduca</h3><div class="list">${show.map(dayRow).join('')}</div>${l.length > 3 ? `<p class="small more-note"><a href="#/hogar">Y ${l.length - 3} más en ${esc(globalThis.__name('hogar'))}</a></p>` : ''}</section>`;
 }
+const homeRows = () => forToday().map(dayRow).join('');
 // En La nevera, lo de los próximos siete días y lo que ya pasó, con una idea para el menú
 function kitchenCard() {
   const l = soon(); if (!l.length) return '';
@@ -6542,7 +6543,7 @@ function schedule() {
   for (const d of new Set(all().map((p) => p.expiry))) {
     if (d < today()) continue;
     const n = names(onDay(d));
-    out.push({ key: `cad:${d}:3`, at: at(addDays(d, -PRE), hour), title: `⏳ Para gastar: ${n}`, body: 'Quedan 3 días. Toca y te doy ideas.', url: '#/cocina' }, { key: `cad:${d}:0`, at: at(d, hour), title: `⏳ Hoy es el último día: ${n}`, body: 'Toca y te doy ideas.', url: '#/cocina' });
+    out.push({ key: `cad:${d}:3`, at: at(addDays(d, -PRE), hour), title: `⏳ Para gastar: ${n}`, body: 'Quedan 3 días. Toca y te doy ideas.', url: '#/cocina' }, { key: `cad:${d}:0`, at: at(d, hour), title: `⏳ Hoy es el último día: ${n}`, body: 'Toca y te doy ideas.', url: '#/hogar' });
   }
   return out;
 }
@@ -6553,14 +6554,14 @@ reg({
     const p = get(el.dataset.id, el.dataset.s); if (!p) return;
     const old = store.settings.cadVisto || {}, live = new Set(all().map(kid));
     store.setSettings({ cadVisto: { ...Object.fromEntries(Object.entries(old).filter(([k]) => live.has(k))), [kid(p)]: `${p.expiry}|${stage(left(p))}` } });
-    toast(left(p) > 0 ? 'Visto. Te aviso otra vez el último día.' : 'Visto.', { undo: () => store.setSettings({ cadVisto: old }) });
+    toast('Hecho.', { undo: () => store.setSettings({ cadVisto: old }) });
   },
 });
-// Hasta la V2.55 cada caducidad era una tarea del hogar, a la vista desde un mes antes: se retiran las que quedaran
+// Hasta la V2.55 cada caducidad era una tarea del hogar, a la vista desde un mes antes: se retiran las que quedaran (ahora no se guarda ninguna: sale de la despensa)
 const sweep = () => store.all('tasks', (x) => x.status === 'todo' && /^(cad-(\d{4}|antes)|exp-\d{4})/.test(x.id)).forEach((x) => store.del('tasks', x.id));
 setTimeout(sweep, 1500); setInterval(sweep, 1800000);
 
-globalThis.__caduca = { items, board, boardAct, boardBtn, todayCard, kitchenCard, schedule };
+globalThis.__caduca = { items, board, boardAct, boardBtn, todayCard, homeRows, kitchenCard, schedule };
 return { ideasFor, left, soon };
 })();
 // ===== js/views/money.js =====
@@ -7481,7 +7482,7 @@ const __default = {
         <button class="btn ghost sm" data-act="welcome.sample">Cargar datos de ejemplo</button>
         <button class="btn ghost sm danger-text" data-act="data.reset">Borrar todos mis datos</button></div>`)}`)}
 
-      <p class="center small muted">App TDAH · V2.56.0.0 · Hecha con cariño, sin culpa 💛</p>`;
+      <p class="center small muted">App TDAH · V2.56.1.0 · Hecha con cariño, sin culpa 💛</p>`;
   },
 };
 
@@ -7723,7 +7724,9 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
-  ['V2.56.0.0 LA TRAVESÍA Y EL SEMILLERO', 'La nevera: lo que caduca ya no es una tarea de casa. Avisa tres días antes y el último día, sale en Avisos una semana antes y te da ideas para ponerlo en el menú'],
+  ['V2.56.1.0 CADA COSA EN SU DÍA', 'Lo que caduca sale en Hogar y en Hoy solo el día que toca. Antes, una notificación tres días antes y, en Avisos, desde una semana antes'],
+  ['V2.56.1.0 CADA COSA EN SU DÍA', '¿Dónde puse…? con botones (lo último, lo importante y cada habitación) en las tres temáticas'],
+  ['V2.56.0.0 LA TRAVESÍA Y EL SEMILLERO', 'La nevera: ideas para gastar lo que caduca y ponerlo en el menú'],
   ['V2.56.0.0 LA TRAVESÍA Y EL SEMILLERO', 'Clásica: tu día es una travesía hasta Ítaca (cada isla, algo con hora) · Avisos, en la biblioteca del Olimpo · ¿Dónde puse…? con botones para lo último, lo importante y cada habitación'],
   ['V2.56.0.0 LA TRAVESÍA Y EL SEMILLERO', 'Jardín: las ideas de la Cesta de semillas crecen en su maceta · Tu gente: todos los recordatorios llevan «Ya está»'],
   ['V2.55.0.0 PAREJA, GRUPOS Y AYER', 'Pareja: los mensajitos, solo en su sitio · ideas con fecha y «Más detalles» · «Ya la hicimos», con día y una carita por persona: vuelven a salir con el tiempo si gustaron · numerar las citas (en Ajustes), con ideas especiales para las redondas · hitos · 30 ideas más'],
@@ -7823,9 +7826,9 @@ globalThis.__avisosSet = () => { const linked = linkedNow; return globalThis.__s
 const novedades = () => `<details class="card" ${globalThis.__newsOpen ? 'open' : ''} ontoggle="globalThis.__newsOpen=this.open"><summary class="section-title">🆕 Novedades</summary>${CHANGELOG.slice(0, 3).map(([v, t], i) => `<details ${i === 0 ? 'open' : ''}><summary><strong>${v}</strong></summary><p class="small">${esc(t)}</p></details>`).join('')}</details>`;
 const catOf = (kind, ref) => {
   if (kind === 'task' || kind === 'step') return { hogar: 'hogar', estudio: 'estudio', salud: 'salud', ocio: 'plan' }[ref?.area] || 'tarea';
-  return { chore: 'hogar', event: 'evento', cal: 'evento', shared: ref?.c === 'plans' ? 'plan' : 'evento', study: 'estudio', exam: 'estudio', review: 'estudio', health: 'salud', payment: 'pago', plan: 'plan', notice: 'aviso', caduca: 'cocina', gente: ref?.cumple ? 'cumple' : 'gente' }[kind] || 'aviso';
+  return { chore: 'hogar', event: 'evento', cal: 'evento', shared: ref?.c === 'plans' ? 'plan' : 'evento', study: 'estudio', exam: 'estudio', review: 'estudio', health: 'salud', payment: 'pago', plan: 'plan', notice: 'aviso', caduca: 'hogar', gente: ref?.cumple ? 'cumple' : 'gente' }[kind] || 'aviso';
 };
-const CK = { buro: ['Burocracia', '#8c6d46'], hogar: ['Hogar', '#b4573c'], estudio: ['Estudio', '#4f46b8'], tarea: ['Tarea', '#3f8f63'], evento: ['Evento', '#3f73c4'], plan: ['Ocio', '#8560bd'], pago: ['Pago', '#d08a1e'], cumple: ['Cumple', '#d35d8c'], salud: ['Salud', '#23959a'], gente: ['Gente', '#8a6d3b'], aviso: ['Aviso', '#6b7280'], nota: ['Nota', '#c2a011'], get cocina() { return [globalThis.__name('cocina'), '#6f8f2f']; }, get dinero() { return [globalThis.__eris.name(), '#5b47d6']; } };
+const CK = { buro: ['Burocracia', '#8c6d46'], hogar: ['Hogar', '#b4573c'], estudio: ['Estudio', '#4f46b8'], tarea: ['Tarea', '#3f8f63'], evento: ['Evento', '#3f73c4'], plan: ['Ocio', '#8560bd'], pago: ['Pago', '#d08a1e'], cumple: ['Cumple', '#d35d8c'], salud: ['Salud', '#23959a'], gente: ['Gente', '#8a6d3b'], aviso: ['Aviso', '#6b7280'], nota: ['Nota', '#c2a011'], get dinero() { return [globalThis.__eris.name(), '#5b47d6']; } };
 // El dinero va siempre en su propio botón (V2.54.1): mezclado con lo demás, confirmar pagos agobiaba.
 // En Ajustes se elige si al lado de «Todo» salen las demás categorías (varias a la vez) o solo esos dos botones
 const rdSplit = () => !!globalThis.__modOn?.('gastos');
@@ -7864,7 +7867,7 @@ globalThis.__cork = (secs, key = 'ckShare') => {
 };
 reg({ 'cork.f'(el) { const { v, key, all } = el.dataset; if (v) rdToggle(key, v, all.split(',')); else { rdClear(); store.setLocal('rdTwo', 'todo', { silent: true }); store.emit({ ui: true }); } } });
 const corkItem = ({ d, i }) => ({
-  k: rdSet(i) ? { eris: 'pago', estudio: 'estudio', carta: 'evento', trip: 'gente', salud: 'salud', ocio: 'plan', buro: 'buro', cocina: 'cocina' }[rdSet(i)] : catOf(i.kind, i.ref),
+  k: rdSet(i) ? { eris: 'pago', estudio: 'estudio', carta: 'evento', trip: 'gente', salud: 'salud', ocio: 'plan', buro: 'buro' }[rdSet(i)] : catOf(i.kind, i.ref),
   ico: i.ico || (i.kind === 'health' ? i.emoji : ''), t: i.title, w: `${i.ref?.late ? `Desde el ${fmtShort(i.ref.due)}` : d === today() ? 'Hoy' : d === addDays(today(), 1) ? 'Mañana' : cap(fmtShort(d))}${i.time ? ` · ${i.time}` : ''}${i.ref?.rep && i.kind === 'payment' ? ` · ${i.ref.rep}` : ''}`,
   extra: i.kind === 'caduca' ? globalThis.__caduca.boardBtn(i.ref) : i.kind === 'payment' && (i.ref.daily || i.ref.due <= addDays(today(), 7)) ? payDone(i.ref) : '',
   act: i.kind === 'caduca' ? globalThis.__caduca.boardAct(i.ref) : i.kind === 'payment' ? `data-act="pay.edit" data-id="${esc(i.ref.id)}"` : i.kind === 'gente' ? `data-act="nav" data-href="#/gente/${i.ref.id}"` : i.kind === 'task' || i.kind === 'step' ? `data-act="task.edit" data-id="${i.ref.id}"` : i.kind === 'event' ? `data-act="event.edit" data-id="${i.ref.id}"` : i.kind === 'notice' ? `data-act="notice.edit" data-id="${i.ref.id}"` : i.kind === 'plan' ? `data-act="plan.edit" data-id="${i.ref.id}"` : i.kind === 'shared' && i.ref.can ? `data-act="sh.item2" data-s="${i.ref.sid}" data-c="${i.ref.c}" data-id="${i.ref.id}"` : 'data-act="nav" data-href="#/agenda"',
@@ -7872,13 +7875,14 @@ const corkItem = ({ d, i }) => ({
 let rdSel = '';
 reg({ 'rd.sel'(el) { rdSel = rdSel === el.dataset.k ? '' : el.dataset.k; store.emit({ ui: true }); } });
 const rdRow = (c) => `<div class="rd-row" ${c.c ? `style="border-left:4px solid ${c.c};padding-left:10px"` : ''}><${c.act ? `button type="button" ${c.act}` : 'div'} class="rd-b">${c.w || c.n ? `<small>${esc([c.n, c.w].filter(Boolean).join(', '))}</small>` : ''}<strong>${c.ico ? `<span data-noemo>${c.ico}</span> ` : ''}${esc(c.t)}</strong></${c.act ? 'button' : 'div'}>${c.extra || ''}</div>`;
-const RD = [['eris', 'Misión ERIS', '#ffc24d', 'gastos'], ['estudio', 'Academia espacial', '#6fe3ff', 'estudio'], ['carta', 'Carta', '#a98bff', 'agenda'], ['trip', 'Tripulación', '#ff79b4', 'gente'], ['salud', 'Enfermería', '#6ff0a5', 'salud'], ['buro', 'Burocracia', '#e3c9a3', 'agenda'], ['ocio', 'Ocio', '#ff8a5c', 'ocio'], ['cocina', 'Bodega', '#c9e265', 'cocina']];
-const rdSet = (i) => (i.kind === 'notice' ? i.ref?.cat : store.settings.rdCats?.[rdKey(i)]) || (i.ref?.buro ? 'buro' : '');
-const rdOf = (i) => rdSet(i) || ({ payment: 'eris', study: 'estudio', exam: 'estudio', review: 'estudio', gente: 'trip', health: 'salud', plan: 'ocio', caduca: 'cocina' }[i.kind] || 'carta');
+const RD = [['eris', 'Misión ERIS', '#ffc24d', 'gastos'], ['estudio', 'Academia espacial', '#6fe3ff', 'estudio'], ['carta', 'Carta', '#a98bff', 'agenda'], ['trip', 'Tripulación', '#ff79b4', 'gente'], ['salud', 'Enfermería', '#6ff0a5', 'salud'], ['buro', 'Burocracia', '#e3c9a3', 'agenda'], ['ocio', 'Ocio', '#ff8a5c', 'ocio']];
+// Una categoría que ya no existe no cuenta («cocina» estuvo solo en la V2.56.0)
+const rdSet = (i) => { const c = i.kind === 'notice' ? i.ref?.cat : store.settings.rdCats?.[rdKey(i)]; return RD.some(([k]) => k === c) ? c : i.ref?.buro ? 'buro' : ''; };
+const rdOf = (i) => rdSet(i) || ({ payment: 'eris', study: 'estudio', exam: 'estudio', review: 'estudio', gente: 'trip', health: 'salud', plan: 'ocio' }[i.kind] || 'carta');
 const rdKey = (i) => `${i.kind}:${i.ref?.id || i.title}`;
 const rdWord = (i) => store.settings.rdKw?.[rdKey(i)] || (String(i.title).replace(/\([^)]*\)/g, '').split(/\s+/).find((w) => w.length > 3 && !/^(para|con|del|una|unos|cita|tengo)$/i.test(w)) || String(i.title).replace(/\s*\([^)]*\)/g, '')).slice(0, 10);
 const RD_PLAIN = { eris: 'Gastos', estudio: 'Estudio', carta: 'Agenda', trip: 'Mi gente', salud: 'Salud' };
-const rdName = (c) => (globalThis.__space() ? c[1] : c[0] === 'cocina' ? globalThis.__name('cocina') : RD_PLAIN[c[0]] || c[1]);
+const rdName = (c) => (globalThis.__space() ? c[1] : RD_PLAIN[c[0]] || c[1]);
 const rdOptions = (cur) => RD.filter((c) => c[0] === cur || c[0] === 'buro' || globalThis.__modOn(c[3])).map((c) => `<option value="${c[0]}" ${c[0] === cur ? 'selected' : ''}>${rdName(c)}</option>`).join('');
 const rdSelect = (i) => `<label class="rd-kw">Categoría <select data-change="rd.setcat" data-kind="${i.kind}" data-id="${esc(i.ref?.id || '')}" data-k="${esc(rdKey(i))}">${rdOptions(rdOf(i))}</select></label>`;
 const rdCard = (x) => { const c = corkItem(x); return { ...c, extra: (c.extra || '') + rdSelect(x.i) }; };
@@ -14505,10 +14509,9 @@ const moreFields = (r) => `${field('Otras formas en las que lo llamo', `<input n
 const readMore = (o) => ({ aka: [...new Set(String(o.aka || '').split(',').map((x) => clean(x, 40)).filter(Boolean))].slice(0, 12), first: clean(o.first), remind: o.remind || '', notes: String(o.notes || '').trim().slice(0, 600), ...('shareId' in o ? { shareId: o.shareId || '' } : {}) });
 
 // ---------- La hoja rápida: escribir busca y, si no está, guarda ----------
-// Importante: solo para mí, también en lo que me comparten. De momento, solo en la clásica
-const classic = () => globalThis.__skin() === 'clasica';
+// Importante: solo para mí, también en lo que me comparten
 const impOf = (r) => (r.sp ? (cfg().imp || []).includes(`${r.sp}:${r.id}`) : !!r.imp);
-const starBtn = (r) => (classic() ? `<button type="button" class="icon-btn dp-star ${impOf(r) ? 'on' : ''}" data-act="dp.imp" data-id="${r.id}" data-s="${r.sp || ''}" aria-pressed="${impOf(r)}" aria-label="${impOf(r) ? 'Quitar de importantes' : 'Marcar como importante'}: ${esc(r.title)}">${svg('star')}</button>` : '');
+const starBtn = (r) => `<button type="button" class="icon-btn dp-star ${impOf(r) ? 'on' : ''}" data-act="dp.imp" data-id="${r.id}" data-s="${r.sp || ''}" aria-pressed="${impOf(r)}" aria-label="${impOf(r) ? 'Quitar de importantes' : 'Marcar como importante'}: ${esc(r.title)}">${svg('star')}</button>`;
 function setImp(r) {
   const on = !impOf(r);
   if (r.sp) { const k = `${r.sp}:${r.id}`, l = (cfg().imp || []).filter((x) => x !== k); setCfg({ imp: on ? [...l, k] : l }); } else store.patch('cosas', r.id, { imp: on });
@@ -14587,7 +14590,7 @@ function see(r, miss = '') {
     body: `<p class="dp-at big">${svg('pin')}<span>${esc(p || 'Sin sitio apuntado')}</span></p>${m && !r.loan ? drawing(m, { sel: r.hId, act: 'dp.none' }) : ''}
       ${asks ? `<div class="hint-card dp-also"><p>¿También lo llamas «${esc(miss)}»?</p><div class="quick-row"><button type="button" class="btn soft sm" data-act="dp.also">Sí</button><button type="button" class="btn ghost sm" data-act="dp.noalso">No</button></div></div>` : ''}
       ${facts.length ? `<p class="muted small dp-facts">${facts.map((x) => `<span>${x}</span>`).join('')}</p>` : ''}${r.notes ? `<p class="gt-note">${esc(r.notes)}</p>` : ''}
-      ${can && !r.loan ? `<div class="quick-row dp-extra"><button type="button" class="btn ghost sm" data-act="dp.lost">No está ahí</button>${r.sp ? '' : '<button type="button" class="btn ghost sm" data-act="dp.lend1">Se lo dejé a alguien</button>'}</div>` : ''}${classic() ? `<label class="toggle dp-imp"><input type="checkbox" name="imp" ${impOf(r) ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Es importante<small>Sale en «Importante», siempre a mano.</small></span></label>` : ''}`,
+      ${can && !r.loan ? `<div class="quick-row dp-extra"><button type="button" class="btn ghost sm" data-act="dp.lost">No está ahí</button>${r.sp ? '' : '<button type="button" class="btn ghost sm" data-act="dp.lend1">Se lo dejé a alguien</button>'}</div>` : ''}<label class="toggle dp-imp"><input type="checkbox" name="imp" ${impOf(r) ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Es importante<small>Sale en «Importante», siempre a mano.</small></span></label>`,
     onOpen(f) { f.querySelector('[name=imp]')?.addEventListener('change', () => { const x = getAny(r.id, r.sp); if (x) setImp(x); }); },
     footer: r.loan ? '<button type="button" class="btn ghost" data-act="dp.edit1">Editar</button><button type="button" class="btn soft" data-act="dp.lend1">Cambiar</button><button type="button" class="btn primary" data-act="dp.back">Ha vuelto</button>' : can ? `<button type="button" class="btn ghost" data-act="dp.edit1">Editar</button><button type="button" class="btn soft" data-act="dp.still">Sigue ahí</button><button type="button" class="btn primary" data-act="dp.moved">Lo he movido</button>` : '',
     onAction(act, el) {
@@ -14864,7 +14867,7 @@ function allMuebles() {
       ${ms.length ? roomsHTML(ms) : empty('🗄️', 'Dibuja tu primer mueble y sabrás qué hay en cada cajón.', '<button type="button" class="btn soft" data-act="dp.mnew">Crear mi primer mueble</button>')}
       <a class="btn ghost wide" href="#/donde">Todo ${esc(name())}</a>`;
 }
-// ---------- La clásica: botones para ir directo (lo último, lo importante y cada habitación) ----------
+// ---------- Botones para ir directo (lo último, lo importante y cada habitación) ----------
 // Una habitación sale si tiene muebles o cosas, o si se ha añadido a mano (`donde.rooms`). «Dormitorio» está siempre, salvo que se quite
 const RICO = { Dormitorio: 'cama', 'Salón': 'sofa', Cocina: 'olla', 'Baño': 'banera', Entrada: 'puerta', Despacho: 'estudio', 'Habitación de invitados': 'cama', Pasillo: 'lampara', Terraza: 'sol' };
 const roomOf = (r) => { const m = !r.sp && muebleOf(r.mId); if (m) return m.room || ''; const p = norm(homeOf(r)); return roomList(true).find((x) => p.startsWith(norm(x))) || ''; };
@@ -14891,7 +14894,7 @@ function roomEditor() {
   });
 }
 const goTab = (t) => { tab = t; store.setLocal('dpTab', t, { silent: true }); again(); };
-function classicBody() {
+function body() {
   const l = all().filter((r) => !r.todo), t = tabNow(), ms = muebles(), rs = roomList(), byNew = (a, b) => (b.updatedAt || 0) - (a.updatedAt || 0), star = (x) => x.map((r) => row(r, starBtn(r))).join('');
   const inRoom = (r) => l.filter((x) => !x.loan && roomOf(x) === r), stray = l.filter((r) => !r.loan && !roomOf(r)), solos = ms.filter((m) => !m.room);
   const btn = (v, ico, label, n) => `<button type="button" class="dp-tab ${t === v ? 'on' : ''}" aria-pressed="${t === v}" data-act="dp.tab" data-v="${esc(v)}">${svg(ico)}<strong>${esc(label)}</strong>${n === null ? '' : `<small>${n ? plural(n, 'cosa', 'cosas') : 'Vacío'}</small>`}</button>`;
@@ -14912,7 +14915,7 @@ const View = {
     const m = params[0] && muebleOf(params[0]); if (m) return muebleView(m);
     if (params[0] === 'muebles') return allMuebles();
     const ms = muebles(), l = all().filter((r) => !r.todo), ask = pending(), hs = hunts(), lo = lent();
-    const last = l.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 5), out = l.filter((r) => !r.loan && (r.sp || !muebleOf(r.mId))), abc = l.slice().sort((a, b) => a.title.localeCompare(b.title, 'es'));
+    const abc = l.slice().sort((a, b) => a.title.localeCompare(b.title, 'es'));
     const soon = mine().filter((r) => r.remind && r.remind > today()).sort((a, b) => a.remind.localeCompare(b.remind));
     return `<header class="page-head"><div><h1>${icon('donde')} ${name()}</h1></div><button type="button" class="btn soft sm" data-act="dp.mnew">+ Mueble</button></header>
       <button type="button" class="dp-open" data-act="dp.open">${svg('lupa')}<span><strong>Buscar o guardar algo</strong><small>Pasaporte, pilas, un regalo…</small></span></button>
@@ -14920,10 +14923,8 @@ const View = {
       ${ask.length ? `<section class="block"><h3 class="section-title">Falta decir dónde está</h3><div class="list">${ask.map(askRow).join('')}</div></section>` : ''}
       ${lo.length ? `<section class="block"><h3 class="section-title">Lo dejaste a alguien</h3><div class="list">${lo.map((r) => loanRow(r)).join('')}</div></section>` : ''}
       ${!l.length && !ms.length && !ask.length ? empty('🔎', 'Para lo que guardas muy bien y luego no aparece. Apunta una cosa o empieza por dibujar un mueble.', '<button type="button" class="btn soft" data-act="dp.mnew">Crear mi primer mueble</button>') : ''}
-      ${classic() ? (l.length || ms.length || ask.length || cfg().rooms ? classicBody() : '') : `${last.length ? `<section class="block"><h3 class="section-title">Lo último</h3><div class="list">${last.map((r) => row(r)).join('')}</div></section>` : ''}
-      ${roomsHTML(ms)}`}
+      ${l.length || ms.length || ask.length || cfg().rooms ? body() : ''}
       ${l.length && !ms.length ? '<button type="button" class="btn soft wide" data-act="dp.mnew">Dibujar un mueble</button>' : ''}
-      ${!classic() && out.length && ms.length ? `<section class="block"><h3 class="section-title">Fuera de tus muebles</h3><div class="list">${out.slice(0, 8).map((r) => row(r)).join('')}</div></section>` : ''}
       ${soon.length ? `<section class="block"><h3 class="section-title">Te lo recordaré</h3><div class="list">${soon.map((r) => row(r, `<span class="small muted">${esc(fmtShort(r.remind))}</span>`)).join('')}</div></section>` : ''}
       ${abc.length > 5 ? `<details class="card"><summary>Todo lo guardado (${abc.length})</summary><div class="list">${abc.map((r) => row(r)).join('')}</div></details>` : ''}`;
   },

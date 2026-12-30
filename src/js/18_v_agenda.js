@@ -15,7 +15,7 @@ const { openEventEditor, openTaskEditor } = m_editors;
 
 
 const ui = { sel: null, mode: 'lista', start: null, stp: new Set(), mf: new Set(['todo']), doneOpen: false, more: false };
-const KIND_LABEL = { step: 'Paso', task: 'Tarea', event: 'Evento', cal: 'Calendario', study: 'Estudio', exam: 'Examen', review: 'Repaso', get chore() { return (globalThis.__space?.() ? 'Hábitat' : 'Hogar'); }, health: 'Salud', payment: 'Pago', plan: 'Plan', notice: 'Aviso', get cosa() { return globalThis.__name('donde'); }, get caduca() { return globalThis.__name('cocina'); }, cycle: '' };
+const KIND_LABEL = { step: 'Paso', task: 'Tarea', event: 'Evento', cal: 'Calendario', study: 'Estudio', exam: 'Examen', review: 'Repaso', get chore() { return (globalThis.__space?.() ? 'Hábitat' : 'Hogar'); }, health: 'Salud', payment: 'Pago', plan: 'Plan', notice: 'Aviso', get cosa() { return globalThis.__name('donde'); }, get caduca() { return globalThis.__name('hogar'); }, cycle: '' };
 const PX_PER_MIN = 1; // 60px por hora
 const COLLAPSED = 34;
 

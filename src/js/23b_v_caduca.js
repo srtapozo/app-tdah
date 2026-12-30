@@ -1,6 +1,6 @@
 // ===== V2.56 · Lo que caduca =====
-// Un producto no es una tarea del hogar: es de La nevera. Avisa tres días antes y el último día, sale en Avisos desde una semana antes
-// y propone qué cocinar con él. Los avisos no se repiten: en Hoy, cada uno se ve un solo día.
+// Es una tarea de casa, pero solo aparece (en Hogar y en Hoy) el día en que caduca. Antes: una notificación tres días antes y,
+// en Avisos y Radar, desde una semana antes. En La nevera, la semana entera, con ideas para ponerlo en el menú.
 const m_caduca = (() => {
 const { store } = m_store;
 const { esc, today, addDays, diffDays, norm, fmtShort, cap, plural, relDay, weekStart, at } = m_utils;
@@ -125,9 +125,9 @@ function toss(p) {
   toast(`«${p.name}», fuera.`, { emoji: '🗑️', undo: () => store.restore('pantry', snap) });
 }
 
-// ---------- Hoy: tres días antes y el último día ----------
-// Si ese día no se abrió la app, sale el primero que se abra después; en cualquier caso, cada aviso se ve un solo día
-const stage = (n) => (n <= PRE && n > 0 ? 'pre' : n <= 0 && n >= -2 ? 'fin' : '');
+// ---------- Hogar y Hoy: solo el día en que caduca ----------
+// Si ese día no se abrió la app, sale el primero que se abra después (dos como mucho), y se ve un solo día
+const stage = (n) => (n <= 0 && n >= -2 ? 'fin' : '');
 function forToday() {
   const seen = store.getLocal('cadDia', {}), ok = store.settings.cadVisto || {}, out = [], next = {};
   for (const p of soon()) {
@@ -138,13 +138,14 @@ function forToday() {
   if (JSON.stringify(next) !== JSON.stringify(seen)) store.setLocal('cadDia', next, { silent: true });
   return out;
 }
-const row = (p, btns) => `<div class="row cad-row ${left(p) <= 0 ? 'now' : ''}"><button type="button" class="row-main" data-act="cad.see" ${attr(p)}><span class="row-title">${esc(p.name)}</span><span class="row-meta">${when(left(p))}${p.sp ? ` · ${X().tag(p)}` : ''}</span></button>${btns}</div>`;
+const dayRow = (p) => `<div class="row cad-row now"><button type="button" class="check" data-act="cad.ok" ${attr(p)} aria-label="Hecho: ${esc(p.name)}"></button><button type="button" class="row-main" data-act="cad.see" ${attr(p)}><span class="row-title">⏳ ${esc(p.name)}</span><span class="row-meta">${when(left(p))}${p.sp ? ` · ${X().tag(p)}` : ''}</span></button>${ideaBtn(p)}</div>`;
 const ideaBtn = (p) => (food(p) && left(p) >= 0 ? `<button type="button" class="btn soft sm" data-act="cad.see" ${attr(p)} aria-label="Ideas para gastar: ${esc(p.name)}">Ideas</button>` : '');
 function todayCard() {
   const l = forToday(); if (!l.length) return '';
   const show = l.slice(0, 3);
-  return `<section class="block cad-today"><h3 class="section-title">Para gastar pronto</h3><div class="list">${show.map((p) => row(p, `${ideaBtn(p)}<button type="button" class="btn ghost sm" data-act="cad.ok" ${attr(p)}>Visto</button>`)).join('')}</div>${l.length > 3 ? `<p class="small more-note"><a href="#/cocina">Y ${l.length - 3} más en ${esc(globalThis.__name('cocina'))}</a></p>` : ''}</section>`;
+  return `<section class="block cad-today"><h3 class="section-title">Lo que caduca</h3><div class="list">${show.map(dayRow).join('')}</div>${l.length > 3 ? `<p class="small more-note"><a href="#/hogar">Y ${l.length - 3} más en ${esc(globalThis.__name('hogar'))}</a></p>` : ''}</section>`;
 }
+const homeRows = () => forToday().map(dayRow).join('');
 // En La nevera, lo de los próximos siete días y lo que ya pasó, con una idea para el menú
 function kitchenCard() {
   const l = soon(); if (!l.length) return '';
@@ -164,7 +165,7 @@ function schedule() {
   for (const d of new Set(all().map((p) => p.expiry))) {
     if (d < today()) continue;
     const n = names(onDay(d));
-    out.push({ key: `cad:${d}:3`, at: at(addDays(d, -PRE), hour), title: `⏳ Para gastar: ${n}`, body: 'Quedan 3 días. Toca y te doy ideas.', url: '#/cocina' }, { key: `cad:${d}:0`, at: at(d, hour), title: `⏳ Hoy es el último día: ${n}`, body: 'Toca y te doy ideas.', url: '#/cocina' });
+    out.push({ key: `cad:${d}:3`, at: at(addDays(d, -PRE), hour), title: `⏳ Para gastar: ${n}`, body: 'Quedan 3 días. Toca y te doy ideas.', url: '#/cocina' }, { key: `cad:${d}:0`, at: at(d, hour), title: `⏳ Hoy es el último día: ${n}`, body: 'Toca y te doy ideas.', url: '#/hogar' });
   }
   return out;
 }
@@ -175,13 +176,13 @@ reg({
     const p = get(el.dataset.id, el.dataset.s); if (!p) return;
     const old = store.settings.cadVisto || {}, live = new Set(all().map(kid));
     store.setSettings({ cadVisto: { ...Object.fromEntries(Object.entries(old).filter(([k]) => live.has(k))), [kid(p)]: `${p.expiry}|${stage(left(p))}` } });
-    toast(left(p) > 0 ? 'Visto. Te aviso otra vez el último día.' : 'Visto.', { undo: () => store.setSettings({ cadVisto: old }) });
+    toast('Hecho.', { undo: () => store.setSettings({ cadVisto: old }) });
   },
 });
-// Hasta la V2.55 cada caducidad era una tarea del hogar, a la vista desde un mes antes: se retiran las que quedaran
+// Hasta la V2.55 cada caducidad era una tarea del hogar, a la vista desde un mes antes: se retiran las que quedaran (ahora no se guarda ninguna: sale de la despensa)
 const sweep = () => store.all('tasks', (x) => x.status === 'todo' && /^(cad-(\d{4}|antes)|exp-\d{4})/.test(x.id)).forEach((x) => store.del('tasks', x.id));
 setTimeout(sweep, 1500); setInterval(sweep, 1800000);
 
-globalThis.__caduca = { items, board, boardAct, boardBtn, todayCard, kitchenCard, schedule };
+globalThis.__caduca = { items, board, boardAct, boardBtn, todayCard, homeRows, kitchenCard, schedule };
 return { ideasFor, left, soon };
 })();

@@ -57,7 +57,7 @@
 .ol .ck-n { background:var(--surface); border-color:var(--ol-line); border-left-width:1px; border-radius:12px; } .ol .ck-n::before { content:""; position:absolute; z-index:1; top:-1px; left:12px; width:20px; height:32px; background:var(--c); clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%); } .ol .ck-b { padding-left:44px; } .ol .ck-t { background:none; padding:0; color:var(--muted); font-weight:600; }
 .ol .sm .ck-b { padding-left:40px; } .ol .ck-sec { margin-bottom:var(--e5); }
 
-/* ===== Clásica: ¿Dónde puse…?, botones para ir directo ===== */
+/* ===== ¿Dónde puse…?: botones para ir directo ===== */
 .dp-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--e2); margin:var(--e4) 0 0; }
 .dp-tab { display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:3px; min-height:94px; padding:12px 6px 9px; border:1px solid var(--border); border-radius:var(--r-card); background:var(--surface); color:var(--text); font:inherit; text-align:center; cursor:pointer; }
 .dp-tab .ico { width:26px; height:26px; margin-bottom:2px; color:var(--primary); } .dp-tab strong { max-width:100%; font-size:var(--t2); font-weight:600; line-height:1.2; overflow-wrap:anywhere; } .dp-tab small { font-size:var(--t1); color:var(--muted); }

@@ -162,10 +162,9 @@ const moreFields = (r) => `${field('Otras formas en las que lo llamo', `<input n
 const readMore = (o) => ({ aka: [...new Set(String(o.aka || '').split(',').map((x) => clean(x, 40)).filter(Boolean))].slice(0, 12), first: clean(o.first), remind: o.remind || '', notes: String(o.notes || '').trim().slice(0, 600), ...('shareId' in o ? { shareId: o.shareId || '' } : {}) });
 
 // ---------- La hoja rápida: escribir busca y, si no está, guarda ----------
-// Importante: solo para mí, también en lo que me comparten. De momento, solo en la clásica
-const classic = () => globalThis.__skin() === 'clasica';
+// Importante: solo para mí, también en lo que me comparten
 const impOf = (r) => (r.sp ? (cfg().imp || []).includes(`${r.sp}:${r.id}`) : !!r.imp);
-const starBtn = (r) => (classic() ? `<button type="button" class="icon-btn dp-star ${impOf(r) ? 'on' : ''}" data-act="dp.imp" data-id="${r.id}" data-s="${r.sp || ''}" aria-pressed="${impOf(r)}" aria-label="${impOf(r) ? 'Quitar de importantes' : 'Marcar como importante'}: ${esc(r.title)}">${svg('star')}</button>` : '');
+const starBtn = (r) => `<button type="button" class="icon-btn dp-star ${impOf(r) ? 'on' : ''}" data-act="dp.imp" data-id="${r.id}" data-s="${r.sp || ''}" aria-pressed="${impOf(r)}" aria-label="${impOf(r) ? 'Quitar de importantes' : 'Marcar como importante'}: ${esc(r.title)}">${svg('star')}</button>`;
 function setImp(r) {
   const on = !impOf(r);
   if (r.sp) { const k = `${r.sp}:${r.id}`, l = (cfg().imp || []).filter((x) => x !== k); setCfg({ imp: on ? [...l, k] : l }); } else store.patch('cosas', r.id, { imp: on });
@@ -244,7 +243,7 @@ function see(r, miss = '') {
     body: `<p class="dp-at big">${svg('pin')}<span>${esc(p || 'Sin sitio apuntado')}</span></p>${m && !r.loan ? drawing(m, { sel: r.hId, act: 'dp.none' }) : ''}
       ${asks ? `<div class="hint-card dp-also"><p>¿También lo llamas «${esc(miss)}»?</p><div class="quick-row"><button type="button" class="btn soft sm" data-act="dp.also">Sí</button><button type="button" class="btn ghost sm" data-act="dp.noalso">No</button></div></div>` : ''}
       ${facts.length ? `<p class="muted small dp-facts">${facts.map((x) => `<span>${x}</span>`).join('')}</p>` : ''}${r.notes ? `<p class="gt-note">${esc(r.notes)}</p>` : ''}
-      ${can && !r.loan ? `<div class="quick-row dp-extra"><button type="button" class="btn ghost sm" data-act="dp.lost">No está ahí</button>${r.sp ? '' : '<button type="button" class="btn ghost sm" data-act="dp.lend1">Se lo dejé a alguien</button>'}</div>` : ''}${classic() ? `<label class="toggle dp-imp"><input type="checkbox" name="imp" ${impOf(r) ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Es importante<small>Sale en «Importante», siempre a mano.</small></span></label>` : ''}`,
+      ${can && !r.loan ? `<div class="quick-row dp-extra"><button type="button" class="btn ghost sm" data-act="dp.lost">No está ahí</button>${r.sp ? '' : '<button type="button" class="btn ghost sm" data-act="dp.lend1">Se lo dejé a alguien</button>'}</div>` : ''}<label class="toggle dp-imp"><input type="checkbox" name="imp" ${impOf(r) ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Es importante<small>Sale en «Importante», siempre a mano.</small></span></label>`,
     onOpen(f) { f.querySelector('[name=imp]')?.addEventListener('change', () => { const x = getAny(r.id, r.sp); if (x) setImp(x); }); },
     footer: r.loan ? '<button type="button" class="btn ghost" data-act="dp.edit1">Editar</button><button type="button" class="btn soft" data-act="dp.lend1">Cambiar</button><button type="button" class="btn primary" data-act="dp.back">Ha vuelto</button>' : can ? `<button type="button" class="btn ghost" data-act="dp.edit1">Editar</button><button type="button" class="btn soft" data-act="dp.still">Sigue ahí</button><button type="button" class="btn primary" data-act="dp.moved">Lo he movido</button>` : '',
     onAction(act, el) {
@@ -521,7 +520,7 @@ function allMuebles() {
       ${ms.length ? roomsHTML(ms) : empty('🗄️', 'Dibuja tu primer mueble y sabrás qué hay en cada cajón.', '<button type="button" class="btn soft" data-act="dp.mnew">Crear mi primer mueble</button>')}
       <a class="btn ghost wide" href="#/donde">Todo ${esc(name())}</a>`;
 }
-// ---------- La clásica: botones para ir directo (lo último, lo importante y cada habitación) ----------
+// ---------- Botones para ir directo (lo último, lo importante y cada habitación) ----------
 // Una habitación sale si tiene muebles o cosas, o si se ha añadido a mano (`donde.rooms`). «Dormitorio» está siempre, salvo que se quite
 const RICO = { Dormitorio: 'cama', 'Salón': 'sofa', Cocina: 'olla', 'Baño': 'banera', Entrada: 'puerta', Despacho: 'estudio', 'Habitación de invitados': 'cama', Pasillo: 'lampara', Terraza: 'sol' };
 const roomOf = (r) => { const m = !r.sp && muebleOf(r.mId); if (m) return m.room || ''; const p = norm(homeOf(r)); return roomList(true).find((x) => p.startsWith(norm(x))) || ''; };
@@ -548,7 +547,7 @@ function roomEditor() {
   });
 }
 const goTab = (t) => { tab = t; store.setLocal('dpTab', t, { silent: true }); again(); };
-function classicBody() {
+function body() {
   const l = all().filter((r) => !r.todo), t = tabNow(), ms = muebles(), rs = roomList(), byNew = (a, b) => (b.updatedAt || 0) - (a.updatedAt || 0), star = (x) => x.map((r) => row(r, starBtn(r))).join('');
   const inRoom = (r) => l.filter((x) => !x.loan && roomOf(x) === r), stray = l.filter((r) => !r.loan && !roomOf(r)), solos = ms.filter((m) => !m.room);
   const btn = (v, ico, label, n) => `<button type="button" class="dp-tab ${t === v ? 'on' : ''}" aria-pressed="${t === v}" data-act="dp.tab" data-v="${esc(v)}">${svg(ico)}<strong>${esc(label)}</strong>${n === null ? '' : `<small>${n ? plural(n, 'cosa', 'cosas') : 'Vacío'}</small>`}</button>`;
@@ -569,7 +568,7 @@ const View = {
     const m = params[0] && muebleOf(params[0]); if (m) return muebleView(m);
     if (params[0] === 'muebles') return allMuebles();
     const ms = muebles(), l = all().filter((r) => !r.todo), ask = pending(), hs = hunts(), lo = lent();
-    const last = l.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 5), out = l.filter((r) => !r.loan && (r.sp || !muebleOf(r.mId))), abc = l.slice().sort((a, b) => a.title.localeCompare(b.title, 'es'));
+    const abc = l.slice().sort((a, b) => a.title.localeCompare(b.title, 'es'));
     const soon = mine().filter((r) => r.remind && r.remind > today()).sort((a, b) => a.remind.localeCompare(b.remind));
     return `<header class="page-head"><div><h1>${icon('donde')} ${name()}</h1></div><button type="button" class="btn soft sm" data-act="dp.mnew">+ Mueble</button></header>
       <button type="button" class="dp-open" data-act="dp.open">${svg('lupa')}<span><strong>Buscar o guardar algo</strong><small>Pasaporte, pilas, un regalo…</small></span></button>
@@ -577,10 +576,8 @@ const View = {
       ${ask.length ? `<section class="block"><h3 class="section-title">Falta decir dónde está</h3><div class="list">${ask.map(askRow).join('')}</div></section>` : ''}
       ${lo.length ? `<section class="block"><h3 class="section-title">Lo dejaste a alguien</h3><div class="list">${lo.map((r) => loanRow(r)).join('')}</div></section>` : ''}
       ${!l.length && !ms.length && !ask.length ? empty('🔎', 'Para lo que guardas muy bien y luego no aparece. Apunta una cosa o empieza por dibujar un mueble.', '<button type="button" class="btn soft" data-act="dp.mnew">Crear mi primer mueble</button>') : ''}
-      ${classic() ? (l.length || ms.length || ask.length || cfg().rooms ? classicBody() : '') : `${last.length ? `<section class="block"><h3 class="section-title">Lo último</h3><div class="list">${last.map((r) => row(r)).join('')}</div></section>` : ''}
-      ${roomsHTML(ms)}`}
+      ${l.length || ms.length || ask.length || cfg().rooms ? body() : ''}
       ${l.length && !ms.length ? '<button type="button" class="btn soft wide" data-act="dp.mnew">Dibujar un mueble</button>' : ''}
-      ${!classic() && out.length && ms.length ? `<section class="block"><h3 class="section-title">Fuera de tus muebles</h3><div class="list">${out.slice(0, 8).map((r) => row(r)).join('')}</div></section>` : ''}
       ${soon.length ? `<section class="block"><h3 class="section-title">Te lo recordaré</h3><div class="list">${soon.map((r) => row(r, `<span class="small muted">${esc(fmtShort(r.remind))}</span>`)).join('')}</div></section>` : ''}
       ${abc.length > 5 ? `<details class="card"><summary>Todo lo guardado (${abc.length})</summary><div class="list">${abc.map((r) => row(r)).join('')}</div></details>` : ''}`;
   },
