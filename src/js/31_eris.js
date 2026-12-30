@@ -2649,7 +2649,7 @@ regChange({
 });
 
 // ---------- Ticket de La nevera: ¿lo reflejamos en la Bitácora? ----------
-window.__ticketAsk = (total, shop) => {
+window.__ticketAsk = (total, shop, bought = '') => {
   if (!globalThis.__modOn?.('gastos')) return;
   let payer = '';
   const guess = (sc) => { const l = budgetsOf(sc, now()).filter((b) => !b.gone); return (l.find((b) => b.id === get(`ticketB-${sc}`)) || l.find((b) => /s[uú]per|compra|mercado|aliment|comida/i.test(b.name)) || l.find((b) => b.cat === 'alimentacion'))?.id || ''; };
@@ -2673,7 +2673,7 @@ window.__ticketAsk = (total, shop) => {
       const sc = o.sc === 'casa' ? 'casa' : 'personal', b = budgetsOf(sc, now()).find((x) => x.id === o.part), people = sc === 'casa' && me() ? (b?.p?.with?.length ? uniqNames(b.p.with) : householdPeople()) : [];
       // Lo de casa se reparte como siempre: falta saber quién lo ha pagado
       if (people.length && !payer) { askPayer([me(), ...people, JOINT], (who) => { payer = who; form.requestSubmit(); }); return false; }
-      const e = { id: uid(), amount: a, note: shop || 'Compra', date: today(), src: 'cuenta', cat: b?.cat || 'alimentacion', method: o.method || '', ...(a < total ? { ticket: total } : {}) };
+      const e = { id: uid(), amount: a, note: shop || 'Compra', date: bought && periodOf(bought) === now() ? bought : today(), src: 'cuenta', cat: b?.cat || 'alimentacion', method: o.method || '', ...(a < total ? { ticket: total } : {}) };
       if (people.length) { e.total = a; e.gp = putPay({ kind: 'pay', name: e.note, amount: a, date: e.date, payer, method: e.method, shares: computeShares(a, [me(), ...people], b?.p?.split, b?.p?.vals) }, sidFor(people)); if (payer === JOINT) e.joint = true; }
       addEntry(sc, now(), b?.id || '', e);
       put('ticketSc', sc, { silent: true }); if (b) put(`ticketB-${sc}`, b.id, { silent: true });

@@ -78,17 +78,18 @@ function todayPlan() {
   return { now, rest, day: dd };
 }
 
-function completeTask(id, { silent = false } = {}) {
+function completeTask(id, { silent = false, day: d = today() } = {}) {
   const t = store.get('tasks', id);
   if (!t) return;
   const snaps = [['tasks', store.snapshot('tasks', id)]];
-  store.patch('tasks', id, { status: 'done', doneAt: Date.now(), doneDate: today() });
+  // Se puede apuntar en un día que ya pasó
+  store.patch('tasks', id, { status: 'done', doneAt: d === today() ? Date.now() : new Date(`${d}T21:00:00`).getTime(), doneDate: d });
   const __rw = globalThis.__reward ? globalThis.__reward(id) : '';
   if (t.choreId) {
     const c = store.get('chores', t.choreId);
     if (c) {
       snaps.push(['chores', store.snapshot('chores', c.id)]);
-      store.patch('chores', c.id, { lastDone: today(), nextDue: nextChoreDate(c, today()) });
+      store.patch('chores', c.id, { lastDone: d, nextDue: nextChoreDate(c, d) });
       globalThis.__askWho?.(c, { taskId: id });
     }
   }
@@ -414,7 +415,7 @@ function itemsForDate(d) {
     items.push({ key: `p-${p.id}-${d}`, kind: 'payment', title: `Pago: ${p.name} (${fmtMoney(p.amount)})`, time: null, important: true, ref: p, emoji: '💶', done: !!p.paid });
   }
   for (const pl of store.all('plans', (p) => p.date === d)) {
-    items.push({ key: `l-${pl.id}`, kind: 'plan', title: pl.title + (globalThis.__withPeople?.(pl) || ''), time: pl.time || null, duration: pl.duration || null, ref: pl, emoji: pl.pair ? '💞' : '🎉', done: !!pl.done });
+    items.push({ key: `l-${pl.id}`, kind: 'plan', title: (pl.pair && globalThis.__pairNum?.(pl) || '') + pl.title + (globalThis.__withPeople?.(pl) || ''), time: pl.time || null, duration: pl.duration || null, ref: pl, emoji: pl.pair ? '💞' : '🎉', done: !!pl.done });
   }
   if (store.settings.linkBoard !== false) {
     for (const n of store.all('notices', (n) => n.date === d)) {

@@ -4,7 +4,7 @@
 const m_friends = (() => {
 const { store } = m_store;
 const { esc, uid, today, addDays, diffDays, weekday, fmtShort, relDay, plural, cap } = m_utils;
-const { reg, openSheet, closeSheet, toast, field, chips, toggle } = m_ui;
+const { reg, openSheet, closeSheet, toast, field, chips } = m_ui;
 const { svg } = m_icons;
 const { PRICE, PLACE, DUR, nameIn } = m_pair;
 
@@ -93,7 +93,8 @@ function todayRow() {
 // ---------- Piezas ----------
 const meta = (i) => [Number(i.price) ? `${nameIn(PRICE, i.price)} por persona` : 'Gratis', nameIn(KIND, i.kind), nameIn(PLACE, i.place), nameIn(DUR, i.dur)].filter(Boolean);
 const heart = (i) => `<button type="button" class="icon-btn pair-heart ${i.fav ? 'on' : ''}" data-act="fr.fav" data-id="${i.id}" aria-pressed="${!!i.fav}" aria-label="${i.fav ? 'Quitar de favoritas' : 'Guardar en favoritas'}">${svg('heart')}</button>`;
-const planRow = (p, extra = '') => `<div class="row"><button type="button" class="row-main" data-act="plan.edit" data-id="${p.id}"><span class="row-title">${esc(p.title)}</span><span class="row-meta">${esc([p.date ? (p.done || p.date < today() ? cap(fmtShort(p.date)) : `${cap(relDay(p.date))}${p.time ? `, a las ${p.time}` : ''}`) : 'Sin día todavía', cap(globalThis.__withPeople(p).slice(2))].filter(Boolean).join(' · '))}</span></button>${extra}</div>`;
+const allNames = (p) => { const l = names(p); return l.length ? `Con ${l.length > 1 ? `${l.slice(0, -1).join(', ')} y ${l.at(-1)}` : l[0]}` : ''; };
+const planRow = (p, extra = '') => `<div class="row"><button type="button" class="row-main" data-act="plan.edit" data-id="${p.id}"><span class="row-title">${esc(p.title)}</span><span class="row-meta">${esc([p.date ? (p.done || p.date < today() ? cap(fmtShort(p.date)) : `${cap(relDay(p.date))}${p.time ? `, a las ${p.time}` : ''}`) : 'Sin día todavía', p.done ? allNames(p) : cap(globalThis.__withPeople(p).slice(2))].filter(Boolean).join(' · '))}</span></button>${extra}</div>`;
 const askRows = (l) => (l.length ? `<section class="block"><h3 class="section-title">¿Qué tal fue?</h3><div class="list">${l.slice(0, 3).map((p) => planRow(p, `<button type="button" class="btn soft sm" data-act="fr.done" data-id="${p.id}">Lo hicimos</button>`)).join('')}</div><p class="muted small">Si se movió de día, tócalo y cámbialo.</p></section>` : '');
 function drawBox() {
   const { idea, who } = current(), hi = idea && who;
@@ -101,13 +102,10 @@ function drawBox() {
       <div class="pair-act"><button type="button" class="btn primary" data-act="fr.plan" data-id="${idea.id}" ${hi ? `data-p="${who.id}"` : ''}>Planearlo</button><button type="button" class="btn soft" data-act="fr.draw">${svg('shuffle')} Otro</button>${heart(idea)}</div>`
     : '<p class="muted">Con esos filtros no queda ninguna idea. Prueba a quitar alguno.</p>'}`;
 }
-// La tarjeta de Mi gente
+// El botón de Mi gente: dentro está todo (sacar un plan, las ideas y lo que ya habéis hecho)
 function card() {
-  const next = upcoming(), ask = waiting(), n = lived().filter((p) => p.date?.slice(0, 7) === today().slice(0, 7)).length;
-  return `${askRows(ask)}<section class="card pair-draw fr-card"><h2>${name()}</h2><p class="muted">${n ? `Este mes ya llevas ${plural(n, 'plan vivido', 'planes vividos')}. ` : ''}${CHEER[seed('ánimo') % CHEER.length]}</p>
-    ${drawBox()}
-    ${next.length ? `<p class="label">Próximos</p><div class="list">${next.slice(0, 3).map((p) => planRow(p)).join('')}</div>` : ''}
-    <a class="btn ghost wide" href="#/gente/amigos">Todas las ideas y planes</a></section>`;
+  const next = upcoming()[0], ask = waiting().length, sub = ask ? `${plural(ask, 'plan', 'planes')} por confirmar: ¿qué tal fue?` : next ? `${cap(relDay(next.date))}: ${next.title}` : 'Saca un plan, mira las ideas o lo que ya habéis hecho';
+  return `<a class="fr-door" href="#/gente/amigos"><span class="fr-door-i">${svg('shuffle')}</span><span class="row-main"><span class="row-title">${name()}</span><span class="row-meta">${esc(sub)}</span></span>${svg('right')}</a>`;
 }
 function filters() {
   const G = [['price', 'Precio por persona (€ hasta 10, €€ hasta 30)', PRICE], ['kind', 'Tipo', KIND], ['size', 'Con cuánta gente', SIZE], ['place', 'Dónde', PLACE], ['dur', 'Cuánto tiempo', DUR]];
@@ -118,18 +116,24 @@ globalThis.__friendF = (v) => { ui.open = v; };
 const ideaRow = (i) => `<div class="row"><button type="button" class="row-main" data-act="fr.idea" data-id="${i.id}"><span class="row-title">${esc(i.title)}</span><span class="row-meta">${[...meta(i), i.last ? `Hecho el ${fmtShort(i.last)}` : ''].filter(Boolean).join(' · ')}</span></button>${heart(i)}</div>`;
 // Pantalla propia: todas las ideas, los planes y lo vivido
 function view() {
-  const all = ideas(), list = all.filter((i) => !i.hide && fits(i) && (ui.tab === 'mias' ? !i.app : ui.tab === 'favoritas' ? i.fav : true)), shown = ui.all ? list : list.slice(0, 10), hid = all.filter((i) => i.hide), done = lived(), next = [...upcoming(), ...undated()];
+  const all = ideas(), list = all.filter((i) => !i.hide && fits(i) && (ui.tab === 'mias' ? !i.app : ui.tab === 'favoritas' ? i.fav : true)), shown = ui.all ? list : list.slice(0, 12), hid = all.filter((i) => i.hide), done = lived(), next = [...upcoming(), ...undated()], sec = ui.sec || 'sacar', n = done.filter((p) => p.date?.slice(0, 7) === today().slice(0, 7)).length;
   return `<header class="page-head"><div><p class="eyebrow"><a href="#/gente">Mi gente</a></p><h1>${name()}</h1></div><button type="button" class="btn soft sm" data-act="fr.free">+ Plan</button></header>
+    <div class="seg" role="group" aria-label="Qué ver">${[['sacar', 'Sacar un plan'], ['ideas', 'Ideas'], ['hechos', 'Ya hechos']].map(([k, l]) => `<button type="button" class="${sec === k ? 'on' : ''}" aria-pressed="${sec === k}" data-act="fr.sec" data-v="${k}">${l}</button>`).join('')}</div>
     ${askRows(waiting())}
-    ${next.length ? `<section class="block"><h3 class="section-title">Próximos planes</h3><div class="list">${next.map((p) => planRow(p)).join('')}</div></section>` : ''}
-    <section class="card pair-draw"><h2>Uno al azar</h2>${drawBox()}${filters()}</section>
-    <section class="block"><div class="section-head"><h3 class="section-title">Ideas</h3><button type="button" class="btn soft sm" data-act="fr.new">+ Idea</button></div>
+    ${sec === 'sacar' ? `<section class="card pair-draw"><h2>Uno al azar</h2><p class="muted">${CHEER[seed('ánimo') % CHEER.length]}</p>${drawBox()}${filters()}</section>
+    ${next.length ? `<section class="block"><h3 class="section-title">Próximos planes</h3><div class="list">${next.map((p) => planRow(p)).join('')}</div></section>` : ''}` : ''}
+    ${sec === 'ideas' ? `<section class="block"><div class="section-head"><h3 class="section-title">Ideas</h3><button type="button" class="btn soft sm" data-act="fr.new">+ Idea</button></div>
       <div class="seg small">${[['todas', 'Todas'], ['mias', 'Mías'], ['favoritas', 'Favoritas']].map(([k, l]) => `<button type="button" class="${ui.tab === k ? 'on' : ''}" aria-pressed="${ui.tab === k}" data-act="fr.tab" data-v="${k}">${l}</button>`).join('')}</div>
       ${shown.length ? `<div class="list">${shown.map(ideaRow).join('')}</div>` : `<p class="card">${ui.tab === 'mias' ? 'Aquí van las ideas que añadas. Cualquiera vale, por pequeña que sea.' : ui.tab === 'favoritas' ? 'Toca el corazón de una idea para guardarla aquí.' : 'Ninguna idea con esos filtros.'}</p>`}
-      ${list.length > shown.length ? `<button type="button" class="btn ghost wide" data-act="fr.more">Ver las ${list.length}</button>` : ''}</section>
-    ${done.length ? `<details class="card"><summary>Lo que ya habéis vivido (${done.length})</summary><div class="list">${done.map((p) => planRow(p)).join('')}</div></details>` : ''}
-    ${hid.length ? `<details class="card"><summary>Ideas ocultas (${hid.length})</summary><div class="list">${hid.map((i) => `<div class="row"><span class="row-main"><span class="row-title">${esc(i.title)}</span></span><button type="button" class="btn ghost sm" data-act="fr.show" data-id="${i.id}">Recuperar</button></div>`).join('')}</div></details>` : ''}
+      ${list.length > shown.length ? `<button type="button" class="btn ghost wide" data-act="fr.more">Ver las ${list.length}</button>` : ''}${filters()}</section>
+    ${hid.length ? `<details class="card"><summary>Ideas ocultas (${hid.length})</summary><div class="list">${hid.map((i) => `<div class="row"><span class="row-main"><span class="row-title">${esc(i.title)}</span></span><button type="button" class="btn ghost sm" data-act="fr.show" data-id="${i.id}">Recuperar</button></div>`).join('')}</div></details>` : ''}` : ''}
+    ${sec === 'hechos' ? (done.length ? `<section class="block"><p class="muted small">${n ? `Este mes llevas ${plural(n, 'plan vivido', 'planes vividos')}. ` : ''}${plural(done.length, 'plan', 'planes')} en total.</p><div class="list">${done.map((p) => planRow(p)).join('')}</div></section>` : '<p class="card">Aquí se guardará lo que vayáis haciendo, con quién y qué día.</p>') + '<button type="button" class="btn soft wide" data-act="fr.past">+ Apuntar algo que ya hicimos</button>' : ''}
     <p class="muted small">Estos planes salen en Ocio y en la Agenda. Solo los ves tú: no se comparten con nadie.</p>`;
+}
+// Lo que tiene que ver con un grupo: planes en los que todos son de ahí
+function groupBlock(ids) {
+  const l = plansOf().filter((p) => p.con?.length && p.con.every((x) => ids.includes(x))), next = l.filter((x) => !x.done && (!x.date || x.date >= today())).sort((a, b) => (a.date || '9').localeCompare(b.date || '9')), done = l.filter((x) => x.done).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  return `${next.length ? `<section class="block"><h3 class="section-title">Próximos planes</h3><div class="list">${next.map((x) => planRow(x)).join('')}</div></section>` : ''}${done.length ? `<section class="block"><h3 class="section-title">Ya hechos</h3><div class="list">${done.slice(0, 10).map((x) => planRow(x)).join('')}</div></section>` : ''}`;
 }
 // En la ficha de cada persona: lo que tenéis pensado y lo último que hicisteis
 function personBlock(p) {
@@ -139,13 +143,10 @@ function personBlock(p) {
 }
 
 // ---------- Hojas ----------
-const whoField = (con) => field('¿Con quién?', `${pals().length ? chips('con', pals().map((p) => ({ v: p.id, l: esc(p.name) })), con, { multi: true }) : ''}<input name="nuevo" maxlength="40" placeholder="${pals().length ? 'O alguien más' : 'Su nombre'}" aria-label="Nombre de otra persona">`);
-function readWho(o) {
-  const con = [].concat(o.con || []), n = String(o.nuevo || '').trim().slice(0, 40); if (!n) return con;
-  const old = m_gente.people().find((p) => p.name.trim().toLowerCase() === n.toLowerCase()), id = old?.id || store.put('people', { id: uid(), name: n, birthday: '', things: [], wishes: [] }).id;
-  return con.includes(id) ? con : [...con, id];
-}
-function planSheet(i = {}, con = [], p = null) {
+const whoField = (con) => m_circles.picker(pals(), con);
+const readWho = (o) => m_circles.read(o);
+function planSheet(i = {}, con = [], p = null, group = '') {
+  if (p?.done) { doneSheet({ p }); return; }
   const t = today(), next = (wd) => addDays(t, (wd - weekday(t) + 7) % 7 || 7), days = [[t, 'Hoy'], [next(5), 'Viernes'], [next(6), 'Sábado'], [next(0), 'Domingo']], v = p || { title: i.title || '', date: next(6), time: '', notes: i.notes || '', con };
   openSheet({
     title: p ? 'Editar plan' : 'Vamos a ello', submit: p ? 'Guardar cambios' : 'Apuntarlo',
@@ -154,22 +155,48 @@ function planSheet(i = {}, con = [], p = null) {
       ${p ? '' : `<div class="chips">${days.map(([d, l]) => `<button type="button" class="chip-btn" data-act="fr.day" data-v="${d}">${l}</button>`).join('')}</div>`}
       <div class="grid2">${field('Día (opcional)', `<input type="date" name="date" value="${esc(v.date || '')}">`)}${field('Hora', `<input type="time" name="time" value="${esc(v.time || '')}">`)}</div>
       <small class="hint">Sin día, se queda en Planes para más adelante.</small>
-      ${field('Notas', `<input name="notes" value="${esc(v.notes || '')}">`)}${p ? toggle('done', 'Ya lo hicimos', !!p.done) : ''}`,
+      ${field('Notas', `<input name="notes" value="${esc(v.notes || '')}">`)}${p ? `<button type="button" class="btn soft wide" data-act="fr.did">${svg('check')} Ya lo hicimos</button>` : ''}`,
     footer: p ? '<button type="button" class="btn ghost danger-text" data-act="fr.gone">Quitar</button>' : '',
-    onOpen(form) { const d = form.elements.date, draw2 = () => form.querySelectorAll('[data-act="fr.day"]').forEach((b) => b.classList.toggle('on', b.dataset.v === d.value)); d.addEventListener('change', draw2); draw2(); },
+    onOpen(form) { m_circles.bind(form, group); const d = form.elements.date, draw2 = () => form.querySelectorAll('[data-act="fr.day"]').forEach((b) => b.classList.toggle('on', b.dataset.v === d.value)); d.addEventListener('change', draw2); draw2(); },
     onAction(act, el) {
       if (act === 'fr.day') { const d = document.querySelector('#sheet-root input[name=date]'); d.value = el.dataset.v; d.dispatchEvent(new Event('change')); return true; }
-      if (act !== 'fr.gone') return false;
-      const snap = store.snapshot('plans', p.id); store.del('plans', p.id); closeSheet(); toast('Plan quitado.', { undo: () => store.restore('plans', snap) }); return true;
+      if (act === 'fr.did') { closeSheet(); setTimeout(() => doneSheet({ p }), 60); return true; }
+      return act === 'fr.gone' ? drop(p) : false;
     },
     onSubmit(o) {
       const title = String(o.title || '').trim(); if (!title) return false;
       const who = readWho(o), r = { title, date: o.date || null, time: o.date ? o.time || null : null, notes: o.notes || '', con: who };
-      if (p) { store.patch('plans', p.id, { ...r, done: !!o.done }); if (o.done && !p.done) lived1({ ...p, ...r }); return true; }
+      if (p) { store.patch('plans', p.id, r); return true; }
       store.put('plans', { ...r, done: false, amigos: true, idea: i.id || '' });
       ui.pick = ''; ui.who = '';
       const l = names(r);
       toast(!o.date ? 'Guardado en Planes, sin día.' : l.length ? `¡Apuntado! Ahora escríbele a ${join(l)}.` : '¡Apuntado! Está en Planes y en la Agenda.', { emoji: '🎉' });
+      return true;
+    },
+  });
+}
+function drop(p) { const snap = store.snapshot('plans', p.id); store.del('plans', p.id); closeSheet(); toast('Plan quitado.', { undo: () => store.restore('plans', snap) }); return true; }
+// Ya lo hicimos: qué día y con quién
+function doneSheet({ i = null, p = null }) {
+  const t = today(), v = p || { title: i?.title || '', con: [], notes: '' }, old = p?.done;
+  openSheet({
+    title: old ? 'Editar plan' : 'Ya lo hicimos',
+    body: `${field('¿Qué hicisteis?', `<input name="title" maxlength="120" required value="${esc(v.title)}" ${v.title ? '' : 'autofocus'}>`)}
+      ${whoField(v.con || [])}
+      ${field('¿Qué día fue?', `<input type="date" name="date" max="${t}" required value="${esc(v.date && v.date <= t ? v.date : t)}">`)}
+      ${field('Notas', `<input name="notes" value="${esc(v.notes || '')}">`)}`,
+    footer: p ? `${old ? '<button type="button" class="btn ghost" data-act="fr.undone">Aún no lo hemos hecho</button>' : ''}<button type="button" class="btn ghost danger-text" data-act="fr.gone">Quitar</button>` : '',
+    onOpen(form) { m_circles.bind(form); },
+    onAction(act) {
+      if (act === 'fr.undone') { store.patch('plans', p.id, { done: false }); closeSheet(); toast('Vuelve a estar pendiente.'); return true; }
+      return act === 'fr.gone' ? drop(p) : false;
+    },
+    onSubmit(o) {
+      const title = String(o.title || '').trim(); if (!title) return false;
+      if (!o.date || o.date > t) { toast(o.date ? 'Ese día aún no ha llegado.' : 'Pon qué día fue.'); return false; }
+      const r = { title, date: o.date, notes: o.notes || '', con: readWho(o), done: true };
+      if (p) store.patch('plans', p.id, r); else store.put('plans', { ...r, time: null, amigos: true, idea: i?.id || '' });
+      if (old) toast('Cambios guardados.'); else lived1({ idea: i?.id || p?.idea, date: o.date });
       return true;
     },
   });
@@ -204,10 +231,13 @@ reg({
   'fr.free'() { planSheet(); },
   'fr.for'(el) { const l = ideas().filter((i) => !i.hide && i.size !== 'g'), f = l.filter(fresh), x = f.length ? f : l; planSheet(x[Math.floor(Math.random() * x.length)] || {}, [el.dataset.p]); },
   'fr.later'() { setCfg({ amigosLuego: addDays(today(), 7) }); toast('Sin prisa. Las ideas siguen en Mi gente.'); },
-  'fr.done'(el) { const p = store.get('plans', el.dataset.id); if (!p) return; store.patch('plans', p.id, { done: true }); lived1(p); },
+  // Con día y gente ya puestos, basta un toque; si falta con quién, se pregunta
+  'fr.done'(el) { const p = store.get('plans', el.dataset.id); if (!p) return; if (!names(p).length) { doneSheet({ p }); return; } store.patch('plans', p.id, { done: true }); lived1(p); },
+  'fr.past'() { doneSheet({}); },
+  'fr.sec'(el) { ui.sec = el.dataset.v; again(); },
   'fr.fav'(el) { const i = ideaOf(el.dataset.id); if (i) putIdea(i, { fav: !i.fav }); },
   'fr.show'(el) { const i = ideaOf(el.dataset.id); if (i) putIdea(i, { hide: false }); },
-  'fr.new'() { ideaEditor(); },
+  'fr.new'() { ui.sec = 'ideas'; ideaEditor(); },
   'fr.tab'(el) { ui.tab = el.dataset.v; ui.all = false; again(); },
   'fr.more'() { ui.all = true; again(); },
   'fr.f'(el) { const { k, v } = el.dataset, l = ui.f[k] || []; ui.f = { ...ui.f, [k]: l.includes(v) ? l.filter((x) => x !== v) : [...l, v] }; ui.pick = ''; ui.open = true; store.setLocal('amigosF', ui.f); },
@@ -215,12 +245,13 @@ reg({
   'fr.idea'(el) {
     const i = ideaOf(el.dataset.id); if (!i) return;
     const o = (act, ico, l) => `<button type="button" class="row menu-opt" data-act="${act}">${svg(ico)}<span class="row-main"><span class="row-title">${l}</span></span></button>`;
-    const run = { plan: () => planSheet(i), fav: () => putIdea(i, { fav: !i.fav }), edit: () => ideaEditor(i), hide: () => { putIdea(i, { hide: true }); if (ui.pick === i.id) ui.pick = ''; toast('No volverá a salir.', { undo: () => putIdea(i, { hide: false }) }); } };
-    openSheet({ title: i.title, size: 'compact', body: `<p class="muted small">${meta(i).join(' · ')}</p>${i.notes ? `<p>${esc(i.notes)}</p>` : ''}<div class="list">${o('plan', 'agenda', 'Planearlo')}${o('fav', 'heart', i.fav ? 'Quitar de favoritas' : 'Guardar en favoritas')}${i.app ? o('hide', 'x', 'No me va: ocultarla') : o('edit', 'edit', 'Editar')}</div>`,
+    const run = { plan: () => planSheet(i), did: () => doneSheet({ i }), fav: () => putIdea(i, { fav: !i.fav }), edit: () => ideaEditor(i), hide: () => { putIdea(i, { hide: true }); if (ui.pick === i.id) ui.pick = ''; toast('No volverá a salir.', { undo: () => putIdea(i, { hide: false }) }); } };
+    openSheet({ title: i.title, size: 'compact', body: `<p class="muted small">${meta(i).join(' · ')}</p>${i.notes ? `<p>${esc(i.notes)}</p>` : ''}<div class="list">${o('plan', 'agenda', 'Planearlo')}${o('did', 'check', 'Ya lo hicimos')}${o('fav', 'heart', i.fav ? 'Quitar de favoritas' : 'Guardar en favoritas')}${i.app ? o('hide', 'x', 'No me va: ocultarla') : o('edit', 'edit', 'Editar')}</div>`,
       onAction(act) { if (!run[act]) return false; closeSheet(); setTimeout(run[act], 60); return true; } });
   },
   'fr.cada'(el) { setCfg({ amigosCada: Number(el.dataset.v), amigosLuego: '' }); globalThis.__reopenSet('gente'); },
 });
 const settingsHTML = () => globalThis.__setSec(name(), `<p class="label">Si no hay ninguno a la vista, sugerirme uno en ${esc(globalThis.__name('hoy'))}</p><div class="chips">${[[7, 'A la semana'], [14, 'A las 2 semanas'], [30, 'Al mes'], [0, 'Nunca']].map(([v, l]) => `<button type="button" class="chip-btn ${every() === v ? 'on' : ''}" aria-pressed="${every() === v}" data-act="fr.cada" data-v="${v}">${l}</button>`).join('')}</div>`);
-return { card, view, todayRow, personBlock, settingsHTML };
+const planFor = (id) => planSheet({}, [], null, id);
+return { card, view, todayRow, personBlock, groupBlock, planFor, settingsHTML };
 })();

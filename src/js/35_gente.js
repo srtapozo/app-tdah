@@ -61,9 +61,11 @@ const wishRow = ({ p, w }) => `<div class="row gt-row"><a class="row-main" href=
 // ---------- tarjeta en Hoy ----------
 function todayCard() {
   if (!on() || !cfg().hoy) return '';
-  const dated = weekItems(), soft = softWishes(), pair = m_pair.todayRow() + m_friends.todayRow();
-  if (!dated.length && !soft.length && !pair) return '';
-  return `<section class="block gt-today"><h3 class="section-title">💛 Esta semana con tu gente</h3><div class="list">${dated.map(itemRow).join('')}${soft.slice(0, 3).map(wishRow).join('')}${pair}</div></section>`;
+  // Lo de hoy, siempre; de lo demás, poco: una propuesta, un «me gustaría» y lo siguiente. El resto está en Mi gente
+  const dated = weekItems(), now = dated.filter((x) => x.date === today()), rest = [m_pair.todayRow() || m_friends.todayRow(), ...softWishes().map(wishRow).slice(0, 1), ...dated.filter((x) => x.date !== today()).map(itemRow)].filter(Boolean);
+  if (!now.length && !rest.length) return '';
+  const show = rest.slice(0, Math.max(1, 3 - now.length)), more = rest.length - show.length + Math.max(0, softWishes().length - 1);
+  return `<section class="block gt-today"><h3 class="section-title">💛 Esta semana con tu gente</h3><div class="list">${now.map(itemRow).join('')}${show.join('')}</div>${more ? `<p class="small more-note"><a href="#/gente">Y ${more} más en ${esc(globalThis.__name('gente'))}</a></p>` : ''}</section>`;
 }
 
 // ---------- editores ----------
@@ -72,7 +74,8 @@ function personEditor(p = null) {
     title: p ? 'Editar persona' : 'Nueva persona',
     body: `${field('Nombre', `<input name="name" maxlength="40" required value="${esc(p?.name || '')}" ${p ? '' : 'autofocus'}>`)}
       ${field('Cumpleaños (opcional)', `<input type="date" name="birthday" max="${today()}" value="${esc(p?.birthday || '')}">`, 'Si no sabes el año, pon cualquiera: solo cuentan el día y el mes.')}
-      ${field(isPartner(p) ? 'Vuestro aniversario (opcional)' : 'Aniversario (opcional)', `<input type="date" name="anniv" max="${today()}" value="${esc(p?.anniv || '')}">`, 'Con el año, te dice también cuántos son.')}`,
+      ${field(isPartner(p) ? 'Vuestro aniversario (opcional)' : 'Aniversario (opcional)', `<input type="date" name="anniv" max="${today()}" value="${esc(p?.anniv || '')}">`, 'Con el año, te dice también cuántos son.')}
+      ${m_circles.personField(p)}`,
     footer: p ? '<button type="button" class="btn ghost danger-text" data-act="gt.drop">Quitar</button>' : '',
     onAction(act) {
       if (act === 'gt.drop') { closeSheet(); confirmSheet(`Se borrará la ficha de ${p.name}.`, { ok: 'Borrar', danger: true }).then((ok) => { if (ok) { store.del('people', p.id); location.hash = '#/gente'; } }); return true; }
@@ -80,7 +83,7 @@ function personEditor(p = null) {
     },
     onSubmit(o) {
       const name = clean(o.name, 40); if (!name) return false;
-      store.put('people', { things: [], wishes: [], ...(p || { id: uid() }), name, birthday: o.birthday || '', anniv: o.anniv || '' });
+      store.put('people', { things: [], wishes: [], ...(p || { id: uid() }), name, birthday: o.birthday || '', anniv: o.anniv || '', circ: m_circles.readPerson(o) });
     },
   });
 }
@@ -149,6 +152,7 @@ function detail(p) {
   const things = (p.things || []).filter((t) => !t.date || t.date >= today()).sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
   return `${head(esc(p.name), '#/gente', 'Mi gente', `<button class="btn soft sm" data-act="gt.edit" data-id="${p.id}">Editar</button>`)}
     ${p.birthday || p.anniv ? `<p class="small muted gt-dates">${[p.birthday && `Cumpleaños: ${esc(fmtShort(nextBday(p)))}`, p.anniv && `Aniversario: ${esc(fmtShort(nextAnniv(p)))}`].filter(Boolean).map((x) => `<span>${x}</span>`).join('')}</p>` : ''}
+    ${m_circles.tags(p)}
     ${isPartner(p) && m_pair.on() ? `<a class="row love-link" href="#/gente/pareja"><span class="row-main"><span class="row-title">💞 Vuestro rincón de pareja</span></span>${svg('right')}</a>` : ''}
     ${notesBlock(p)}
     <section class="block"><h3 class="section-title">Quiero tener presente</h3>
@@ -167,6 +171,8 @@ const View = {
     if (p) return detail(p);
     const two = m_pair.on(), tab = two && params[0] === 'pareja' ? 'pareja' : 'gente', bar = two ? tabs([{ id: 'gente', label: 'Personas' }, { id: 'pareja', label: 'Pareja' }], tab, 'gt.tab') : '';
     if (params[0] === 'amigos') return m_friends.view();
+    if (params[0] === 'circulo') return m_circles.view(params[1]) || `${head('💛 Mi gente', '#/inicio', 'Mi espacio', '')}${empty('💛', 'Este grupo ya no está.', '<a class="btn" href="#/gente">Volver a Mi gente</a>')}`;
+    if (tab === 'pareja' && params[1] === 'hitos') return m_pair.hitosView();
     if (tab === 'pareja' && params[1] === 'mensajitos') return m_pair.notesView();
     if (tab === 'pareja') return `${head('💛 Mi gente', '#/inicio', 'Mi espacio', '')}${bar}<div class="tab-body">${m_pair.view()}</div>`;
     const week = weekItems(), soft = softWishes(), ids = new Set(week.map((x) => x.pid + x.date + x.title));
@@ -176,7 +182,7 @@ const View = {
       ${week.length || soft.length || m_pair.todayRow() ? `<section class="block"><h3 class="section-title">Esta semana</h3><div class="list">${week.map(itemRow).join('')}${soft.map(wishRow).join('')}${m_pair.todayRow()}</div></section>` : ''}
       ${list.length ? m_friends.card() : ''}
       ${later.length ? `<section class="block"><h3 class="section-title">Más adelante</h3><div class="list">${later.slice(0, 12).map(itemRow).join('')}</div></section>` : ''}
-      ${list.length ? `<section class="block"><h3 class="section-title">Personas</h3><div class="chips">${list.map((x) => `<a class="chip-btn" href="#/gente/${x.id}">${esc(x.name)}</a>`).join('')}</div></section>` : empty('💛', 'Un sitio para cuidar a tu gente: cumpleaños, cosas que quieres preguntar y ganas de llamar.', '<button class="btn primary" data-act="gt.new">Añadir a alguien</button>')}${m_pair.offer()}`;
+      ${list.length ? m_circles.block(list) : empty('💛', 'Un sitio para cuidar a tu gente: cumpleaños, cosas que quieres preguntar y ganas de llamar.', '<button class="btn primary" data-act="gt.new">Añadir a alguien</button>')}${m_pair.offer()}`;
   },
 };
 

@@ -24,6 +24,8 @@ const radarName = () => (globalThis.__space() ? 'del Radar' : 'de Avisos');
 const askBtnsN = (n) => `<div class="ck-ask"><button type="button" class="btn primary sm" data-act="nq.off" data-id="${n.id}">Sí, sacarlo</button><button type="button" class="btn ghost sm" data-act="nq.keep" data-id="${n.id}">Todavía no</button><button type="button" class="btn ghost sm" data-act="nq.later" data-id="${n.id}">Revisar mañana</button></div>`;
 const askNotice = (n) => ({ ...corkItem({ d: n.date, i: noticeItem(n) }), t: `¿Sacar ${radarName()}? ${n.title}`, extra: askBtnsN(n) });
 globalThis.__noticeAskCount = () => noticeAsks().length;
+// Lo que Hoy no repite en la lista del día: por lo que ya se pregunta, lo que se dejó para mañana y lo que ya se sacó
+globalThis.__noticeHide = () => new Set(store.all('notices', (n) => asking(n) || resting(n) || n.radarOff).map((n) => n.id));
 globalThis.__noticeAskCard = () => noticeAsks().map((n) => `<div class="hint-card nq"><p><strong>¿Sacar ${radarName()}?</strong> ${esc(n.title)} <span class="muted small">${n.date === today() ? 'Hoy' : cap(fmtShort(n.date))}${n.time ? ` · ${n.time}` : ''}</span></p>${askBtnsN(n)}</div>`).join('');
 reg({
   'nq.off'(el) { const snap = store.snapshot('notices', el.dataset.id); store.patch('notices', el.dataset.id, { radarOff: true }); toast('Fuera. Sigue apuntado en la Agenda.', { undo: () => store.restore('notices', snap) }); },
@@ -108,6 +110,9 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.55.0.0 PAREJA, GRUPOS Y AYER', 'Pareja: los mensajitos, solo en su sitio · ideas con fecha y «Más detalles» · «Ya la hicimos», con día y una carita por persona: vuelven a salir con el tiempo si gustaron · numerar las citas (en Ajustes), con ideas especiales para las redondas · hitos · 30 ideas más'],
+  ['V2.55.0.0 PAREJA, GRUPOS Y AYER', 'Mi gente: grupos (familia, trabajo…) para elegir rápido quién viene · los planes con amigos, en un solo botón, con lo ya hecho y con quién'],
+  ['V2.55.0.0 PAREJA, GRUPOS Y AYER', 'Hoy: nada sale dos veces, «Ver ayer» para marcar lo que se olvidó y botón a tus muebles · «Otra» emoción, con tus palabras · Anclaje con enlaces · Tickets: varias capturas a la vez y los de Dia bien leídos · Avisos: al abrir, te dice lo que tocó mientras no estabas'],
   ['V2.54.2.0', 'Medicación con varias horas: si son la misma toma, al apuntarla ya no vuelve a salir ni a avisar ese día. La app te pregunta una vez si son la misma o tomas distintas'],
   ['V2.54.1.0', 'Radar y Avisos, con más calma: «Todo» ya no mezcla los pagos. Misión ERIS (o Mi dinero) va en su propio botón, con un número solo si hay algo que confirmar'],
   ['V2.54.0.0', '«¿Dónde puse…?»: si algo no aparece, te acompaño a buscarlo sitio a sitio, sin repetir y pudiendo parar · Al aparecer, se queda apuntado · «Se lo dejé a…», con la persona de Mi gente y un día para preguntarte si ha vuelto · Lo que tiene cada persona, también en su ficha'],

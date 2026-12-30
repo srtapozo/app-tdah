@@ -75,6 +75,8 @@ const N = {
   mensajitos: ['Mensajitos', 'Frecuencia Corazón', 'Flores prensadas'],
   donde: ['¿Dónde puse…?', 'Baliza', 'El escondite de la ardilla'],
   amigos: ['Planes con amigos', 'Salidas de la tripulación', 'Tardes en el jardín'],
+  hitos: ['Hitos', 'Hitos de la misión', 'Hitos en flor'],
+  circulos: ['Círculos', 'Constelaciones', 'Ramos'], circulo: ['Círculo', 'Constelación', 'Ramo'],
 };
 // Nombre de siempre, en pequeño, bajo el nombre de la temática
 const P = { donde: '¿Dónde puse…?', bandeja: 'Bandeja', cuaderno: 'Cuadernos', crono: 'Cronómetro', hogar: 'Hogar', cocina: 'Cocina', gastos: 'Dinero', salud: 'Salud', estudio: 'Estudio', proyectos: 'Proyectos', objetivos: 'Objetivos', gente: 'Mi gente', ocio: 'Ocio', ejercicio: 'Ejercicio', rescate: 'Rescate', ajustes: 'Configuración', perfil: 'Perfil', agenda: 'Agenda', avisos: 'Avisos', inicio: 'Mi espacio', archivo: 'Archivo', compartido: 'Compartido' };

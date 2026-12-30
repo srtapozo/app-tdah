@@ -2,7 +2,15 @@
 // Se copia a la raíz al construir. La dirección de Cloudflare lleva el suyo dentro (servidor/worker.txt).
 const HOME = self.registration.scope;
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+// Apunta qué avisos ha enseñado y cuándo: así la app, al abrirse, no los repite y sabe si están llegando
+async function noted(keys) {
+  try {
+    const c = await caches.open('avisos'), old = (await (await c.match('entregados'))?.json()) || { at: 0, keys: {} }, now = Date.now();
+    const kept = Object.entries(old.keys).filter(([, t]) => now - t < 3 * 864e5);
+    await c.put('entregados', new Response(JSON.stringify({ at: keys.length ? now : old.at, keys: Object.fromEntries([...kept, ...keys.map((k) => [k, now])]) })));
+  } catch {}
+}
+self.addEventListener('activate', (e) => e.waitUntil(Promise.all([self.clients.claim(), noted([])])));
 self.addEventListener('push', (e) => e.waitUntil((async () => {
   let items = [];
   try {
@@ -17,6 +25,7 @@ self.addEventListener('push', (e) => e.waitUntil((async () => {
       actions: /^(t|sp|h):/.test(i.key) ? [{ action: 'done', title: 'Hecho' }] : [],
     });
   }
+  await noted(items.map((i) => i.key));
 })()));
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

@@ -318,7 +318,7 @@ reg({
   'plan.edit'(el) { const p = store.get('plans', el.dataset.id); if ((p?.pair && globalThis.__pairPlan?.(p.id)) || (p?.amigos && globalThis.__friendPlan?.(p.id))) return; planEditor(p); },
 });
 regChange({
-  'plan.done'(el) { store.patch('plans', el.dataset.id, { done: el.checked }); if (el.checked) toast('¡Disfrutado! Eso también es importante.', { emoji: '🎉' }); },
+  'plan.done'(el) { if (el.checked && store.get('plans', el.dataset.id)?.pair && globalThis.__pairDone?.(el.dataset.id)) { store.emit({ ui: true }); return; } store.patch('plans', el.dataset.id, { done: el.checked }); if (el.checked) toast('¡Disfrutado! Eso también es importante.', { emoji: '🎉' }); },
 });
 
 // ======================= OBJETIVOS ANUALES =======================

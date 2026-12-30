@@ -43,6 +43,15 @@ const group = (id, ico, title, sub, body) => `<details class="set-group" data-se
 const section = (title, body) => `<section class="set-part">${title ? `<h3>${title}</h3>` : ''}${body}</section>`;
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
+// ¿Están llegando los avisos con la app cerrada? Cuándo se mandó la lista, cuándo llegó el último y qué mirar en el móvil
+function pushState() {
+  if (permission() !== 'granted') return '';
+  const f = (t) => new Date(t).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), sent = store.getLocal('pushSent'), got = store.getLocal('pushGot'), err = store.getLocal('pushErr');
+  const l = !store.getLocal('push') ? [err && `⚠️ ${esc(err)}`] : [sent && (sent.ok ? `Lista enviada al servidor: ${f(sent.at)}` : `⚠️ El servidor no ha aceptado la lista (${sent.status || 'sin conexión'}). Lo intento otra vez yo solo.`), got ? `Último aviso con la app cerrada: ${f(got)}` : 'Con la app cerrada aún no ha llegado ninguno.'];
+  return `${l.filter(Boolean).map((x) => `<p class="small muted push-line">${x}</p>`).join('')}
+        <details class="howto"><summary class="small">¿No te llegan?</summary><ol class="small"><li>Toca <strong>Probar un aviso</strong>. Si no lo ves, lo está callando el móvil: mira si está puesto <strong>No molestar</strong> (una luna arriba) o el <strong>ahorro de batería</strong>.</li><li>En los ajustes del móvil: Aplicaciones › Chrome › Notificaciones, permitidas. Y en Batería, <strong>Sin restricciones</strong>.</li><li>Toca <strong>Volver a conectar</strong> aquí arriba.</li><li>Cada dirección de la app lleva su permiso: si has cambiado de una a otra, actívalos también en la nueva.</li></ol></details>`;
+}
+
 const __default = {
   title: 'Configuración',
   render() {
@@ -117,8 +126,9 @@ const __default = {
         ${store.getLocal('push') ? ' · 📡 también con la app cerrada' : ''}</p>
         <div class="quick-row">
           ${perm !== 'granted' ? '<button class="btn primary sm" data-act="set.notif">Activar avisos</button>' : '<button class="btn soft sm" data-act="set.testNotif">Probar un aviso</button>'}
-          ${perm === 'granted' && (srv || location.protocol === 'https:') && !store.getLocal('push') ? '<button class="btn soft sm" data-act="set.push">Avisos con la app cerrada</button>' : ''}
+          ${perm === 'granted' && (srv || location.protocol === 'https:') ? `<button class="btn soft sm" data-act="set.push">${store.getLocal('push') ? 'Volver a conectar' : 'Avisos con la app cerrada'}</button>` : ''}
         </div>
+        ${pushState()}
         <div class="list compact">
           <div class="row mini"><span class="row-title">Por defecto en tareas</span><span class="small muted">${(s.defaultReminders || []).map(fmtOffset).join(' · ') || '—'}</span><button class="btn ghost sm" data-act="set.rems" data-k="defaultReminders">Cambiar</button></div>
           <div class="row mini"><span class="row-title">Pagos</span><span class="small muted">${(s.paymentReminders || []).map(fmtOffset).join(' · ')}</span><button class="btn ghost sm" data-act="set.rems" data-k="paymentReminders">Cambiar</button></div>
@@ -181,7 +191,7 @@ reg({
   'set.testNotif'() { showNow('🔔 Así se verán tus avisos', 'Sin agobios: solo lo que importa, cuando importa.', '#/hoy', 'test'); },
   async 'set.push'() {
     toast('Conectando…');
-    const ok = await subscribePush();
+    const ok = await subscribePush(true);
     toast(ok ? 'Listo: recibirás avisos aunque la app esté cerrada.' : store.getLocal('pushErr') || 'No se pudo activar.', { emoji: ok ? '📡' : '⚠️', ms: 6000 });
     store.emit({ ui: true });
   },

@@ -3,7 +3,7 @@ const m_views_rescue = (() => {
 const { store } = m_store;
 const { esc, today, addDays, relDay, fmtDur, fmtShort, pick, uid, plural } = m_utils;
 const { tasksOn, overdueTasks, inboxTasks, day, patchDay, smartPostpone, isOpen } = m_core;
-const { reg, regSubmit, regChange, toast, openSheet, closeSheet, bar, empty } = m_ui;
+const { reg, regSubmit, regChange, toast, openSheet, closeSheet, bar, empty, field } = m_ui;
 const { icon, svg } = m_icons;
 const { msg } = m_messages;
 const { houston } = m_views_focus;
@@ -146,6 +146,28 @@ const GROUND = [
   { n: 1, t: 'sabor que puedes SENTIR (o una respiración profunda)', e: '👅' },
 ];
 
+// Música, vídeo o lo que sea: el icono dice qué se abre
+const MUSIC = /(^|\.)(spotify\.com|spotify\.link|music\.youtube\.com|music\.apple\.com|music\.amazon\.\w+|soundcloud\.com|deezer\.com|tidal\.com|bandcamp\.com)$/i, VIDEO = /(^|\.)(youtube\.com|youtu\.be|vimeo\.com|tiktok\.com|twitch\.tv|netflix\.com)$/i;
+const hostOf = (u) => { try { return new URL(u).hostname; } catch { return ''; } };
+const linkIcon = (u) => (MUSIC.test(hostOf(u)) ? 'musica' : VIDEO.test(hostOf(u)) ? 'play' : 'enlace');
+const goLink = (a, big = false) => (/^https?:\/\//i.test(a.link || '') ? `<a class="${big ? 'btn primary' : 'icon-btn anchor-go'}" href="${esc(a.link)}" target="_blank" rel="noopener noreferrer" ${big ? '' : `aria-label="Abrir el enlace de «${esc(a.text)}»" title="Abrir"`}>${svg(linkIcon(a.link))}${big ? ' Abrir' : ''}</a>` : '');
+function anchorEditor(a) {
+  openSheet({
+    title: 'Editar', size: 'compact',
+    body: `<div class="anchor-form">${field('Dibujo', `<input name="emoji" maxlength="4" class="emoji-input" value="${esc(a.emoji || '')}">`)}${field('¿Qué te ayuda?', `<input name="text" maxlength="120" required value="${esc(a.text)}">`)}</div>
+      ${a.kind ? '' : field('Enlace (opcional)', `<input name="link" inputmode="url" value="${esc(a.link || '')}" placeholder="Una canción, un vídeo…" autocomplete="off">`, 'Pega aquí el enlace. Saldrá un icono al lado para abrirlo de un toque.')}`,
+    footer: '<button type="button" class="btn ghost danger-text" data-act="anc.gone">Quitar</button>',
+    onAction(act) { if (act !== 'anc.gone') return false; closeSheet(); dropAnchor(a.id); return true; },
+    onSubmit(o) {
+      const text = String(o.text || '').trim(), link = m_utils.linkOf(o.link); if (!text) return false;
+      if (link === null) { toast('Ese enlace no me vale. Copia y pega el completo.'); return false; }
+      store.setSettings({ anchor: (store.settings.anchor || []).map((x) => { if (x.id !== a.id) return x; const { link: old, ...r } = x; return { ...r, emoji: String(o.emoji || '').trim() || x.emoji, text, ...(link ? { link } : {}) }; }) });
+      return true;
+    },
+  });
+}
+function dropAnchor(id) { const old = store.settings.anchor || []; store.setSettings({ anchor: old.filter((a) => a.id !== id) }); toast('Quitado de tu lista.', { undo: () => store.setSettings({ anchor: old }) }); }
+
 function anchor() {
   const list = store.settings.anchor || [];
   const back = `<div class="focus-top"><a href="${day().battery ? '#/hoy' : '#/rescate'}" class="btn ghost sm">${svg('left')} ${day().battery ? 'Modo básico' : 'Rescate'}</a><span class="muted small">Anclaje</span></div>`;
@@ -167,7 +189,7 @@ function anchor() {
   } else if (pk) {
     tool = `<section class="card center pick-card">
       <div class="empty-emoji">${pk.emoji}</div><h2>${esc(pk.text)}</h2>
-      <div class="stack"><button class="btn primary" data-act="anc.done">Hecho 💛</button>
+      <div class="stack">${goLink(pk, true)}<button class="btn ${pk.link ? 'soft' : 'primary'}" data-act="anc.done">Hecho 💛</button>
       <button class="btn ghost" data-act="anc.random">Otra</button></div></section>`;
   }
   return `${back}
@@ -181,12 +203,14 @@ function anchor() {
     <div class="section-head"><h3 class="section-title">Mi lista</h3><button class="link" data-act="anc.edit">${ui.editAnchor ? 'Listo' : 'Editar'}</button></div>
     <div class="anchor-list">${list.map((a) => `<div class="anchor-item">
         <button class="anchor-btn" data-act="anc.pick" data-id="${a.id}"><span>${a.emoji}</span>${esc(a.text)}</button>
-        ${ui.editAnchor ? `<button class="icon-btn sm" data-act="anc.del" data-id="${a.id}" aria-label="Quitar">${svg('x')}</button>` : ''}
+        ${ui.editAnchor ? '' : goLink(a)}
+        ${ui.editAnchor ? `<button class="icon-btn sm" data-act="anc.one" data-id="${a.id}" aria-label="Cambiar «${esc(a.text)}» o ponerle un enlace">${svg('edit')}</button><button class="icon-btn sm" data-act="anc.del" data-id="${a.id}" aria-label="Quitar">${svg('x')}</button>` : ''}
       </div>`).join('')}</div>
     ${ui.editAnchor ? `<form class="capture" data-submit="anc.add">
       <input name="emoji" class="emoji-input" maxlength="4" placeholder="🙂" aria-label="Emoji">
       <input id="anc-text" name="text" placeholder="Nueva actividad rápida" aria-label="Actividad">
-      <button class="btn primary" type="submit">${svg('plus')}</button></form>` : ''}`;
+      <button class="btn primary" type="submit" aria-label="Añadir">${svg('plus')}</button>
+      <input name="link" class="anc-link" inputmode="url" placeholder="Enlace (opcional): música, vídeo…" aria-label="Enlace opcional" autocomplete="off"></form>` : ''}`;
 }
 
 const __default = {
@@ -277,13 +301,15 @@ reg({
   'anc.groundNext'() { ui.ground = ui.ground >= 5 ? 0 : ui.ground + 1; if (!ui.ground) toast('Ya estás aquí. Bien hecho.', { emoji: '🌱' }); store.emit({ ui: true }); },
   'anc.groundStop'() { ui.ground = 0; store.emit({ ui: true }); },
   'anc.edit'() { ui.editAnchor = !ui.editAnchor; store.emit({ ui: true }); },
-  'anc.del'(el) { store.setSettings({ anchor: (store.settings.anchor || []).filter((a) => a.id !== el.dataset.id) }); },
+  'anc.del'(el) { dropAnchor(el.dataset.id); },
+  'anc.one'(el) { const a = (store.settings.anchor || []).find((x) => x.id === el.dataset.id); if (a) anchorEditor(a); },
 });
 
 regSubmit({
   'anc.add'(o, form) {
     if (!o.text) return;
-    store.setSettings({ anchor: [...(store.settings.anchor || []), { id: uid(), emoji: o.emoji || '✨', text: o.text }] });
+    const link = m_utils.linkOf(o.link); if (link === null) { toast('Ese enlace no me vale. Copia y pega el completo.'); return; }
+    store.setSettings({ anchor: [...(store.settings.anchor || []), { id: uid(), emoji: o.emoji || (link && linkIcon(link) === 'musica' ? '🎵' : '✨'), text: o.text, ...(link ? { link } : {}) }] });
     form.reset();
   },
   'battery.on'(o) {

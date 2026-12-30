@@ -109,7 +109,8 @@ function orbit(prog) {
 
 const __default = {
   title: 'Hoy',
-  render() {
+  render(r) {
+    if (r?.params?.[0]) return pastView(r.params[0]);
     const s = store.settings;
     const { now, rest, day: dd } = todayPlan();
     const lv = globalThis.__lvl?.(dd);
@@ -122,7 +123,9 @@ const __default = {
     // Todo lo de hoy, sin ocultar nada: lo que tiene hora, en orden, y lo que se puede hacer en cualquier momento
     const shownTasks = new Set([now, ...rest].filter(Boolean).map((t) => t.id));
     const ends = ['event', 'cal', 'study', 'exam'];
-    const extra = itemsForDate(today()).filter((i) => !i.done && !['task', 'health', 'payment', 'cosa'].includes(i.kind)
+    // Cada cosa sale una sola vez: la gente tiene su tarjeta, y un aviso por el que ya se pregunta arriba no se repite abajo
+    const asked = globalThis.__noticeHide?.() || new Set();
+    const extra = itemsForDate(today()).filter((i) => !i.done && !['task', 'health', 'payment', 'cosa', 'gente'].includes(i.kind) && !(i.kind === 'notice' && asked.has(i.ref.id))
       && !(i.kind === 'step' && !i.time && shownTasks.has(i.ref.id))
       && !(ends.includes(i.kind) && i.time && toMin(i.time) + (i.duration || 0) < nm));
     const dayItems = [...rest.map((t) => ({ time: t.time || null, html: taskRow(t, { actions: `<button class="icon-btn sm" data-act="task.start" data-id="${t.id}" aria-label="Empezar">${svg('play')}</button>` }) })),
@@ -177,6 +180,7 @@ const __default = {
           <button type="button" class="btn ${dd.end ? 'soft' : ''}" data-act="day.end">${svg('moon')} ${dd.end ? 'Día terminado' : 'Terminar el día'}</button>
         </div>
         ${dd.end ? `<p class="small muted day-sum">${endSummary(dd)}</p>` : ''}
+        ${dayPrev()}
       </section>`;
     const daybar = space ? '' : `<section class="daybar" aria-label="Paso del tiempo">
         ${globalThis.__garden() ? m_garden.scene({ pct: prog.pct, done: done.length, left: [now, ...rest].filter(Boolean) }) : ''}
@@ -188,7 +192,7 @@ const __default = {
       ${space ? `<div class="sp-hero">${head}${orbit(prog)}</div>${dayCtl}` : `${head}
       ${dayCtl}
       ${daybar}`}
-      ${globalThis.__find?.btn() || ''}
+      ${globalThis.__find?.btn(true) || ''}
       ${globalThis.__loveCard?.() || ''}
       ${globalThis.__find?.top() || ''}
       ${globalThis.__noticeAskCard?.() || ''}
@@ -226,6 +230,7 @@ const __default = {
       ${lv === 'media' && !dd.semOk && (rest.length || now) ? '<div class="hint-card">🙂 Energía media: primero lo urgente y lo esencial. <a href="#/rescate/urgente?src=dia">🚦 Confírmalo con el semáforo</a></div>' : ''}
       ${lv === 'alta' && rest.length ? '<div class="hint-card calm">⚡ Con energía alta, si quieres ordenar el día, tienes el <a href="#/rescate/urgente?src=dia">🚦 Semáforo</a></div>' : ''}
       ${dd.rest === 'no' && lv !== 'ahorro' ? '<div class="hint-card">🥱 Si no has descansado, hoy puedes ir con lo justo. <button class="link" data-act="energy.open">Cambiar mi energía</button></div>' : ''}
+      ${notifHint()}
       ${globalThis.__lateHint?.() || ''}
       ${globalThis.__restock?.() || ''}
       ${globalThis.__find?.offer() || ''}
@@ -294,19 +299,21 @@ const facesHtml = (e = {}) => `<p class="label">¿Cómo ha ido el día?</p>
 const restHtml = (cur) => `<p class="label">¿Has descansado bien?</p><div class="energy" role="group" aria-label="Descanso">${REST5.map(([v, em, l]) => pickBtn('rest', v, em, l, cur === v)).join('')}</div>`;
 const foodHtml = (cur) => `<p class="label">¿Has comido bien hoy?</p><p class="muted small">A las horas adecuadas y mínimo 3 comidas.</p>
   <div class="opt-list" role="radiogroup" aria-label="Comidas de hoy">${FOOD.map(([k, l]) => `<label class="opt-row"><input type="radio" name="food" value="${k}" ${cur === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
+// Con «Otra» se escribe con palabras propias. Si lo guardado no está entre las opciones, es que era una de esas
 function bindEmos(form, cur) {
-  const box = form.querySelector('[data-emos]');
+  const box = form.querySelector('[data-emos]'), own = () => { const l = box.querySelector('[data-emo-own]'); if (l) l.hidden = form.querySelector('input[name=emo]:checked')?.value !== 'Otra'; };
   const draw = () => {
     const m = Number(form.querySelector('input[name=mood]:checked')?.value);
-    box.innerHTML = m ? `<p class="label">¿Qué emoción ha predominado?</p><div class="chips">${EMOS5[m].map((x) => `<label class="chip"><input type="radio" name="emo" value="${esc(x)}" ${x === cur ? 'checked' : ''}><span>${x}</span></label>`).join('')}</div>`
+    box.innerHTML = m ? `<p class="label">¿Qué emoción ha predominado?</p><div class="chips">${EMOS5[m].map((x) => `<label class="chip"><input type="radio" name="emo" value="${esc(x)}" ${x === cur || (x === 'Otra' && cur && !EMOS5[m].includes(cur)) ? 'checked' : ''}><span>${x}</span></label>`).join('')}</div>
+      <div data-emo-own hidden>${m_ui.field('¿Cómo te has sentido?', `<input name="emoText" maxlength="60" value="${esc(cur && !EMOS5[m].includes(cur) ? cur : '')}" placeholder="Con tus palabras" autocomplete="off">`)}</div>`
       : '<p class="muted small">Elige una cara y te propongo emociones.</p>';
   };
-  form.addEventListener('change', (ev) => { if (ev.target.name === 'mood') { cur = ''; draw(); } });
-  draw();
+  form.addEventListener('change', (ev) => { if (ev.target.name === 'mood') { cur = ''; draw(); } if (ev.target.name === 'emo') { own(); if (ev.target.value === 'Otra') box.querySelector('[name=emoText]').focus(); } });
+  draw(); own();
 }
 const endPatch = (o, at = Date.now()) => {
   const m = Number(o.mood), f = FOOD.find((x) => x[0] === o.food);
-  return { end: { mood: m, emo: o.emo || '', food: o.food || '', foodLvl: f ? f[2] : null, at }, moodEnd: mood3(m) };
+  return { end: { mood: m, emo: (o.emo === 'Otra' && String(o.emoText || '').trim().slice(0, 60)) || o.emo || '', food: o.food || '', foodLvl: f ? f[2] : null, at }, moodEnd: mood3(m) };
 };
 const moodToast = (m) => (m <= 2 ? 'Gracias por contarlo. Hoy ha costado y también cuenta. Descansa. 🌙' : m === 3 ? 'Gracias por cerrar el día. Un día normal también suma. 🌙' : 'Qué bien. Gracias por cerrar el día. 🌙');
 
@@ -342,6 +349,51 @@ function openDayEnd({ close = false } = {}) {
     },
   });
 }
+// ---------- El día anterior: repasar lo que se quedó sin marcar ----------
+const BACK = 7; // hasta una semana atrás
+const pastTasks = (d) => store.all('tasks', (t) => t.status === 'todo' && (t.date === d || (t.late && !t.date && t.movedFrom === d)));
+const pastCare = (d) => (globalThis.__modOn && !globalThis.__modOn('salud') ? [] : healthToday(d).sort((a, b) => a.time.localeCompare(b.time)));
+// Avisos sin activar en este móvil (o en esta dirección) y algo por avisar: se ofrece una vez
+function notifHint() {
+  if (m_notify.permission() !== 'default' || store.getLocal('notifNo') || ONE_FILE && location.protocol !== 'https:') return '';
+  return m_notify.computeSchedule(Date.now(), Date.now() + 2 * 86400000).length > 2 ? '<div class="hint-card">🔔 En este móvil los avisos están sin activar. <button class="link" data-act="welcome.notif">Activarlos</button> · <button class="link" data-act="notif.no">Así está bien</button></div>' : '';
+}
+function dayPrev() {
+  const y = addDays(today(), -1), yd = store.get('days', y), n = pastTasks(y).length + pastCare(y).filter((x) => !x.done).length, open = yd && !yd.end;
+  return `<a class="day-prev" href="#/hoy/${y}">${svg('left')}<span>Ver ayer</span>${open || n ? `<small>${[open && 'sin cerrar', n && `${n} sin marcar`].filter(Boolean).join(' · ')}</small>` : ''}</a>`;
+}
+function pastView(p) {
+  const t = today(), y = addDays(t, -1), first = addDays(t, -BACK), d = /^\d{4}-\d{2}-\d{2}$/.test(p) && p < t ? (p < first ? first : p) : y;
+  const dd = store.get('days', d) || {}, left = pastTasks(d), care = pastCare(d), done = doneOn(d), rout = globalThis.__routinePast?.(d) || '', water = Number(dd.water) || 0, salud = !globalThis.__modOn || globalThis.__modOn('salud');
+  const go = (to, l, ico, on) => (on ? `<a class="icon-btn" href="#/hoy/${to}" aria-label="${l}">${svg(ico)}</a>` : `<span class="icon-btn" aria-hidden="true"></span>`);
+  return `<header class="page-head"><div><p class="eyebrow">${cap(fmtDate(d))}</p><h1>${d === y ? 'Ayer' : cap(fmtDate(d).split(',')[0])}</h1></div><div class="past-nav">${go(addDays(d, -1), 'Día anterior', 'left', d > first)}${d === y ? `<a class="icon-btn" href="#/hoy" aria-label="Volver a hoy">${svg('right')}</a>` : go(addDays(d, 1), 'Día siguiente', 'right', true)}</div></header>
+    <section class="card past-close">${dd.end ? `<p>${endSummary(dd)}</p><button type="button" class="btn soft sm" data-act="past.end" data-d="${d}">Cambiar</button>` : `<p>Este día se quedó sin cerrar. Si quieres, cuéntame cómo fue.</p><button type="button" class="btn primary" data-act="past.end" data-d="${d}">${svg('moon')} Terminar ese día</button>`}</section>
+    ${left.length ? `<section class="block"><h3 class="section-title">¿Hiciste algo de esto?</h3><div class="list">${left.map((x) => `<div class="row cat" style="${globalThis.__cat('task', x)}"><button type="button" class="check" data-act="past.task" data-id="${x.id}" data-d="${d}" aria-label="Lo hice: ${esc(x.title)}"></button><span class="row-main"><span class="row-title">${x.emoji ? `${x.emoji} ` : ''}${esc(x.title)}</span></span></div>`).join('')}</div><p class="muted small">Lo que marques cuenta para ese día. Lo demás sigue donde estaba.</p></section>` : ''}
+    ${care.length ? `<section class="block"><h3 class="section-title">${CARE_TITLE().replace(/ (de )?hoy$/, '')}</h3><div class="list">${care.map((x) => `<div class="row"><button type="button" class="check ${x.done ? 'on' : ''}" data-act="health.log" data-hid="${x.h.id}" data-time="${x.time}" data-date="${d}" aria-pressed="${x.done}" aria-label="${x.done ? 'Desmarcar' : 'Hecho'}: ${esc(x.h.title)}"></button><span class="row-main"><span class="row-title">${healthIcon(x.h)} ${esc(x.h.title)}</span><span class="row-meta">${x.time}${x.left?.length ? ` · Falta: ${esc(x.left.join(', '))}` : ''}</span></span></div>`).join('')}</div></section>` : ''}
+    ${rout}
+    ${salud && store.settings.hoyWater !== false ? `<section class="block"><div class="row"><span class="row-main"><span class="row-title">Agua</span><span class="row-meta">${water ? plural(water, 'vaso', 'vasos') : 'Sin apuntar'}</span></span>${water ? `<button type="button" class="icon-btn" data-act="past.water" data-d="${d}" data-v="-1" aria-label="Quitar un vaso">−</button>` : ''}<button type="button" class="icon-btn" data-act="past.water" data-d="${d}" data-v="1" aria-label="Añadir un vaso">${svg('plus')}</button></div></section>` : ''}
+    ${done.length ? `<section class="block"><h3 class="section-title">Lo que hiciste</h3><ul class="done-list">${done.map((x) => `<li>✓ ${esc(x.title)}</li>`).join('')}</ul></section>` : ''}
+    <a class="btn ghost wide" href="#/hoy">Volver a ${esc(globalThis.__name('hoy'))}</a>`;
+}
+function openDayPast(d) {
+  const dd = store.get('days', d) || {}, e = dd.end || {};
+  openSheet({
+    title: `Terminar el ${fmtDate(d).split(' de ')[0].replace(',', '')}`, submit: 'Guardar',
+    body: `${facesHtml(e)}${foodHtml(e.food).replace('¿Has comido bien hoy?', '¿Comiste bien ese día?')}${ynRow('¿Acabaste con mucho cansancio?', 'tired', dd.tired)}`,
+    onOpen(form) { bindEmos(form, e.emo || ''); },
+    onSubmit(o) {
+      const m = Number(o.mood); if (!m) { toast('Elige una cara para cerrar el día.', { emoji: '🌙' }); return false; }
+      patchDay(d, { ...endPatch(o, new Date(`${d}T21:00:00`).getTime()), ...(o.tired !== undefined ? { tired: o.tired === '1' } : {}) });
+      toast('Día cerrado. Gracias por completarlo.', { emoji: '💛' });
+    },
+  });
+}
+reg({
+  'notif.no'() { store.setLocal('notifNo', true); toast('Vale. Se activan cuando quieras en Configuración › Avisos.'); store.emit({ ui: true }); },
+  'past.end'(el) { openDayPast(el.dataset.d); },
+  'past.task'(el) { m_core.completeTask(el.dataset.id, { day: el.dataset.d }); },
+  'past.water'(el) { const { d, v } = el.dataset, n = Math.max(0, (Number(store.get('days', d)?.water) || 0) + Number(v)); patchDay(d, { water: n }); },
+});
 // Añadir a mano un día que se pasó (desde Estadísticas)
 function openDayManual() {
   openSheet({

@@ -63,6 +63,14 @@ function eligible(a) {
   return n >= 5;
 }
 
+// Las rutinas de un día que ya pasó, para marcar lo que se olvidó
+globalThis.__routinePast = (d) => {
+  const act = rt() && rt().mode !== 'later' ? actives().filter((a) => d >= (st(a.id)?.since || today())) : []; if (!act.length) return '';
+  const rows = act.flatMap((a) => shown(a).filter((i) => a.steps[i].sp !== 'endday').map((i) => { const on = isDone(a, i, d); return `<div class="row"><button type="button" class="check ${on ? 'on' : ''}" data-act="rt.past" data-a="${a.id}" data-i="${i}" data-d="${d}" aria-pressed="${on}" aria-label="${on ? 'Desmarcar' : 'Hecho'}: ${esc(a.steps[i].t)}"></button><span class="row-main"><span class="row-title">${esc(a.steps[i].t)}</span></span></div>`; }));
+  return rows.length ? `<section class="block"><h3 class="section-title">Mis rutinas</h3><div class="list">${rows.join('')}</div></section>` : '';
+};
+reg({ 'rt.past'(el) { const { a, i, d } = el.dataset, x = A(a); if (x) markDone(a, Number(i), !isDone(x, Number(i), d), d); } });
+
 // ---------- Tarjeta en Hoy ----------
 globalThis.__routineCard = () => {
   const r = rt(); if (!r || r.mode === 'later' || lvl() === 'ahorro') return '';
@@ -160,8 +168,8 @@ reg({
   },
   'rt.anchor'() {
     const n = (store.settings.anchor || []).length;
-    openSheet({ title: 'Para mi Anclaje', submit: 'Guardar', body: `<p class="lead">Apunta 1 cosa que me ayuda a estar presente cuando no estoy bien.</p><p class="muted">Puede ser pequeña: un olor, una canción, apretar un objeto, mirar una foto. Tienes ${plural(n, 'cosa', 'cosas')} en tu Anclaje.</p><div class="field"><input name="text" required placeholder="Lo que me ayuda…" autocomplete="off"></div>`,
-      onSubmit(o) { const t = String(o.text || '').trim(); if (!t) return false; store.setSettings({ anchor: [...(store.settings.anchor || []), { id: Math.random().toString(36).slice(2, 9), emoji: '🌱', text: t }] }); const a = A('cuerpo'); markDone('cuerpo', a.steps.findIndex((x) => x.sp === 'anchor'), true); toast('Guardado en tu Anclaje.', { emoji: '🌱' }); } });
+    openSheet({ title: 'Para mi Anclaje', submit: 'Guardar', body: `<p class="lead">Apunta 1 cosa que me ayuda a estar presente cuando no estoy bien.</p><p class="muted">Puede ser pequeña: un olor, una canción, apretar un objeto, mirar una foto. Tienes ${plural(n, 'cosa', 'cosas')} en tu Anclaje.</p><div class="field"><input name="text" required placeholder="Lo que me ayuda…" autocomplete="off"></div><div class="field"><label>Enlace (opcional)</label><input name="link" inputmode="url" placeholder="Una canción, un vídeo…" autocomplete="off"></div>`,
+      onSubmit(o) { const t = String(o.text || '').trim(); if (!t) return false; const link = m_utils.linkOf(o.link); if (link === null) { toast('Ese enlace no me vale. Copia y pega el completo.'); return false; } store.setSettings({ anchor: [...(store.settings.anchor || []), { id: Math.random().toString(36).slice(2, 9), emoji: '🌱', text: t, ...(link ? { link } : {}) }] }); const a = A('cuerpo'); markDone('cuerpo', a.steps.findIndex((x) => x.sp === 'anchor'), true); toast('Guardado en tu Anclaje.', { emoji: '🌱' }); } });
   },
   'rt.offerYes'(el) { const k = el.dataset.k; const cur = {}; (globalThis.__MODS_LIST || []).forEach(([id]) => { if (id !== 'gamify') cur[id] = globalThis.__modOn(id); }); store.setSettings({ mods: { ...cur, [k]: true } }); toast('Módulo activado.', { emoji: '🌱' }); },
   'rt.offerNo'() { setRt({ offerSnooze: addDays(today(), 30) }); },

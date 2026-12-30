@@ -120,11 +120,31 @@ function loveTick() {
   store.setLocal('fired', { ...fired, ...Object.fromEntries(l.map((x) => [x.key, now])) }, { silent: true });
   l.forEach((x) => showNow(x.title, x.body, x.url, x.key));
 }
+// Lo que ya ha enseñado el receptor con la app cerrada (lo apunta sw.js). null: ese receptor no lo apunta
+async function delivered() {
+  try { return (await (await (await caches.open('avisos')).match('entregados'))?.json()) || null; } catch { return null; }
+}
+// Al volver a abrir la app: lo que tocó mientras estaba cerrada y nadie enseñó. Uno, tal cual; varios, en un solo aviso
+const LOUD = /^(ds|de|me|nq|love):/;
+async function catchUp(from, now, keep) {
+  const got = await delivered(); if (store.getLocal('push') && !got) return;
+  const fired = store.getLocal('fired', {}), l = computeSchedule(Math.max(from, now - 12 * 3600000), now - 10 * 60000).filter((x) => !fired[x.key] && !got?.keys?.[x.key] && !LOUD.test(x.key) && keep(x));
+  if (!l.length) return;
+  store.setLocal('fired', { ...fired, ...Object.fromEntries(l.map((x) => [x.key, now])) }, { silent: true });
+  if (l.length === 1) showNow(l[0].title, 'Tocaba mientras la app estaba cerrada.', l[0].url, l[0].key);
+  else showNow(`Mientras no estabas: ${l.length} avisos`, l.slice(0, 4).map((x) => x.title).join(' · ') + (l.length > 4 ? '…' : ''), '#/hoy', 'perdidos');
+}
 // Comprueba cada 30 s si toca algún aviso (cuando la app está abierta o en segundo plano reciente)
 function tick() {
   loveTick();
   if (permission() !== 'granted') return;
-  const now = Date.now();
+  const now = Date.now(), last = store.getLocal('tickAt', 0);
+  store.setLocal('tickAt', now, { silent: true });
+  if (store.getLocal('push')) {
+    const s = store.getLocal('pushSent'); // cada seis horas, o a los cinco minutos si el servidor no lo aceptó
+    if (!s || now - s.at > (s.ok ? 6 * 3600000 : 300000)) uploadSchedule();
+    delivered().then((g) => { if (g?.at && g.at !== store.getLocal('pushGot')) store.setLocal('pushGot', g.at, { silent: true }); });
+  }
   const fired = store.getLocal('fired', {});
   // Modo básico: solo suenan los avisos de salud, eventos y tareas esenciales
   const dayNow = m_core.day();
@@ -134,6 +154,7 @@ function tick() {
     if (kind === 't') { const tk = store.get('tasks', id); return !!tk && (!!tk.basic || (dayNow.keep || []).includes(tk.id)); }
     return false;
   };
+  if (last && now - last > 11 * 60000) catchUp(last, now, (x) => !dayNow?.battery || basicKeep(x));
   for (const it of computeSchedule(now - 10 * 60000, now + 1000)) {
     if (dayNow?.battery && !basicKeep(it)) continue;
     if (fired[it.key]) continue;
@@ -165,7 +186,7 @@ const b64ToU8 = (b64) => {
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 };
 
-async function subscribePush() {
+async function subscribePush(force = false) {
   const fail = (m) => { store.setLocal('push', false, { silent: true }); store.setLocal('pushErr', m, { silent: true }); return false; };
   let step = 'preparar';
   try {
@@ -187,18 +208,23 @@ async function subscribePush() {
     if (!res.ok) return fail(`El servidor respondió ${res.status} al registrar.`);
     store.setLocal('push', true, { silent: true });
     store.setLocal('pushErr', '', { silent: true });
-    uploadSchedule();
+    uploadSchedule(force);
     return true;
   } catch (e) { return fail(`Falló al ${step}: ${e.message}`); }
 }
 
-async function sendSchedule() {
+// Solo se envía si ha cambiado algo: el servidor tiene un tope al día, y mandarle la lista entera con cada toque lo gastaba
+const sign = (l) => { let h = 5381; for (const x of l) for (const c of `${x.key}${x.at}${x.title}`) h = (h * 33 + c.charCodeAt(0)) >>> 0; return `${l.length}.${h}`; };
+async function sendSchedule(force = false) {
   if (!store.getLocal('push')) return;
+  const now = Date.now(), note = (o) => store.setLocal('pushSent', { ...(store.getLocal('pushSent') || {}), at: now, ...o }, { silent: true });
   try {
-    const items = computeSchedule(Date.now(), Date.now() + 7 * 86400000);
+    const items = computeSchedule(now, now + 7 * 86400000), sig = sign(items), old = store.getLocal('pushSent');
+    if (force !== true && old?.ok && old.sig === sig && old.space === spaceId() && now - old.at < 6 * 3600000) return;
     const body = JSON.stringify({ space: spaceId(), items });
-    await fetch(`${apiBase()}/api/push/schedule`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: new Blob([body]).size < 60000, body });
-  } catch {}
+    const r = await fetch(`${apiBase()}/api/push/schedule`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: new Blob([body]).size < 60000, body });
+    note({ ok: r.ok, status: r.status, sig, space: spaceId() });
+  } catch { note({ ok: false, status: 0 }); }
 }
 const uploadSchedule = debounce(sendSchedule, 4000);
 // Al marcar una toma: se avisa al servidor al momento y se retiran sus notificaciones ya mostradas

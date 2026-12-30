@@ -533,27 +533,96 @@ reg({
   },
 });
 
+// ---------- Leer un ticket ----------
+// Se lee renglón a renglón. Lo que la lectura suele perder se arregla aquí: la coma de un precio («190 €»), el «1 ud» leído como «lud» o un nombre en dos renglones
+const TK = {
+  money: /-?\d+,\d{2}~?(?!\d)/g,
+  val: (t) => num(String(t).replace('~', '')),
+  out: (n) => n.toFixed(2).replace('.', ','),
+  line: (raw) => raw.replace(/[|¦]/g, ' ').replace(/(\d)\s*[.,]\s*(\d{2})(?!\d)/g, '$1,$2').replace(/-\s+(?=\d+,\d{2})/g, '-').replace(/%\s?€/g, '€').replace(/(?<![\d,])(\d{1,4})(\d{2}) ?€/g, '$1,$2~ ').replace(/€|EUR/g, ' ').replace(/\s+/g, ' ').trim(),
+};
 function parseTicket(text) {
-  const items = []; let total = '', prev = '';
+  const items = []; let total = '', pay = '', sold = 0, day = '', prev = '', table = false, closed = false;
+  const add = (name, qty, price) => { if (/[a-záéíóúñ]{2}/i.test(name)) items.push({ name: name.charAt(0).toUpperCase() + name.slice(1).toLowerCase(), qty, price }); };
   for (const raw of text.split('\n')) {
-    const l = raw.replace(/(\d)\s*[.,]\s*(\d{2})(?!\d)/g, '$1,$2').replace(/€|EUR/g, '').replace(/\s+/g, ' ').trim();
-    const nums = l.match(/-?\d+,\d{2}(?!\d)/g);
-    if (/\btotal\b/i.test(l) && !/sub ?total/i.test(l) && nums) { total = nums.at(-1); break; }
-    if (/iva|tarjeta|efectivo|cambio|entrega|subtotal|c\.?i\.?f|tel[eé]f|factura/i.test(l)) { prev = ''; continue; }
+    const l = TK.line(raw), nums = l.match(TK.money);
+    const dt = !day && l.match(/\b(\d{2})[/.-](\d{2})[/.-](\d{4}|\d{2})\b/);
+    if (dt) { const d = `${dt[3].length === 2 ? '20' : ''}${dt[3]}-${dt[2]}-${dt[1]}`; if (!Number.isNaN(Date.parse(d)) && d <= today() && diffDays(d, today()) < 120) day = d; }
+    // La cabecera de los productos: lo de antes era el resumen, no la compra. Puede haber más de una (varios vendedores)
+    if (/descripci[oó]n/i.test(l) && !nums) { if (!closed) items.length = 0; closed = false; table = /cantidad|\bcant\b/i.test(l); prev = ''; continue; }
+    if (/\btotal\b/i.test(l) && !/sub ?total/i.test(l) && nums) {
+      const v = nums.at(-1).replace('~', ''); prev = '';
+      if (/sin (promo|dto|desc)|ahorr|descuento|total (de )?iva\b/i.test(l)) continue;
+      if (/a pagar/i.test(l)) pay ||= v; else if (/\bventa\b/i.test(l)) sold += TK.val(v); else total ||= v;
+      if (items.length) { closed = true; if (!/\bventa\b/i.test(l)) break; }
+      continue;
+    }
+    if (closed) continue;
+    if (/\biva\b|tarjeta|efectivo|cambio|entrega|sub ?total|\bc\.?i\.?f\b|\bn\.?i\.?f\b|tel[eé]f|factura/i.test(l)) { prev = ''; continue; }
+    // «2 ud 0,95 1,90»: cuántas, a cuánto y el total
+    const u = l.match(/^(.*?)(?:^|\s)(\d{1,3}|[lI|])\s?uds?\b\.?\s*(.*)$/i);
+    if (u) {
+      const n = Number(u[2]) || 1, rest = u[3].replace(/(?<![\d,])(\d{1,4})(\d{2})(?![\d,])/g, '$1,$2~'), m = rest.match(TK.money) || [], unit = m.length > 1 || (m[0] && /\d/.test(rest.slice(rest.indexOf(m[0]) + m[0].length))) ? TK.val(m[0]) * n : 0;
+      let v = m.length ? TK.val(m.at(-1)) : 0;
+      if (unit && Math.abs(v - unit) > 0.02 && (m.length < 2 || m.at(-1).endsWith('~'))) v = unit; // el precio por unidad se ha leído mejor que el total
+      if (v > 0) { add([table && prev, u[1]].filter(Boolean).join(' ').trim(), String(n), TK.out(v)); prev = ''; continue; }
+    }
     if (!nums) { prev = /[a-záéíóúñ]{3}/i.test(l) ? l : ''; continue; }
-    const price = l.match(/(-?\d+,\d{2})(?: ?[A-D*])?$/);
-    if (!price || price[1].startsWith('-')) continue;
-    const weight = l.match(/(\d+[.,]\d{1,3}) ?kg/i);
-    let name = l.slice(0, price.index).replace(/\d+[.,]\d{1,3} ?(kg)?( ?x)?|\/ ?kg|€/gi, '').trim(), qty = '';
+    const price = l.match(/(-?\d+,\d{2})~?(?: ?[A-Z*]{1,2})?$/i);
+    if (!price) continue;
+    // Una oferta: se resta de la compra, no es un producto
+    if (price[1].startsWith('-')) { if (items.length) items.at(-1).off = TK.out(TK.val(items.at(-1).off || 0) + Math.abs(TK.val(price[1]))); prev = ''; continue; }
+    if (/^(ofertas?|cup[oó]n|descuento|dto|promoci[oó]n|ahorr)/i.test(l)) { prev = ''; continue; }
+    const weight = l.match(/(\d+[.,]\d{1,3}) ?kg/i), by = !weight && l.match(/\d+,\d{2}~? ?x ?(\d{1,2})(?=\s)/i);
+    let name = l.slice(0, by ? by.index : price.index).replace(/\d+[.,]\d{1,3}~? ?(kg)?( ?x)?|\/ ?kg|€/gi, '').trim(), qty = '';
     const q = name.match(/^(\d{1,2}) ?[xX]? +(?=\D)/);
-    if (q) { qty = q[1]; name = name.slice(q[0].length); }
+    if (q) { qty = q[1]; name = name.slice(q[0].length); } else if (by) qty = by[1];
     name = name.replace(/ x$/i, '').trim();
-    if (weight) { qty = `${weight[1]} kg`; if (!/[a-záéíóúñ]{3}/i.test(name)) name = prev.replace(/^\d{1,2} /, ''); }
+    if (weight) { qty = `${weight[1]} kg`; if (!/[a-záéíóúñ]{3}/i.test(name)) name = prev.replace(/^\d{1,2} /, ''); else if (table && prev) name = `${prev} ${name}`; }
     prev = '';
-    if (!/[a-záéíóúñ]{2}/i.test(name)) continue;
-    items.push({ name: name.charAt(0).toUpperCase() + name.slice(1).toLowerCase(), qty, price: price[1] });
+    add(name, qty, price[1]);
   }
-  return { items, total };
+  return { items, total: pay || total || (sold ? TK.out(sold) : ''), pay: !!pay, day };
+}
+// Los renglones, por dónde está cada palabra en la foto: así un nombre en dos líneas se queda junto a su precio
+function ticketRows(words) {
+  const ws = (words || []).filter((w) => w.text?.trim() && w.bbox).map((w) => ({ t: w.text.trim(), x: w.bbox.x0, y: (w.bbox.y0 + w.bbox.y1) / 2, h: w.bbox.y1 - w.bbox.y0 }));
+  if (!ws.length) return '';
+  const hs = ws.map((w) => w.h).sort((a, b) => a - b), H = hs[hs.length >> 1], rows = [];
+  for (const w of ws.sort((a, b) => a.y - b.y)) { const r = rows.slice(-4).find((x) => Math.abs(x.y - w.y) < H * 0.42); if (r) { r.w.push(w); r.y = r.w.reduce((a, x) => a + x.y, 0) / r.w.length; } else rows.push({ y: w.y, w: [w] }); }
+  rows.forEach((r) => { r.w.sort((a, b) => a.x - b.x); r.num = r.w.some((w) => /\d\s?[€%]|\d[.,]\d{2}|^\S{0,3}uds?$/i.test(w.t)); r.pre = []; r.post = []; });
+  for (const r of rows.filter((x) => !x.num && !x.w.some((w) => /\d/.test(w.t)))) {
+    const n = rows.filter((x) => x.num).sort((a, b) => Math.abs(a.y - r.y) - Math.abs(b.y - r.y))[0];
+    if (n && Math.abs(n.y - r.y) < H * 0.98) { (r.y < n.y ? n.pre : n.post).push(...r.w); r.gone = true; }
+  }
+  const order = (l) => l.sort((a, b) => (Math.abs(a.y - b.y) < H * 0.6 ? a.x - b.x : a.y - b.y));
+  return rows.filter((r) => !r.gone).map((r) => { order(r.pre); order(r.post); const k = r.w.findIndex((w) => /\d/.test(w.t) || /^\S{0,3}uds?$/i.test(w.t)), at = r.num && k >= 0 ? k : r.w.length; return [...r.pre, ...r.w.slice(0, at), ...r.post, ...r.w.slice(at)].map((w) => w.t).join(' '); }).join('\n');
+}
+const tkSum = (t) => Math.round(t.items.reduce((a, p) => a + num(p.price) - num(p.off || 0), 0) * 100) / 100;
+const tkFits = (t) => !!t.total && !!t.items.length && Math.abs(tkSum(t) - num(t.total)) < 0.02;
+// De las dos formas de leerlo, la que cuadra con el total; si no, la que encuentra más productos
+function readTicket(data) {
+  const a = parseTicket(data.text || ''), b = parseTicket(ticketRows(data.words));
+  const best = tkFits(b) ? b : tkFits(a) ? a : b.items.length > a.items.length ? b : a, other = best === a ? b : a;
+  return { ...best, total: best.total || other.total, day: best.day || other.day };
+}
+// Varias capturas del mismo ticket: lo que se repite entre una y otra cuenta una sola vez
+function mergeTickets(list) {
+  const key = (p) => norm(p.name).replace(/[^a-z0-9]/g, ''), alike = (a, b) => { const x = key(a), y = key(b); if (x === y || (x.length > 3 && y.length > 3 && (x.includes(y) || y.includes(x)))) return true; const g = (s) => new Set([...s].slice(1).map((c, i) => s[i] + c)), A = g(x), B = g(y); return [...A].filter((k) => B.has(k)).length * 2 >= (A.size + B.size) * 0.6; };
+  const same = (a, b) => alike(a, b) && (num(a.price) === num(b.price) || (a.qty || '') === (b.qty || ''));
+  const both = (a, b) => ({ ...(key(b).length > key(a).length ? b : a), ...(a.off || b.off ? { off: num(a.off || 0) >= num(b.off || 0) ? a.off : b.off } : {}) });
+  const at = (A, B, i) => B.every((p, j) => !A[i + j] || same(A[i + j], p)); // B puesta sobre A a partir de i
+  let acc = list[0].items;
+  for (const { items: B } of list.slice(1)) {
+    let best = null;
+    for (let i = -(B.length - 1); i < acc.length; i++) { const n = Math.min(acc.length, i + B.length) - Math.max(0, i); if (n > 0 && (i >= 0 ? at(acc, B, i) : at(B, acc, -i)) && (!best || n > best.n)) best = { i, n }; }
+    if (!best) { acc = [...acc, ...B]; continue; }
+    const from = Math.min(0, best.i), to = Math.max(acc.length, best.i + B.length), out = [];
+    for (let k = from; k < to; k++) { const a = acc[k], b = B[k - best.i]; out.push(a && b ? both(a, b) : a || b); }
+    acc = out;
+  }
+  const t = list.find((x) => x.pay && x.total) || list.find((x) => x.total);
+  return { items: acc, total: t?.total || '', day: list.find((x) => x.day)?.day || '' };
 }
 
 let ocrLib = null;
@@ -564,7 +633,7 @@ const loadOcr = () => ocrLib || (ocrLib = new Promise((ok, ko) => {
   document.head.appendChild(t);
 }));
 async function ticketImage(file) {
-  const img = await createImageBitmap(file), k = Math.min(1, 2200 / Math.max(img.width, img.height));
+  const img = await createImageBitmap(file), k = Math.min(1, Math.max(2200 / Math.max(img.width, img.height), Math.min(1080 / Math.min(img.width, img.height), Math.sqrt(16e6 / (img.width * img.height))))); // una captura larga no se encoge: dejaría de leerse
   const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k;
   const x = c.getContext('2d'); x.filter = 'grayscale(1) contrast(1.4)'; x.drawImage(img, 0, 0, c.width, c.height);
   return c;
@@ -573,24 +642,29 @@ function ticketStart() {
   let form, busy = false;
   openSheet({
     title: 'Leer ticket',
-    body: `<p class="small muted">La foto se lee en tu móvil. La primera vez necesita internet. Ponlo liso, con buena luz y sin sombras.</p>
+    body: `<p class="small muted">La foto se lee en tu móvil. La primera vez necesita internet. Ponlo liso, con buena luz y sin sombras. Si no cabe entero, elige varias fotos o capturas a la vez: lo que se repita cuenta una sola vez.</p>
       ${field('Supermercado', storeSel('store', ''))}
-      ${field('Foto del ticket', '<input type="file" name="photo" accept="image/*">')}
+      ${field('Fotos o capturas del ticket', '<input type="file" name="photo" accept="image/*" multiple>')}
       <p class="small" data-status aria-live="polite"></p>`,
     submit: 'Leer',
     onOpen(f) { form = f; },
     onSubmit(o) {
-      const file = form.querySelector('[name=photo]').files[0], status = form.querySelector('[data-status]');
-      if (!file) { status.textContent = 'Elige o haz una foto primero.'; return false; }
+      const files = [...form.querySelector('[name=photo]').files].slice(0, 8), status = form.querySelector('[data-status]');
+      if (!files.length) { status.textContent = 'Elige o haz una foto primero.'; return false; }
       if (busy) return false;
       busy = true; status.textContent = 'Leyendo el ticket… puede tardar un poco.';
       (async () => {
         try {
           const T = await loadOcr(), w = await T.createWorker('spa');
-          const { data } = await w.recognize(await ticketImage(file));
+          const read = []; let text = '';
+          for (const [i, file] of files.entries()) {
+            if (files.length > 1) status.textContent = `Leyendo ${i + 1} de ${files.length}…`;
+            const { data } = await w.recognize(await ticketImage(file)); read.push(readTicket(data)); text += `\n${data.text}`;
+          }
           await w.terminate();
           if (!form.isConnected) return;
-          closeSheet(); setTimeout(() => ticketReview(parseTicket(data.text), o.store || ''), 250);
+          const t = mergeTickets(read), shop = o.store || stores().find((x) => norm(x) && ` ${norm(text).replace(/[^a-z0-9]+/g, ' ')} `.includes(` ${norm(x).replace(/[^a-z0-9]+/g, ' ').trim()} `)) || '';
+          closeSheet(); setTimeout(() => ticketReview(t, shop), 250);
         } catch { busy = false; status.textContent = 'No se ha podido leer. Revisa la conexión o prueba con otra foto.'; }
       })();
       return false;
@@ -609,13 +683,15 @@ function tkLearn(raw, name) {
 const similar = (n) => (n && !store.all('shopping', (x) => prodKey(x.name) === prodKey(n)).length ? store.all('shopping', (x) => words(x.name).some((w) => words(n).includes(w)))[0] : null);
 const tkAsk = (p) => { const x = similar(p.name); return x ? `<label class="tk-same"><input type="checkbox" class="tk-is" data-id="${esc(x.id)}"> ¿Es «${esc(x.name)}» de tu lista?</label>` : ''; };
 const tkRow = (p) => `<div class="tk-row" data-raw="${esc(p.raw || '')}"><input class="tk-name" value="${esc(p.name || '')}" placeholder="Producto" aria-label="Producto"><button type="button" data-tk-del aria-label="Borrar">×</button><input class="tk-qty" value="${esc(p.qty || '')}" placeholder="Cant." aria-label="Cantidad"><input class="tk-price" inputmode="decimal" value="${esc(p.price || '')}" placeholder="€" aria-label="Precio"><input class="tk-exp" type="date" aria-label="Caducidad (opcional)">${tkAsk(p)}</div>`;
-function ticketReview({ items, total }, shop) {
+function ticketReview({ items, total, day = '' }, shop) {
   items = items.map((p) => ({ ...p, raw: p.name, name: tkFix(p.name) }));
   let form;
-  const sum = total || items.reduce((a, p) => a + num(p.price), 0).toFixed(2).replace('.', ',');
+  const adds = tkSum({ items }), off = items.reduce((a, p) => a + num(p.off || 0), 0), sum = total || TK.out(adds);
+  const check = !items.length || !total ? '' : tkFits({ items, total }) ? `Cuadra con el total del ticket${off ? `, contando ${TK.out(off)} € de ofertas` : ''}.` : `Los productos suman ${TK.out(adds)} € y el ticket dice ${total} €: mira si falta alguno o si hay un precio mal leído.`;
   openSheet({
     title: 'Revisa antes de guardar',
     body: `<p class="small muted">${items.length ? 'Corrige lo que haga falta. La fecha es la caducidad (opcional).' : 'No he reconocido productos. Puedes escribirlos o probar con otra foto.'}</p>
+      ${check ? `<p class="small tk-check" role="status">${check}</p>` : ''}
       ${field('Supermercado', storeSel('store', shop))}
       <div data-rows>${(items.length ? items : [{}]).map(tkRow).join('')}</div>
       <button type="button" class="btn ghost sm" data-tk-add>+ Añadir producto</button>
@@ -654,7 +730,7 @@ function ticketReview({ items, total }, shop) {
       toast(`${plural(n, 'producto guardado', 'productos guardados')} en la despensa.`);
       // ¿Lo reflejamos en la Bitácora, entero o en parte?
       const total2 = globalThis.__eris.euros(o.total);
-      if (n || total2) setTimeout(() => window.__ticketAsk?.(total2, o.store || ''), 300);
+      if (n || total2) setTimeout(() => window.__ticketAsk?.(total2, o.store || '', day), 300);
     },
   });
 }

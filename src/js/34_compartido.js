@@ -27,6 +27,7 @@ const date = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
 const time = (v) => (/^\d{2}:\d{2}$/.test(v) ? v : null);
 const int = (v) => (Number(v) > 0 ? Math.round(Number(v)) : null);
 const eurNum = (v) => { const n = Number(v); return Number.isFinite(n) ? Math.round(Math.max(-1e9, Math.min(1e9, n)) * 100) / 100 : 0; };
+const face = (v) => (int(v) >= 1 && int(v) <= 5 ? int(v) : 0);
 const ym = (v) => (/^\d{4}-\d{2}$/.test(v) ? v : null);
 const MONEY = ['bills', 'contrib', 'saving', 'goal', 'members', 'gpay', 'gplan'];
 const long = (v, n) => String(v || '').slice(0, n);
@@ -47,13 +48,15 @@ const SHAPE = {
   gplan: (r) => ({ name: str(r.name, 60), amount: eurNum(r.amount), day: int(r.day), every: int(r.every) || 1, anchor: ym(r.anchor), start: date(r.start) || '', end: date(r.end) || '', method: str(r.method, 20), by: str(r.by, 30), with: names(r.with), split: word(r.split), vals: nums(r.vals), ov: nums(r.ov), steps: nums(r.steps), varDate: !!r.varDate, ...(r.rep ? { rep: word(r.rep), date: date(r.date) || '' } : {}) }),
   notebooks: (r) => ({ name: str(r.name, 60), color: word(r.color), order: int(r.order) || 0, ...by(r) }),
   sections: (r) => ({ nbId: word(r.nbId), name: str(r.name, 60), order: int(r.order) || 0, ...by(r) }),
-  dates: (r) => ({ ...(r.app ? { app: word(r.app) } : { title: str(r.title, 120), price: Math.min(3, int(r.price) || 0), kind: word(r.kind), place: word(r.place), dur: word(r.dur), notes: long(r.notes, 1000), by: str(r.by, 30) }), fav: !!r.fav, hide: !!r.hide, last: date(r.last) }),
+  dates: (r) => ({ ...(r.app ? { app: word(r.app) } : { title: str(r.title, 120), price: r.price === '' || r.price == null ? '' : Math.min(3, int(r.price) || 0), kind: word(r.kind), place: word(r.place), dur: word(r.dur), notes: long(r.notes, 1000), by: str(r.by, 30) }), fav: !!r.fav, hide: !!r.hide, last: date(r.last), ...(date(r.free) ? { free: r.free } : {}) }),
+  // Hitos de la pareja y, en «cuenta», por qué número de cita van
+  hitos: (r) => (r.kind === 'cuenta' ? { kind: 'cuenta', n: Math.min(99999, int(r.n) || 0) } : { kind: 'hito', k: word(r.k), e: str(r.e, 8), title: str(r.title, 120), date: date(r.date), notes: long(r.notes, 1000), by: str(r.by, 30) }),
   mensajes: (r) => ({ text: str(r.text, 200), every: r.every === 'm' || r.every === 'u' ? r.every : Math.min(365, int(r.every) || 1), from: date(r.from), ...(time(r.time) ? { time: r.time } : {}), ...(date(r.start) ? { start: r.start } : {}), ...(date(r.end) ? { end: r.end } : {}), bid: word(r.bid), by: str(r.by, 30) }),
   events: (r) => ({ ...by(r), title: str(r.title), date: date(r.date), endDate: date(r.endDate), time: time(r.time), duration: int(r.duration), important: !!r.important, location: str(r.location, 120), notes: long(r.notes, 4000) }),
   menus: (r) => ({ days: menuDays(r.days) }),
   recipes: (r) => ({ name: str(r.name, 120), servings: int(r.servings) || 2, minutes: int(r.minutes) || 0, ingText: long(r.ingText, 5000), notes: long(r.notes, 5000) }),
   media: (r) => ({ where: r.where === 'cine' || r.where === 'casa' ? r.where : '', platform: str(r.platform, 30), type: word(r.type), title: str(r.title), status: word(r.status), rating: Math.min(5, int(r.rating) || 0), notes: long(r.notes, 2000), startDate: date(r.startDate), endDate: date(r.endDate), total: str(r.total, 12), used: str(r.used, 12) }),
-  plans: (r) => ({ title: str(r.title), date: date(r.date), time: time(r.time), notes: long(r.notes, 2000), done: !!r.done, ...(r.pair ? { pair: true, idea: word(r.idea), by: str(r.by, 30), ...(Array.isArray(r.steps) ? { steps: r.steps.slice(0, 30).map((x) => ({ id: word(x?.id), text: str(x?.text, 120), day: date(x?.day) || '', time: time(x?.time) || '', who: ['o', 'g'].includes(x?.who) ? x.who : '', done: !!x?.done })) } : {}) } : {}) }),
+  plans: (r) => ({ title: str(r.title), date: date(r.date), time: time(r.time), notes: long(r.notes, 2000), done: !!r.done, ...(r.pair ? { pair: true, idea: word(r.idea), by: str(r.by, 30), ...(int(r.num) ? { num: Math.min(99999, int(r.num)) } : {}), ...(face(r.rate?.o) || face(r.rate?.g) ? { rate: { ...(face(r.rate.o) ? { o: face(r.rate.o) } : {}), ...(face(r.rate.g) ? { g: face(r.rate.g) } : {}) } } : {}), ...(Array.isArray(r.steps) ? { steps: r.steps.slice(0, 30).map((x) => ({ id: word(x?.id), text: str(x?.text, 120), day: date(x?.day) || '', time: time(x?.time) || '', who: ['o', 'g'].includes(x?.who) ? x.who : '', done: !!x?.done })) } : {}) } : {}) }),
   meta: (r) => ({ name: str(r.name, 40), ...(Array.isArray(r.on) ? { on: r.on.slice(0, 20).map(word) } : {}) }),
   bills: (r) => ({ ...(r.who ? { who: str(r.who, 30) } : {}), name: str(r.name, 60), amount: eurNum(r.amount), month: ym(r.month) }),
   contrib: (r) => ({ who: str(r.who, 30), amount: eurNum(r.amount), month: ym(r.month) }),
@@ -91,8 +94,8 @@ function merge(c, records) {
 // ---------- Quien creó el espacio: sus datos <-> espacio ----------
 // Lo que se elige pieza a pieza (LIVE) puede compartirlo cualquiera que pueda cambiar cosas; lo demás son listas enteras de quien creó el espacio
 const LIVE = ['notebooks', 'sections', 'notes', 'chores', 'events', 'cosas'];
-const NEWER = ['notebooks', 'sections', 'dates', 'mensajes', 'cosas']; // colecciones nuevas (V2.48 y V2.49): van en un envío aparte
-const FLAG = { dates: 'pair', mensajes: 'pair', shopping: 'shop', pantry: 'pantry', menus: 'menus', recipes: 'recipes', media: 'leisure', plans: 'leisure' };
+const NEWER = ['notebooks', 'sections', 'dates', 'mensajes', 'cosas', 'hitos']; // colecciones nuevas (V2.48 y V2.49): van en un envío aparte
+const FLAG = { dates: 'pair', mensajes: 'pair', hitos: 'pair', shopping: 'shop', pantry: 'pantry', menus: 'menus', recipes: 'recipes', media: 'leisure', plans: 'leisure' };
 const collOn = (sp, c) => !!sp[FLAG[c]];
 // Los planes en pareja viajan solo con «Pareja»: quien ve tu ocio no ve tus citas
 // Los planes con amigos no se comparten nunca
@@ -159,7 +162,7 @@ function myChanges(sp, c) {
   const out = [], guest = sp.role !== 'owner', want = new Map();
   // La otra persona sabe así qué zonas se comparten, aunque estén vacías
   if (!guest) want.set('meta/space', { c: 'meta', id: 'space', r: { name: sp.name, on: [...SWITCHES.map(([k]) => k), 'pair'].filter((k) => sp[k]) }, at: 1 });
-  for (const coll of guest ? LIVE : [...LIVE, 'shopping', 'pantry', 'menus', 'recipes', 'media', 'plans', 'dates', 'mensajes']) {
+  for (const coll of guest ? LIVE : [...LIVE, 'shopping', 'pantry', 'menus', 'recipes', 'media', 'plans', 'dates', 'mensajes', 'hitos']) {
     for (const r of store.all(coll, (r) => inScope(sp, coll, r))) want.set(`${coll}/${r.id}`, { c: coll, id: r.id, r: shape(coll, pub(coll, r)), at: r.updatedAt || 1 });
   }
   for (const [k, w] of want) {
@@ -470,7 +473,7 @@ const guests = () => spaces().filter((sp) => sp.role !== 'owner');
 // Cada cosa compartida, en su módulo: [interruptor, colecciones, módulo]
 const ZONES = [
   ['menus', ['menus'], 'cocina'], ['recipes', ['recipes'], 'cocina'], ['pantry', ['pantry'], 'cocina'], ['shop', ['shopping'], 'cocina'], ['allChores', ['chores'], 'hogar'], ['allEvents', ['events'], 'agenda'],
-  ['leisure', ['media', 'plans'], 'ocio'], ['pair', ['dates', 'mensajes'], 'gente'], ['', ['bills', 'contrib', 'saving', 'goal', 'gpay', 'gplan'], 'gastos'], ['', ['cosas'], 'donde'],
+  ['leisure', ['media', 'plans'], 'ocio'], ['pair', ['dates', 'mensajes', 'hitos'], 'gente'], ['', ['bills', 'contrib', 'saving', 'goal', 'gpay', 'gplan'], 'gastos'], ['', ['cosas'], 'donde'],
 ];
 const flagsOf = (sp) => (sp.role === 'owner' ? null : cacheOf(sp.sid).recs['meta/space']?.r?.on);
 const flagOn = (sp, k) => !!k && (sp.role === 'owner' ? !!sp[k] : !!flagsOf(sp)?.includes(k));
@@ -503,7 +506,7 @@ globalThis.__shared = {
 const sharedItem = (sp, c, r, emoji) => ({ key: `s-${sp.sid}-${r.id}`, kind: 'shared', title: r.title, time: r.time, duration: r.duration, important: r.important, done: !!r.done, ref: { id: r.id, sid: sp.sid, c, can: sp.role === 'editor' }, emoji, source: whoOf(sp.sid) });
 window.__sharedEvents = (d) => guests().flatMap((sp) => [
   ...seen(sp.sid, 'events').filter((e) => e.date === d || (e.endDate && e.date < d && e.endDate >= d)).map((e) => sharedItem(sp, 'events', e, '🤝')),
-  ...listOf(sp.sid, 'plans').filter((p) => p.date === d).map((p) => sharedItem(sp, 'plans', p, p.pair ? '💞' : '🎉')),
+  ...listOf(sp.sid, 'plans').filter((p) => p.date === d).map((p) => sharedItem(sp, 'plans', p.pair ? { ...p, title: globalThis.__pairNum(p) + p.title } : p, p.pair ? '💞' : '🎉')),
 ]);
 // Tareas de casa que comparten conmigo: en Hoy y Agenda solo las mías o las de equipo
 window.__sharedChores = (d) => {
@@ -709,7 +712,7 @@ reg({
 });
 regChange({
   'sh.panset'(el) { const { s, id, f } = el.dataset, p = recOf(s, 'pantry', id); if (p) edit(s, 'pantry', id, { ...p, [f]: el.value || (f === 'expiry' ? null : '') }); },
-  'sh.plandone'(el) { const { s, id } = el.dataset, p = recOf(s, 'plans', id); if (!p) return; edit(s, 'plans', id, { ...p, done: el.checked }); if (el.checked) toast('¡Disfrutado! Eso también es importante.', { emoji: '🎉' }); },
+  'sh.plandone'(el) { const { s, id } = el.dataset, p = recOf(s, 'plans', id); if (!p) return; if (el.checked && p.pair && globalThis.__pairDone?.(id)) { store.emit({ ui: true }); return; } edit(s, 'plans', id, { ...p, done: el.checked }); if (el.checked) toast('¡Disfrutado! Eso también es importante.', { emoji: '🎉' }); },
   'sh.buy'(el) { const p = recOf(el.dataset.s, 'shopping', el.dataset.id); if (p) edit(el.dataset.s, 'shopping', el.dataset.id, { ...p, bought: el.checked }); },
 });
 reg({

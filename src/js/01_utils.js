@@ -131,6 +131,13 @@ function fmtOffset(min) {
 function fmtMoney(n) {
   return (Number(n) || 0).toLocaleString('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 });
 }
+// Un enlace pegado tal cual, con texto alrededor o sin «https://». Vacío si no hay; null si no vale
+function linkOf(v) {
+  const t = String(v || '').trim(); if (!t) return '';
+  const sp = t.match(/^spotify:(track|album|playlist|artist|show|episode):([A-Za-z0-9]+)/); if (sp) return `https://open.spotify.com/${sp[1]}/${sp[2]}`;
+  const u = t.match(/https?:\/\/[^\s<>"']+/i)?.[0] || (/^[\w-]+(\.[\w-]+)+([/?#][^\s<>"']*)?$/.test(t) ? `https://${t}` : '');
+  try { return ['http:', 'https:'].includes(new URL(u).protocol) ? new URL(u).href.slice(0, 600) : null; } catch { return null; }
+}
 const num = (v) => {
   const n = parseFloat(String(v ?? '').replace(',', '.'));
   return Number.isFinite(n) ? n : 0;
@@ -148,6 +155,6 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 // Receptor de avisos. Abierta desde un archivo en el móvil, la app puede tener prohibido hasta preguntar por él
 const SW = (() => { try { return navigator.serviceWorker || null; } catch { return null; } })();
 
-return { ONE_FILE, SW, uid, esc, pad, clamp, pick, sum, debounce, norm, dateStr, today, parseDate, addDays, addMonths, diffDays, weekday, weekStart, monthKey, dayOfMonth, daysInMonth, DAYS_SHORT, DAYS_LETTER, DAYS_LONG, WEEK_ORDER, fmtDate, fmtShort, fmtMonth, relDay, cap, toMin, fromMin, nowMin, nowHHMM, at, fmtDur, fmtClock, fmtUntil, fmtOffset, fmtMoney, num, greeting, plural };
+return { linkOf, ONE_FILE, SW, uid, esc, pad, clamp, pick, sum, debounce, norm, dateStr, today, parseDate, addDays, addMonths, diffDays, weekday, weekStart, monthKey, dayOfMonth, daysInMonth, DAYS_SHORT, DAYS_LETTER, DAYS_LONG, WEEK_ORDER, fmtDate, fmtShort, fmtMonth, relDay, cap, toMin, fromMin, nowMin, nowHHMM, at, fmtDur, fmtClock, fmtUntil, fmtOffset, fmtMoney, num, greeting, plural };
 })();
 

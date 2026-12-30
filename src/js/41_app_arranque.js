@@ -77,10 +77,11 @@ const TOP = ['hoy', 'agenda', 'avisos', 'inicio', 'vida'];
 const DETAIL = ['estudio', 'proyectos', 'rescate', 'gente', 'compartido', 'enfoque', 'donde'];
 const inBook = (r) => r.name === 'bandeja' && r.params[0] === 'cuaderno'; // la estantería, un cuaderno y una nota son pantallas distintas
 const inNotes = (r) => r.name === 'gente' && r.params[0] === 'pareja' && !!r.params[1]; // los mensajitos, dentro de Pareja
-const isDetail = (r) => (DETAIL.includes(r.name) && !!r.params[0] && r.params[0] !== 'pareja') || (inBook(r) && !!r.params[1]) || inNotes(r);
+const inPast = (r) => r.name === 'hoy' && !!r.params[0]; // un día que ya pasó
+const isDetail = (r) => inPast(r) || (DETAIL.includes(r.name) && !!r.params[0] && r.params[0] !== 'pareja') || (inBook(r) && !!r.params[1]) || inNotes(r);
 const trail = [];
 function track(r) {
-  const key = r.name + (inBook(r) ? `/${r.params.join('/')}` : inNotes(r) ? '/pareja/mensajitos' : isDetail(r) ? `/${r.params[0]}` : ''), hash = location.hash || '#/hoy';
+  const key = r.name + (inBook(r) ? `/${r.params.join('/')}` : inNotes(r) ? `/pareja/${r.params[1]}` : inPast(r) ? '/dia' : isDetail(r) ? `/${r.params[0]}` : ''), hash = location.hash || '#/hoy';
   if (trail.at(-1)?.key === key) trail.at(-1).hash = hash;
   else if (trail.at(-2)?.key === key) { trail.pop(); trail.at(-1).hash = hash; }
   else { trail.push({ key, hash }); if (trail.length > 40) trail.shift(); }
@@ -93,7 +94,7 @@ function goBack() {
 // ---------- Cabecera única: botón atrás circular, título y, a la derecha, la acción de la pantalla ----------
 const mkBack = (label = 'Volver') => { const b = document.createElement('button'); b.type = 'button'; b.className = 'back-btn'; b.dataset.act = 'go.back'; b.setAttribute('aria-label', label); b.innerHTML = svg('left'); return b; };
 // Dibujo de cada pantalla según la temática: planeta, ilustración del Jardín o icono sencillo
-const pageId = (r) => (r.name === 'vida' ? 'inicio' : r.name === 'bandeja' && r.params[0] === 'cuaderno' ? 'cuaderno' : inNotes(r) ? 'mensajitos' : r.name === 'enfoque' ? 'crono' : r.name);
+const pageId = (r) => (r.name === 'vida' ? 'inicio' : r.name === 'bandeja' && r.params[0] === 'cuaderno' ? 'cuaderno' : inNotes(r) ? r.params[1] : r.name === 'enfoque' ? 'crono' : r.name);
 const lineIcon = (id) => (id === 'compartido' ? svg('send') : icon(id));
 globalThis.__badge = (id) => `<span class="sp-badge m-${id}">${lineIcon(id)}</span>`;
 globalThis.__emptyArt = () => { const id = pageId(parseRoute()); return globalThis.__garden() ? m_garden.art(id) || m_garden.art('proyectos') : ['hoy', 'juego', 'perfil'].includes(id) ? '' : globalThis.__space() ? globalThis.__badge(id) : lineIcon(id); };
@@ -102,7 +103,7 @@ function unifyHead(root, r) {
   root.querySelectorAll('.seg button.on').forEach((b) => { const g = b.parentElement; if (g.scrollWidth > g.clientWidth + 2) g.scrollLeft = b.offsetLeft - (g.clientWidth - b.offsetWidth) / 2; });
   // «+ Lo que sea» pasa a un círculo con su nombre para lectores de pantalla: deja sitio al título
   root.querySelectorAll('.page-head > .btn, .page-head > div:not(:first-of-type) > .btn').forEach((b) => { const t = b.textContent.trim(); if (!t.startsWith('+')) return; const l = `Añadir ${t.slice(1).trim().toLowerCase().replace(/^añadir$/, '')}`.trim(); b.className = 'icon-btn head-add'; b.innerHTML = svg('plus'); b.setAttribute('aria-label', l); b.title = l; });
-  const basic = !!globalThis.__isBasic?.(), detail = isDetail(r), top = TOP.includes(r.name);
+  const basic = !!globalThis.__isBasic?.(), detail = isDetail(r), top = TOP.includes(r.name) && !detail;
   if (!top || (basic && r.name !== 'hoy')) {
     const focus = root.querySelector('.focus-top'), eris = root.querySelector('.er-back');
     let head = root.querySelector('.page-head, .er-top');

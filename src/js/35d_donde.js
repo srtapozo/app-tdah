@@ -476,7 +476,9 @@ async function removeMueble(m) {
 }
 
 // ---------- Pantallas ----------
-const openBtn = () => (on() ? `<button type="button" class="dp-open" data-act="dp.open">${svg('lupa')}<span><strong>${name()}</strong><small>${globalThis.__skin() === 'clasica' ? 'Buscar o guardar algo' : '¿Dónde puse…? Buscar o guardar algo'}</small></span></button>` : '');
+// En Hoy lleva al lado un botón directo a todos los muebles
+const openBtn = (rooms = false) => { const b = openOne(); return b && rooms && muebles().length ? `<div class="dp-duo">${b}<a class="dp-all" href="#/donde/muebles" aria-label="Ver todos mis muebles">${svg('comoda')}<small>Muebles</small></a></div>` : b; };
+const openOne = () => (on() ? `<button type="button" class="dp-open" data-act="dp.open">${svg('lupa')}<span><strong>${name()}</strong><small>${globalThis.__skin() === 'clasica' ? 'Buscar o guardar algo' : '¿Dónde puse…? Buscar o guardar algo'}</small></span></button>` : '');
 const askRow = (r) => row(r, `<button type="button" class="btn soft sm" data-act="dp.done" data-id="${r.id}">Completar</button>`);
 const remRow = (r) => `<div class="row"><button type="button" class="row-main" data-act="dp.see" data-id="${r.id}"><span class="row-title">${esc(r.title)}</span><span class="row-meta">${esc(placeOf(r) || 'Sin sitio apuntado')}</span></button><button type="button" class="btn soft sm" data-act="dp.seen" data-id="${r.id}">Visto</button></div>`;
 const loanRow = (r, ask) => `<div class="row"><button type="button" class="row-main" data-act="dp.see" data-id="${r.id}"><span class="row-title">${ask ? `¿Ha vuelto? ${esc(r.title)}` : esc(r.title)}</span><span class="row-meta">${esc(placeOf(r))}, desde ${esc(relDay(r.loan.d).toLowerCase())}</span></button>${ask ? `<button type="button" class="btn ghost sm" data-act="dp.notyet" data-id="${r.id}">Aún no</button>` : ''}<button type="button" class="btn soft sm" data-act="dp.back1" data-id="${r.id}">Ha vuelto</button></div>`;
@@ -501,12 +503,21 @@ function muebleView(m) {
     <button type="button" class="btn primary wide dp-here" data-act="dp.here" data-m="${m.id}" data-h="${c?.id || (cs.length === 1 ? cs[0].id : '')}">Guardar algo ${c ? 'en este hueco' : 'aquí'}</button>
     <section class="block"><h3 class="section-title">${c ? esc(c.n || 'Este hueco') : 'Todo lo que hay'}</h3>${list.length ? `<div class="list">${(c ? list : [...cs.flatMap((x) => l.filter((r) => r.hId === x.id)), ...lost]).map((r) => row(r)).join('')}</div>` : `<p class="muted">${c ? 'Nada apuntado aquí todavía.' : 'Nada apuntado todavía. Toca un hueco y guarda algo.'}</p>`}</section>`;
 }
+// Los muebles, habitación por habitación
+const roomsHTML = (ms) => [...new Set(ms.map((x) => x.room || ''))].sort((a, b) => (a === '') - (b === '')).map((rm) => `<section class="block"><div class="section-head"><h3 class="section-title">${esc(rm || 'Otros sitios')}</h3>${rm ? `<button type="button" class="icon-btn sm" data-act="dp.rroom" data-v="${esc(rm)}" aria-label="Cambiar el nombre de ${esc(rm)}">${svg('edit')}</button>` : ''}</div><div class="dp-tiles">${ms.filter((x) => (x.room || '') === rm).map(tile).join('')}</div></section>`).join('');
+function allMuebles() {
+  const ms = muebles();
+  return `<header class="page-head"><div><h1>${svg('comoda')} Mis muebles</h1></div><button type="button" class="btn soft sm" data-act="dp.mnew">+ Mueble</button></header>
+      ${ms.length ? roomsHTML(ms) : empty('🗄️', 'Dibuja tu primer mueble y sabrás qué hay en cada cajón.', '<button type="button" class="btn soft" data-act="dp.mnew">Crear mi primer mueble</button>')}
+      <a class="btn ghost wide" href="#/donde">Todo ${esc(name())}</a>`;
+}
 const View = {
   title: '¿Dónde puse…?',
   render({ params }) {
     if (!cfg().visto) setTimeout(() => setCfg({ visto: true }), 0);
     const m = params[0] && muebleOf(params[0]); if (m) return muebleView(m);
-    const ms = muebles(), l = all().filter((r) => !r.todo), ask = pending(), hs = hunts(), lo = lent(), byRoom = [...new Set(ms.map((x) => x.room || ''))].sort((a, b) => (a === '') - (b === ''));
+    if (params[0] === 'muebles') return allMuebles();
+    const ms = muebles(), l = all().filter((r) => !r.todo), ask = pending(), hs = hunts(), lo = lent();
     const last = l.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 5), out = l.filter((r) => !r.loan && (r.sp || !muebleOf(r.mId))), abc = l.slice().sort((a, b) => a.title.localeCompare(b.title, 'es'));
     const soon = mine().filter((r) => r.remind && r.remind > today()).sort((a, b) => a.remind.localeCompare(b.remind));
     return `<header class="page-head"><div><h1>${icon('donde')} ${name()}</h1></div><button type="button" class="btn soft sm" data-act="dp.mnew">+ Mueble</button></header>
@@ -516,7 +527,7 @@ const View = {
       ${lo.length ? `<section class="block"><h3 class="section-title">Lo dejaste a alguien</h3><div class="list">${lo.map((r) => loanRow(r)).join('')}</div></section>` : ''}
       ${!l.length && !ms.length && !ask.length ? empty('🔎', 'Para lo que guardas muy bien y luego no aparece. Apunta una cosa o empieza por dibujar un mueble.', '<button type="button" class="btn soft" data-act="dp.mnew">Crear mi primer mueble</button>') : ''}
       ${last.length ? `<section class="block"><h3 class="section-title">Lo último</h3><div class="list">${last.map((r) => row(r)).join('')}</div></section>` : ''}
-      ${byRoom.map((rm) => `<section class="block"><div class="section-head"><h3 class="section-title">${esc(rm || 'Otros sitios')}</h3>${rm ? `<button type="button" class="icon-btn sm" data-act="dp.rroom" data-v="${esc(rm)}" aria-label="Cambiar el nombre de ${esc(rm)}">${svg('edit')}</button>` : ''}</div><div class="dp-tiles">${ms.filter((x) => (x.room || '') === rm).map(tile).join('')}</div></section>`).join('')}
+      ${roomsHTML(ms)}
       ${l.length && !ms.length ? '<button type="button" class="btn soft wide" data-act="dp.mnew">Dibujar un mueble</button>' : ''}
       ${out.length && ms.length ? `<section class="block"><h3 class="section-title">Fuera de tus muebles</h3><div class="list">${out.slice(0, 8).map((r) => row(r)).join('')}</div></section>` : ''}
       ${soon.length ? `<section class="block"><h3 class="section-title">Te lo recordaré</h3><div class="list">${soon.map((r) => row(r, `<span class="small muted">${esc(fmtShort(r.remind))}</span>`)).join('')}</div></section>` : ''}

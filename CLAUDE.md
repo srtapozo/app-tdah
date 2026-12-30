@@ -25,7 +25,7 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Los cambios se firman siempre como `srtapozo`, con su correo oculto de GitHub: `git config user.name` y `user.email`, antes de subir nada. Al publicar una petición de cambios desde Claude, avanzar `main` hasta la rama (`git push origin rama:main`, sin forzar) en vez de aceptarla con el botón: el botón firma con la cuenta que lo pulsa.
 - Editar `src/` y construir con `node tools/construir.mjs`. Genera `index.html`, `web/` y `sw.js` (lo que se publica, por piezas) y `App-TDAH.html` (todo en un archivo, no se sube). Los generados no se editan.
 - Los archivos de `src/css` y `src/js` se juntan por orden de nombre. `__VERSION__`, `__SERVER__` y `__WEB__` salen de `version.txt`, `servidor.txt` y `web.txt`.
-- **Si piden la app en un archivo** para pasársela a alguien: `node tools/archivo.mjs`. Construye, la abre suelta como lo haría un móvil (31 pantallas en las tres temáticas, guardar, sincronizar, y un móvil que no deja guardar) y la deja en `para probar/App-TDAH-V2_54_2_0.html` (con la versión que toque). Nunca dar `index.html` solo: necesita `web/` a su lado.
+- **Si piden la app en un archivo** para pasársela a alguien: `node tools/archivo.mjs`. Construye, la abre suelta como lo haría un móvil (36 pantallas en las tres temáticas, guardar, sincronizar, y un móvil que no deja guardar) y la deja en `para probar/App-TDAH-V2_55_0_0.html` (con la versión que toque). Nunca dar `index.html` solo: necesita `web/` a su lado.
 - Un archivo suelto en el móvil: en iPhone solo se ve una vista previa (la app no arranca: hay que usar la web); en Android se abre con Chrome y puede que no deje guardar (`noSave`, `02_store.js`). Nunca tiene avisos con la app cerrada. Por eso `navigator.serviceWorker` se usa siempre a través de `SW` (`01_utils.js`): preguntar por él ahí puede dar error y cortar el arranque.
 - Probar en el navegador integrado a 390 × 844 (móvil, lo principal) y a 1280 × 800. Datos de ejemplo: `m_sample.loadSample()`.
 - Español, breve, en listas. Decir siempre que las pruebas no juzgan la sensación de uso.
@@ -49,6 +49,10 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 
 ## Decisiones tomadas
 - Hoy: botones de iniciar/terminar día, la hora, «Ahora toca» y debajo todo lo del día, sin ocultar nada; los carteles, al final.
+- En Hoy cada cosa sale **una sola vez** (V2.55): la gente, solo en su tarjeta (corta: lo de hoy, una propuesta y lo siguiente); un aviso por el que ya se pregunta arriba no se repite en la lista (`__noticeHide`). Antes de añadir algo a Hoy, mirar que no esté ya.
+- El día anterior (V2.55, `pastView`, `14_v_today.js`, `#/hoy/<fecha>`): «Ver ayer» en Hoy, hasta una semana atrás. Lo que se marca ahí cuenta para ese día (`completeTask` con `day`, `health.log` con `data-date`, rutinas, agua) y se puede terminar ese día.
+- Terminar el día: con «Otra» se escribe la emoción con palabras propias; se guarda en `end.emo` tal cual.
+- Anclaje: cada cosa de la lista puede llevar un enlace (`link`), con un icono al lado que lo abre. Los enlaces pegados pasan siempre por `linkOf` (`01_utils.js`), que solo deja http y https.
 - El desplegable de categoría de cada aviso se queda (si no, se olvida). Houston se queda en la clásica.
 - La gamificación no se toca por ahora (tendrá otro nombre).
 - Botón «+»: cuadrado redondeado en la espacial, redondo en las otras.
@@ -60,6 +64,7 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - «Carta» solo en el menú de abajo; dentro, «Carta de navegación» (`SHORT`, `07_theme.js`).
 - Deslizar en la Agenda cambia de mes, en Lista, Horas y Semana. Las flechas del teclado, de día o de semana.
 - Notificaciones, mientras no haya apk ni otro servidor: con la web abierta o al abrirla. No se cambia el servidor para esto.
+- Avisos (V2.55, `09_notify.js`): al volver a abrir la app, `catchUp` enseña en un solo aviso lo que tocó mientras estaba cerrada (hasta 12 horas) y nadie enseñó. `sw.js` apunta lo que va enseñando (caché `avisos`) para no repetirlo. La lista se manda al servidor solo si ha cambiado o cada seis horas (`pushSent`): mandarla con cada toque gastaba el tope diario de Cloudflare. En Ajustes › Avisos se ve cuándo se mandó, cuándo llegó el último y qué mirar en el móvil.
 
 ## Sistema visual (V2.47, `05_sistema.css`)
 - Letra: `--t1` a `--t5` (13, 14,5, 16, 19 y 26 px), nada por debajo de 12. Espacios `--e1` a `--e5`. Esquinas `--r-card` y `--r-item`.
@@ -80,17 +85,24 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Quien entra con código de editor elige dónde se apunta lo que escribe en la compra y la despensa (`destOf`: en lo de los dos si no dice otra cosa, y se recuerda). En lo demás hay un «+ Con …». Con código de lector no hay botones.
 - Pareja (`35b_pareja.js`): dentro de Mi gente, en las tres temáticas. Viene apagada: se ofrece una vez y se pone o quita en Ajustes de Mi gente. Ideas en `dates`; una cita es un `plans` con `pair: true`, así sale en Planes y en la Agenda. Sugiere planear algo a los 21 días sin citas (se cambia en Ajustes).
 - `pair` es un interruptor aparte: «Compartir todo» no incluye las citas, y quien ve el ocio no las ve.
-- `notebooks`, `sections`, `dates` y `mensajes` van en un segundo envío (`NEWER`): si las rechaza, lo demás se comparte igual y sale un aviso.
+- `notebooks`, `sections`, `dates`, `mensajes`, `cosas` y `hitos` van en un segundo envío (`NEWER`): si las rechaza, lo demás se comparte igual y sale un aviso.
 - Mensajitos (`mensajes`, V2.49): los escribe una persona y los ve la otra en «Hoy». `every`: `u` (solo un día, V2.50), un número de días o `m`; `time` es opcional: con hora, no se ven ni avisan hasta entonces; sin hora, se ven todo el día y avisan a las 9:00. El aviso no enseña el texto. Corazoncito rojo en «Hoy» (`__loveDot`) hasta que se abre esa pantalla.
 - El sitio de los mensajitos (V2.51, `#/gente/pareja/mensajitos`): «Mensajitos» en la clásica, «Frecuencia Corazón» en la espacial y «Flores prensadas» en el Jardín. Enviados y recibidos; quien recibe nunca ve los que aún no le han llegado. Lo recibido no se reescribe: al cambiar uno que ya ha llegado, el de antes se cierra (`end`) y empieza otro (`start`). «Dejar de enviarlo» lo conserva; «Borrarlo del todo» lo quita para los dos.
+- Mensajitos, solo dentro de su sitio (V2.55): en Pareja hay una puerta, sin textos. Cada uno sale una vez: en «Programados» mientras le quede alguna vez por llegar (`live`) y, si no, en el historial.
+- Ideas (V2.55): «Idea para dos» pide el nombre y, si se quiere, día y hora (con día se crea también la cita); lo demás va en «Más detalles». Sin rellenar, el precio es `''`, no «Gratis».
+- Ya la hicimos (V2.55, `doneSheet`): día, número de cita y una carita por persona (`plans.rate`: `o` y `g`, como en los pasos). La idea descansa (`resting`): las de casa y las baratas (gratis o €), dos meses y medio; las demás, un año y solo si gustaron o no se valoraron. Si a alguien no le gustó, no vuelve sola. `dates.last` se rehace con `fixLast`; `dates.free` la saca antes de tiempo.
+- Numerar las citas (V2.55): apagado de serie, en Ajustes de Pareja, y cada persona elige (`citasNum`). Por cuál van es de los dos (`hitos/cuenta`). Las hechas guardan su número (`plans.num`); las que tienen día siguen la cuenta por orden (`numbers`). En la 25, 50, 75, 100 y luego cada 50 propone ideas especiales (las de `IDEAS` con un 1 al final, que no salen en ningún otro sitio).
+- Hitos (V2.55, colección `hitos`, `#/gente/pareja/hitos`): «Hitos», «Hitos de la misión» y «Hitos en flor». Los ven los dos. El nombre de una idea o un hito de la app nunca supone el género de nadie.
 - Pasos de una cita (V2.51, `plans.steps`): día, hora y `who` (`o` = quien creó el espacio, `g` = la otra persona, vacío = los dos). Los ven los dos en Pareja; en Hoy, Agenda y avisos solo salen a quien se encarga (`__pairSteps`, `__pairSchedule`).
 
 ## Mi gente (V2.52, `35_gente.js`)
 - Cada ficha tiene notas (`people.notas`: le gusta, no le gusta, regalo, otra) y aniversario (`anniv`). Salen donde los cumpleaños. No se comparten nunca.
 - Pareja se vincula con una ficha (`settings.gente.parejaPid`): enseña su cumpleaños, el aniversario y cuántas notas hay. Cada persona vincula la suya.
-- Planes con amigos (`35c_amigos.js`): «Planes con amigos» en la clásica, «Salidas de la tripulación» en la espacial y «Tardes en el jardín» en el Jardín. Tarjeta en Mi gente y pantalla propia (`#/gente/amigos`). Las ideas van en `ideas`; un plan es un `plans` con `amigos: true` y `con` (las personas). La pareja vinculada no sale en el sorteo.
+- Planes con amigos (`35c_amigos.js`): «Planes con amigos» en la clásica, «Salidas de la tripulación» en la espacial y «Tardes en el jardín» en el Jardín. En Mi gente es solo un botón (V2.55); dentro (`#/gente/amigos`) hay tres apartados: sacar un plan, ideas y ya hechos, con quién. Las ideas van en `ideas`; un plan es un `plans` con `amigos: true` y `con` (las personas). La pareja vinculada no sale en el sorteo.
 - Son privados: `scopeOn` los deja fuera de lo compartido aunque esté «Compartir todo» (podría ser una fiesta sorpresa).
 - Sugiere uno en Hoy a los 14 días sin planes (se cambia en Ajustes). La idea y la persona son las mismas todo el día (`seed`).
+
+- Círculos (V2.55, `35a_circulos.js`): «Círculos», «Constelaciones» y «Ramos». Colección `circulos` (nombre y dibujo); cada persona guarda en `people.circ` en cuáles está, y puede estar en varios. En Mi gente, las personas salen por ramas. El selector «¿Con quién?» (`picker` y `bind`) busca por nombre o por grupo: al tocar un grupo sale solo su gente y se marca quién viene. Son privados: no se comparten.
 
 ## ¿Dónde puse…? (V2.53, `35d_donde.js`)
 - Módulo propio (`donde`): «¿Dónde puse…?» en la clásica, «Baliza» en la espacial y «El escondite de la ardilla» en el Jardín. Viene apagado (`OFF`, `32_basic.js`) y se ofrece una vez (`settings.donde.visto`). Apagado desaparecen botones y avisos, y no se borra nada.
@@ -102,6 +114,7 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Cada cosa es de quien la apunta, también con «Compartir todo». Si se comparte (`shareId`), viajan el nombre, las otras formas de llamarla y el sitio en palabras; nunca el mueble, las notas ni el recordatorio. Quien no la creó no puede borrarla.
 - Búsqueda acompañada (V2.54, `hunt`): un sitio cada vez, se tacha lo mirado y se puede dejar para luego. Sale al no encontrar algo y en «No está ahí». Orden (`huntPlaces`): lo que añade la persona, donde hay cosas parecidas, habitación a habitación y los sitios de siempre (`USUAL`). Se guarda solo en el dispositivo (`dpHunts`, ocho como mucho); en Hoy se ve tres días y luego solo en el módulo. Al aparecer, propone el primer sitio donde se miró.
 - «Se lo dejé a…» (V2.54, `cosas.loan`: `pid`, `name`, `d`, `back`): el sitio de siempre no se borra, y «Ha vuelto» lo recupera (`homeOf` es el sitio; `placeOf`, lo que se enseña). El día `back` pregunta en Hoy, en la Agenda y con un aviso que no dice qué es; «Aún no» lo deja para dentro de dos semanas. Si la cosa está compartida, la otra persona ve «Lo tiene …», y si la mueve, deja de estar prestada.
+- En Hoy, al lado del botón, «Muebles» lleva a todos los muebles (`#/donde/muebles`, V2.55). Solo sale si hay alguno.
 - Para después, si se usa: fotos (cuando haya otro servidor).
 
 ## Mi dinero (V2.50, `31_eris.js`)
@@ -119,6 +132,7 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Revisar la despensa: en Ajustes de La nevera, apagada hasta que se elige. Es una tarea del hogar más (`rev-despensa`).
 - Caducidades: una tarea por fecha, el día exacto (`cad-<fecha>`). Lo que caducó con la app cerrada va junto en `cad-antes`, una sola vez.
 - Ya no se pregunta por los rollos de papel.
+- Leer tickets (V2.55, `23_v_food.js`): admite varias fotos o capturas del mismo ticket (`mergeTickets`: lo que se repite cuenta una vez). Se lee de dos formas, por renglones y por el sitio de cada palabra (`ticketRows`), y se queda la que cuadra con el total. Dia: «Total sin promociones» va antes de los productos, los nombres ocupan dos líneas y la lectura pierde la coma de los precios en gris («190 €»). Al terminar dice si cuadra. Para probarlo de verdad, el mismo motor está en npm (`tesseract.js` y `@tesseract.js-data/spa`).
 - «¿Sacar del Radar?» (V2.52): «Todavía no» lo deja a la vista; «Revisar mañana» lo quita solo por hoy (`restOn`). En los dos casos, al día siguiente pregunta otra vez.
 
 ## Herramientas
