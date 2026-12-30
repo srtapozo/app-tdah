@@ -66,6 +66,7 @@ function menuTab() {
   const start = addDays(today(), ui.off || 0), days = menuDates().filter((d) => d !== today());
   const planned = days.filter((d) => MEALS.some(([k]) => dayMeals(d)[k]?.name) || theirMeals(d).length).length;
   return `
+    ${globalThis.__caduca.kitchenCard()}
     ${globalThis.__menuWrap(`<div class="menu-one">${todayMenu()}</div>`, 'Menú de hoy')}
     <button type="button" class="fold-btn" data-act="menu.fold" aria-expanded="${!!ui.week}">${svg('agenda')}<span><strong>La semana</strong><small>${planned ? `${plural(planned, 'día', 'días')} con algo pensado` : 'Aún por pensar, sin prisa'}</small></span>${svg(ui.week ? 'x' : 'right')}</button>
     ${ui.week ? `<div class="week-nav">
@@ -192,7 +193,7 @@ globalThis.__cocinaSet = () => {
   const c = revChore(), n = c ? Number(c.every) || 0 : 0, own = c && (c.mode === 'weekdays' || !REV_OPT.some(([v]) => v === n));
   return globalThis.__setSec('Revisar la despensa', `<div class="chips">${REV_OPT.map(([v, l]) => { const on = !own && n === v; return `<button type="button" class="chip-btn ${on ? 'on' : ''}" aria-pressed="${on}" data-act="pan.rev" data-v="${v}">${l}</button>`; }).join('')}</div>
     ${c ? `${own ? `<p class="small">Ahora: ${esc(m_core.freqLabel(c))}.</p>` : ''}${field('Próxima revisión', `<input type="date" value="${esc(c.nextDue || today())}" min="${today()}" data-change="pan.revday">`)}` : ''}
-    <small class="hint">${c ? `Sale como tarea de ${esc(globalThis.__name('hogar'))} el día que toca y, al hacerla, vuelve sola.` : `Si eliges una, saldrá como tarea de ${esc(globalThis.__name('hogar'))} cuando toque.`} Lo que caduca va aparte: aparece el día exacto.</small>`);
+    <small class="hint">${c ? `Sale como tarea de ${esc(globalThis.__name('hogar'))} el día que toca y, al hacerla, vuelve sola.` : `Si eliges una, saldrá como tarea de ${esc(globalThis.__name('hogar'))} cuando toque.`} Lo que caduca va aparte: te aviso tres días antes y el último día.</small>`);
 };
 reg({
   'pan.rev'(el) {
@@ -957,31 +958,13 @@ regSubmit({
     form.reset();
   },
 });
-// Caducidades: cada producto sale el día exacto en que caduca, como tarea del hogar (hasta un mes antes ya se ve en la Agenda)
-let busyE = false;
-function expiryTasks() {
-  if (busyE || (globalThis.__modOn && !globalThis.__modOn('cocina'))) return; busyE = true;
-  try {
-    const t = today(), lim = addDays(t, 30), by = new Map(), names = (l) => l.slice(0, 3).map((p) => p.name).join(', ') + (l.length > 3 ? ` y ${l.length - 3} más` : '');
-    const save = (id, date, title, list, extra = {}) => {
-      const cur = store.get('tasks', id), notes = list.map((p) => `• ${p.name}${p.qty ? ` (${p.qty})` : ''} · ${locLabel(locOf(p))}${p.expiry < t ? ` · caducó el ${fmtShort(p.expiry)}` : ''}`).join('\n');
-      if (cur && !extra.again) { if (cur.status === 'todo' && (cur.title !== title || cur.notes !== notes)) store.patch('tasks', id, { title, notes, ...(extra.prods ? { prods: extra.prods } : {}) }); return; }
-      store.put('tasks', { id, title, notes, date, time: null, duration: 5, important: false, basic: false, status: 'todo', steps: [], reminders: [], spent: 0, area: 'hogar', emoji: '⏳', ...(extra.prods ? { prods: extra.prods } : {}) });
-    };
-    for (const p of store.all('pantry', (x) => x.expiry && x.expiry <= lim)) by.set(p.expiry, [...(by.get(p.expiry) || []), p]);
-    // La tarea conjunta del domingo, de las versiones anteriores, ya no hace falta
-    store.all('tasks', (x) => /^exp-\d{4}/.test(x.id) && x.status === 'todo').forEach((x) => store.del('tasks', x.id));
-    const late = [];
-    for (const [d, list] of by) { if (d < t && !store.get('tasks', `cad-${d}`)) late.push(...list); else save(`cad-${d}`, d, `Caduca: ${names(list)}`, list); }
-    // Lo que caducó sin que hubiera tarea (la app llevaba días cerrada) va junto, una sola vez
-    const old = store.get('tasks', 'cad-antes'), prods = late.map((p) => p.id);
-    if (late.length && (!old || old.status === 'todo' || prods.some((id) => !(old.prods || []).includes(id)))) save('cad-antes', t, `Ya caducado: ${names(late)}`, late, { prods, again: !!old && old.status !== 'todo' });
-    store.all('tasks', (x) => x.status === 'todo' && (/^cad-\d{4}/.test(x.id) ? !by.has(x.id.slice(4)) : x.id === 'cad-antes' && !late.length)).forEach((x) => store.del('tasks', x.id));
-  } finally { busyE = false; }
+// Pone un plato en un día y una comida; si ya hay algo, lo suma (hasta tres platos). Devuelve cómo deshacerlo
+function putDish(d, k, x) {
+  const ws = weekStart(d), old = store.snapshot('menus', ws), had = dayMeals(d)[k], ing = x.ing || [];
+  if (had?.name && had.name.split(' · ').length > 2) return null;
+  ui.ws = ws; saveMeal(diffDays(ws, d), k, had?.name ? { ...had, name: `${had.name} · ${x.name}`, ing: [...new Set([...(had.ing || []), ...ing])], done: false } : { name: x.name, ing, ...(x.rid ? { recipeId: x.rid } : {}) });
+  return () => store.restore('menus', old);
 }
-store.on(() => { setTimeout(expiryTasks, 200); });
-setTimeout(expiryTasks, 1500);
-
-return { default: __default, fmtDate };
+return { default: __default, fmtDate, MEALS, dishHistory, dayMeals, putDish };
 })();
 

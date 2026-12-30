@@ -40,7 +40,7 @@ const cellsOf = (m) => (m.rows || []).flatMap((r) => r.cells || []);
 const short = (m) => m.name || m.label || kindOf(m.kind)[1];
 // «Cómoda del dormitorio»: el nombre se pone solo; si se escribe otro, se le añade la habitación solo si no la dice ya
 const full = (m) => { const b = short(m); return !m.room || norm(b).includes(norm(m.room)) ? b : ROOMS[m.room] ? `${b} ${ROOMS[m.room]}` : `${b} · ${m.room}`; };
-const rooms = () => [...new Set([...Object.keys(ROOMS), ...muebles().map((m) => m.room).filter(Boolean)])];
+const rooms = () => [...new Set([...Object.keys(ROOMS), ...(cfg().rooms || []), ...muebles().map((m) => m.room).filter(Boolean)])];
 const pathM = (m, hId) => [m.room, short(m), cellsOf(m).length > 1 && cellsOf(m).find((c) => c.id === hId)?.n].filter(Boolean).join(' › ');
 
 // ---------- Cosas ----------
@@ -124,7 +124,7 @@ const mini = (m) => `<span class="dp-f mini k-${m.kind}" aria-hidden="true">${(m
 const spotOf = (r) => ({ mId: r.mId || '', hId: r.hId || '', place: r.mId ? '' : r.place || '', open: r.mId || '', room: '' });
 const hasSpot = (s) => !!(s.mId || clean(s.place));
 const spotText = (s) => { const m = muebleOf(s.mId); return m ? pathM(m, s.hId) : clean(s.place, 160); };
-const spotData = (s) => (muebleOf(s.mId) ? { mId: s.mId, hId: s.hId, place: spotText(s) } : { place: cap(clean(s.place, 160)), ...linkOf(s.place) });
+const spotData = (s) => (muebleOf(s.mId) ? { mId: s.mId, hId: s.hId, place: spotText(s) } : { place: cap(clean(s.place, 160).replace(/[,\s]+$/, '')), ...linkOf(s.place) });
 function recentSpots(skip) {
   const seen = new Set(), out = [];
   for (const r of all().filter((x) => !x.todo && !(x.sp && /^Lo tiene /.test(x.place || '')) && homeOf(x)).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))) {
@@ -162,6 +162,15 @@ const moreFields = (r) => `${field('Otras formas en las que lo llamo', `<input n
 const readMore = (o) => ({ aka: [...new Set(String(o.aka || '').split(',').map((x) => clean(x, 40)).filter(Boolean))].slice(0, 12), first: clean(o.first), remind: o.remind || '', notes: String(o.notes || '').trim().slice(0, 600), ...('shareId' in o ? { shareId: o.shareId || '' } : {}) });
 
 // ---------- La hoja rápida: escribir busca y, si no está, guarda ----------
+// Importante: solo para mí, también en lo que me comparten. De momento, solo en la clásica
+const classic = () => globalThis.__skin() === 'clasica';
+const impOf = (r) => (r.sp ? (cfg().imp || []).includes(`${r.sp}:${r.id}`) : !!r.imp);
+const starBtn = (r) => (classic() ? `<button type="button" class="icon-btn dp-star ${impOf(r) ? 'on' : ''}" data-act="dp.imp" data-id="${r.id}" data-s="${r.sp || ''}" aria-pressed="${impOf(r)}" aria-label="${impOf(r) ? 'Quitar de importantes' : 'Marcar como importante'}: ${esc(r.title)}">${svg('star')}</button>` : '');
+function setImp(r) {
+  const on = !impOf(r);
+  if (r.sp) { const k = `${r.sp}:${r.id}`, l = (cfg().imp || []).filter((x) => x !== k); setCfg({ imp: on ? [...l, k] : l }); } else store.patch('cosas', r.id, { imp: on });
+  toast(on ? 'Marcado como importante.' : 'Ya no está en importantes.', { emoji: on ? '⭐' : '' }); return on;
+}
 const row = (r, extra = '') => `<div class="row"><button type="button" class="row-main" data-act="dp.see" data-id="${r.id}" data-s="${r.sp || ''}"><span class="row-title">${esc(r.title)}</span><span class="row-meta">${[whoWith(r) && `<span class="with-tag">Con ${esc(whoWith(r))}</span>`, r.todo ? 'Falta decir dónde está' : esc(placeOf(r))].filter(Boolean).join(' · ')}</span></button>${extra}</div>`;
 let draft = null;
 function quick(keep = null, spot = null) {
@@ -235,7 +244,8 @@ function see(r, miss = '') {
     body: `<p class="dp-at big">${svg('pin')}<span>${esc(p || 'Sin sitio apuntado')}</span></p>${m && !r.loan ? drawing(m, { sel: r.hId, act: 'dp.none' }) : ''}
       ${asks ? `<div class="hint-card dp-also"><p>¿También lo llamas «${esc(miss)}»?</p><div class="quick-row"><button type="button" class="btn soft sm" data-act="dp.also">Sí</button><button type="button" class="btn ghost sm" data-act="dp.noalso">No</button></div></div>` : ''}
       ${facts.length ? `<p class="muted small dp-facts">${facts.map((x) => `<span>${x}</span>`).join('')}</p>` : ''}${r.notes ? `<p class="gt-note">${esc(r.notes)}</p>` : ''}
-      ${can && !r.loan ? `<div class="quick-row dp-extra"><button type="button" class="btn ghost sm" data-act="dp.lost">No está ahí</button>${r.sp ? '' : '<button type="button" class="btn ghost sm" data-act="dp.lend1">Se lo dejé a alguien</button>'}</div>` : ''}`,
+      ${can && !r.loan ? `<div class="quick-row dp-extra"><button type="button" class="btn ghost sm" data-act="dp.lost">No está ahí</button>${r.sp ? '' : '<button type="button" class="btn ghost sm" data-act="dp.lend1">Se lo dejé a alguien</button>'}</div>` : ''}${classic() ? `<label class="toggle dp-imp"><input type="checkbox" name="imp" ${impOf(r) ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Es importante<small>Sale en «Importante», siempre a mano.</small></span></label>` : ''}`,
+    onOpen(f) { f.querySelector('[name=imp]')?.addEventListener('change', () => { const x = getAny(r.id, r.sp); if (x) setImp(x); }); },
     footer: r.loan ? '<button type="button" class="btn ghost" data-act="dp.edit1">Editar</button><button type="button" class="btn soft" data-act="dp.lend1">Cambiar</button><button type="button" class="btn primary" data-act="dp.back">Ha vuelto</button>' : can ? `<button type="button" class="btn ghost" data-act="dp.edit1">Editar</button><button type="button" class="btn soft" data-act="dp.still">Sigue ahí</button><button type="button" class="btn primary" data-act="dp.moved">Lo he movido</button>` : '',
     onAction(act, el) {
       if (act === 'dp.none') return true;
@@ -401,8 +411,8 @@ function found(h, x) {
 
 // ---------- Crear o cambiar un mueble ----------
 const TYPES = [['cajon', '+ Cajón', ['Cajón nuevo']], ['puerta', '+ Puertas', ['Puerta izquierda', 'Puerta derecha']], ['balda', '+ Balda', ['Balda nueva']], ['caja', '+ Caja', ['Caja nueva']]];
-function muebleEditor(m = null, { back = null } = {}) {
-  const st = m ? { ...m, rows: structuredClone(m.rows || []) } : { kind: '', room: '', name: '', label: '', rows: [] };
+function muebleEditor(m = null, { back = null, room = '' } = {}) {
+  const st = m ? { ...m, rows: structuredClone(m.rows || []) } : { kind: '', room, name: '', label: '', rows: [] };
   let form, touched = !!m, sel = cellsOf(st)[0]?.id || '', saved = null;
   const auto = () => { const x = { ...st, name: '' }; return st.kind && (!free(st.kind) || st.label) ? short(x) : 'Se pone solo'; };
   const where = () => { for (let i = 0; i < st.rows.length; i++) { const j = st.rows[i].cells.findIndex((c) => c.id === sel); if (j >= 0) return [i, j]; } return [-1, -1]; };
@@ -511,6 +521,47 @@ function allMuebles() {
       ${ms.length ? roomsHTML(ms) : empty('🗄️', 'Dibuja tu primer mueble y sabrás qué hay en cada cajón.', '<button type="button" class="btn soft" data-act="dp.mnew">Crear mi primer mueble</button>')}
       <a class="btn ghost wide" href="#/donde">Todo ${esc(name())}</a>`;
 }
+// ---------- La clásica: botones para ir directo (lo último, lo importante y cada habitación) ----------
+// Una habitación sale si tiene muebles o cosas, o si se ha añadido a mano (`donde.rooms`). «Dormitorio» está siempre, salvo que se quite
+const RICO = { Dormitorio: 'cama', 'Salón': 'sofa', Cocina: 'olla', 'Baño': 'banera', Entrada: 'puerta', Despacho: 'estudio', 'Habitación de invitados': 'cama', Pasillo: 'lampara', Terraza: 'sol' };
+const roomOf = (r) => { const m = !r.sp && muebleOf(r.mId); if (m) return m.room || ''; const p = norm(homeOf(r)); return roomList(true).find((x) => p.startsWith(norm(x))) || ''; };
+const kept = () => cfg().rooms || ['Dormitorio'];
+function roomList(bare = false) {
+  const l = [...new Set([...kept(), ...muebles().map((m) => m.room).filter(Boolean)])];
+  if (bare) return [...new Set([...l, ...Object.keys(ROOMS)])];
+  const used = new Set(all().filter((r) => !r.todo && !r.loan).map(roomOf).filter(Boolean));
+  return [...new Set([...l, ...used])];
+}
+let tab = '';
+const tabNow = () => { const t = tab || store.getLocal('dpTab', 'ultimo'); return t === 'ultimo' || t === 'importante' || t === 'otros' || roomList().includes(t) ? t : 'ultimo'; };
+function roomEditor() {
+  const have = roomList(), l = Object.keys(ROOMS).filter((r) => !have.includes(r));
+  openSheet({
+    title: 'Otra habitación', submit: 'Añadir',
+    body: `${l.length ? field('¿Cuál?', chips('room', l.map((r) => ({ v: r, l: r })), '')) : ''}${field(l.length ? 'O escríbela' : '¿Cómo se llama?', '<input name="room2" maxlength="40" placeholder="Ej.: cuarto de juegos">')}`,
+    onOpen(f) { f.elements.room2.addEventListener('input', (e) => { if (e.target.value) f.querySelectorAll('[name=room]').forEach((r) => { r.checked = false; }); }); },
+    onSubmit(o) {
+      const n = clean(o.room2, 40) || o.room; if (!n) { toast('Elige una o escríbela.'); return false; }
+      const known = roomList(true).find((r) => norm(r) === norm(n)) || cap(n);
+      setCfg({ rooms: [...new Set([...kept(), known])] }); goTab(known); toast(`Añadida: ${known}.`); return true;
+    },
+  });
+}
+const goTab = (t) => { tab = t; store.setLocal('dpTab', t, { silent: true }); again(); };
+function classicBody() {
+  const l = all().filter((r) => !r.todo), t = tabNow(), ms = muebles(), rs = roomList(), byNew = (a, b) => (b.updatedAt || 0) - (a.updatedAt || 0), star = (x) => x.map((r) => row(r, starBtn(r))).join('');
+  const inRoom = (r) => l.filter((x) => !x.loan && roomOf(x) === r), stray = l.filter((r) => !r.loan && !roomOf(r)), solos = ms.filter((m) => !m.room);
+  const btn = (v, ico, label, n) => `<button type="button" class="dp-tab ${t === v ? 'on' : ''}" aria-pressed="${t === v}" data-act="dp.tab" data-v="${esc(v)}">${svg(ico)}<strong>${esc(label)}</strong>${n === null ? '' : `<small>${n ? plural(n, 'cosa', 'cosas') : 'Vacío'}</small>`}</button>`;
+  const grid = `<div class="dp-tabs" role="group" aria-label="Ir a">${btn('ultimo', 'clock', 'Lo último', null).replace('</button>', '<small>Lo reciente</small></button>')}${btn('importante', 'star', 'Importante', l.filter(impOf).length)}${rs.map((r) => btn(r, RICO[r] || 'caja', r, inRoom(r).length)).join('')}${stray.length || solos.length ? btn('otros', 'pin', 'Otros sitios', stray.length) : ''}<button type="button" class="dp-tab add" data-act="dp.addroom">${svg('plus')}<strong>Otra habitación</strong></button></div>`;
+  const list = (x) => `<div class="list">${star(x)}</div>`;
+  if (t === 'ultimo') { const x = l.slice().sort(byNew).slice(0, 8); return `${grid}<section class="block"><h3 class="section-title">Lo último</h3>${x.length ? list(x) : '<p class="muted">Aquí saldrá lo último que guardes.</p>'}</section>`; }
+  if (t === 'importante') { const x = l.filter(impOf).sort((a, b) => a.title.localeCompare(b.title, 'es')); return `${grid}<section class="block"><h3 class="section-title">Importante</h3>${x.length ? list(x) : '<p class="muted">Toca la estrella de lo que no puedes perder: el pasaporte, las llaves del coche… y lo tendrás aquí.</p>'}</section>`; }
+  const room = t === 'otros' ? '' : t, mm = room ? ms.filter((m) => m.room === room) : solos, x = (room ? inRoom(room) : stray).sort(byNew);
+  return `${grid}<section class="block"><div class="section-head"><h3 class="section-title">${esc(room || 'Otros sitios')}</h3>${room ? `<button type="button" class="icon-btn sm" data-act="dp.rroom" data-v="${esc(room)}" aria-label="Cambiar el nombre de ${esc(room)}">${svg('edit')}</button>` : ''}</div>
+    ${mm.length ? `<div class="dp-tiles">${mm.map(tile).join('')}</div>` : ''}
+    <div class="quick-row dp-roomacts"><button type="button" class="btn soft sm" data-act="dp.put" data-v="${esc(room)}">+ Guardar algo</button><button type="button" class="btn soft sm" data-act="dp.mroom" data-v="${esc(room)}">+ Mueble</button>${room && !mm.length && !x.length && kept().includes(room) ? `<button type="button" class="btn ghost sm" data-act="dp.delroom" data-v="${esc(room)}">Quitar</button>` : ''}</div>
+    ${x.length ? list(x) : `<p class="muted">${room ? `Nada apuntado en ${esc(room)} todavía.` : 'Nada apuntado todavía.'}</p>`}</section>`;
+}
 const View = {
   title: '¿Dónde puse…?',
   render({ params }) {
@@ -526,10 +577,10 @@ const View = {
       ${ask.length ? `<section class="block"><h3 class="section-title">Falta decir dónde está</h3><div class="list">${ask.map(askRow).join('')}</div></section>` : ''}
       ${lo.length ? `<section class="block"><h3 class="section-title">Lo dejaste a alguien</h3><div class="list">${lo.map((r) => loanRow(r)).join('')}</div></section>` : ''}
       ${!l.length && !ms.length && !ask.length ? empty('🔎', 'Para lo que guardas muy bien y luego no aparece. Apunta una cosa o empieza por dibujar un mueble.', '<button type="button" class="btn soft" data-act="dp.mnew">Crear mi primer mueble</button>') : ''}
-      ${last.length ? `<section class="block"><h3 class="section-title">Lo último</h3><div class="list">${last.map((r) => row(r)).join('')}</div></section>` : ''}
-      ${roomsHTML(ms)}
+      ${classic() ? (l.length || ms.length || ask.length || cfg().rooms ? classicBody() : '') : `${last.length ? `<section class="block"><h3 class="section-title">Lo último</h3><div class="list">${last.map((r) => row(r)).join('')}</div></section>` : ''}
+      ${roomsHTML(ms)}`}
       ${l.length && !ms.length ? '<button type="button" class="btn soft wide" data-act="dp.mnew">Dibujar un mueble</button>' : ''}
-      ${out.length && ms.length ? `<section class="block"><h3 class="section-title">Fuera de tus muebles</h3><div class="list">${out.slice(0, 8).map((r) => row(r)).join('')}</div></section>` : ''}
+      ${!classic() && out.length && ms.length ? `<section class="block"><h3 class="section-title">Fuera de tus muebles</h3><div class="list">${out.slice(0, 8).map((r) => row(r)).join('')}</div></section>` : ''}
       ${soon.length ? `<section class="block"><h3 class="section-title">Te lo recordaré</h3><div class="list">${soon.map((r) => row(r, `<span class="small muted">${esc(fmtShort(r.remind))}</span>`)).join('')}</div></section>` : ''}
       ${abc.length > 5 ? `<details class="card"><summary>Todo lo guardado (${abc.length})</summary><div class="list">${abc.map((r) => row(r)).join('')}</div></details>` : ''}`;
   },
@@ -539,6 +590,13 @@ window.addEventListener('hashchange', () => { picked = ''; });
 const again = () => store.emit({ ui: true });
 reg({
   'dp.open'() { quick(); },
+  'dp.tab'(el) { goTab(el.dataset.v); },
+  'dp.addroom'() { roomEditor(); },
+  'dp.delroom'(el) { const old = kept(); setCfg({ rooms: old.filter((r) => r !== el.dataset.v) }); goTab('ultimo'); toast('Habitación quitada.', { undo: () => setCfg({ rooms: old }) }); },
+  'dp.imp'(el) { const r = getAny(el.dataset.id, el.dataset.s); if (r) setImp(r); },
+  // Desde una habitación: el sitio empieza por ella y solo hay que terminarlo
+  'dp.put'(el) { const v = el.dataset.v, m = muebles().filter((x) => (x.room || '') === v); quick(null, { mId: '', hId: '', place: v && !m.length ? `${v}, ` : '', open: m.length === 1 ? m[0].id : '', room: v || 'Otros sitios' }); },
+  'dp.mroom'(el) { muebleEditor(null, { room: el.dataset.v, back: (m) => { if (m) location.hash = `#/donde/${m.id}`; } }); },
   'dp.see'(el) { const r = getAny(el.dataset.id, el.dataset.s); if (r) see(r); },
   'dp.done'(el) { const r = store.get('cosas', el.dataset.id); if (r) complete(r); },
   'dp.seen'(el) { const r = store.get('cosas', el.dataset.id); if (!r) return; const snap = store.snapshot('cosas', r.id); store.patch('cosas', r.id, { remindOk: r.remind }); toast('Visto. Sigue guardado.', { undo: () => store.restore('cosas', snap) }); },
@@ -552,8 +610,11 @@ reg({
   'dp.here'(el) { const { m, h } = el.dataset; quick(null, { mId: h ? m : '', hId: h, place: '', open: m, room: muebleOf(m)?.room || 'Otros sitios' }); },
   'dp.rroom'(el) {
     const old = el.dataset.v;
-    openSheet({ title: 'Habitación', size: 'compact', body: field('Nombre', `<input name="name" maxlength="40" required value="${esc(old)}" autofocus>`, 'Cambia en todos los muebles que están ahí.'),
-      onSubmit(o) { const n = clean(o.name, 40); if (!n) return false; muebles().filter((m) => m.room === old).forEach((m) => { store.patch('muebles', m.id, { room: n }); resync(m.id); }); return true; } });
+    openSheet({ title: 'Habitación', size: 'compact', body: field('Nombre', `<input name="name" maxlength="40" required value="${esc(old)}" autofocus>`, 'Cambia en todos los muebles y en lo que esté apuntado ahí.'),
+      onSubmit(o) { const n = clean(o.name, 40); if (!n) return false; muebles().filter((m) => m.room === old).forEach((m) => { store.patch('muebles', m.id, { room: n }); resync(m.id); });
+        mine().filter((r) => !muebleOf(r.mId) && norm(r.place).startsWith(norm(old))).forEach((r) => store.patch('cosas', r.id, { place: n + r.place.slice(old.length) }));
+        setCfg({ rooms: [...new Set([...kept().map((r) => (r === old ? n : r)), n])] });
+        if (tabNow() === old || store.getLocal('dpTab') === old) goTab(n); return true; } });
   },
   'dp.on'() { const cur = {}; globalThis.__MODS_LIST.forEach(([id]) => { if (id !== 'gamify') cur[id] = globalThis.__modOn(id); }); store.setSettings({ mods: { ...cur, donde: true }, donde: { ...cfg(), visto: true } }); toast('Activado. Lo tienes en Hoy y en Mi espacio.', { emoji: '🔎' }); },
   'dp.off'() { setCfg({ visto: true }); toast('Vale. Si lo quieres más adelante, está en Configuración › Módulos.'); },

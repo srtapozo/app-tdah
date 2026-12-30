@@ -33,10 +33,10 @@ function onDate(d) {
   const out = [];
   for (const p of people()) {
     const y = Number(d.slice(0, 4));
-    if (p.birthday && yearly(p.birthday, y) === d) out.push({ kind: 'cumple', pid: p.id, date: d, title: `Cumple de ${p.name}`, emoji: '🎂' });
-    if (p.anniv && d >= p.anniv && yearly(p.anniv, y) === d) out.push({ kind: 'aniv', pid: p.id, date: d, title: annivTitle(p, d), emoji: isPartner(p) ? '💞' : '🥂' });
-    for (const t of p.things || []) if (t.date === d) out.push({ kind: 'cosa', pid: p.id, date: d, title: `${p.name}: ${t.text}` });
-    for (const w of p.wishes || []) if (w.freq === 'fecha' && w.date === d) out.push({ kind: 'wish', pid: p.id, date: d, title: `Me gustaría ${VERB[w.action]} a ${p.name}` });
+    if (p.birthday && yearly(p.birthday, y) === d) out.push({ kind: 'cumple', id: 'cumple', pid: p.id, date: d, title: `Cumple de ${p.name}`, emoji: '🎂' });
+    if (p.anniv && d >= p.anniv && yearly(p.anniv, y) === d) out.push({ kind: 'aniv', id: 'aniv', pid: p.id, date: d, title: annivTitle(p, d), emoji: isPartner(p) ? '💞' : '🥂' });
+    for (const t of p.things || []) if (t.date === d && t.ok !== d) out.push({ kind: 'cosa', id: t.id, pid: p.id, date: d, title: `${p.name}: ${t.text}` });
+    for (const w of p.wishes || []) if (w.freq === 'fecha' && w.date === d && w.ok !== d) out.push({ kind: 'wish', id: w.id, pid: p.id, date: d, title: `Me gustaría ${VERB[w.action]} a ${p.name}` });
   }
   return out;
 }
@@ -49,14 +49,19 @@ function between(from, to) {
 function softWishes() {
   return people().flatMap((p) => (p.wishes || []).filter((w) => w.freq !== 'fecha' && (!w.snooze || w.snooze <= today())).map((w) => ({ p, w })));
 }
+// «Ya está» en un cumpleaños o un aniversario: antes de su día, descansa hasta que llegue; el mismo día, hasta el año que viene
+const greeted = (x) => { const v = x.emoji && store.get('people', x.pid)?.ok?.[x.kind]; return !!v && v.date === x.date && (v.on === x.date || x.date !== today()); };
 function weekItems() {
   const limit = Math.max(7, Number(cfg().days) || 7);
-  return between(0, limit).filter((x) => x.emoji || diffDays(today(), x.date) <= 7);
+  return between(0, limit).filter((x) => (x.emoji || diffDays(today(), x.date) <= 7) && !greeted(x));
 }
 const when = (d) => (d === today() ? 'Hoy' : d === addDays(today(), 1) ? 'Mañana' : cap(fmtShort(d)));
 const phrase = (x) => (x.emoji ? `${x.emoji} ${x.title}` : x.kind === 'cosa' ? `${x.title}. ¿Preguntas qué tal?` : x.title);
-const itemRow = (x) => `<a class="row gt-row" href="#/gente/${x.pid}"><span class="time-pill">${when(x.date)}</span><span class="row-main"><span class="row-title">${esc(phrase(x))}</span></span></a>`;
-const wishRow = ({ p, w }) => `<div class="row gt-row"><a class="row-main" href="#/gente/${p.id}"><span class="row-title">Me gustaría ${VERB[w.action]} a ${esc(p.name)}</span><span class="row-meta">${FREQ[w.freq]}</span></a><button type="button" class="btn soft sm" data-act="gt.done" data-id="${p.id}" data-w="${w.id}">Ya está 💛</button></div>`;
+const laterRow = (x) => `<a class="row gt-row" href="#/gente/${x.pid}"><span class="time-pill">${when(x.date)}</span><span class="row-main"><span class="row-title">${esc(phrase(x))}</span></span></a>`;
+// Todos los recordatorios, iguales: qué, cuándo y «Ya está»
+const askRow = (pid, title, meta, attrs) => `<div class="row gt-row"><a class="row-main" href="#/gente/${pid}"><span class="row-title">${title}</span><span class="row-meta">${meta}</span></a><button type="button" class="btn soft sm" ${attrs}>Ya está 💛</button></div>`;
+const itemRow = (x) => askRow(x.pid, esc(phrase(x)), when(x.date), `data-act="gt.ok" data-id="${x.pid}" data-k="${x.kind}" data-i="${x.id}" data-d="${x.date}"`);
+const wishRow = ({ p, w }) => askRow(p.id, `Me gustaría ${VERB[w.action]} a ${esc(p.name)}`, FREQ[w.freq], `data-act="gt.done" data-id="${p.id}" data-w="${w.id}"`);
 
 // ---------- tarjeta en Hoy ----------
 function todayCard() {
@@ -149,7 +154,7 @@ function wishEditor(pid, wid) {
 // ---------- pantalla ----------
 const head = (title, back, label, btn) => `<header class="page-head"><div><p class="eyebrow"><a href="${back}">${label}</a></p><h1>${title}</h1></div>${btn}</header>`;
 function detail(p) {
-  const things = (p.things || []).filter((t) => !t.date || t.date >= today()).sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
+  const things = (p.things || []).filter((t) => !t.date || (t.date >= today() && t.ok !== t.date)).sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
   return `${head(esc(p.name), '#/gente', 'Mi gente', `<button class="btn soft sm" data-act="gt.edit" data-id="${p.id}">Editar</button>`)}
     ${p.birthday || p.anniv ? `<p class="small muted gt-dates">${[p.birthday && `Cumpleaños: ${esc(fmtShort(nextBday(p)))}`, p.anniv && `Aniversario: ${esc(fmtShort(nextAnniv(p)))}`].filter(Boolean).map((x) => `<span>${x}</span>`).join('')}</p>` : ''}
     ${m_circles.tags(p)}
@@ -159,7 +164,7 @@ function detail(p) {
       <div class="list">${things.map((t) => `<div class="row"><button type="button" class="row-main" data-act="gt.thing" data-id="${p.id}" data-t="${t.id}"><span class="row-title">${esc(t.text)}</span>${t.date ? `<span class="row-meta">${when(t.date)}</span>` : ''}</button></div>`).join('') || '<p class="muted small">Lo que quieras recordar de esta persona.</p>'}</div>
       <button class="btn soft wide" data-act="gt.thing" data-id="${p.id}">+ Añadir</button></section>
     <section class="block"><h3 class="section-title">Me gustaría</h3>
-      <div class="list">${(p.wishes || []).map((w) => `<div class="row"><button type="button" class="row-main" data-act="gt.wish" data-id="${p.id}" data-w="${w.id}"><span class="row-title">${cap(VERB[w.action])}</span><span class="row-meta">${w.freq === 'fecha' ? when(w.date) : FREQ[w.freq]}</span></button></div>`).join('')}</div>
+      <div class="list">${(p.wishes || []).map((w) => `<div class="row"><button type="button" class="row-main" data-act="gt.wish" data-id="${p.id}" data-w="${w.id}"><span class="row-title">${cap(VERB[w.action])}</span><span class="row-meta">${w.freq === 'fecha' ? `${when(w.date)}${w.ok === w.date ? ' · Hecho 💛' : ''}` : FREQ[w.freq]}</span></button></div>`).join('')}</div>
       <button class="btn soft wide" data-act="gt.wish" data-id="${p.id}">+ Llamar o escribir</button></section>
     ${globalThis.__find?.person(p) || ''}
     ${isPartner(p) ? '' : m_friends.personBlock(p)}`;
@@ -181,7 +186,7 @@ const View = {
     return `${head('💛 Mi gente', '#/inicio', 'Mi espacio', '<button class="btn primary sm" data-act="gt.new">+ Persona</button>')}${bar}
       ${week.length || soft.length || m_pair.todayRow() ? `<section class="block"><h3 class="section-title">Esta semana</h3><div class="list">${week.map(itemRow).join('')}${soft.map(wishRow).join('')}${m_pair.todayRow()}</div></section>` : ''}
       ${list.length ? m_friends.card() : ''}
-      ${later.length ? `<section class="block"><h3 class="section-title">Más adelante</h3><div class="list">${later.slice(0, 12).map(itemRow).join('')}</div></section>` : ''}
+      ${later.length ? `<section class="block"><h3 class="section-title">Más adelante</h3><div class="list">${later.slice(0, 12).map(laterRow).join('')}</div></section>` : ''}
       ${list.length ? m_circles.block(list) : empty('💛', 'Un sitio para cuidar a tu gente: cumpleaños, cosas que quieres preguntar y ganas de llamar.', '<button class="btn primary" data-act="gt.new">Añadir a alguien</button>')}${m_pair.offer()}`;
   },
 };
@@ -194,9 +199,17 @@ reg({
   'gt.thing'(el) { thingEditor(el.dataset.id, el.dataset.t); },
   'gt.wish'(el) { wishEditor(el.dataset.id, el.dataset.w); },
   'gt.done'(el) {
-    const p = store.get('people', el.dataset.id);
+    const p = store.get('people', el.dataset.id), snap = store.snapshot('people', el.dataset.id);
     store.put('people', { ...p, wishes: p.wishes.map((w) => (w.id === el.dataset.w ? { ...w, snooze: addDays(today(), STEP[w.freq] || 1) } : w)) });
-    toast('Qué bien cuidar a tu gente.', { emoji: '💛' });
+    toast('Qué bien cuidar a tu gente.', { emoji: '💛', undo: () => store.restore('people', snap) });
+  },
+  'gt.ok'(el) {
+    const { id, k, i, d } = el.dataset, p = store.get('people', id); if (!p) return;
+    const snap = store.snapshot('people', id), mark = (l) => l.map((x) => (x.id === i ? { ...x, ok: d } : x)), early = d > today();
+    if (k === 'wish') store.put('people', { ...p, wishes: mark(p.wishes) });
+    else if (k === 'cosa') store.put('people', { ...p, things: mark(p.things) });
+    else store.put('people', { ...p, ok: { ...(p.ok || {}), [k]: { date: d, on: today() } } });
+    toast((k === 'cumple' || k === 'aniv') && early ? `Listo. Ese día (${when(d).toLowerCase()}) te lo recuerdo.` : 'Qué bien cuidar a tu gente.', { emoji: '💛', undo: () => store.restore('people', snap) });
   },
   'gt.cfg'(el) { setCfg({ [el.dataset.k]: el.dataset.k === 'days' ? Number(el.dataset.v) : !cfg()[el.dataset.k] }); el.parentElement.querySelectorAll('.chip-btn').forEach((b) => { const v = b.dataset.k === 'days' ? cfg().days === Number(b.dataset.v) : !!cfg()[b.dataset.k]; b.classList.toggle('on', v); b.setAttribute('aria-pressed', String(v)); }); },
 });
@@ -211,7 +224,7 @@ const settingsHTML = () => {
 // Para el calendario, los Avisos y el modo ahorro
 globalThis.__gente = {
   items: (d) => (on() && cfg().cal ? onDate(d).map((x, i) => agendaItem(x, i)) : []),
-  board: (d) => (on() && cfg().avisos ? onDate(d).map((x, i) => agendaItem(x, i)) : []),
+  board: (d) => (on() && cfg().avisos ? onDate(d).filter((x) => !greeted(x)).map((x, i) => agendaItem(x, i)) : []),
   birthdays: (d) => (on() && cfg().bat ? onDate(d).filter((x) => x.emoji) : []),
   todayCard,
 };

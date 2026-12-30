@@ -374,6 +374,7 @@ function itemsForDate(d) {
   items.push(...(globalThis.__gente?.items(d) || []));
   items.push(...(globalThis.__pairSteps?.(d) || []));
   items.push(...(globalThis.__find?.items(d) || []));
+  items.push(...(globalThis.__caduca?.items(d) || []));
   for (const cache of store.all('calCache')) {
     const src = store.get('calSources', cache.id);
     if (src && src.enabled === false) continue;

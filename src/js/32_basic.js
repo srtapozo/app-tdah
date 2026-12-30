@@ -101,7 +101,7 @@ function basicAgenda() {
       ${pend.length > 3 ? `<div class="hint-card">Son más de 3. <a href="#/rescate/urgente?src=esencial">¿Las ordenamos con «Lo urgente manda»?</a></div>` : ''}
       ${done.length ? `<p class="small muted">✓ ${plural(done.length, 'esencial hecho', 'esenciales hechos')}: ${done.map((t) => esc(t.title)).join(', ')}</p>` : ''}</section>`;
   }
-  const items = itemsForDate(d).filter((i) => i.kind === 'step' || i.kind === 'pstep' ? false : (i.kind !== 'task' || i.ref.basic)).sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
+  const items = itemsForDate(d).filter((i) => i.kind === 'step' || i.kind === 'pstep' ? false : (i.kind !== 'task' || i.ref.basic) && i.kind !== 'caduca').sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
   const tasks = items.filter((i) => i.kind === 'task'), others = items.filter((i) => i.kind !== 'task');
   return `${head}<section class="block"><h3 class="section-title">${cap(fmtDate(d))}</h3>
     ${tasks.length ? `<p class="label">Esenciales</p><div class="list">${tasks.map((i) => taskRow(i.ref, {})).join('')}</div>` : ''}

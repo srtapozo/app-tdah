@@ -53,6 +53,7 @@ function boardDays(from = 8, to = 30) {
     // Lo que se dijo que «todavía no» sigue a la vista, aunque su día ya pasara
     if (i === 0) items.push(...store.all('notices', (n) => n.date < today() && askable(n) && !resting(n) && !asking(n)).map(noticeItem));
     items.push(...(globalThis.__gente?.board(d) || []));
+    if (from === 0) items.push(...(globalThis.__caduca?.board(d) || []));
     for (const h of store.all('health', (h) => h.refill && h.active !== false)) {
       const a = addDays(h.refill, -(h.rBefore ?? 10)), z = addDays(h.refill, h.rAfter ?? 10), t = today();
       if (d === (a > t ? a : t) && z >= t) items.push({ key: `rf-${h.id}`, kind: 'health', ico: '🛍️', title: `Recoger medicación: ${h.title} (hasta el ${z.slice(8, 10)}/${z.slice(5, 7)})`, time: null, ref: h, emoji: '🛍️' });
@@ -110,6 +111,9 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.56.0.0 LA TRAVESÍA Y EL SEMILLERO', 'La nevera: lo que caduca ya no es una tarea de casa. Avisa tres días antes y el último día, sale en Avisos una semana antes y te da ideas para ponerlo en el menú'],
+  ['V2.56.0.0 LA TRAVESÍA Y EL SEMILLERO', 'Clásica: tu día es una travesía hasta Ítaca (cada isla, algo con hora) · Avisos, en la biblioteca del Olimpo · ¿Dónde puse…? con botones para lo último, lo importante y cada habitación'],
+  ['V2.56.0.0 LA TRAVESÍA Y EL SEMILLERO', 'Jardín: las ideas de la Cesta de semillas crecen en su maceta · Tu gente: todos los recordatorios llevan «Ya está»'],
   ['V2.55.0.0 PAREJA, GRUPOS Y AYER', 'Pareja: los mensajitos, solo en su sitio · ideas con fecha y «Más detalles» · «Ya la hicimos», con día y una carita por persona: vuelven a salir con el tiempo si gustaron · numerar las citas (en Ajustes), con ideas especiales para las redondas · hitos · 30 ideas más'],
   ['V2.55.0.0 PAREJA, GRUPOS Y AYER', 'Mi gente: grupos (familia, trabajo…) para elegir rápido quién viene · los planes con amigos, en un solo botón, con lo ya hecho y con quién'],
   ['V2.55.0.0 PAREJA, GRUPOS Y AYER', 'Hoy: nada sale dos veces, «Ver ayer» para marcar lo que se olvidó y botón a tus muebles · «Otra» emoción, con tus palabras · Anclaje con enlaces · Tickets: varias capturas a la vez y los de Dia bien leídos · Avisos: al abrir, te dice lo que tocó mientras no estabas'],
@@ -207,9 +211,9 @@ globalThis.__avisosSet = () => { const linked = linkedNow; return globalThis.__s
 const novedades = () => `<details class="card" ${globalThis.__newsOpen ? 'open' : ''} ontoggle="globalThis.__newsOpen=this.open"><summary class="section-title">🆕 Novedades</summary>${CHANGELOG.slice(0, 3).map(([v, t], i) => `<details ${i === 0 ? 'open' : ''}><summary><strong>${v}</strong></summary><p class="small">${esc(t)}</p></details>`).join('')}</details>`;
 const catOf = (kind, ref) => {
   if (kind === 'task' || kind === 'step') return { hogar: 'hogar', estudio: 'estudio', salud: 'salud', ocio: 'plan' }[ref?.area] || 'tarea';
-  return { chore: 'hogar', event: 'evento', cal: 'evento', shared: ref?.c === 'plans' ? 'plan' : 'evento', study: 'estudio', exam: 'estudio', review: 'estudio', health: 'salud', payment: 'pago', plan: 'plan', notice: 'aviso', gente: ref?.cumple ? 'cumple' : 'gente' }[kind] || 'aviso';
+  return { chore: 'hogar', event: 'evento', cal: 'evento', shared: ref?.c === 'plans' ? 'plan' : 'evento', study: 'estudio', exam: 'estudio', review: 'estudio', health: 'salud', payment: 'pago', plan: 'plan', notice: 'aviso', caduca: 'cocina', gente: ref?.cumple ? 'cumple' : 'gente' }[kind] || 'aviso';
 };
-const CK = { buro: ['Burocracia', '#8c6d46'], hogar: ['Hogar', '#b4573c'], estudio: ['Estudio', '#4f46b8'], tarea: ['Tarea', '#3f8f63'], evento: ['Evento', '#3f73c4'], plan: ['Ocio', '#8560bd'], pago: ['Pago', '#d08a1e'], cumple: ['Cumple', '#d35d8c'], salud: ['Salud', '#23959a'], gente: ['Gente', '#8a6d3b'], aviso: ['Aviso', '#6b7280'], nota: ['Nota', '#c2a011'], get dinero() { return [globalThis.__eris.name(), '#5b47d6']; } };
+const CK = { buro: ['Burocracia', '#8c6d46'], hogar: ['Hogar', '#b4573c'], estudio: ['Estudio', '#4f46b8'], tarea: ['Tarea', '#3f8f63'], evento: ['Evento', '#3f73c4'], plan: ['Ocio', '#8560bd'], pago: ['Pago', '#d08a1e'], cumple: ['Cumple', '#d35d8c'], salud: ['Salud', '#23959a'], gente: ['Gente', '#8a6d3b'], aviso: ['Aviso', '#6b7280'], nota: ['Nota', '#c2a011'], get cocina() { return [globalThis.__name('cocina'), '#6f8f2f']; }, get dinero() { return [globalThis.__eris.name(), '#5b47d6']; } };
 // El dinero va siempre en su propio botón (V2.54.1): mezclado con lo demás, confirmar pagos agobiaba.
 // En Ajustes se elige si al lado de «Todo» salen las demás categorías (varias a la vez) o solo esos dos botones
 const rdSplit = () => !!globalThis.__modOn?.('gastos');
@@ -234,29 +238,35 @@ globalThis.__cork = (secs, key = 'ckShare') => {
   const types = [...new Set(secs.flatMap((x) => x.items).filter((i) => !isM(i)).map((i) => i.k))];
   const f = two || eris ? [] : store.getLocal(key, []).filter((k) => types.includes(k)), ok = (i) => isM(i) === eris && (!f.length || f.includes(i.k)), n = split ? toConfirm() : 0;
   const tag = (on, c, act, v, l) => `<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on}" ${c ? `style="--c:${c}"` : ''} ${act} data-v="${v}">${c ? '<i></i>' : ''}${l}</button>`;
-  const tags = !split && types.length < 2 ? '' : tag(!f.length && !eris, '', 'data-act="cork.f"', '', 'Todo') + (split ? tag(eris, CK.dinero[1], `data-act="rd.two"${n ? ` aria-label="${esc(CK.dinero[0])}, ${n} por confirmar"` : ''}`, 'dinero', `${esc(CK.dinero[0])}${n ? ` · ${n}` : ''}`) : '')
+  // En la clásica, las categorías de Avisos son libros de un estante (29b_olimpo.js)
+  const ol = key === 'ckCats' && globalThis.__skin() === 'clasica';
+  const books = () => m_olimpo.shelf([{ k: 'todo', on: !f.length && !eris, act: 'data-act="cork.f" data-v=""', label: 'Todo' },
+    ...(split ? [{ k: 'dinero', on: eris, c: CK.dinero[1], act: 'data-act="rd.two" data-v="dinero"', label: CK.dinero[0], n, aria: n ? `${CK.dinero[0]}, ${n} por confirmar` : '' }] : []),
+    ...(two || types.length < 2 ? [] : types.map((k) => ({ k, on: f.includes(k), c: CK[k][1], act: `data-act="cork.f" data-key="${key}" data-all="${types.join(',')}" data-v="${k}"`, label: CK[k][0] })))]);
+  const tags = !split && types.length < 2 ? '' : ol ? books() : tag(!f.length && !eris, '', 'data-act="cork.f"', '', 'Todo') + (split ? tag(eris, CK.dinero[1], `data-act="rd.two"${n ? ` aria-label="${esc(CK.dinero[0])}, ${n} por confirmar"` : ''}`, 'dinero', `${esc(CK.dinero[0])}${n ? ` · ${n}` : ''}`) : '')
     + (two || types.length < 2 ? '' : types.map((k) => tag(f.includes(k), CK[k][1], `data-act="cork.f" data-key="${key}" data-all="${types.join(',')}"`, k, CK[k][0])).join(''));
   const card = (i) => `<div class="ck-n ${i.k === 'nota' ? 'post' : ''}" style="--c:${CK[i.k][1]}"><${i.act ? `button type="button" ${i.act}` : 'div'} class="ck-b"><span class="ck-t">${i.tag || CK[i.k][0]}</span>${i.w ? `<span class="ck-w">${esc(i.w)}</span>` : ''}<strong>${i.ico ? `<span data-noemo>${i.ico}</span> ` : ''}${esc(i.t)}</strong></${i.act ? 'button' : 'div'}>${i.extra || ''}</div>`;
   const body = secs.map((x) => { const l = x.items.filter(ok); return l.length ? `<section class="ck-sec"><h3>${x.h}</h3><div class="ck-grid ${x.small ? 'sm' : ''}">${l.map(card).join('')}</div></section>` : ''; }).join('');
+  if (ol) return `<div class="ol">${tags}<div class="ol-page">${m_olimpo.epigraph(eris ? ['dinero'] : f)}<div class="ck">${body || '<section class="ck-sec"><h3>Todo despejado</h3></section>'}</div></div></div>`;
   return `<div class="ck-tags" role="group" aria-label="Categorías">${tags}</div><div class="ck">${body || '<section class="ck-sec"><h3>Todo despejado</h3></section>'}</div>`;
 };
 reg({ 'cork.f'(el) { const { v, key, all } = el.dataset; if (v) rdToggle(key, v, all.split(',')); else { rdClear(); store.setLocal('rdTwo', 'todo', { silent: true }); store.emit({ ui: true }); } } });
 const corkItem = ({ d, i }) => ({
-  k: rdSet(i) ? { eris: 'pago', estudio: 'estudio', carta: 'evento', trip: 'gente', salud: 'salud', ocio: 'plan', buro: 'buro' }[rdSet(i)] : catOf(i.kind, i.ref),
+  k: rdSet(i) ? { eris: 'pago', estudio: 'estudio', carta: 'evento', trip: 'gente', salud: 'salud', ocio: 'plan', buro: 'buro', cocina: 'cocina' }[rdSet(i)] : catOf(i.kind, i.ref),
   ico: i.ico || (i.kind === 'health' ? i.emoji : ''), t: i.title, w: `${i.ref?.late ? `Desde el ${fmtShort(i.ref.due)}` : d === today() ? 'Hoy' : d === addDays(today(), 1) ? 'Mañana' : cap(fmtShort(d))}${i.time ? ` · ${i.time}` : ''}${i.ref?.rep && i.kind === 'payment' ? ` · ${i.ref.rep}` : ''}`,
-  extra: i.kind === 'payment' && (i.ref.daily || i.ref.due <= addDays(today(), 7)) ? payDone(i.ref) : '',
-  act: i.kind === 'payment' ? `data-act="pay.edit" data-id="${esc(i.ref.id)}"` : i.kind === 'gente' ? `data-act="nav" data-href="#/gente/${i.ref.id}"` : i.kind === 'task' || i.kind === 'step' ? `data-act="task.edit" data-id="${i.ref.id}"` : i.kind === 'event' ? `data-act="event.edit" data-id="${i.ref.id}"` : i.kind === 'notice' ? `data-act="notice.edit" data-id="${i.ref.id}"` : i.kind === 'plan' ? `data-act="plan.edit" data-id="${i.ref.id}"` : i.kind === 'shared' && i.ref.can ? `data-act="sh.item2" data-s="${i.ref.sid}" data-c="${i.ref.c}" data-id="${i.ref.id}"` : 'data-act="nav" data-href="#/agenda"',
+  extra: i.kind === 'caduca' ? globalThis.__caduca.boardBtn(i.ref) : i.kind === 'payment' && (i.ref.daily || i.ref.due <= addDays(today(), 7)) ? payDone(i.ref) : '',
+  act: i.kind === 'caduca' ? globalThis.__caduca.boardAct(i.ref) : i.kind === 'payment' ? `data-act="pay.edit" data-id="${esc(i.ref.id)}"` : i.kind === 'gente' ? `data-act="nav" data-href="#/gente/${i.ref.id}"` : i.kind === 'task' || i.kind === 'step' ? `data-act="task.edit" data-id="${i.ref.id}"` : i.kind === 'event' ? `data-act="event.edit" data-id="${i.ref.id}"` : i.kind === 'notice' ? `data-act="notice.edit" data-id="${i.ref.id}"` : i.kind === 'plan' ? `data-act="plan.edit" data-id="${i.ref.id}"` : i.kind === 'shared' && i.ref.can ? `data-act="sh.item2" data-s="${i.ref.sid}" data-c="${i.ref.c}" data-id="${i.ref.id}"` : 'data-act="nav" data-href="#/agenda"',
 });
 let rdSel = '';
 reg({ 'rd.sel'(el) { rdSel = rdSel === el.dataset.k ? '' : el.dataset.k; store.emit({ ui: true }); } });
 const rdRow = (c) => `<div class="rd-row" ${c.c ? `style="border-left:4px solid ${c.c};padding-left:10px"` : ''}><${c.act ? `button type="button" ${c.act}` : 'div'} class="rd-b">${c.w || c.n ? `<small>${esc([c.n, c.w].filter(Boolean).join(', '))}</small>` : ''}<strong>${c.ico ? `<span data-noemo>${c.ico}</span> ` : ''}${esc(c.t)}</strong></${c.act ? 'button' : 'div'}>${c.extra || ''}</div>`;
-const RD = [['eris', 'Misión ERIS', '#ffc24d', 'gastos'], ['estudio', 'Academia espacial', '#6fe3ff', 'estudio'], ['carta', 'Carta', '#a98bff', 'agenda'], ['trip', 'Tripulación', '#ff79b4', 'gente'], ['salud', 'Enfermería', '#6ff0a5', 'salud'], ['buro', 'Burocracia', '#e3c9a3', 'agenda'], ['ocio', 'Ocio', '#ff8a5c', 'ocio']];
+const RD = [['eris', 'Misión ERIS', '#ffc24d', 'gastos'], ['estudio', 'Academia espacial', '#6fe3ff', 'estudio'], ['carta', 'Carta', '#a98bff', 'agenda'], ['trip', 'Tripulación', '#ff79b4', 'gente'], ['salud', 'Enfermería', '#6ff0a5', 'salud'], ['buro', 'Burocracia', '#e3c9a3', 'agenda'], ['ocio', 'Ocio', '#ff8a5c', 'ocio'], ['cocina', 'Bodega', '#c9e265', 'cocina']];
 const rdSet = (i) => (i.kind === 'notice' ? i.ref?.cat : store.settings.rdCats?.[rdKey(i)]) || (i.ref?.buro ? 'buro' : '');
-const rdOf = (i) => rdSet(i) || ({ payment: 'eris', study: 'estudio', exam: 'estudio', review: 'estudio', gente: 'trip', health: 'salud', plan: 'ocio' }[i.kind] || 'carta');
+const rdOf = (i) => rdSet(i) || ({ payment: 'eris', study: 'estudio', exam: 'estudio', review: 'estudio', gente: 'trip', health: 'salud', plan: 'ocio', caduca: 'cocina' }[i.kind] || 'carta');
 const rdKey = (i) => `${i.kind}:${i.ref?.id || i.title}`;
 const rdWord = (i) => store.settings.rdKw?.[rdKey(i)] || (String(i.title).replace(/\([^)]*\)/g, '').split(/\s+/).find((w) => w.length > 3 && !/^(para|con|del|una|unos|cita|tengo)$/i.test(w)) || String(i.title).replace(/\s*\([^)]*\)/g, '')).slice(0, 10);
 const RD_PLAIN = { eris: 'Gastos', estudio: 'Estudio', carta: 'Agenda', trip: 'Mi gente', salud: 'Salud' };
-const rdName = (c) => (globalThis.__space() ? c[1] : RD_PLAIN[c[0]] || c[1]);
+const rdName = (c) => (globalThis.__space() ? c[1] : c[0] === 'cocina' ? globalThis.__name('cocina') : RD_PLAIN[c[0]] || c[1]);
 const rdOptions = (cur) => RD.filter((c) => c[0] === cur || c[0] === 'buro' || globalThis.__modOn(c[3])).map((c) => `<option value="${c[0]}" ${c[0] === cur ? 'selected' : ''}>${rdName(c)}</option>`).join('');
 const rdSelect = (i) => `<label class="rd-kw">Categoría <select data-change="rd.setcat" data-kind="${i.kind}" data-id="${esc(i.ref?.id || '')}" data-k="${esc(rdKey(i))}">${rdOptions(rdOf(i))}</select></label>`;
 const rdCard = (x) => { const c = corkItem(x); return { ...c, extra: (c.extra || '') + rdSelect(x.i) }; };

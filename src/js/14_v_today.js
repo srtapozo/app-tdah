@@ -125,7 +125,7 @@ const __default = {
     const ends = ['event', 'cal', 'study', 'exam'];
     // Cada cosa sale una sola vez: la gente tiene su tarjeta, y un aviso por el que ya se pregunta arriba no se repite abajo
     const asked = globalThis.__noticeHide?.() || new Set();
-    const extra = itemsForDate(today()).filter((i) => !i.done && !['task', 'health', 'payment', 'cosa', 'gente'].includes(i.kind) && !(i.kind === 'notice' && asked.has(i.ref.id))
+    const extra = itemsForDate(today()).filter((i) => !i.done && !['task', 'health', 'payment', 'cosa', 'gente', 'caduca'].includes(i.kind) && !(i.kind === 'notice' && asked.has(i.ref.id))
       && !(i.kind === 'step' && !i.time && shownTasks.has(i.ref.id))
       && !(ends.includes(i.kind) && i.time && toMin(i.time) + (i.duration || 0) < nm));
     const dayItems = [...rest.map((t) => ({ time: t.time || null, html: taskRow(t, { actions: `<button class="icon-btn sm" data-act="task.start" data-id="${t.id}" aria-label="Empezar">${svg('play')}</button>` }) })),
@@ -182,14 +182,16 @@ const __default = {
         ${dd.end ? `<p class="small muted day-sum">${endSummary(dd)}</p>` : ''}
         ${dayPrev()}
       </section>`;
-    const daybar = space ? '' : `<section class="daybar" aria-label="Paso del tiempo">
+    const classic = globalThis.__skin() === 'clasica';
+    const daybar = space || classic ? '' : `<section class="daybar" aria-label="Paso del tiempo">
         ${globalThis.__garden() ? m_garden.scene({ pct: prog.pct, done: done.length, left: [now, ...rest].filter(Boolean) }) : ''}
         <div class="daybar-top"><span id="clock" class="clock">${fromMin(nm)}</span><span class="day-side">${globalThis.__garden() ? `<strong>${m_garden.capOf(done.length, done.length + rest.length + (now ? 1 : 0))}</strong>` : ''}<span class="muted small" id="dayleft">${prog.txt}</span></span></div>
-        ${globalThis.__garden() ? '' : bar(prog.pct, 'thin time')}
       </section>`;
+    // En la travesía salen como islas las cosas con hora de hoy; las tomas y hábitos diarios no, que la llenarían
+    const timed = () => itemsForDate(today()).filter((i) => i.time && !['payment', 'gente', 'cosa', 'caduca', 'notice', 'cycle'].includes(i.kind) && !(i.kind === 'health' && i.ref.sched !== 'once'));
 
     return `
-      ${space ? `<div class="sp-hero">${head}${orbit(prog)}</div>${dayCtl}` : `${head}
+      ${space ? `<div class="sp-hero">${head}${orbit(prog)}</div>${dayCtl}` : classic ? `${m_odisea.scene({ head, clock: fromMin(nm), txt: prog.txt, items: timed() })}${dayCtl}` : `${head}
       ${dayCtl}
       ${daybar}`}
       ${globalThis.__find?.btn(true) || ''}
@@ -206,6 +208,7 @@ const __default = {
       ${careBlock(healthAll)}
       ${globalThis.__routineCard?.() || ''}
       ${globalThis.__gente?.todayCard() || ''}
+      ${globalThis.__caduca?.todayCard() || ''}
       ${globalThis.__find?.card() || ''}
 
       ${pays.length ? `<section class="block">
@@ -257,6 +260,7 @@ const __default = {
       if (c) c.textContent = fromMin(nowMin());
       const dl = document.getElementById('dayleft');
       if (dl) dl.textContent = dayProgress().txt;
+      m_odisea.tick();
       document.querySelectorAll('.countdown[data-at]').forEach((el) => { el.textContent = fmtUntil(Number(el.dataset.at) - Date.now()); });
     }, 15000);
   },

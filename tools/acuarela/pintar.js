@@ -1,4 +1,4 @@
-// Pinta las acuarelas propias del Jardín (cielo, prado y rama en flor) y las guarda en src/img/.
+// Pinta las acuarelas propias del Jardín (cielo, prado, rama en flor, escena, brotes y semillero) y las guarda en src/img/.
 // Uso: node tools/servidor.mjs, abrir /tools/acuarela/index.html y ejecutar await pintarTodo().
 let seed = 7;
 const R = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -186,4 +186,61 @@ function brotes() {
   grain(c, { paper: 0.05, pool: 0.12, alpha: true });
   return c;
 }
-window.pintarTodo = async (solo) => { document.querySelectorAll('canvas').forEach((x) => x.remove()); const o = []; for (const [n, f, q] of [['cielo', cielo, 0.88], ['prado', prado, 0.62], ['rama', rama, 0.82], ['escena', escena, 0.7], ['brotes', brotes, 0.78]]) { if (solo && !solo.includes(n)) continue; const c = f(); document.body.append(c); o.push(await guardar(c, n, q)); } return o; };
+// ---------- Semillero de la Cesta de semillas: seis plantas (columnas) y cuatro momentos (filas: semilla, brote, plantita y capullo), cada una en su maceta ----------
+function semillero() {
+  const W = 132, H = 176, c = canvas(W * 6, H * 4), g = c.getContext('2d'), TOP = 118;
+  const POT = ['#cf7a4e', '#8fb3a8', '#d9a24e', '#b58ac0', '#c9665a', '#7f9fc4'];
+  const maceta = (col, k) => {
+    const x = W / 2, w = 34 + k * 2, dk = mix(col, '#4a2a2a', 0.32);
+    g.fillStyle = 'rgba(70,45,30,.16)'; g.beginPath(); g.ellipse(x + 4, H - 6, 34, 5, 0, 0, 7); g.fill();
+    const body = [[x - w, TOP + 10], [x + w, TOP + 10], [x + w * 0.72, H - 7], [x - w * 0.72, H - 7]], rim = [[x - w - 5, TOP], [x + w + 5, TOP], [x + w + 4, TOP + 13], [x - w - 4, TOP + 13]];
+    for (const [p, tone] of [[body, col], [rim, mix(col, '#ffffff', 0.14)]]) {
+      g.globalAlpha = 1; g.fillStyle = '#fff8ec'; trace(g, p); g.fill();
+      const q = g.createLinearGradient(x - w, 0, x + w, 0); q.addColorStop(0, mix(tone, '#ffffff', 0.34)); q.addColorStop(0.55, tone); q.addColorStop(1, dk); g.fillStyle = q;
+      for (const a of [0.55, 0.4, 0.25]) { g.globalAlpha = a; trace(g, p.map(([u, v]) => [u + gauss() * 1.1, v + gauss() * 1.1])); g.fill(); }
+      g.globalAlpha = 0.45; g.strokeStyle = dk; g.lineWidth = 1.1; trace(g, p); g.stroke();
+    }
+    g.save(); trace(g, body); g.clip(); wash(g, x - w * 0.45, TOP + 30, 12, 22, '#ffffff', { layers: 10, alpha: 0.05 }); wash(g, x + w * 0.5, H - 16, 18, 14, dk, { layers: 10, alpha: 0.04 }); g.restore();
+    g.globalAlpha = 1; g.fillStyle = '#6b4a36'; g.beginPath(); g.ellipse(x, TOP + 1, w + 1, 5.5, 0, 0, 7); g.fill();
+    for (let i = 0; i < 26; i++) { g.globalAlpha = 0.5; g.fillStyle = pick(['#8a6248', '#533625', '#a37a5a']); g.beginPath(); g.arc(x + rr(-w, w) * 0.92, TOP + rr(-3, 4), rr(0.8, 2), 0, 7); g.fill(); }
+    g.globalAlpha = 1;
+  };
+  const X = W / 2, par = (y, len, wid, col, a = 0.62) => { hoja(g, X, y, -a, len, wid, col); hoja(g, X, y, Math.PI + a, len, wid, col); };
+  // La semilla, aún encima de la tierra: cada una distinta
+  const pepita = (x, y, rx, ry, rot, col, raya) => ladeada(g, x, y, rot, 1, () => { g.fillStyle = 'rgba(50,30,20,.25)'; g.beginPath(); g.ellipse(1.5, 2.5, rx, ry, 0, 0, 7); g.fill(); const q = g.createRadialGradient(-rx * 0.3, -ry * 0.4, 1, 0, 0, rx); q.addColorStop(0, mix(col, '#ffffff', 0.5)); q.addColorStop(1, col); g.fillStyle = q; smooth(g, [[-rx, 0], [-rx * 0.5, -ry], [rx * 0.5, -ry * 0.95], [rx, 0], [rx * 0.5, ry], [-rx * 0.5, ry]]); g.fill(); g.strokeStyle = mix(col, '#2a1a12', 0.5); g.lineWidth = 0.9; g.globalAlpha = 0.6; g.stroke(); if (raya) { g.strokeStyle = raya; g.lineWidth = 1.6; [-0.35, 0, 0.35].forEach((k) => { g.beginPath(); g.moveTo(-rx * 0.75, ry * k); g.quadraticCurveTo(0, ry * k * 1.6, rx * 0.75, ry * k); g.stroke(); }); } g.globalAlpha = 1; });
+  const SEM = [
+    () => { pepita(X - 9, TOP - 8, 13, 7, -0.5, '#4a4038', '#f4ead6'); pepita(X + 13, TOP - 5, 11, 6, 0.4, '#4a4038', '#f4ead6'); },
+    () => { pepita(X - 10, TOP - 7, 12, 8, 0.3, '#b0503f'); pepita(X + 12, TOP - 7, 12, 8, -0.4, '#c96a58'); },
+    () => { for (const [a, b, r] of [[-20, -4, 0.2], [-9, -8, 0.9], [2, -4, -0.3], [12, -8, 0.4], [21, -4, -0.8]]) pepita(X + a, TOP + b, 6, 3.4, r, '#7a6a86'); },
+    () => { for (const [a, b] of [[-20, -3], [-12, -8], [-3, -4], [5, -9], [13, -4], [21, -7]]) pepita(X + a, TOP + b, 4.6, 3.6, rr(-1, 1), '#e2b65c'); },
+    () => { pepita(X, TOP - 13, 14, 17, 0, '#b98a5a'); g.strokeStyle = '#8a5f3c'; g.globalAlpha = 0.5; [-6, 0, 6].forEach((d) => { g.beginPath(); g.moveTo(X + d * 0.3, TOP - 29); g.quadraticCurveTo(X + d * 1.6, TOP - 14, X + d, TOP + 1); g.stroke(); }); g.globalAlpha = 1; hoja(g, X, TOP - 27, -1.57, 10, 6, '#94bd72'); },
+    () => { for (const [a, b] of [[-15, -5], [-5, -9], [6, -5], [16, -8]]) pepita(X + a, TOP + b, 5, 4, rr(-1, 1), '#3f3a3a'); },
+  ];
+  const cact = (y, rx, ry) => { const q = g.createLinearGradient(X - rx, 0, X + rx, 0); q.addColorStop(0, '#a9cf9a'); q.addColorStop(0.5, '#7bb08a'); q.addColorStop(1, '#4f8a72'); g.fillStyle = q; for (const a of [0.8, 0.4]) { g.globalAlpha = a; smooth(g, ring(X, y, rx, ry, 12)); g.fill(); } g.globalAlpha = 0.4; g.strokeStyle = '#3f7560'; g.lineWidth = 1; [-0.62, -0.22, 0.22, 0.62].forEach((k) => { g.beginPath(); g.moveTo(X + k * rx * 0.4, y - ry * 0.95); g.quadraticCurveTo(X + k * rx * 1.5, y, X + k * rx * 0.5, y + ry * 0.95); g.stroke(); }); g.globalAlpha = 0.9; g.strokeStyle = '#fffbe8'; g.lineWidth = 1.1; for (let i = 0; i < 20; i++) { const a = rr(0, 6.28), d = Math.sqrt(R()) * 0.85, u = X + Math.cos(a) * rx * d, v = y + Math.sin(a) * ry * d; g.beginPath(); g.moveTo(u - 2, v - 2); g.lineTo(u + 2, v + 2); g.moveTo(u + 2, v - 2); g.lineTo(u - 2, v + 2); g.stroke(); } g.globalAlpha = 1; };
+  const tres = (x, y, s, rot, col) => [-0.75, 0, 0.75].forEach((d) => hoja(g, x, y, -1.57 + rot + d, s, s * 0.72, col));
+  // [brote, plantita, capullo] de cada una
+  const P = [
+    [() => { stalk(g, X, TOP, X, TOP - 26, '#7fae6a', 4); par(TOP - 25, 24, 15, '#a9c878', 0.5); },
+     () => { stalk(g, X, TOP, X, TOP - 62, '#6f9c5c', 5); par(TOP - 20, 34, 22, '#7fae6a', 0.35); par(TOP - 42, 32, 22, '#94bd72', 0.55); par(TOP - 60, 20, 13, '#a9c878', 0.9); },
+     () => { stalk(g, X, TOP, X, TOP - 78, '#6f9c5c', 5.5); par(TOP - 20, 36, 24, '#7fae6a', 0.3); par(TOP - 44, 35, 23, '#94bd72', 0.45); for (let i = 0; i < 9; i++) petal(g, X, TOP - 84, -1.57 + (i - 4) * 0.3, 19, 9, '#fbd45e', { deep: '#d8902a', tip: 0.4 }); for (let i = 0; i < 7; i++) hoja(g, X, TOP - 78, -1.57 + (i - 3) * 0.42, 17, 8, '#7fae6a'); }],
+    [() => { const at = stalk(g, X, TOP, X + 5, TOP - 24, '#94bd72', 4.5); const p = at(1); petal(g, p[0], p[1], 2.7, 12, 9, '#c96a58', { deep: '#8a3a30' }); hoja(g, p[0], p[1], -0.7, 20, 14, '#94bd72'); hoja(g, p[0], p[1], -1.9, 17, 12, '#a9c878'); },
+     () => { g.strokeStyle = '#b58a5c'; g.lineWidth = 3; g.globalAlpha = 0.9; g.beginPath(); g.moveTo(X + 4, TOP); g.lineTo(X + 4, TOP - 80); g.stroke(); g.globalAlpha = 1; const at = stalk(g, X - 6, TOP, X + 6, TOP - 68, '#6f9c5c', 4); [[0.3, -1], [0.5, 1], [0.7, -1], [0.95, 1]].forEach(([t, d]) => { const p = at(t); tres(p[0] + d * 5, p[1], 21, d * 1.15, pick(VERDE)); }); },
+     () => { g.strokeStyle = '#b58a5c'; g.lineWidth = 3; g.globalAlpha = 0.9; g.beginPath(); g.moveTo(X + 4, TOP); g.lineTo(X + 4, TOP - 104); g.stroke(); g.globalAlpha = 1; const at = stalk(g, X - 6, TOP, X + 6, TOP - 98, '#6f9c5c', 4); [[0.2, -1], [0.38, 1], [0.56, -1], [0.74, 1], [0.95, -1]].forEach(([t, d]) => { const p = at(t); tres(p[0] + d * 5, p[1], 22, d * 1.15, pick(VERDE)); }); [[0.45, 1], [0.66, -1], [0.88, 1]].forEach(([t, d]) => { const p = at(t); capullo(g, p[0] + d * 9, p[1] - 5, 13, -1.57 + d * 0.5, '#e2604f'); }); }],
+    [() => { [-9, 0, 9].forEach((d) => { stalk(g, X + d, TOP, X + d * 1.3, TOP - 20, '#8fae8a', 2.6); hoja(g, X + d, TOP - 8, -1.57 + d * 0.05, 18, 5, '#9fbf9a'); }); },
+     () => { for (let i = 0; i < 9; i++) { const d = (i - 4) * 5, at = stalk(g, X + d * 0.5, TOP, X + d * 1.5, TOP - rr(44, 62), '#8fae8a', 2.4); [0.35, 0.55, 0.75, 0.95].forEach((t) => { const p = at(t); hoja(g, p[0], p[1], -1.57 + 0.5, 14, 4, '#9fbf9a'); hoja(g, p[0], p[1], -1.57 - 0.5, 14, 4, '#8fb28f'); }); } },
+     () => { for (let i = 0; i < 8; i++) { const d = (i - 3.5) * 6, h = rr(66, 84), at = stalk(g, X + d * 0.5, TOP, X + d * 1.5, TOP - h, '#8fae8a', 2.4); [0.25, 0.4, 0.55].forEach((t) => { const p = at(t); hoja(g, p[0], p[1], -1.57 + 0.5, 15, 4, '#9fbf9a'); hoja(g, p[0], p[1], -1.57 - 0.5, 15, 4, '#8fb28f'); }); for (let k = 0; k < 8; k++) { const p = at(0.7 + k * 0.045); petal(g, p[0] + rr(-3, 3), p[1], -1.57 + rr(-0.7, 0.7), rr(6, 9), 5, pick(LILA), { deep: '#7d63bd' }); } } }],
+    [() => { tres(X - 8, TOP - 4, 17, -0.4, '#a9c878'); tres(X + 9, TOP - 6, 15, 0.4, '#94bd72'); },
+     () => { [[-26, -16, -0.9], [24, -18, 0.9], [-12, -34, -0.3], [14, -36, 0.35], [0, -22, 0]].forEach(([a, b, r]) => { stalk(g, X, TOP, X + a, TOP + b, '#7fae6a', 2.4); tres(X + a, TOP + b, 23, r, pick(VERDE)); }); },
+     () => { [[-30, -18, -0.9], [29, -20, 0.9], [-15, -42, -0.3], [16, -44, 0.35], [0, -26, 0]].forEach(([a, b, r]) => { stalk(g, X, TOP, X + a, TOP + b, '#7fae6a', 2.4); tres(X + a, TOP + b, 25, r, pick(VERDE)); }); [[-4, -62], [27, -50], [-30, -46]].forEach(([a, b]) => { stalk(g, X, TOP - 10, X + a, TOP + b, '#94bd72', 1.8); for (let i = 0; i < 5; i++) petal(g, X + a, TOP + b, i * 1.257, 8.5, 8, '#fffaf0', { deep: '#d9cbb4', tip: 0 }); heart(g, X + a, TOP + b, 3.2, '#f2c232'); }); }],
+    [() => { hoja(g, X, TOP, -1.57, 34, 13, '#94bd72'); hoja(g, X + 2, TOP, -1.25, 24, 10, '#a9c878'); },
+     () => { hoja(g, X, TOP, -2.05, 56, 17, '#7fae6a'); hoja(g, X, TOP, -1.1, 60, 18, '#7fae6a'); hoja(g, X, TOP, -1.62, 66, 18, '#94bd72'); },
+     () => { stalk(g, X, TOP, X, TOP - 72, '#6f9c5c', 5); hoja(g, X, TOP, -2.05, 58, 18, '#7fae6a'); hoja(g, X, TOP, -1.1, 62, 19, '#94bd72'); [[-1.8, 0.95], [-1.34, 0.95], [-1.57, 1.1]].forEach(([a, k]) => petal(g, X, TOP - 68, a, 32 * k, 20, '#f7a08c', { deep: '#d8606a', tip: 0.35 })); }],
+    [() => { cact(TOP - 12, 13, 13); }, () => { cact(TOP - 26, 24, 27); }, () => { cact(TOP - 32, 28, 33); for (let i = 0; i < 9; i++) petal(g, X + 3, TOP - 66, -1.57 + (i - 4) * 0.28, 18, 8, '#f58aa6', { deep: '#c94f72' }); }],
+  ];
+  for (let i = 0; i < 6; i++) for (let k = 0; k < 4; k++) { seed = 900 + i * 31 + k * 7; g.save(); g.translate(i * W, k * H); maceta(POT[i], 0); if (k) P[i][k - 1](); else SEM[i](); g.restore(); }
+  grain(c, { paper: 0.05, pool: 0.1, alpha: true });
+  // Transparencia por pasos: pesa la mitad
+  const d = g.getImageData(0, 0, c.width, c.height); for (let i = 3; i < d.data.length; i += 4) d.data[i] = Math.min(255, Math.round(d.data[i] / 15) * 15); g.putImageData(d, 0, 0);
+  return c;
+}
+window.pintarTodo = async (solo) => { document.querySelectorAll('canvas').forEach((x) => x.remove()); const o = []; for (const [n, f, q] of [['cielo', cielo, 0.88], ['prado', prado, 0.62], ['rama', rama, 0.82], ['escena', escena, 0.7], ['brotes', brotes, 0.78], ['semillero', semillero, 0.72]]) { if (solo && !solo.includes(n)) continue; const c = f(); document.body.append(c); o.push(await guardar(c, n, q)); } return o; };
