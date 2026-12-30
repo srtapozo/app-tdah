@@ -214,6 +214,8 @@ const whenLabel = (m) => {
   return `${everyLabel(m.every)}${n ? ` · le toca ${relDay(n).toLowerCase()}${h}` : ''}`;
 };
 const place = () => globalThis.__name('mensajitos');
+// El nombre de siempre, debajo, si el de la temática no se entiende solo
+const sub = (id) => (globalThis.__greek() ? `<p class="h-plain">${m_names.plain(id)}</p>` : '');
 // Mío y todavía por llegar otra vez: está solo en «Programados». Todo lo demás, en el historial. Así ninguno sale dos veces
 const live = (m) => m.bid === me() && !!nextDay(m) && !(m.every === 'u' && comes(m).n);
 // En Pareja, dos puertas: los mensajitos y los hitos. Lo de dentro solo se ve dentro
@@ -233,7 +235,7 @@ function notesView() {
     const inner = `<span class="lm-t">${esc(m.text)}</span><small>${esc(meta)}</small>`;
     return mine && !ro ? `<button type="button" class="love-msg me" data-act="love.see" data-id="${m.id}">${inner}</button>` : `<div class="love-msg ${mine ? 'me' : ''}">${inner}</div>`;
   };
-  return `<header class="page-head"><div><h1>${svg('heart')} ${place()}</h1></div>${ro ? '' : '<button type="button" class="btn soft sm" data-act="love.new">+ Mensajito</button>'}</header>
+  return `<header class="page-head"><div><h1>${globalThis.__greek() ? m_griega.titleIcon('mensajitos') : svg('heart')} ${place()}</h1>${sub('mensajitos')}</div>${ro ? '' : '<button type="button" class="btn soft sm" data-act="love.new">+ Mensajito</button>'}</header>
     <div class="seg small" role="group" aria-label="Qué mensajitos ver">${[['todos', 'Todos'], ['recibidos', 'Recibidos'], ['enviados', 'Enviados']].map(([k, t]) => `<button type="button" class="${f === k ? 'on' : ''}" aria-pressed="${f === k}" data-act="love.f" data-v="${k}">${t}</button>`).join('')}</div>
     ${wait.length ? `<section class="block"><h3 class="section-title">Programados</h3><div class="list">${wait.map((m) => { const n = comes(m).n; return `<div class="row"><button type="button" class="row-main" ${ro ? 'disabled' : `data-act="love.${n ? 'see' : 'edit'}" data-id="${m.id}"`}><span class="row-title">${esc(m.text)}</span><span class="row-meta">${whenLabel(m)}${n ? ` · ya ha llegado ${plural(n, 'vez', 'veces')}` : ''}</span></button></div>`; }).join('')}</div></section>` : ''}
     <p class="muted small">${ro ? 'Con tu código de solo lectura puedes ver los suyos, pero no escribir.' : space() ? `${esc(who())} los verá en su pantalla «${globalThis.__name('hoy')}» cuando toquen, con un corazoncito y un aviso. Lo programado solo lo ves tú.` : 'Para que le lleguen, comparte Pareja con tu persona desde Ajustes.'}</p>
@@ -557,7 +559,7 @@ function since(d) {
 }
 function hitosView() {
   const l = hitos(), ro = space()?.role === 'reader', used = l.map((h) => h.k), sug = HITO.filter(([k]) => !used.includes(k));
-  return `<header class="page-head"><div><h1>${svg('star')} ${globalThis.__name('hitos')}</h1></div><button type="button" class="btn soft sm" data-act="hito.new">+ Hito</button></header>
+  return `<header class="page-head"><div><h1>${globalThis.__greek() ? m_griega.titleIcon('hitos') : svg('star')} ${globalThis.__name('hitos')}</h1>${sub('hitos')}</div><button type="button" class="btn soft sm" data-act="hito.new">+ Hito</button></header>
     ${l.length ? `<ol class="hitos">${l.map((h) => { const can = !h.src || target(); return `<li><button type="button" class="hito" ${can ? `data-act="hito.edit" data-id="${h.id}"` : 'disabled'}><span class="hito-e" aria-hidden="true">${esc(h.e || '💫')}</span><span class="row-main"><span class="row-title">${esc(h.title)}</span><span class="row-meta">${h.date ? `${cap(fmtShort(h.date))} de ${h.date.slice(0, 4)} · ${since(h.date)}` : 'Sin fecha'}</span>${h.notes ? `<span class="hito-n">${esc(h.notes)}</span>` : ''}</span></button></li>`; }).join('')}</ol>` : '<p class="card">Los momentos que marcaron vuestra historia, en orden. Si no recuerdas la fecha exacta, pon una aproximada o déjala vacía.</p>'}
     ${sug.length ? `<section class="block"><h3 class="section-title">¿Y estos?</h3><div class="chips">${sug.map(([k, e, t]) => `<button type="button" class="chip-btn" data-act="hito.new" data-k="${k}">${e} ${t}</button>`).join('')}</div></section>` : ''}
     <p class="muted small">${space() && !ro ? `Los veis ${esc(who())} y tú, en vuestras dos apps.` : 'De momento solo los ves tú.'}</p>`;

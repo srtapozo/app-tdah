@@ -94,10 +94,10 @@ function goBack() {
 // ---------- Cabecera única: botón atrás circular, título y, a la derecha, la acción de la pantalla ----------
 const mkBack = (label = 'Volver') => { const b = document.createElement('button'); b.type = 'button'; b.className = 'back-btn'; b.dataset.act = 'go.back'; b.setAttribute('aria-label', label); b.innerHTML = svg('left'); return b; };
 // Dibujo de cada pantalla según la temática: planeta, ilustración del Jardín o icono sencillo
-const pageId = (r) => (r.name === 'vida' ? 'inicio' : r.name === 'bandeja' && r.params[0] === 'cuaderno' ? 'cuaderno' : inNotes(r) ? r.params[1] : r.name === 'enfoque' ? 'crono' : r.name);
+const pageId = (r) => (r.name === 'vida' ? 'inicio' : r.name === 'bandeja' && r.params[0] === 'cuaderno' ? 'cuaderno' : inNotes(r) ? r.params[1] : r.name === 'gente' && r.params[0] === 'pareja' && globalThis.__greek() && m_pair.on() ? 'pareja' : r.name === 'enfoque' ? 'crono' : r.name);
 const lineIcon = (id) => (id === 'compartido' ? svg('send') : icon(id));
 globalThis.__badge = (id) => `<span class="sp-badge m-${id}">${lineIcon(id)}</span>`;
-globalThis.__emptyArt = () => { const id = pageId(parseRoute()); return globalThis.__garden() ? m_garden.art(id) || m_garden.art('proyectos') : ['hoy', 'juego', 'perfil'].includes(id) ? '' : globalThis.__space() ? globalThis.__badge(id) : lineIcon(id); };
+globalThis.__emptyArt = () => { const id = pageId(parseRoute()); return globalThis.__garden() ? m_garden.art(id) || m_garden.art('proyectos') : globalThis.__greek() && m_griega.art(id) ? m_griega.art(id) : ['hoy', 'juego', 'perfil'].includes(id) ? '' : globalThis.__space() ? globalThis.__badge(id) : lineIcon(id); };
 function unifyHead(root, r) {
   // La pestaña activa, siempre a la vista
   root.querySelectorAll('.seg button.on').forEach((b) => { const g = b.parentElement; if (g.scrollWidth > g.clientWidth + 2) g.scrollLeft = b.offsetLeft - (g.clientWidth - b.offsetWidth) / 2; });
@@ -122,9 +122,10 @@ function unifyHead(root, r) {
   const id = pageId(r);
   const h1 = root.querySelector('.page-head h1');
   if (!h1 || basic || detail || id === 'hoy' || !m_names.name(id)) return;
+  if (id === 'rescate' && globalThis.__greek()) { const e = root.querySelector('.page-head .eyebrow'); if (e) e.textContent = m_names.name('rescate'); h1.querySelector('.ico')?.replaceWith(document.createRange().createContextualFragment(m_griega.titleIcon('rescate'))); }
   if (id !== 'rescate') {
     const year = id === 'objetivos' && h1.textContent.match(/\d{4}/)?.[0], n = m_names.name(id);
-    h1.innerHTML = `${globalThis.__garden() ? m_garden.titleIcon(id) : id === 'perfil' ? '' : globalThis.__space() ? globalThis.__badge(id) : lineIcon(id)} <span>${year ? `${n.replace(' del año', '')} ${year}` : n}</span>`;
+    h1.innerHTML = `${globalThis.__garden() ? m_garden.titleIcon(id) : id === 'perfil' ? '' : globalThis.__greek() ? m_griega.titleIcon(id) : globalThis.__space() ? globalThis.__badge(id) : lineIcon(id)} <span>${year ? `${n.replace(' del año', '')} ${year}` : n}</span>`;
   }
   const plain = id === 'inicio' ? '' : m_names.plain(id);
   if (plain) h1.insertAdjacentHTML('afterend', `<p class="h-plain">${plain}</p>`);
@@ -196,7 +197,7 @@ function renderNav(active) {
   const alert = globalThis.__rdDot(active), love = globalThis.__loveDot?.();
   const sp = globalThis.__space(), SN = { hoy: '🛰️', agenda: '🗺️', avisos: '📡', inicio: '🚀' };
   nav.innerHTML = NAV.filter(([id]) => globalThis.__modOn(id) && !(id === 'avisos' && globalThis.__isBasic?.())).map(([id]) => `<a href="#/${id}" class="nav-item ${id === 'rescate' ? 'nav-rescue' : ''} ${id === 'avisos' && alert ? 'nav-alert' : ''} ${active === id ? 'on' : ''}" ${active === id ? 'aria-current="page"' : ''}>
-    <span class="nav-ico">${sp ? `<span aria-hidden="true">${SN[id]}</span>` : globalThis.__garden() ? m_garden.navIcon(id) : icon(id)}${id === 'avisos' && alert ? '<i class="nav-dot" title="Hay avisos nuevos"></i>' : ''}${id === 'hoy' && love ? `<i class="nav-love" role="img" aria-label="Tienes un mensajito" title="Tienes un mensajito">${svg('heart')}</i>` : ''}</span><span class="nav-label">${m_names.short(id)}</span></a>`).join('');
+    <span class="nav-ico">${sp ? `<span aria-hidden="true">${SN[id]}</span>` : globalThis.__garden() ? m_garden.navIcon(id) : globalThis.__greek() ? m_griega.navIcon(id) : icon(id)}${id === 'avisos' && alert ? '<i class="nav-dot" title="Hay avisos nuevos"></i>' : ''}${id === 'hoy' && love ? `<i class="nav-love" role="img" aria-label="Tienes un mensajito" title="Tienes un mensajito">${svg('heart')}</i>` : ''}</span><span class="nav-label">${m_names.short(id)}</span></a>`).join('');
 }
 
 // Cabecera fija: Ajustes y Perfil (con tu icono o foto) siempre a mano arriba a la derecha
@@ -310,7 +311,8 @@ setInterval(() => {
   updatePill();
 }, 1000);
 setInterval(() => {
-  if (today() !== lastDay) { lastDay = today(); ensureGenerated(); render(); }
+  const look = m_theme.refresh();
+  if (today() !== lastDay || look) { lastDay = today(); ensureGenerated(); render(); }
   notify.tick();
   globalThis.__rdTick();
   if ((document.querySelector('.nav-alert') && !globalThis.__rdDot('')) || globalThis.__loveNew?.()) render();

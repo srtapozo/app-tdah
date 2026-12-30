@@ -182,7 +182,7 @@ const __default = {
         ${dd.end ? `<p class="small muted day-sum">${endSummary(dd)}</p>` : ''}
         ${dayPrev()}
       </section>`;
-    const classic = globalThis.__skin() === 'clasica';
+    const classic = ['clasica', 'griega'].includes(globalThis.__skin()); // la travesía
     const daybar = space || classic ? '' : `<section class="daybar" aria-label="Paso del tiempo">
         ${globalThis.__garden() ? m_garden.scene({ pct: prog.pct, done: done.length, left: [now, ...rest].filter(Boolean) }) : ''}
         <div class="daybar-top"><span id="clock" class="clock">${fromMin(nm)}</span><span class="day-side">${globalThis.__garden() ? `<strong>${m_garden.capOf(done.length, done.length + rest.length + (now ? 1 : 0))}</strong>` : ''}<span class="muted small" id="dayleft">${prog.txt}</span></span></div>

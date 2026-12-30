@@ -31,7 +31,7 @@ function hub() {
     <div class="rescue-grid">
       <button class="rescue-card r-houston" data-act="rescue.houston">
         <span class="rc-ico">${icon('houston')}</span>
-        <span class="rc-title">Houston, tengo un problema</span>
+        <span class="rc-title">${globalThis.__name('houston')}</span>
         <span class="rc-sub">No consigo empezar. Elige tú por mí; el tiempo solo corre cuando pulse «Empezar».</span>
       </button>
       <a class="rescue-card r-urgente" href="#/rescate/urgente">

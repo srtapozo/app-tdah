@@ -42,24 +42,24 @@ const __default = {
       ['objetivos', 'Objetivos del año', goals.length ? `${gAvg}% de media` : 'Metas con avance simple'],
     ];
     const tools = [['bandeja', 'Bandeja', inboxTasks().length], ['cuaderno', 'Cuaderno', 0], ['crono', 'Cronómetro', 0], ['archivo', 'Archivo', 0]];
-    const { name, plain } = m_names, garden = globalThis.__garden();
+    const { name, plain } = m_names, garden = globalThis.__garden(), greek = globalThis.__greek(), art = garden ? m_garden.art : m_griega.art;
     const info = Object.fromEntries(cards.map(([id, , s]) => [id, [name(id), plain(id) ? `${plain(id)} · ${s}` : s]]));
     info.compartido = [name('compartido'), plain('compartido') ? 'Compartido · Con quién y qué' : 'Con quién y qué se comparte'];
     const GROUPS = [['Día a día', ['hogar', 'cocina', 'gastos', 'salud', 'donde']], ['Construir', ['estudio', 'proyectos', 'objetivos']], ['Para mí', ['gente', 'ocio']]];
     const pend = [h && plural(h, 'recordatorio de salud', 'recordatorios de salud'), shop && `${plural(shop, 'cosa', 'cosas')} en la compra`, choresToday && plural(choresToday, 'tarea de casa', 'tareas de casa')].filter(Boolean);
-    const calm = garden ? 'Todo tranquilo en tu jardín.' : 'Nada urgente en tus módulos.';
-    // En el Jardín cada módulo es un sobre de semillas; en las otras temáticas, una fila
-    const row = (id) => garden
-      ? `<a class="packet m-${id}" href="#/${id}"><span class="pk-art">${m_garden.art(id)}</span><strong>${info[id][0]}</strong><small>${info[id][1]}</small></a>`
+    const calm = garden ? 'Todo tranquilo en tu jardín.' : greek ? 'Calma en el Olimpo.' : 'Nada urgente en tus módulos.';
+    // En el Jardín cada módulo es un sobre de semillas y en la Griega, una metopa del templo; en las otras temáticas, una fila
+    const row = (id) => garden || greek
+      ? `<a class="packet m-${id}" href="#/${id}"><span class="pk-art">${art(id)}</span><strong>${info[id][0]}</strong><small>${info[id][1]}</small></a>`
       : `<a class="space-row m-${id}" href="#/${id}"><span class="sr-ico">${id === 'compartido' ? svg('send') : icon(id)}</span><span class="sr-main"><strong>${info[id][0]}</strong><small>${info[id][1]}</small></span><span class="sr-go">${svg('right')}</span></a>`;
-    const box = garden ? 'packets' : 'space-list';
+    const box = garden || greek ? 'packets' : 'space-list';
     const groups = GROUPS.map(([g, ids]) => [g, ids.filter((id) => globalThis.__modOn(id))]).filter(([, ids]) => ids.length);
     const qt = tools.filter(([id]) => globalThis.__modOn(id));
     return `
-      <header class="page-head"><div><p class="eyebrow">${garden ? 'Tu rincón' : globalThis.__space() ? 'Tu nave' : 'Tu espacio'}</p><h1>${icon('inicio')} ${name('inicio')}</h1>
+      <header class="page-head"><div><p class="eyebrow">${garden ? 'Tu rincón' : greek ? 'Tu monte' : globalThis.__space() ? 'Tu nave' : 'Tu espacio'}</p><h1>${icon('inicio')} ${name('inicio')}</h1>
         <p class="space-sum">${pend.length ? `Hoy: ${pend.join(' · ')}.` : calm}</p></div></header>
       ${globalThis.__find.btn()}
-      ${qt.length ? `<div class="tool-row quick">${qt.map(([id, t, n]) => `<a class="tool" href="#/${id === 'cuaderno' ? 'bandeja/cuaderno' : id}">${garden ? m_garden.art(id) : globalThis.__space() ? globalThis.__badge(id) : icon(id)}<span>${name(id) || t}</span>${n ? `<b class="tool-n">${n}</b>` : ''}</a>`).join('')}</div>` : ''}
+      ${qt.length ? `<div class="tool-row quick">${qt.map(([id, t, n]) => `<a class="tool" href="#/${id === 'cuaderno' ? 'bandeja/cuaderno' : id}">${garden || greek ? art(id) : globalThis.__space() ? globalThis.__badge(id) : icon(id)}<span>${name(id) || t}</span>${plain(id) ? `<small>${plain(id)}</small>` : ''}${n ? `<b class="tool-n">${n}</b>` : ''}</a>`).join('')}</div>` : ''}
       ${groups.map(([g, ids]) => `<section class="space-group"><h3 class="section-title">${g}</h3><div class="${box}">${ids.map(row).join('')}</div></section>`).join('')}
       <section class="space-group"><h3 class="section-title">Con otras personas</h3><div class="${box}">${row('compartido')}</div></section>
       ${globalThis.__find.offer()}

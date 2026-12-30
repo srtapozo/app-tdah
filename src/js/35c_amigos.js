@@ -117,7 +117,7 @@ const ideaRow = (i) => `<div class="row"><button type="button" class="row-main" 
 // Pantalla propia: todas las ideas, los planes y lo vivido
 function view() {
   const all = ideas(), list = all.filter((i) => !i.hide && fits(i) && (ui.tab === 'mias' ? !i.app : ui.tab === 'favoritas' ? i.fav : true)), shown = ui.all ? list : list.slice(0, 12), hid = all.filter((i) => i.hide), done = lived(), next = [...upcoming(), ...undated()], sec = ui.sec || 'sacar', n = done.filter((p) => p.date?.slice(0, 7) === today().slice(0, 7)).length;
-  return `<header class="page-head"><div><p class="eyebrow"><a href="#/gente">Mi gente</a></p><h1>${name()}</h1></div><button type="button" class="btn soft sm" data-act="fr.free">+ Plan</button></header>
+  return `<header class="page-head"><div><p class="eyebrow"><a href="#/gente">Mi gente</a></p><h1>${globalThis.__greek() ? `${m_griega.titleIcon('amigos')} ` : ''}${name()}</h1>${globalThis.__greek() ? `<p class="h-plain">${m_names.plain('amigos')}</p>` : ''}</div><button type="button" class="btn soft sm" data-act="fr.free">+ Plan</button></header>
     <div class="seg" role="group" aria-label="Qué ver">${[['sacar', 'Sacar un plan'], ['ideas', 'Ideas'], ['hechos', 'Ya hechos']].map(([k, l]) => `<button type="button" class="${sec === k ? 'on' : ''}" aria-pressed="${sec === k}" data-act="fr.sec" data-v="${k}">${l}</button>`).join('')}</div>
     ${askRows(waiting())}
     ${sec === 'sacar' ? `<section class="card pair-draw"><h2>Uno al azar</h2><p class="muted">${CHEER[seed('ánimo') % CHEER.length]}</p>${drawBox()}${filters()}</section>

@@ -146,7 +146,7 @@ function hubNew() {
   const l = lvl(), full = l !== 'ahorro';
   const card = (cls, ico, title, sub, el) => el.replace('>', ` class="rescue-card ${cls}"><span class="rc-ico">${ico}</span><span class="rc-title">${title}</span><span class="rc-sub">${sub}</span>`);
   const cards = [
-    full && card('r-houston', icon('houston'), 'Houston, tengo un problema', 'No consigo empezar. Elige tú por mí; el tiempo solo corre cuando pulse «Empezar».', '<button data-act="rescue.houston">') + (full ? '</button>' : ''),
+    full && card('r-houston', globalThis.__greek() ? m_griega.art('houston') : icon('houston'), globalThis.__name('houston'), 'No consigo empezar. Elige tú por mí; el tiempo solo corre cuando pulse «Empezar».', '<button data-act="rescue.houston">') + (full ? '</button>' : ''),
     full && card('r-urgente', icon('urgente'), 'Semáforo', 'Tengo demasiado. Ayúdame a decidir: hoy, después o soltar.', '<a href="#/rescate/urgente">') + (full ? '</a>' : ''),
     card('r-ancla', icon('ancla'), 'Anclaje', 'Necesito volver al presente o un chute de dopamina.', '<a href="#/rescate/ancla">') + '</a>',
     globalThis.__modOn('donde') && card('r-ancla', icon('donde'), 'No encuentro algo', 'Míralo entre lo que guardaste, sin dar vueltas.', '<button data-act="dp.open">') + '</button>',

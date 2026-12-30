@@ -111,6 +111,9 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.57.0.0 LA COSTA DE ÍTACA', 'Temática nueva: Griega. Dioses, mar y olivos; de noche, constelaciones. El nombre de siempre, debajo de cada uno'],
+  ['V2.57.0.0 LA COSTA DE ÍTACA', 'Una temática distinta cada día, al azar y sin repetir dos días seguidos. En Configuración › Apariencia eliges cuáles entran'],
+  ['V2.57.0.0 LA COSTA DE ÍTACA', 'Mi espacio: Bandeja, Cuadernos, Cronómetro y Archivo llevan debajo su nombre de siempre, en todas las temáticas'],
   ['V2.56.1.0 CADA COSA EN SU DÍA', 'Lo que caduca sale en Hogar y en Hoy solo el día que toca. Antes, una notificación tres días antes y, en Avisos, desde una semana antes'],
   ['V2.56.1.0 CADA COSA EN SU DÍA', '¿Dónde puse…? con botones (lo último, lo importante y cada habitación) en las tres temáticas'],
   ['V2.56.0.0 LA TRAVESÍA Y EL SEMILLERO', 'La nevera: ideas para gastar lo que caduca y ponerlo en el menú'],
@@ -241,9 +244,9 @@ globalThis.__cork = (secs, key = 'ckShare') => {
   const f = two || eris ? [] : store.getLocal(key, []).filter((k) => types.includes(k)), ok = (i) => isM(i) === eris && (!f.length || f.includes(i.k)), n = split ? toConfirm() : 0;
   const tag = (on, c, act, v, l) => `<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on}" ${c ? `style="--c:${c}"` : ''} ${act} data-v="${v}">${c ? '<i></i>' : ''}${l}</button>`;
   // En la clásica, las categorías de Avisos son libros de un estante (29b_olimpo.js)
-  const ol = key === 'ckCats' && globalThis.__skin() === 'clasica';
+  const ol = key === 'ckCats' && ['clasica', 'griega'].includes(globalThis.__skin());
   const books = () => m_olimpo.shelf([{ k: 'todo', on: !f.length && !eris, act: 'data-act="cork.f" data-v=""', label: 'Todo' },
-    ...(split ? [{ k: 'dinero', on: eris, c: CK.dinero[1], act: 'data-act="rd.two" data-v="dinero"', label: CK.dinero[0], n, aria: n ? `${CK.dinero[0]}, ${n} por confirmar` : '' }] : []),
+    ...(split ? [{ k: 'dinero', on: eris, c: CK.dinero[1], act: 'data-act="rd.two" data-v="dinero"', label: m_names.plain('gastos') || CK.dinero[0], n, aria: n ? `${CK.dinero[0]}, ${n} por confirmar` : '' }] : []),
     ...(two || types.length < 2 ? [] : types.map((k) => ({ k, on: f.includes(k), c: CK[k][1], act: `data-act="cork.f" data-key="${key}" data-all="${types.join(',')}" data-v="${k}"`, label: CK[k][0] })))]);
   const tags = !split && types.length < 2 ? '' : ol ? books() : tag(!f.length && !eris, '', 'data-act="cork.f"', '', 'Todo') + (split ? tag(eris, CK.dinero[1], `data-act="rd.two"${n ? ` aria-label="${esc(CK.dinero[0])}, ${n} por confirmar"` : ''}`, 'dinero', `${esc(CK.dinero[0])}${n ? ` · ${n}` : ''}`) : '')
     + (two || types.length < 2 ? '' : types.map((k) => tag(f.includes(k), CK[k][1], `data-act="cork.f" data-key="${key}" data-all="${types.join(',')}"`, k, CK[k][0])).join(''));

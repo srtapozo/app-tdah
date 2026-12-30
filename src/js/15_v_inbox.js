@@ -20,7 +20,7 @@ const { regChange } = m_ui;
 const __default = {
   title: 'Bandeja',
   render() {
-    const items = inboxTasks(), sp = globalThis.__space(), jd = globalThis.__garden();
+    const items = inboxTasks(), sp = globalThis.__space(), jd = globalThis.__garden(), gk = globalThis.__greek();
     return `
       <header class="page-head">
         <div><p class="eyebrow">Captura rápida</p><h1>${icon('bandeja')} Bandeja</h1></div>
@@ -30,10 +30,10 @@ const __default = {
         <input id="inbox-input" name="title" placeholder="Escribe y pulsa Intro…" aria-label="Nueva idea" autocomplete="off" enterkeyhint="done">
         <button class="btn primary" type="submit" aria-label="Guardar">${svg('plus')}</button>
       </form>
-      ${sp ? globalThis.__belt(items) : jd ? m_semillero.view(items) : ''}
+      ${sp ? globalThis.__belt(items) : jd ? m_semillero.view(items) : gk ? m_anforas.view(items) : ''}
       ${items.length ? `<div class="list">${items.map((t) => taskRow(t, {
         actions: `<div class="row-actions">
-          <button class="btn soft sm" data-act="${sp ? 'ibx.today' : jd ? 'sm.plant' : 'task.today'}" data-id="${t.id}">${sp ? 'A órbita' : 'Hoy'}</button>
+          <button class="btn soft sm" data-act="${sp ? 'ibx.today' : jd ? 'sm.plant' : gk ? 'anf.go' : 'task.today'}" data-id="${t.id}">${sp ? 'A órbita' : 'Hoy'}</button>
           <button class="icon-btn sm" data-act="inbox.more" data-id="${t.id}" aria-label="Más opciones">${svg('more')}</button>
         </div>`,
       })).join('')}</div>

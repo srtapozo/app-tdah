@@ -21,11 +21,11 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - No está en GitHub: la cuenta de Cloudflare (solo quien la lleva puede poner un servidor nuevo), los datos de cada persona ni `original/`.
 
 ## Cómo se trabaja
-- Lo estructural se aplica siempre a las tres temáticas. Si piden algo muy concreto de una sola pero es estructural, preguntar si va en todas o solo en esa. Ante la duda, primero preguntar.
+- Lo estructural se aplica siempre a todas las temáticas. Si piden algo muy concreto de una sola pero es estructural, preguntar si va en todas o solo en esa. Ante la duda, primero preguntar.
 - Los cambios se firman siempre como `srtapozo`, con su correo oculto de GitHub: `git config user.name` y `user.email`, antes de subir nada. Al publicar una petición de cambios desde Claude, avanzar `main` hasta la rama (`git push origin rama:main`, sin forzar) en vez de aceptarla con el botón: el botón firma con la cuenta que lo pulsa.
 - Editar `src/` y construir con `node tools/construir.mjs`. Genera `index.html`, `web/` y `sw.js` (lo que se publica, por piezas) y `App-TDAH.html` (todo en un archivo, no se sube). Los generados no se editan.
 - Los archivos de `src/css` y `src/js` se juntan por orden de nombre. `__VERSION__`, `__SERVER__` y `__WEB__` salen de `version.txt`, `servidor.txt` y `web.txt`.
-- **Si piden la app en un archivo** para pasársela a alguien: `node tools/archivo.mjs`. Construye, la abre suelta como lo haría un móvil (36 pantallas en las tres temáticas, guardar, sincronizar, y un móvil que no deja guardar) y la deja en `para probar/App-TDAH-V2_56_1_0.html` (con la versión que toque). Nunca dar `index.html` solo: necesita `web/` a su lado.
+- **Si piden la app en un archivo** para pasársela a alguien: `node tools/archivo.mjs`. Construye, la abre suelta como lo haría un móvil (36 pantallas en cada temática, guardar, sincronizar, y un móvil que no deja guardar) y la deja en `para probar/App-TDAH-V2_57_0_0.html` (con la versión que toque). Nunca dar `index.html` solo: necesita `web/` a su lado.
 - Un archivo suelto en el móvil: en iPhone solo se ve una vista previa (la app no arranca: hay que usar la web); en Android se abre con Chrome y puede que no deje guardar (`noSave`, `02_store.js`). Nunca tiene avisos con la app cerrada. Por eso `navigator.serviceWorker` se usa siempre a través de `SW` (`01_utils.js`): preguntar por él ahí puede dar error y cortar el arranque.
 - Probar en el navegador integrado a 390 × 844 (móvil, lo principal) y a 1280 × 800. Datos de ejemplo: `m_sample.loadSample()`.
 - Español, breve, en listas. Decir siempre que las pruebas no juzgan la sensación de uso.
@@ -42,9 +42,13 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - GitHub admite archivos de hasta 100 MB y una web de hasta 1 GB. Lo que escribe cada persona no va ahí: va al servidor, con piezas de hasta 2 MB.
 
 ## Temáticas
-- `settings.skin`: `clasica`, `espacial` o `jardin` (`m_theme`, `07_theme.js`). `__space()` y `__garden()` dicen cuál está activa. `settings.eris` se mantiene a la vez por compatibilidad.
+- `settings.skin`: `clasica`, `griega`, `espacial` o `jardin` (`m_theme`, `07_theme.js`). `__space()`, `__garden()` y `__greek()` dicen cuál está activa; preguntar siempre a `__skin()`, nunca a `settings.skin` (con el sorteo no es la misma). `settings.eris` se mantiene a la vez por compatibilidad.
 - Paletas (solo clásica): Bosque, Lavanda y Noche; sin elegir, sigue el modo oscuro del dispositivo. Fondos: Liso, Hojas, Acuarela y Mi imagen.
-- Nombres de cada módulo por temática: `m_names` (`07_theme.js`). Ilustraciones y escena del Jardín: `13b_jardin.js`; estilos: `04_jardin.css`. Lo común a las tres: `03_comun.css`.
+- Nombres de cada módulo por temática: `m_names` (`07_theme.js`). Ilustraciones y escena del Jardín: `13b_jardin.js`; estilos: `04_jardin.css`. Lo común a todas: `03_comun.css`.
+- Griega (V2.57): medallones de cerámica e iconos en `13c_griega.js` (`m_griega`), estilos en `11_griega.css`, El ánfora (la bandeja) en `15c_anforas.js`. El fondo, la costa de Ítaca, sale de `node tools/griega.mjs` (escribe `10_griega_fondo.css`, no se edita a mano): dibujos dentro del CSS, sin archivos aparte. Títulos bien oscuros, que se lean sobre el mar. De noche, constelaciones: de nueve a siete o con el dispositivo en oscuro (`greekLight`); fondo liso en `greekBg`.
+- En la Griega, cada nombre lleva debajo el de siempre (`m_names.plain`). Lo que no tiene sitio para los dos (pestañas, botones) lleva el de siempre.
+- La travesía de Hoy y los libros de Avisos son de la Clásica y de la Griega.
+- Una distinta cada día (V2.57, `settings.skinDia`: `on`, `pool`, `d`, `v`): de serie apagado y sin la Clásica en el sorteo. Sale cada una una vez antes de repetir, nunca dos días seguidos la misma, y la misma en todos los dispositivos (`drawn`). Con el sorteo puesto, tocar una temática la cambia solo por hoy.
 - La cabecera (atrás circular y título) la unifica `unifyHead` en `41_app_arranque.js`. El icono grande del «+» sale de `third()` en `39_boton_mas.js`.
 
 ## Decisiones tomadas
@@ -148,7 +152,8 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Acuarelas y rocas: `http://localhost:8797/app-tdah/tools/acuarela/index.html` (`pintarTodo()`, `pintarRocas()`) → `src/img/*.webp`. Llevan la transparencia simplificada (pasos de 12 a 17): si se vuelven a pintar, hay que repetirlo, o pesan el doble.
 
 ## Pendiente
-- La clásica, entera con estética y nombres de la mitología griega: pedida el 30-dic-2026. Primero se deciden los nombres; no programar antes.
+- La Clásica vuelve a ser la normal, como antes de la V2.56 (sin travesía ni libros), con un encabezado sencillo. Pedido el 30-dic-2026 y dejado pendiente a propósito: no hacerlo sin que lo digan.
+- No se añaden más temáticas: la Griega es la última.
 - Fotos en las notas: cuando haya un servidor mejor (GitHub guarda la app, no lo que escribe cada persona).
 - Ideas sin decidir: abrir la app sin internet, e instalarla con su icono (ahora hay archivos sueltos donde ponerlo).
 - Gamificación, cerrada por ahora.

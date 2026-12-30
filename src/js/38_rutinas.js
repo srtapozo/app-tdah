@@ -137,7 +137,10 @@ function startAreas(ids) {
 }
 reg({
   'skin.set'(el) {
-    store.setSettings({ skin: el.dataset.v, eris: el.dataset.v === 'espacial' });
+    // Con el sorteo diario puesto, la que se toca es solo para hoy
+    const v = el.dataset.v, dia = store.settings.skinDia;
+    if (dia?.on) { store.setSettings({ skinDia: { ...dia, d: today(), v } }); toast('Solo por hoy. Mañana, otra vez al azar.', { emoji: '🎲' }); }
+    else store.setSettings({ skin: v, eris: v === 'espacial' });
     el.parentElement.querySelectorAll('.skin-card').forEach((c) => { c.classList.toggle('on', c === el); c.setAttribute('aria-pressed', c === el); });
   },
   'rt.start'(el) {

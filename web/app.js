@@ -410,7 +410,7 @@ class Store {
 
   // ---------- Copia de seguridad ----------
   exportJSON() {
-    return { app: 'App TDAH', version: 1, appVersion: 'V2.56.1.0', exportedAt: new Date().toISOString(), data: this.data };
+    return { app: 'App TDAH', version: 1, appVersion: 'V2.57.0.0', exportedAt: new Date().toISOString(), data: this.data };
   }
   importJSON(obj) {
     if (!obj?.data) throw new Error('Archivo no válido');
@@ -1472,18 +1472,37 @@ return { cycleOn, cycleInfo, phaseOf, periodDay, intimOn, perEnd, uid, isOpen, t
 // ===== js/theme.js =====
 const m_theme = (() => {
 const { store } = m_store;
-// Aspecto: temática (clásica, espacial o jardín), paleta, fondo, tamaño de letra y animaciones.
+// Aspecto: temática (clásica, espacial, jardín o griega), paleta, fondo, tamaño de letra y animaciones.
 
-const SKINS = ['clasica', 'espacial', 'jardin'];
+const SKINS = ['clasica', 'espacial', 'jardin', 'griega'];
 const PALETTES = ['bosque', 'lavanda', 'noche'];
 const BACKS = ['liso', 'hojas', 'acuarela', 'imagen'];
-const BAR = { bosque: '#eef4ee', lavanda: '#f3effa', noche: '#151a24', espacial: '#100e2a', jardin: '#fdf8ee', 'jardin-noche': '#1b2438' };
+const BAR = { bosque: '#eef4ee', lavanda: '#f3effa', noche: '#151a24', espacial: '#100e2a', jardin: '#fdf8ee', 'jardin-noche': '#1b2438', griega: '#fffdf8', 'griega-noche': '#151e3c' };
 const dark = matchMedia('(prefers-color-scheme: dark)');
 
 // Instalación nueva: empieza en clásica hasta que se elija. Quien ya usaba la app conserva la que tenía.
 if (!store.data.settings.main && !store.all('tasks').length) store.setLocal('skinNew', 1, { silent: true });
+// ---------- Una temática distinta cada día ----------
+// `skinDia`: { on, pool, d, v }. Es un sorteo sin sorpresas raras: cada una sale una vez antes de repetir, nunca dos días seguidos
+// la misma, y en todos los dispositivos la misma. `d` y `v` guardan la elegida a mano, solo para ese día.
+const POOL = ['griega', 'espacial', 'jardin'];
+const pool = () => { const l = SKINS.filter((k) => (store.settings.skinDia?.pool || POOL).includes(k)); return l.length ? l : POOL; };
+const daily = () => !!store.settings.skinDia?.on;
+function shuffled(l, n) {
+  const a = l.slice(); let x = (Math.imul(n + 11, 2654435761) ^ 0x9e3779b9) >>> 0;
+  for (let i = a.length - 1; i > 0; i--) { x = (Math.imul(x ^ (x >>> 15), 2246822507) + 0x6d2b79f5) >>> 0; const j = (x >>> 8) % (i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function drawn(day = m_utils.today()) {
+  const l = pool(), m = l.length, n = Math.round(Date.parse(`${day}T00:00:00Z`) / 864e5);
+  if (m < 3) return l[n % m];
+  const b = Math.floor(n / m), a = shuffled(l, b);
+  if (a[0] === shuffled(l, b - 1)[m - 1]) [a[0], a[1]] = [a[1], a[0]];
+  return a[n % m];
+}
 function skin() {
-  const s = store.settings;
+  const s = store.settings, r = s.skinDia;
+  if (r?.on) return r.d === m_utils.today() && SKINS.includes(r.v) ? r.v : drawn();
   if (SKINS.includes(s.skin)) return s.skin;
   if (s.eris === false) return 'clasica';
   return store.getLocal('skinNew') ? 'clasica' : 'espacial';
@@ -1496,12 +1515,14 @@ function palette() {
   return t === 'contraste' || dark.matches ? 'noche' : 'bosque';
 }
 const back = () => (BACKS.includes(store.settings.bg) ? store.settings.bg : 'liso');
+// Griega: de noche sola (de nueve a siete) o si el dispositivo está en oscuro, salvo que se elija
+const greekNight = () => { const v = store.settings.greekLight, h = new Date().getHours(); return v === 'noche' || (v !== 'dia' && (dark.matches || h >= 21 || h < 7)); };
 const gardenNight = () => store.settings.gardenLight === 'noche' || (store.settings.gardenLight !== 'dia' && dark.matches);
 
 const bgImage = () => { try { return localStorage.getItem('tdah.bgimage'); } catch { return null; } };
 
 // Jardín: al abrir la app o al elegirlo caen unos pétalos, una sola vez
-let last = '';
+let last = '', shown = '';
 function petals() {
   if (store.settings.reduceMotion || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
   const d = document.createElement('div'); d.className = 'g-petals'; d.setAttribute('aria-hidden', 'true');
@@ -1510,10 +1531,12 @@ function petals() {
 }
 function applyAppearance() {
   const s = store.settings, b = document.body, sk = skin();
-  const theme = sk === 'jardin' ? (gardenNight() ? 'jardin-noche' : 'jardin') : sk === 'espacial' ? 'noche' : palette();
+  const theme = sk === 'jardin' ? (gardenNight() ? 'jardin-noche' : 'jardin') : sk === 'griega' ? (greekNight() ? 'griega-noche' : 'griega') : sk === 'espacial' ? 'noche' : palette();
   const bg = sk === 'clasica' ? back() : 'liso';
-  b.className = b.className.split(' ').filter((c) => !/^(theme-|bg-|skin-|garden-|reduce-motion)/.test(c)).join(' ');
+  b.className = b.className.split(' ').filter((c) => !/^(theme-|bg-|skin-|garden-|greek-|reduce-motion)/.test(c)).join(' ');
   b.classList.add(`skin-${sk}`, `theme-${theme}`, `bg-${bg}`);
+  if (sk === 'griega') { b.classList.add('theme-griega'); if (s.greekBg === 'liso') b.classList.add('greek-liso'); }
+  shown = `${sk} ${theme}`;
   if (sk === 'jardin') { b.classList.add('theme-jardin'); if (s.gardenBg === 'liso') b.classList.add('garden-liso'); }
   if (sk === 'jardin' && last !== 'jardin') petals();
   last = sk;
@@ -1524,38 +1547,42 @@ function applyAppearance() {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = BAR[sk === 'espacial' ? 'espacial' : theme];
 }
+// Al cambiar de día o al hacerse de noche: true si hay que volver a pintar
+function refresh() { const sk = skin(), was = shown; if (was.startsWith(`${sk} `) && !(sk === 'griega' && was.endsWith('noche') !== greekNight())) return false; applyAppearance(); return true; }
 dark.addEventListener?.('change', () => { applyAppearance(); store.emit({ ui: true }); });
 globalThis.__skin = skin;
 globalThis.__space = () => skin() === 'espacial';
 globalThis.__garden = () => skin() === 'jardin';
-return { applyAppearance, skin, palette, autoPalette, back, gardenNight };
+globalThis.__greek = () => skin() === 'griega';
+return { applyAppearance, refresh, daily, pool, drawn, SKINS, greekNight, skin, palette, autoPalette, back, gardenNight };
 })();
 
 // ===== js/nombres.js =====
-// Un solo nombre por módulo y temática: [clásica, espacial, jardín]. Se usa en la barra, los títulos y el menú.
+// Un solo nombre por módulo y temática: [clásica, espacial, jardín, griega]. Se usa en la barra, los títulos y el menú.
 const m_names = (() => {
 const N = {
-  hoy: ['Hoy', 'Órbita', 'Cosecha'], agenda: ['Agenda', 'Carta de navegación', 'Agenda'], avisos: ['Avisos', 'Radar', 'Avisos'], inicio: ['Mi espacio', 'Puente de mando', 'Mi jardín'],
-  bandeja: ['Bandeja', 'Cinturón de asteroides', 'Cesta de semillas'], cuaderno: ['Cuadernos', 'Bitácora de a bordo', 'Cuadernos'],
-  crono: ['Cronómetro', 'Reloj de a bordo', 'Reloj de sol'], archivo: ['Archivo', 'Caja negra', 'Archivo'],
-  hogar: ['Hogar', 'Hábitat', 'La casita'], cocina: ['La nevera', 'Bodega de víveres', 'La cocina'], gastos: ['Mi dinero', 'Misión ERIS', 'El huerto'], salud: ['Salud', 'Enfermería', 'El manantial'],
-  estudio: ['Estudio', 'Academia espacial', 'La academia botánica'], proyectos: ['Proyectos', 'Expediciones', 'Semilleros'], objetivos: ['Objetivos del año', 'Destinos', 'Árboles'],
-  gente: ['Mi gente', 'Tripulación', 'Mi enredadera'], ocio: ['Ocio', 'Cubierta de recreo', 'El porche'], ejercicio: ['Ejercicio', 'Entrenamiento', 'El sendero'],
-  rescate: ['Rescate', 'Cápsula de rescate', 'El refugio'], ajustes: ['Configuración', 'Sala de máquinas', 'El cobertizo'], perfil: ['Perfil', 'Ficha de tripulante', 'Perfil'],
-  compartido: ['Compartido', 'Canal abierto', 'Compartido'],
-  mensajitos: ['Mensajitos', 'Frecuencia Corazón', 'Flores prensadas'],
-  donde: ['¿Dónde puse…?', 'Baliza', 'El escondite de la ardilla'],
-  amigos: ['Planes con amigos', 'Salidas de la tripulación', 'Tardes en el jardín'],
-  hitos: ['Hitos', 'Hitos de la misión', 'Hitos en flor'],
-  circulos: ['Círculos', 'Constelaciones', 'Ramos'], circulo: ['Círculo', 'Constelación', 'Ramo'],
+  hoy: ['Hoy', 'Órbita', 'Cosecha', 'La travesía'], agenda: ['Agenda', 'Carta de navegación', 'Agenda', 'El oráculo'], avisos: ['Avisos', 'Radar', 'Avisos', 'Mensajes de Hermes'], inicio: ['Mi espacio', 'Puente de mando', 'Mi jardín', 'Mi Olimpo'],
+  bandeja: ['Bandeja', 'Cinturón de asteroides', 'Cesta de semillas', 'El ánfora'], cuaderno: ['Cuadernos', 'Bitácora de a bordo', 'Cuadernos', 'Papiros'],
+  crono: ['Cronómetro', 'Reloj de a bordo', 'Reloj de sol', 'El reloj de Crono'], archivo: ['Archivo', 'Caja negra', 'Archivo', 'Ecos'],
+  hogar: ['Hogar', 'Hábitat', 'La casita', 'El fuego de Hestia'], cocina: ['La nevera', 'Bodega de víveres', 'La cocina', 'La mesa de Deméter'], gastos: ['Mi dinero', 'Misión ERIS', 'El huerto', 'El vellocino de oro'], salud: ['Salud', 'Enfermería', 'El manantial', 'El templo de Asclepio'],
+  estudio: ['Estudio', 'Academia espacial', 'La academia botánica', 'La academia de Atenea'], proyectos: ['Proyectos', 'Expediciones', 'Semilleros', 'Los trabajos de Heracles'], objetivos: ['Objetivos del año', 'Destinos', 'Árboles', 'Las manzanas de oro'],
+  gente: ['Mi gente', 'Tripulación', 'Mi enredadera', 'El ágora'], ocio: ['Ocio', 'Cubierta de recreo', 'El porche', 'El Parnaso'], ejercicio: ['Ejercicio', 'Entrenamiento', 'El sendero', 'Olimpia'],
+  rescate: ['Rescate', 'Cápsula de rescate', 'El refugio', 'El hilo de Ariadna'], ajustes: ['Configuración', 'Sala de máquinas', 'El cobertizo', 'La fragua de Hefesto'], perfil: ['Perfil', 'Ficha de tripulante', 'Perfil', 'Conócete'],
+  compartido: ['Compartido', 'Canal abierto', 'Compartido', 'El puente de Iris'],
+  pareja: ['Pareja', 'Pareja', 'Pareja', 'La isla de Afrodita'], houston: ['Houston, tengo un problema', 'Houston, tengo un problema', 'Houston, tengo un problema', 'Que decida la Pitia'],
+  mensajitos: ['Mensajitos', 'Frecuencia Corazón', 'Flores prensadas', 'Flechas de Eros'],
+  donde: ['¿Dónde puse…?', 'Baliza', 'El escondite de la ardilla', 'Los cien ojos de Argos'],
+  amigos: ['Planes con amigos', 'Salidas de la tripulación', 'Tardes en el jardín', 'Los argonautas'],
+  hitos: ['Hitos', 'Hitos de la misión', 'Hitos en flor', 'Nuestra epopeya'],
+  circulos: ['Círculos', 'Constelaciones', 'Ramos', 'Las polis'], circulo: ['Círculo', 'Constelación', 'Ramo', 'Polis'],
 };
 // Nombre de siempre, en pequeño, bajo el nombre de la temática
-const P = { donde: '¿Dónde puse…?', bandeja: 'Bandeja', cuaderno: 'Cuadernos', crono: 'Cronómetro', hogar: 'Hogar', cocina: 'Cocina', gastos: 'Dinero', salud: 'Salud', estudio: 'Estudio', proyectos: 'Proyectos', objetivos: 'Objetivos', gente: 'Mi gente', ocio: 'Ocio', ejercicio: 'Ejercicio', rescate: 'Rescate', ajustes: 'Configuración', perfil: 'Perfil', agenda: 'Agenda', avisos: 'Avisos', inicio: 'Mi espacio', archivo: 'Archivo', compartido: 'Compartido' };
-const at = { clasica: 0, espacial: 1, jardin: 2 };
+const P = { hoy: 'Hoy', amigos: 'Planes con amigos', hitos: 'Hitos', circulos: 'Grupos de gente', mensajitos: 'Mensajitos', pareja: 'Pareja', donde: '¿Dónde puse…?', bandeja: 'Bandeja', cuaderno: 'Cuadernos', crono: 'Cronómetro', hogar: 'Hogar', cocina: 'Cocina', gastos: 'Dinero', salud: 'Salud', estudio: 'Estudio', proyectos: 'Proyectos', objetivos: 'Objetivos', gente: 'Mi gente', ocio: 'Ocio', ejercicio: 'Ejercicio', rescate: 'Rescate', ajustes: 'Configuración', perfil: 'Perfil', agenda: 'Agenda', avisos: 'Avisos', inicio: 'Mi espacio', archivo: 'Archivo', compartido: 'Compartido' };
+const at = { clasica: 0, espacial: 1, jardin: 2, griega: 3 };
 const name = (id) => N[id]?.[at[globalThis.__skin()]] || N[id]?.[0] || '';
 const plain = (id) => { const n = name(id); return globalThis.__skin() === 'clasica' || !P[id] || n.toLowerCase().includes(P[id].toLowerCase()) ? '' : P[id]; };
-const SHORT = { inicio: 'Puente', agenda: 'Carta' };
-const short = (id) => (globalThis.__skin() === 'espacial' && SHORT[id]) || name(id); // en la barra no cabe el nombre entero
+const SHORT = { espacial: { inicio: 'Puente', agenda: 'Carta' }, griega: { hoy: 'Travesía', agenda: 'Oráculo', avisos: 'Hermes', inicio: 'Olimpo' } };
+const short = (id) => SHORT[globalThis.__skin()]?.[id] || name(id); // en la barra no cabe el nombre entero
 globalThis.__name = name;
 return { name, plain, short };
 })();
@@ -2636,6 +2663,59 @@ function header(id) {
 }
 return { scene, capOf, art, titleIcon, navIcon, header, phase };
 })();
+// ===== V2.57 · Temática Griega =====
+// Cada módulo es un medallón de cerámica: figura negra sobre barro, con lo esencial en crema. En la barra, los mismos motivos en línea.
+// La travesía de Hoy: 14b_odisea.js · los libros de Hermes: 29b_olimpo.js · las ánforas: 15c_anforas.js · el fondo: tools/griega.mjs.
+const m_griega = (() => {
+const K = '#25140e', W = '#ffeccb', G = '#f4c453', O = '#cf7145';
+const rr = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
+const ray = (n, r1, r2, c, w) => `<path d="${rr(n, (i) => { const a = (i / n) * Math.PI * 2; return `M${(24 + Math.cos(a) * r1).toFixed(1)} ${(24 + Math.sin(a) * r1).toFixed(1)}L${(24 + Math.cos(a) * r2).toFixed(1)} ${(24 + Math.sin(a) * r2).toFixed(1)}`; })}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+const eye = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-8 0Q0-8 8 0 0 8-8 0z" fill="${W}" stroke="${K}" stroke-width="1.600"/><circle r="3.400" fill="${K}"/><circle cx="1" cy="-1" r="1" fill="${W}"/></g>`;
+const leafs = (l, c) => l.map(([x, y, r, s = 1]) => `<path transform="translate(${x} ${y}) rotate(${r}) scale(${s})" d="M0 0q4.500-3.500 9 0-4.500 3.500-9 0z" fill="${c}"/>`).join('');
+const col = (x, y, h, c = W) => `<path d="M${x - 3} ${y}h6v2h-6zM${x - 2.2} ${y + 2}h4.400v${h}h-4.400zM${x - 3} ${y + 2 + h}h6v2h-6z" fill="${c}"/>`;
+const FIG = {
+  hoy: `<path d="M24 31V10" stroke="${K}" stroke-width="2"/><path d="M14 13h20q3 7 0 14H14q3-7 0-14z" fill="${W}" stroke="${K}" stroke-width="1.400"/><path d="M15.500 17.500h18M15.500 22.500h18" stroke="${O}" stroke-width="1.800"/><path d="M8 28q1-4 4-4-2 3 0 6 12 4 23 0l4-6q1 6-3 10-10 5-22 1-5-2-6-7z" fill="${K}"/><path d="M12 38q3-2 6 0t6 0 6 0 6 0" fill="none" stroke="${W}" stroke-width="1.600" stroke-linecap="round"/>`,
+  agenda: `${eye(24, 25, 1.75)}<path d="M9 17q15-12 30 0" fill="none" stroke="${K}" stroke-width="2.600" stroke-linecap="round"/><path d="M24 38v3M16.500 36.500l-1.500 2.500M31.500 36.500l1.500 2.500" stroke="${K}" stroke-width="2" stroke-linecap="round"/>`,
+  avisos: `<path d="M24 11v29" stroke="${K}" stroke-width="2.400" stroke-linecap="round"/><circle cx="24" cy="10" r="2.600" fill="${G}" stroke="${K}" stroke-width="1"/><path d="M23 16q-6-6-14-4 2 3 5 4-2 1-3 1 5 4 12 2zM25 16q6-6 14-4-2 3-5 4 2 1 3 1-5 4-12 2z" fill="${W}" stroke="${K}" stroke-width="1"/><path d="M19 21q12 3 5 7.500t5 7.500M29 21q-12 3-5 7.500t-5 7.500" fill="none" stroke="${K}" stroke-width="2" stroke-linecap="round"/>`,
+  inicio: `<path d="M5 39 17 24l4 4 4-5 6 6 3-3 9 13z" fill="${K}"/><path d="M15 15 24 9l9 6v2H15z" fill="${W}"/><path d="M17 17v7M20.500 17v7M24 17v6M27.500 17v8M31 17v9" stroke="${W}" stroke-width="2.200"/><path d="M12 31l5-4 3 3M29 32l3-3 4 4" fill="none" stroke="${W}" stroke-width="1.300" stroke-linecap="round"/>`,
+  bandeja: `<path d="M20 9h8v3h-8z" fill="${K}"/><path d="M21 12h6q0 3 4 5 5 4 2 12-2 7-6 9h-6q-4-2-6-9-3-8 2-12 4-2 4-5z" fill="${K}"/><path d="M20 13q-8 0-6 9M28 13q8 0 6 9" fill="none" stroke="${K}" stroke-width="2.200"/><path d="M15 23h18v5H15.600z" fill="${W}"/><path d="M16 27v-3h3v2h2v-2h3v2h2v-2h3v2h2" fill="none" stroke="${K}" stroke-width="1"/><path d="M20 40h8v2h-8z" fill="${K}"/>`,
+  cuaderno: `<path d="M14 12h20v24H14z" fill="${W}"/><path d="M11 9h26q2 0 2 2.500T37 14H11q-2 0-2-2.500T11 9zM11 34h26q2 0 2 2.500T37 39H11q-2 0-2-2.500T11 34z" fill="${K}"/><path d="M18 19h12M18 23.500h12M18 28h8" stroke="${K}" stroke-width="1.700" stroke-linecap="round"/>`,
+  crono: `<path d="M13 8h22v3.500H13zM13 36.500h22V40H13z" fill="${K}"/><path d="M16 11.500q0 9 7 12.500-7 3.500-7 12.500h16q0-9-7-12.500 7-3.500 7-12.500z" fill="${W}" stroke="${K}" stroke-width="1.500"/><path d="M19 17h10q-1.500 4-5 6-3.500-2-5-6zM18 36q1-6 6-7 5 1 6 7z" fill="${O}"/><path d="M24 23v7" stroke="${O}" stroke-width="1.300"/>`,
+  archivo: `<path d="M10 24h28v14H10z" fill="${K}"/><path d="M8 20h32v5H8z" fill="${K}"/><path d="M10 30h28" stroke="${W}" stroke-width="1.600" stroke-dasharray="3 2"/><path d="M21 24h6v5h-6z" fill="${G}"/><path d="M20 16a4 4 0 0 1 8 0M16 15.500a8 8 0 0 1 16 0M12 15a12 12 0 0 1 24 0" fill="none" stroke="${W}" stroke-width="1.800" stroke-linecap="round"/>`,
+  rescate: `<circle cx="21" cy="21" r="11" fill="${W}" stroke="${K}" stroke-width="1.600"/><path d="M12 16q9-2 17 8M11 21q8-1 14 9M16 12q9 2 15 9M22 10q-9 6-10 16M29 13q-9 5-11 18" fill="none" stroke="${K}" stroke-width="1.400"/><path d="M28 30q4 4 8 1t2-5M28 30q-4 8 4 9 5 0 6-3" fill="none" stroke="${W}" stroke-width="2.200" stroke-linecap="round"/>`,
+  houston: `<path d="M13 23h22l-3 5H16zM17 28l-4 12M31 28l4 12M24 28v12" fill="${K}" stroke="${K}" stroke-width="2.200" stroke-linecap="round"/><path d="M15 34h18" stroke="${K}" stroke-width="1.500"/><path d="M20 21q-4-4 0-7 3-3 0-6M26 21q-4-4 1-7 3-3 1-6" fill="none" stroke="${W}" stroke-width="2.200" stroke-linecap="round"/>`,
+  hogar: `<path d="M24 7q9 8 9 15 0 7-9 7t-9-7q0-5 4-8 1 3 3 4 1-6 2-11z" fill="${G}"/><path d="M24 17q4 4 4 7 0 3-4 3t-4-3q0-3 4-7z" fill="${W}"/><path d="M11 28h26l-4 6H15zM18 34h12l2 6H16z" fill="${K}"/><path d="M14 31h20" stroke="${W}" stroke-width="1.300" stroke-dasharray="2.500 1.800"/>`,
+  cocina: `<path d="M24 38V12" stroke="${K}" stroke-width="2" stroke-linecap="round"/>${leafs([[24, 14, -90, 0.9], [24, 19, -40], [24, 19, -140], [24, 24.5, -40], [24, 24.5, -140], [24, 30, -40], [24, 30, -140]], G)}<path d="M10 33h28q-2 8-14 8t-14-8z" fill="${K}"/><path d="M13 36h22" stroke="${W}" stroke-width="1.300" stroke-dasharray="2.500 1.800"/>`,
+  gastos: `<path d="M13 21q-4-1-3-5 3-1 4 1 0-5 5-5 3-3 7 0 5-2 7 2 5 0 5 5 3 4-1 7 1 5-4 6-2 4-6 2-4 3-7 0-5 1-6-4-4-2-1-9z" fill="${G}" stroke="${K}" stroke-width="1.500"/><path d="M19 18q2-2 4 0M26 17q2-2 4 0M22 23q2-2 4 0M29 23q2-2 4 0M19 28q2-2 4 0M27 29q2-2 4 0" fill="none" stroke="${K}" stroke-width="1.300" stroke-linecap="round"/><path d="M12 21q-5 1-5 6 1 3 4 3 4-1 4-6z" fill="${K}"/><path d="M14 19q-6-4-7 1 0 4 4 3" fill="none" stroke="${W}" stroke-width="2" stroke-linecap="round"/><path d="M19 33v6M31 34v5" stroke="${K}" stroke-width="2.600" stroke-linecap="round"/>`,
+  salud: `<path d="M24 8v33" stroke="${K}" stroke-width="3" stroke-linecap="round"/><path d="M31 12q-3-4-8-2-7 3-1 7 9 3 5 7-9 3-6 7 6 2 4 6" fill="none" stroke="${W}" stroke-width="3" stroke-linecap="round"/><path d="M31 12l4-1" stroke="${W}" stroke-width="1.300" stroke-linecap="round"/><circle cx="29.500" cy="11" r=".9" fill="${K}"/>`,
+  ejercicio: `<path d="M24 39q-13-3-13-16 0-6 4-11M24 39q13-3 13-16 0-6-4-11" fill="none" stroke="${K}" stroke-width="1.800" stroke-linecap="round"/>${leafs([[15, 13, -100], [12, 18, -160], [12, 19, -30], [11, 25, 170], [11.5, 26, -10], [13.5, 31, 150], [14, 32, 10], [18, 36, 130]], K)}${leafs([[33, 13, -80], [36, 18, -20], [36, 19, 210], [37, 25, 10], [36.5, 26, 190], [34.5, 31, 30], [34, 32, 170], [30, 36, 50]], K)}<path d="M24 14l2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z" fill="${G}"/>`,
+  donde: `${eye(24, 24, 1.15)}${eye(13, 17, 0.62)}${eye(35, 17, 0.62)}${eye(24, 11.5, 0.6)}${eye(13, 31.5, 0.62)}${eye(35, 31.5, 0.62)}${eye(24, 36.8, 0.6)}`,
+  estudio: `<path d="M12 9q3 3 7 3h10q4 0 7-3 1 8 0 15-1 12-12 15-11-3-12-15-1-7 0-15z" fill="${K}"/><circle cx="18.500" cy="19" r="5" fill="${W}"/><circle cx="29.500" cy="19" r="5" fill="${W}"/><circle cx="18.500" cy="19" r="2.200" fill="${K}"/><circle cx="29.500" cy="19" r="2.200" fill="${K}"/><path d="M24 21l-2 4h4z" fill="${G}"/><path d="M18 29q2 2 4 0M26 29q2 2 4 0M22 33q2 2 4 0" fill="none" stroke="${W}" stroke-width="1.300" stroke-linecap="round"/><path d="M20 39v3M28 39v3" stroke="${K}" stroke-width="2.200" stroke-linecap="round"/>`,
+  proyectos: `<path d="M14 40 27 20" stroke="${K}" stroke-width="4.500" stroke-linecap="round"/><path d="M24.500 23q-3.500-8 1-12.500 5.500-4.500 10 0t0 11.500q-5.500 6-11 1z" fill="${K}"/><path d="M28 13.500h.01M33 14.500h.01M29.500 18.500h.01M34 19h.01M27 21h.01" stroke="${W}" stroke-width="2.400" stroke-linecap="round"/><path d="M12 13q-5 12 4 20M38 26q0 9-10 13" fill="none" stroke="${W}" stroke-width="1.600" stroke-linecap="round"/>${leafs([[11.500, 15, -110], [10, 20, 170], [10.500, 22, -20], [11, 27, 150], [13, 29, 0], [38, 28, 10], [37, 31, 200], [35, 35, 40], [32, 37, 180]], W)}`,
+  objetivos: `<path d="M24 16q-1-5 3-8" fill="none" stroke="${K}" stroke-width="2.400" stroke-linecap="round"/><path d="M26 12q6-5 11 0-5 4-11 0z" fill="${K}"/><path d="M24 16q-3-3-8-1-6 3-4 12t9 12q2 0 3-1 1 1 3 1 7-3 9-12t-4-12q-5-2-8 1z" fill="${G}" stroke="${K}" stroke-width="1.500"/><path d="M16 21q-1 5 1 9" fill="none" stroke="${W}" stroke-width="2" stroke-linecap="round"/>`,
+  ocio: `<path d="M14 9q-5 10 2 18l2 5h12l2-5q7-8 2-18" fill="none" stroke="${K}" stroke-width="3.400" stroke-linecap="round"/><path d="M13 15h22" stroke="${K}" stroke-width="2.600" stroke-linecap="round"/><path d="M20 15v17M24 15v17M28 15v17" stroke="${W}" stroke-width="1.400"/><path d="M15 31h18l2 8H13z" fill="${G}" stroke="${K}" stroke-width="1.400"/>`,
+  gente: `<circle cx="24" cy="15" r="4.600" fill="${W}"/><path d="M15 37q0-15 9-15t9 15z" fill="${W}"/><circle cx="14" cy="19" r="4" fill="${K}"/><path d="M6.500 38q0-13 7.500-13t7.500 13z" fill="${K}"/><circle cx="34" cy="19" r="4" fill="${K}"/><path d="M26.500 38q0-13 7.500-13t7.500 13z" fill="${K}"/><path d="M10 33q3 2 7 0M31 33q3 2 7 0" fill="none" stroke="${W}" stroke-width="1.300"/><path d="M19.500 13q4.500-5 9 0" fill="none" stroke="${G}" stroke-width="2"/>`,
+  circulos: `<path d="M7 38V22h4v3h3v-3h4v3h12v-3h4v3h3v-3h4v16z" fill="${K}"/><path d="M20 38v-7q0-4 4-4t4 4v7z" fill="${W}"/><path d="M18 16l6-5 6 5v2H18z" fill="${W}"/><path d="M20 18v5M24 18v5M28 18v5" stroke="${W}" stroke-width="2"/><path d="M11 31h5M32 31h5" stroke="${O}" stroke-width="1.500"/>`,
+  amigos: `<circle cx="24" cy="24" r="12.500" fill="${K}"/><circle cx="24" cy="24" r="10" fill="none" stroke="${W}" stroke-width="1.300"/><path d="M24 15l2.300 5.600 6 .500-4.600 3.900 1.500 5.900-5.200-3.200-5.200 3.200 1.500-5.900-4.600-3.900 6-.500z" fill="${G}"/><path d="M8 40 40 8M40 40 8 8" stroke="${K}" stroke-width="0"/><path d="M9 9l5 5M39 9l-5 5M9 39l5-5M39 39l-5-5" stroke="${W}" stroke-width="2.600" stroke-linecap="round"/>`,
+  pareja: `<path d="M24 37C13 33 7 26 8 18q3-3 6-2 1-5 6-4 2-3 4-3t4 3q5-1 6 4 3-1 6 2 1 8-16 19z" fill="${W}" stroke="${K}" stroke-width="1.500" stroke-linejoin="round"/><path d="M24 36V11M24 36 14.500 17M24 36l9.500-19M24 36 19.500 13M24 36l4.500-23" stroke="${O}" stroke-width="1.300"/><path d="M19 38h10l-1.500 3h-7z" fill="${K}"/>`,
+  mensajitos: `<path d="M15 9q18 3 18 15T15 39" fill="none" stroke="${K}" stroke-width="3" stroke-linecap="round"/><path d="M15 9v30" stroke="${W}" stroke-width="1.300"/><path d="M8 24h26" stroke="${K}" stroke-width="2.200"/><path d="M8 24l-2-3M8 24l-2 3M11 24l-2-3M11 24l-2 3" stroke="${K}" stroke-width="1.500" stroke-linecap="round"/><path d="M42 24q-3 5-7 5.500-3-2.500-1.500-5.500-1.500-3 1.500-5.500 4 .500 7 5.500z" fill="${G}" stroke="${K}" stroke-width="1.200"/>`,
+  hitos: `<path d="M16 9h16v4H16zM18 13h12v22H18zM14 35h20v4H14z" fill="${W}"/><path d="M21 13v22M24 13v22M27 13v22" stroke="${O}" stroke-width="1.200"/><path d="M12 37q-6-8-2-18M36 37q6-8 2-18" fill="none" stroke="${K}" stroke-width="1.600"/>${leafs([[9.5, 20, -120], [8.5, 25, 170], [9, 26, -20], [10, 31, 150]], K)}${leafs([[38.5, 20, -60], [39.5, 25, 10], [39, 26, 200], [38, 31, 30]], K)}`,
+  compartido: `<path d="M9 31a15 15 0 0 1 30 0" fill="none" stroke="${W}" stroke-width="3.200"/><path d="M13 31a11 11 0 0 1 22 0" fill="none" stroke="${G}" stroke-width="3.200"/><path d="M17 31a7 7 0 0 1 14 0" fill="none" stroke="${K}" stroke-width="3.200"/><path d="M5 38q2-8 8-8t8 8zM27 38q2-8 8-8t8 8z" fill="${K}"/>`,
+  ajustes: `<path d="M9 24h22q1 5-6 6v4h5v4H15v-4h5v-4q-9 0-11-6z" fill="${K}"/><path d="M31 24h7q-2 4-7 4z" fill="${K}"/><path d="M29 18 17 9" stroke="${W}" stroke-width="2.600" stroke-linecap="round"/><path d="M26 11l8 6-4 5-8-6z" fill="${W}" stroke="${K}" stroke-width="1.200"/><path d="M12 20l-3-2M14 17l-1-3M36 20l3-1" stroke="${G}" stroke-width="1.800" stroke-linecap="round"/>`,
+};
+const RIM = `<circle cx="24" cy="24" r="23.500" fill="${K}"/><circle cx="24" cy="24" r="21.300" fill="${O}"/><circle cx="24" cy="24" r="19.900" fill="none" stroke="${G}" stroke-width=".9" stroke-dasharray="1.500 1.625" opacity=".9"/>`;
+const art = (id) => (FIG[id] ? `<svg class="gk-coin" viewBox="0 0 48 48" aria-hidden="true">${RIM}<g transform="translate(24 24) scale(.86) translate(-24 -24.500)">${FIG[id]}</g></svg>` : '');
+
+const NAV_LINE = {
+  hoy: '<path d="M12 15V3M6 5h12q2 4 0 7H6q2-3 0-7z"/><path d="M3 14q1 6 6 6h6q4 0 6-7-9 3-18 1z"/>',
+  agenda: '<path d="M2.500 13Q12 3 21.500 13 12 22 2.500 13z"/><circle cx="12" cy="13" r="3"/><path d="M5 5.500q7-4 14 0"/>',
+  avisos: '<path d="M12 5v16"/><circle cx="12" cy="3.500" r="1.500"/><path d="M12 7.500C9.500 4.500 6 4 2.500 5 4 8 8 9.500 12 9M12 7.500c2.500-3 6-3.500 9.500-2.500C20 8 16 9.500 12 9"/><path d="M8.500 12c7 1 7 4 3.500 4.500s-2.500 2.500 0 3M15.500 12c-7 1-7 4-3.500 4.500s2.500 2.500 0 3"/>',
+  inicio: '<path d="M3 9l9-6 9 6v1.500H3z"/><path d="M5.500 10.500V18M10 10.500V18M14 10.500V18M18.500 10.500V18M3 18h18M2 21h20"/>',
+};
+const navIcon = (id) => (NAV_LINE[id] ? `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_LINE[id]}</svg>` : m_icons.icon(id));
+const titleIcon = (id) => (FIG[id] ? `<span class="t-art">${art(id)}</span>` : navIcon(id));
+return { art, titleIcon, navIcon, ids: Object.keys(FIG) };
+})();
 // ===== js/views/today.js =====
 const m_views_today = (() => {
 const { store, noSave } = m_store;
@@ -2820,7 +2900,7 @@ const __default = {
         ${dd.end ? `<p class="small muted day-sum">${endSummary(dd)}</p>` : ''}
         ${dayPrev()}
       </section>`;
-    const classic = globalThis.__skin() === 'clasica';
+    const classic = ['clasica', 'griega'].includes(globalThis.__skin()); // la travesía
     const daybar = space || classic ? '' : `<section class="daybar" aria-label="Paso del tiempo">
         ${globalThis.__garden() ? m_garden.scene({ pct: prog.pct, done: done.length, left: [now, ...rest].filter(Boolean) }) : ''}
         <div class="daybar-top"><span id="clock" class="clock">${fromMin(nm)}</span><span class="day-side">${globalThis.__garden() ? `<strong>${m_garden.capOf(done.length, done.length + rest.length + (now ? 1 : 0))}</strong>` : ''}<span class="muted small" id="dayleft">${prog.txt}</span></span></div>
@@ -3236,7 +3316,7 @@ const { regChange } = m_ui;
 const __default = {
   title: 'Bandeja',
   render() {
-    const items = inboxTasks(), sp = globalThis.__space(), jd = globalThis.__garden();
+    const items = inboxTasks(), sp = globalThis.__space(), jd = globalThis.__garden(), gk = globalThis.__greek();
     return `
       <header class="page-head">
         <div><p class="eyebrow">Captura rápida</p><h1>${icon('bandeja')} Bandeja</h1></div>
@@ -3246,10 +3326,10 @@ const __default = {
         <input id="inbox-input" name="title" placeholder="Escribe y pulsa Intro…" aria-label="Nueva idea" autocomplete="off" enterkeyhint="done">
         <button class="btn primary" type="submit" aria-label="Guardar">${svg('plus')}</button>
       </form>
-      ${sp ? globalThis.__belt(items) : jd ? m_semillero.view(items) : ''}
+      ${sp ? globalThis.__belt(items) : jd ? m_semillero.view(items) : gk ? m_anforas.view(items) : ''}
       ${items.length ? `<div class="list">${items.map((t) => taskRow(t, {
         actions: `<div class="row-actions">
-          <button class="btn soft sm" data-act="${sp ? 'ibx.today' : jd ? 'sm.plant' : 'task.today'}" data-id="${t.id}">${sp ? 'A órbita' : 'Hoy'}</button>
+          <button class="btn soft sm" data-act="${sp ? 'ibx.today' : jd ? 'sm.plant' : gk ? 'anf.go' : 'task.today'}" data-id="${t.id}">${sp ? 'A órbita' : 'Hoy'}</button>
           <button class="icon-btn sm" data-act="inbox.more" data-id="${t.id}" aria-label="Más opciones">${svg('more')}</button>
         </div>`,
       })).join('')}</div>
@@ -3346,6 +3426,48 @@ reg({
   },
 });
 return { view, stage, kind };
+})();
+// ===== V2.57 · Griega: El ánfora (la bandeja) =====
+// Cada idea es un ánfora en el muelle, con su dibujo; espera ahí sin prisa. «Embarcar para hoy» la sube al barco de la travesía.
+const m_anforas = (() => {
+const { store } = m_store;
+const { esc, today, plural } = m_utils;
+const { reg, toast } = m_ui;
+const MAX = 8, K = '#25140e', O = '#cf7145', W = '#ffeccb', G = '#f4c453';
+const BAND = [
+  (a) => `<path d="M13 40h54v16H13z" fill="${W}"/><path d="M13 53v-10h9v7h-5v-3M26 53v-10h9v7h-5v-3M39 53v-10h9v7h-5v-3M52 53v-10h9v7h-5v-3" fill="none" stroke="${a}" stroke-width="1.700"/>`,
+  (a) => `<path d="M13 40h54v16H13z" fill="${W}"/><path d="M13 50q4.500-8 9 0t9 0 9 0 9 0 9 0 9 0" fill="none" stroke="${a}" stroke-width="2.400"/>`,
+  (a) => `<path d="M11 38h58v20H11z" fill="${W}"/><path d="M18 50q6 4 18 0l-3 5H21zM27 50V40M22 42h10q1 3 0 6H22q1-3 0-6zM44 50q6 4 18 0l-3 5H47zM53 50V40M48 42h10q1 3 0 6H48q1-3 0-6z" fill="${a}"/>`,
+  (a) => `<path d="M11 40h58v16H11z" fill="${W}"/>${[18, 29, 40, 51, 62].map((x) => `<path d="M${x} 54q-6-6 0-12 6 6 0 12z" fill="${a}"/>`).join('')}`,
+  (a) => `<path d="M11 38h58v20H11z" fill="${W}"/><path d="M28 48q12-10 24 0-12 10-24 0z" fill="none" stroke="${a}" stroke-width="2"/><circle cx="40" cy="48" r="3.600" fill="${a}"/><path d="M16 42v12M22 42v12M58 42v12M64 42v12" stroke="${a}" stroke-width="1.800"/>`,
+  (a) => `<path d="M13 40h54v16H13z" fill="${W}"/><path d="M13 56l6-16 6 16 6-16 6 16 6-16 6 16 6-16 6 16 6-16" fill="none" stroke="${a}" stroke-width="2"/>`,
+];
+const kind = (t) => [...String(t.id)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+// Figura negra sobre barro, o roja sobre negro; y dos siluetas
+function jar(t) {
+  const k = kind(t), dark = k % 2, body = dark ? K : O, line = dark ? O : K, id = `an${k.toString(36)}`, wide = (k >>> 3) % 2;
+  const shape = wide ? 'M33 18h14q0 5 8 9 16 8 13 28-4 22-20 31H32Q16 77 12 55 9 35 25 27q8-4 8-9z' : 'M34 18h12q0 6 6 10 13 9 11 29-3 20-15 29H32Q20 77 17 57 15 37 28 28q6-4 6-10z';
+  return `<svg viewBox="0 0 80 98" aria-hidden="true"><defs><clipPath id="${id}"><path d="${shape}"/></clipPath></defs><path d="M32 20Q14 17 17 36M48 20q18-3 15 16" fill="none" stroke="${body}" stroke-width="4.500" stroke-linecap="round"/><path d="${shape}" fill="${body}"/><g clip-path="url(#${id})">${BAND[(k >>> 5) % BAND.length](dark ? O : K)}<path d="M8 32h64M8 64h64M8 68h64" stroke="${line}" stroke-width="1.600"/>${[22, 28, 34, 40, 46, 52, 58].map((x) => `<path d="M${x} 90 ${x - 2.5} 73h5z" fill="${line}"/>`).join('')}<path d="M8 10h14v90H8z" fill="#fff" opacity=".14"/><path d="M58 10h20v90H58z" fill="#000" opacity=".16"/></g><path d="M29 12h22v6H29z" fill="${body}"/><path d="M29 12h22v2H29z" fill="${G}"/><path d="M29 86h22l3 8H26z" fill="${body}"/></svg>`;
+}
+const days = (t) => Math.max(0, Math.floor((Date.now() - (t.createdAt || Date.now())) / 864e5));
+let on = '';
+const pick = (t) => { const d = days(t); return `<p><b>${esc(t.title)}</b><small class="muted">${d ? `En el muelle desde hace ${plural(d, 'día', 'días')}. Sin prisa` : 'Recién llegada'}</small></p><div class="quick-row"><button type="button" class="btn primary sm" data-act="anf.go" data-id="${t.id}">Embarcar para hoy</button><button type="button" class="btn ghost sm" data-act="task.edit" data-id="${t.id}">Editar</button><button type="button" class="btn ghost sm" data-act="inbox.more" data-id="${t.id}">Más</button></div>`; };
+function view(l) {
+  if (!l.length) return '';
+  const show = l.slice(0, MAX), sel = show.find((t) => t.id === on), per = Math.min(4, show.length), rows = [];
+  for (let i = 0; i < show.length; i += per) rows.push(show.slice(i, i + per));
+  return `<section class="anf" aria-label="Tus ánforas"><div class="anf-top" aria-hidden="true"></div><div class="anf-quay">${rows.map((r) => `<div class="anf-row" style="--n:${Math.max(3, per)}">${r.map((t) => `<button type="button" class="anf-one ${t.id === on ? 'on' : ''}" data-act="anf.pick" data-id="${t.id}" aria-pressed="${t.id === on}" aria-label="${esc(t.title)}">${jar(t)}<small>${esc(t.kw || t.title)}</small></button>`).join('')}</div>`).join('')}</div>
+    <div class="anf-pick" aria-live="polite">${sel ? pick(sel) : `<p class="small">Toca un ánfora. Ahí se guardan bien${l.length > MAX ? `; las otras ${l.length - MAX} están en la lista` : ''}.</p>`}</div></section>`;
+}
+reg({
+  'anf.pick'(el) { on = on === el.dataset.id ? '' : el.dataset.id; store.emit({ ui: true }); },
+  'anf.go'(el) {
+    const id = el.dataset.id, p = document.querySelector(`.anf-one[data-id="${id}"]`), go = () => { const snap = store.snapshot('tasks', id); on = ''; store.patch('tasks', id, { date: today() }); toast('A bordo. La tienes en Hoy.', { emoji: '⛵', undo: () => store.restore('tasks', snap) }); };
+    el.disabled = true; if (!p || document.body.classList.contains('reduce-motion')) { go(); return; }
+    p.classList.add('go'); setTimeout(go, 620);
+  },
+});
+return { view };
 })();
 // ===== js/views/focus.js =====
 const m_views_focus = (() => {
@@ -3475,7 +3597,7 @@ const __default = {
       const est = pend ? Math.max(1, Math.round(pend.total / 60000)) : Number(t.duration) || 15;
       const opts = [...new Set([5, 10, 15, 25, 45, est])].sort((a, b) => a - b);
       return `<div class="focus-wrap">${top}
-        <p class="eyebrow">${pend ? '🚀 Houston te propone' : 'Vamos a empezar'}</p>${head}
+        <p class="eyebrow">${pend ? globalThis.__greek() ? '🏛️ La Pitia te propone' : '🚀 Houston te propone' : 'Vamos a empezar'}</p>${head}
         <p class="muted">${pend ? 'El tiempo no cuenta hasta que pulses «Empezar ya». Si prefieres otra, cámbiala ahora sin culpa.' : msg('start')}</p>
         <button class="btn primary xl wide" data-act="focus.start" data-id="${t.id}" data-min="${est}">${svg('play')} Empezar ya · ${fmtDur(est)}</button>
         <p class="label">¿O prefieres otro tiempo?</p>
@@ -4435,7 +4557,7 @@ function hub() {
     <div class="rescue-grid">
       <button class="rescue-card r-houston" data-act="rescue.houston">
         <span class="rc-ico">${icon('houston')}</span>
-        <span class="rc-title">Houston, tengo un problema</span>
+        <span class="rc-title">${globalThis.__name('houston')}</span>
         <span class="rc-sub">No consigo empezar. Elige tú por mí; el tiempo solo corre cuando pulse «Empezar».</span>
       </button>
       <a class="rescue-card r-urgente" href="#/rescate/urgente">
@@ -4820,24 +4942,24 @@ const __default = {
       ['objetivos', 'Objetivos del año', goals.length ? `${gAvg}% de media` : 'Metas con avance simple'],
     ];
     const tools = [['bandeja', 'Bandeja', inboxTasks().length], ['cuaderno', 'Cuaderno', 0], ['crono', 'Cronómetro', 0], ['archivo', 'Archivo', 0]];
-    const { name, plain } = m_names, garden = globalThis.__garden();
+    const { name, plain } = m_names, garden = globalThis.__garden(), greek = globalThis.__greek(), art = garden ? m_garden.art : m_griega.art;
     const info = Object.fromEntries(cards.map(([id, , s]) => [id, [name(id), plain(id) ? `${plain(id)} · ${s}` : s]]));
     info.compartido = [name('compartido'), plain('compartido') ? 'Compartido · Con quién y qué' : 'Con quién y qué se comparte'];
     const GROUPS = [['Día a día', ['hogar', 'cocina', 'gastos', 'salud', 'donde']], ['Construir', ['estudio', 'proyectos', 'objetivos']], ['Para mí', ['gente', 'ocio']]];
     const pend = [h && plural(h, 'recordatorio de salud', 'recordatorios de salud'), shop && `${plural(shop, 'cosa', 'cosas')} en la compra`, choresToday && plural(choresToday, 'tarea de casa', 'tareas de casa')].filter(Boolean);
-    const calm = garden ? 'Todo tranquilo en tu jardín.' : 'Nada urgente en tus módulos.';
-    // En el Jardín cada módulo es un sobre de semillas; en las otras temáticas, una fila
-    const row = (id) => garden
-      ? `<a class="packet m-${id}" href="#/${id}"><span class="pk-art">${m_garden.art(id)}</span><strong>${info[id][0]}</strong><small>${info[id][1]}</small></a>`
+    const calm = garden ? 'Todo tranquilo en tu jardín.' : greek ? 'Calma en el Olimpo.' : 'Nada urgente en tus módulos.';
+    // En el Jardín cada módulo es un sobre de semillas y en la Griega, una metopa del templo; en las otras temáticas, una fila
+    const row = (id) => garden || greek
+      ? `<a class="packet m-${id}" href="#/${id}"><span class="pk-art">${art(id)}</span><strong>${info[id][0]}</strong><small>${info[id][1]}</small></a>`
       : `<a class="space-row m-${id}" href="#/${id}"><span class="sr-ico">${id === 'compartido' ? svg('send') : icon(id)}</span><span class="sr-main"><strong>${info[id][0]}</strong><small>${info[id][1]}</small></span><span class="sr-go">${svg('right')}</span></a>`;
-    const box = garden ? 'packets' : 'space-list';
+    const box = garden || greek ? 'packets' : 'space-list';
     const groups = GROUPS.map(([g, ids]) => [g, ids.filter((id) => globalThis.__modOn(id))]).filter(([, ids]) => ids.length);
     const qt = tools.filter(([id]) => globalThis.__modOn(id));
     return `
-      <header class="page-head"><div><p class="eyebrow">${garden ? 'Tu rincón' : globalThis.__space() ? 'Tu nave' : 'Tu espacio'}</p><h1>${icon('inicio')} ${name('inicio')}</h1>
+      <header class="page-head"><div><p class="eyebrow">${garden ? 'Tu rincón' : greek ? 'Tu monte' : globalThis.__space() ? 'Tu nave' : 'Tu espacio'}</p><h1>${icon('inicio')} ${name('inicio')}</h1>
         <p class="space-sum">${pend.length ? `Hoy: ${pend.join(' · ')}.` : calm}</p></div></header>
       ${globalThis.__find.btn()}
-      ${qt.length ? `<div class="tool-row quick">${qt.map(([id, t, n]) => `<a class="tool" href="#/${id === 'cuaderno' ? 'bandeja/cuaderno' : id}">${garden ? m_garden.art(id) : globalThis.__space() ? globalThis.__badge(id) : icon(id)}<span>${name(id) || t}</span>${n ? `<b class="tool-n">${n}</b>` : ''}</a>`).join('')}</div>` : ''}
+      ${qt.length ? `<div class="tool-row quick">${qt.map(([id, t, n]) => `<a class="tool" href="#/${id === 'cuaderno' ? 'bandeja/cuaderno' : id}">${garden || greek ? art(id) : globalThis.__space() ? globalThis.__badge(id) : icon(id)}<span>${name(id) || t}</span>${plain(id) ? `<small>${plain(id)}</small>` : ''}${n ? `<b class="tool-n">${n}</b>` : ''}</a>`).join('')}</div>` : ''}
       ${groups.map(([g, ids]) => `<section class="space-group"><h3 class="section-title">${g}</h3><div class="${box}">${ids.map(row).join('')}</div></section>`).join('')}
       <section class="space-group"><h3 class="section-title">Con otras personas</h3><div class="${box}">${row('compartido')}</div></section>
       ${globalThis.__find.offer()}
@@ -7334,15 +7456,22 @@ const THEMES = [
   { id: 'noche', l: 'Noche', c: ['#151a24', '#7fa7ff'] },
 ];
 const BGS = [{ id: 'liso', l: 'Liso' }, { id: 'hojas', l: 'Hojas' }, { id: 'acuarela', l: 'Acuarela' }, { id: 'imagen', l: 'Mi imagen' }];
-// Miniaturas de las tres temáticas (también en la bienvenida)
+// Miniaturas de las temáticas (también en la bienvenida)
 const SKIN_ART = {
   clasica: '<rect width="96" height="60" fill="#eef4ee"/><rect x="10" y="10" width="44" height="6" rx="3" fill="#1e2b22"/><rect x="10" y="23" width="76" height="12" rx="5" fill="#fff" stroke="#d5e3d7"/><rect x="10" y="40" width="54" height="12" rx="5" fill="#fff" stroke="#d5e3d7"/><circle cx="78" cy="46" r="7" fill="#b5522f"/>',
   espacial: '<rect width="96" height="60" fill="#1a1545"/><circle cx="72" cy="17" r="11" fill="#a98bff"/><ellipse cx="72" cy="17" rx="18" ry="4" fill="none" stroke="#ffd9a0" stroke-width="1.6" transform="rotate(-18 72 17)"/><g fill="#fff"><circle cx="14" cy="12" r="1.1"/><circle cx="33" cy="22" r=".9"/><circle cx="48" cy="9" r="1.2"/><circle cx="88" cy="38" r="1"/></g><path d="M28 27c5 4 7 9 7 15l-3 5h-8l-3-5c0-6 2-11 7-15z" fill="#f3f1ff"/><circle cx="28" cy="38" r="2.6" fill="#4fd0dd"/><path d="M25 48h6l-3 7z" fill="#ff8a5c"/>',
+  griega: '<rect width="96" height="60" fill="#cfe6ee"/><path d="M0 26h96v18H0z" fill="#fdf0d5"/><path d="M0 40h96v20H0z" fill="#5fa9a6"/><path d="M0 40q12-5 24 0t24 0 24 0 24 0v4H0z" fill="#8cc9c4"/><path d="M96 26q-18-2-24 6-14 1-20 10h44z" fill="#a9c08a"/><path d="M96 36q-22 0-32 8h32z" fill="#c9ae80"/><path d="M66 15 78 9l12 6v2H66z" fill="#fffaf0"/><path d="M68 17v9M73 17v9M78 17v9M83 17v9M88 17v9" stroke="#fffaf0" stroke-width="2.200"/><path d="M65 26h26v2H65z" fill="#e8dcc4"/><path d="M16 46q10 5 22 0l-3 6H19z" fill="#a8472a"/><path d="M27 46V28" stroke="#6e2a16" stroke-width="1.400"/><path d="M20 30h14q2 6 0 12H20q2-6 0-12z" fill="#fff6df"/>',
   jardin: '<rect width="96" height="60" fill="#d6e8f4"/><rect width="96" height="34" y="14" fill="#fbe9dd"/><circle cx="70" cy="22" r="9" fill="#fff6d8"/><path d="M0 40q20-9 46-5t50-5v30H0z" fill="#cfdfc0"/><path d="M0 47q28-7 52-2t44-3v18H0z" fill="#a9c78f"/><path d="M0 7q18 8 38 1M16 12q6 5 13 5" fill="none" stroke="#a4705a" stroke-width="1.6" stroke-linecap="round"/><circle cx="7" cy="7.6" r="2.2" fill="#f3a9bd"/><circle cx="9.280000000000001" cy="9.25" r="2.2" fill="#f3a9bd"/><circle cx="8.41" cy="11.95" r="2.2" fill="#f3a9bd"/><circle cx="5.59" cy="11.95" r="2.2" fill="#f3a9bd"/><circle cx="4.72" cy="9.25" r="2.2" fill="#f3a9bd"/><circle cx="7" cy="10" r="1.5" fill="#fff3c4"/><circle cx="17" cy="10.6" r="2.2" fill="#f3a9bd"/><circle cx="19.28" cy="12.25" r="2.2" fill="#f3a9bd"/><circle cx="18.41" cy="14.95" r="2.2" fill="#f3a9bd"/><circle cx="15.59" cy="14.95" r="2.2" fill="#f3a9bd"/><circle cx="14.719999999999999" cy="12.25" r="2.2" fill="#f3a9bd"/><circle cx="17" cy="13" r="1.5" fill="#fff3c4"/><circle cx="27" cy="13.6" r="2.2" fill="#f3a9bd"/><circle cx="29.28" cy="15.25" r="2.2" fill="#f3a9bd"/><circle cx="28.41" cy="17.95" r="2.2" fill="#f3a9bd"/><circle cx="25.59" cy="17.95" r="2.2" fill="#f3a9bd"/><circle cx="24.72" cy="15.25" r="2.2" fill="#f3a9bd"/><circle cx="27" cy="16" r="1.5" fill="#fff3c4"/><circle cx="33" cy="5.6" r="2.2" fill="#f3a9bd"/><circle cx="35.28" cy="7.25" r="2.2" fill="#f3a9bd"/><circle cx="34.41" cy="9.95" r="2.2" fill="#f3a9bd"/><circle cx="31.59" cy="9.95" r="2.2" fill="#f3a9bd"/><circle cx="30.72" cy="7.25" r="2.2" fill="#f3a9bd"/><circle cx="33" cy="8" r="1.5" fill="#fff3c4"/><circle cx="24" cy="5.6" r="2.2" fill="#f3a9bd"/><circle cx="26.28" cy="7.25" r="2.2" fill="#f3a9bd"/><circle cx="25.41" cy="9.95" r="2.2" fill="#f3a9bd"/><circle cx="22.59" cy="9.95" r="2.2" fill="#f3a9bd"/><circle cx="21.72" cy="7.25" r="2.2" fill="#f3a9bd"/><circle cx="24" cy="8" r="1.5" fill="#fff3c4"/><g stroke="#5c8a52" stroke-width="1.3" fill="none"><path d="M16 60q1-8-1-14M33 60q-1-5 1-10M55 60q1-6-1-11M74 60q-1-7 1-13M88 60q0-4 1-8"/></g><circle cx="15.0" cy="42.44" r="2.3" fill="#e9828f"/><circle cx="17.432000000000002" cy="44.2" r="2.3" fill="#e9828f"/><circle cx="16.504" cy="47.08" r="2.3" fill="#e9828f"/><circle cx="13.496" cy="47.08" r="2.3" fill="#e9828f"/><circle cx="12.568" cy="44.2" r="2.3" fill="#e9828f"/><circle cx="15" cy="45" r="1.6" fill="#fff3c4"/><circle cx="34.0" cy="46.44" r="2.3" fill="#b79ad8"/><circle cx="36.432" cy="48.2" r="2.3" fill="#b79ad8"/><circle cx="35.504" cy="51.08" r="2.3" fill="#b79ad8"/><circle cx="32.496" cy="51.08" r="2.3" fill="#b79ad8"/><circle cx="31.567999999999998" cy="48.2" r="2.3" fill="#b79ad8"/><circle cx="34" cy="49" r="1.6" fill="#fff3c4"/><circle cx="54.0" cy="45.44" r="2.3" fill="#f6c453"/><circle cx="56.432" cy="47.2" r="2.3" fill="#f6c453"/><circle cx="55.504" cy="50.08" r="2.3" fill="#f6c453"/><circle cx="52.496" cy="50.08" r="2.3" fill="#f6c453"/><circle cx="51.568" cy="47.2" r="2.3" fill="#f6c453"/><circle cx="54" cy="48" r="1.6" fill="#fff3c4"/><circle cx="75.0" cy="43.44" r="2.3" fill="#ffffff"/><circle cx="77.432" cy="45.2" r="2.3" fill="#ffffff"/><circle cx="76.504" cy="48.08" r="2.3" fill="#ffffff"/><circle cx="73.496" cy="48.08" r="2.3" fill="#ffffff"/><circle cx="72.568" cy="45.2" r="2.3" fill="#ffffff"/><circle cx="75" cy="46" r="1.6" fill="#fff3c4"/><circle cx="89.0" cy="48.44" r="2.3" fill="#e9828f"/><circle cx="91.432" cy="50.2" r="2.3" fill="#e9828f"/><circle cx="90.504" cy="53.08" r="2.3" fill="#e9828f"/><circle cx="87.496" cy="53.08" r="2.3" fill="#e9828f"/><circle cx="86.568" cy="50.2" r="2.3" fill="#e9828f"/><circle cx="89" cy="51" r="1.6" fill="#fff3c4"/>',
 };
-const SKIN_INFO = [['clasica', 'Clásica', 'Sobria y clara'], ['espacial', 'Espacial', 'Tu nave y las estrellas'], ['jardin', 'Jardín', 'Una mañana de primavera']];
+const SKIN_INFO = [['clasica', 'Clásica', 'Sobria y clara'], ['griega', 'Griega', 'Dioses, mar y olivos'], ['espacial', 'Espacial', 'Tu nave y las estrellas'], ['jardin', 'Jardín', 'Una mañana de primavera']];
 globalThis.__skinCards = (cur) => `<div class="skin-cards" role="group" aria-label="Temática">${SKIN_INFO.map(([v, l, d]) => `<button type="button" class="skin-card ${v === cur ? 'on' : ''}" aria-pressed="${v === cur}" data-act="skin.set" data-v="${v}"><svg viewBox="0 0 96 60" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${SKIN_ART[v]}</svg><strong>${l}</strong><small>${d}</small></button>`).join('')}</div>`;
 const ui = { server: null };
+// Una temática distinta cada día (m_theme: drawn)
+function dayDraw() {
+  const r = store.settings.skinDia || {}, l = m_theme.pool(), nm = Object.fromEntries(SKIN_INFO.map(([v, n]) => [v, n]));
+  return `<label class="toggle day-draw"><input type="checkbox" data-change="set.skinDia" ${r.on ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Una distinta cada día<small>${r.on ? `Hoy, ${nm[m_theme.skin()]}. Si tocas otra aquí arriba, es solo por hoy.` : 'Al azar, sin repetir dos días seguidos.'}</small></span></label>
+    ${r.on ? `<p class="label">Entran en el sorteo</p><div class="chips">${SKIN_INFO.map(([v, n]) => `<button type="button" class="chip-btn ${l.includes(v) ? 'on' : ''}" aria-pressed="${l.includes(v)}" data-act="set.skinPool" data-v="${v}">${n}</button>`).join('')}</div>` : ''}`;
+}
 
 // Cinco grupos plegables; recuerdan si estaban abiertos al volver a pintar
 const open = new Set();
@@ -7377,6 +7506,7 @@ const __default = {
       ${group('look', 'sparkle', 'Apariencia', 'Temática, colores y tamaño del texto', `
       ${section('', `
         ${globalThis.__skinCards(m_theme.skin())}
+        ${dayDraw()}
         ${m_theme.skin() === 'clasica' ? `<p class="label">Paleta</p>
         <div class="swatches">${THEMES.map((t) => `<button class="swatch ${m_theme.palette() === t.id ? 'on' : ''}" data-act="set.theme" data-v="${t.id}" aria-pressed="${m_theme.palette() === t.id}" style="--a:${t.c[0]};--b:${t.c[1]}"><span></span>${t.l}</button>`).join('')}</div>
         <p class="small muted">${m_theme.autoPalette() ? 'Ahora sigue a tu dispositivo: Noche cuando está en modo oscuro y Bosque el resto del tiempo.' : '<button type="button" class="link" data-act="set.theme" data-v="auto">Seguir el modo oscuro de mi dispositivo</button>'}</p>
@@ -7384,6 +7514,11 @@ const __default = {
         <div class="chips">${BGS.map((b) => `<button class="chip-btn ${m_theme.back() === b.id ? 'on' : ''}" data-act="set.bg" data-v="${b.id}">${b.l}</button>`).join('')}</div>
         ${s.bg === 'imagen' ? `<label class="btn soft sm file-btn">${svg('upload')} Elegir imagen<input type="file" accept="image/*" data-change="set.bgImage" hidden></label>
           <p class="small muted">La imagen se guarda solo en este dispositivo.</p>` : ''}` : ''}
+        ${m_theme.skin() === 'griega' ? `<p class="label">Luz</p>
+        <div class="chips">${[['auto', 'Según la hora'], ['dia', 'De día'], ['noche', 'De noche']].map(([v, l]) => `<button class="chip-btn ${(s.greekLight || 'auto') === v ? 'on' : ''}" data-act="set.greekLight" data-v="${v}">${l}</button>`).join('')}</div>
+        ${(s.greekLight || 'auto') === 'auto' ? '<p class="small muted">De nueve de la noche a siete de la mañana, y siempre que tu dispositivo esté en modo oscuro.</p>' : ''}
+        <p class="label">Fondo</p>
+        <div class="chips">${[['costa', 'Costa de Ítaca'], ['liso', 'Liso']].map(([v, l]) => `<button class="chip-btn ${(s.greekBg || 'costa') === v ? 'on' : ''}" data-act="set.greekBg" data-v="${v}">${l}</button>`).join('')}</div>` : ''}
         ${m_theme.skin() === 'jardin' ? `<p class="label">Luz del jardín</p>
         <div class="chips">${[['auto', 'Según mi dispositivo'], ['dia', 'De día'], ['noche', 'De noche']].map(([v, l]) => `<button class="chip-btn ${(s.gardenLight || 'auto') === v ? 'on' : ''}" data-act="set.gardenLight" data-v="${v}">${l}</button>`).join('')}</div>
         <p class="label">Fondo</p>
@@ -7482,7 +7617,7 @@ const __default = {
         <button class="btn ghost sm" data-act="welcome.sample">Cargar datos de ejemplo</button>
         <button class="btn ghost sm danger-text" data-act="data.reset">Borrar todos mis datos</button></div>`)}`)}
 
-      <p class="center small muted">App TDAH · V2.56.1.0 · Hecha con cariño, sin culpa 💛</p>`;
+      <p class="center small muted">App TDAH · V2.57.0.0 · Hecha con cariño, sin culpa 💛</p>`;
   },
 };
 
@@ -7490,6 +7625,14 @@ reg({
   'set.theme'(el) { store.setSettings({ theme: el.dataset.v }); },
   'set.bg'(el) { store.setSettings({ bg: el.dataset.v }); },
   'set.gardenBg'(el) { store.setSettings({ gardenBg: el.dataset.v }); },
+  'set.greekLight'(el) { store.setSettings({ greekLight: el.dataset.v }); },
+  'set.greekBg'(el) { store.setSettings({ greekBg: el.dataset.v }); },
+  'set.skinPool'(el) {
+    const v = el.dataset.v, l = m_theme.pool(), next = l.includes(v) ? l.filter((x) => x !== v) : [...l, v];
+    if (!next.length) { toast('Deja al menos una.'); return; }
+    // La de hoy no cambia mientras se elige, salvo que se quite justo esa
+    const now = m_theme.skin(); store.setSettings({ skinDia: { ...store.settings.skinDia, pool: next, ...(next.includes(now) ? { d: m_utils.today(), v: now } : { d: '', v: '' }) } });
+  },
   'set.gardenLight'(el) { store.setSettings({ gardenLight: el.dataset.v }); },
   'set.menuStyle'(el) { store.setSettings({ menuStyle: el.dataset.v }); },
   'set.icons'(el) { store.setSettings({ iconStyle: el.dataset.v }); },
@@ -7580,6 +7723,11 @@ reg({
 });
 
 regChange({
+  'set.skinDia'(el) {
+    const now = m_theme.skin(), old = store.settings.skinDia || {};
+    if (el.checked) store.setSettings({ skinDia: { ...old, on: true, d: '', v: '' } });
+    else store.setSettings({ skinDia: { ...old, on: false, d: '', v: '' }, skin: now, eris: now === 'espacial' }); // se queda la de hoy
+  },
   'set.field'(el) { store.setSettings({ [el.dataset.k]: el.value.trim() }); },
   'set.bool'(el) { store.setSettings({ [el.dataset.k]: el.checked }); },
   'set.emoji'(el) { store.setSettings({ moduleEmoji: { ...(store.settings.moduleEmoji || {}), [el.dataset.k]: el.value.trim() || DEFAULT_EMOJI[el.dataset.k] } }); },
@@ -7724,6 +7872,9 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.57.0.0 LA COSTA DE ÍTACA', 'Temática nueva: Griega. Dioses, mar y olivos; de noche, constelaciones. El nombre de siempre, debajo de cada uno'],
+  ['V2.57.0.0 LA COSTA DE ÍTACA', 'Una temática distinta cada día, al azar y sin repetir dos días seguidos. En Configuración › Apariencia eliges cuáles entran'],
+  ['V2.57.0.0 LA COSTA DE ÍTACA', 'Mi espacio: Bandeja, Cuadernos, Cronómetro y Archivo llevan debajo su nombre de siempre, en todas las temáticas'],
   ['V2.56.1.0 CADA COSA EN SU DÍA', 'Lo que caduca sale en Hogar y en Hoy solo el día que toca. Antes, una notificación tres días antes y, en Avisos, desde una semana antes'],
   ['V2.56.1.0 CADA COSA EN SU DÍA', '¿Dónde puse…? con botones (lo último, lo importante y cada habitación) en las tres temáticas'],
   ['V2.56.0.0 LA TRAVESÍA Y EL SEMILLERO', 'La nevera: ideas para gastar lo que caduca y ponerlo en el menú'],
@@ -7854,9 +8005,9 @@ globalThis.__cork = (secs, key = 'ckShare') => {
   const f = two || eris ? [] : store.getLocal(key, []).filter((k) => types.includes(k)), ok = (i) => isM(i) === eris && (!f.length || f.includes(i.k)), n = split ? toConfirm() : 0;
   const tag = (on, c, act, v, l) => `<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on}" ${c ? `style="--c:${c}"` : ''} ${act} data-v="${v}">${c ? '<i></i>' : ''}${l}</button>`;
   // En la clásica, las categorías de Avisos son libros de un estante (29b_olimpo.js)
-  const ol = key === 'ckCats' && globalThis.__skin() === 'clasica';
+  const ol = key === 'ckCats' && ['clasica', 'griega'].includes(globalThis.__skin());
   const books = () => m_olimpo.shelf([{ k: 'todo', on: !f.length && !eris, act: 'data-act="cork.f" data-v=""', label: 'Todo' },
-    ...(split ? [{ k: 'dinero', on: eris, c: CK.dinero[1], act: 'data-act="rd.two" data-v="dinero"', label: CK.dinero[0], n, aria: n ? `${CK.dinero[0]}, ${n} por confirmar` : '' }] : []),
+    ...(split ? [{ k: 'dinero', on: eris, c: CK.dinero[1], act: 'data-act="rd.two" data-v="dinero"', label: m_names.plain('gastos') || CK.dinero[0], n, aria: n ? `${CK.dinero[0]}, ${n} por confirmar` : '' }] : []),
     ...(two || types.length < 2 ? [] : types.map((k) => ({ k, on: f.includes(k), c: CK[k][1], act: `data-act="cork.f" data-key="${key}" data-all="${types.join(',')}" data-v="${k}"`, label: CK[k][0] })))]);
   const tags = !split && types.length < 2 ? '' : ol ? books() : tag(!f.length && !eris, '', 'data-act="cork.f"', '', 'Todo') + (split ? tag(eris, CK.dinero[1], `data-act="rd.two"${n ? ` aria-label="${esc(CK.dinero[0])}, ${n} por confirmar"` : ''}`, 'dinero', `${esc(CK.dinero[0])}${n ? ` · ${n}` : ''}`) : '')
     + (two || types.length < 2 ? '' : types.map((k) => tag(f.includes(k), CK[k][1], `data-act="cork.f" data-key="${key}" data-all="${types.join(',')}"`, k, CK[k][0])).join(''));
@@ -13599,6 +13750,8 @@ const whenLabel = (m) => {
   return `${everyLabel(m.every)}${n ? ` · le toca ${relDay(n).toLowerCase()}${h}` : ''}`;
 };
 const place = () => globalThis.__name('mensajitos');
+// El nombre de siempre, debajo, si el de la temática no se entiende solo
+const sub = (id) => (globalThis.__greek() ? `<p class="h-plain">${m_names.plain(id)}</p>` : '');
 // Mío y todavía por llegar otra vez: está solo en «Programados». Todo lo demás, en el historial. Así ninguno sale dos veces
 const live = (m) => m.bid === me() && !!nextDay(m) && !(m.every === 'u' && comes(m).n);
 // En Pareja, dos puertas: los mensajitos y los hitos. Lo de dentro solo se ve dentro
@@ -13618,7 +13771,7 @@ function notesView() {
     const inner = `<span class="lm-t">${esc(m.text)}</span><small>${esc(meta)}</small>`;
     return mine && !ro ? `<button type="button" class="love-msg me" data-act="love.see" data-id="${m.id}">${inner}</button>` : `<div class="love-msg ${mine ? 'me' : ''}">${inner}</div>`;
   };
-  return `<header class="page-head"><div><h1>${svg('heart')} ${place()}</h1></div>${ro ? '' : '<button type="button" class="btn soft sm" data-act="love.new">+ Mensajito</button>'}</header>
+  return `<header class="page-head"><div><h1>${globalThis.__greek() ? m_griega.titleIcon('mensajitos') : svg('heart')} ${place()}</h1>${sub('mensajitos')}</div>${ro ? '' : '<button type="button" class="btn soft sm" data-act="love.new">+ Mensajito</button>'}</header>
     <div class="seg small" role="group" aria-label="Qué mensajitos ver">${[['todos', 'Todos'], ['recibidos', 'Recibidos'], ['enviados', 'Enviados']].map(([k, t]) => `<button type="button" class="${f === k ? 'on' : ''}" aria-pressed="${f === k}" data-act="love.f" data-v="${k}">${t}</button>`).join('')}</div>
     ${wait.length ? `<section class="block"><h3 class="section-title">Programados</h3><div class="list">${wait.map((m) => { const n = comes(m).n; return `<div class="row"><button type="button" class="row-main" ${ro ? 'disabled' : `data-act="love.${n ? 'see' : 'edit'}" data-id="${m.id}"`}><span class="row-title">${esc(m.text)}</span><span class="row-meta">${whenLabel(m)}${n ? ` · ya ha llegado ${plural(n, 'vez', 'veces')}` : ''}</span></button></div>`; }).join('')}</div></section>` : ''}
     <p class="muted small">${ro ? 'Con tu código de solo lectura puedes ver los suyos, pero no escribir.' : space() ? `${esc(who())} los verá en su pantalla «${globalThis.__name('hoy')}» cuando toquen, con un corazoncito y un aviso. Lo programado solo lo ves tú.` : 'Para que le lleguen, comparte Pareja con tu persona desde Ajustes.'}</p>
@@ -13942,7 +14095,7 @@ function since(d) {
 }
 function hitosView() {
   const l = hitos(), ro = space()?.role === 'reader', used = l.map((h) => h.k), sug = HITO.filter(([k]) => !used.includes(k));
-  return `<header class="page-head"><div><h1>${svg('star')} ${globalThis.__name('hitos')}</h1></div><button type="button" class="btn soft sm" data-act="hito.new">+ Hito</button></header>
+  return `<header class="page-head"><div><h1>${globalThis.__greek() ? m_griega.titleIcon('hitos') : svg('star')} ${globalThis.__name('hitos')}</h1>${sub('hitos')}</div><button type="button" class="btn soft sm" data-act="hito.new">+ Hito</button></header>
     ${l.length ? `<ol class="hitos">${l.map((h) => { const can = !h.src || target(); return `<li><button type="button" class="hito" ${can ? `data-act="hito.edit" data-id="${h.id}"` : 'disabled'}><span class="hito-e" aria-hidden="true">${esc(h.e || '💫')}</span><span class="row-main"><span class="row-title">${esc(h.title)}</span><span class="row-meta">${h.date ? `${cap(fmtShort(h.date))} de ${h.date.slice(0, 4)} · ${since(h.date)}` : 'Sin fecha'}</span>${h.notes ? `<span class="hito-n">${esc(h.notes)}</span>` : ''}</span></button></li>`; }).join('')}</ol>` : '<p class="card">Los momentos que marcaron vuestra historia, en orden. Si no recuerdas la fecha exacta, pon una aproximada o déjala vacía.</p>'}
     ${sug.length ? `<section class="block"><h3 class="section-title">¿Y estos?</h3><div class="chips">${sug.map(([k, e, t]) => `<button type="button" class="chip-btn" data-act="hito.new" data-k="${k}">${e} ${t}</button>`).join('')}</div></section>` : ''}
     <p class="muted small">${space() && !ro ? `Los veis ${esc(who())} y tú, en vuestras dos apps.` : 'De momento solo los ves tú.'}</p>`;
@@ -14207,7 +14360,7 @@ const ideaRow = (i) => `<div class="row"><button type="button" class="row-main" 
 // Pantalla propia: todas las ideas, los planes y lo vivido
 function view() {
   const all = ideas(), list = all.filter((i) => !i.hide && fits(i) && (ui.tab === 'mias' ? !i.app : ui.tab === 'favoritas' ? i.fav : true)), shown = ui.all ? list : list.slice(0, 12), hid = all.filter((i) => i.hide), done = lived(), next = [...upcoming(), ...undated()], sec = ui.sec || 'sacar', n = done.filter((p) => p.date?.slice(0, 7) === today().slice(0, 7)).length;
-  return `<header class="page-head"><div><p class="eyebrow"><a href="#/gente">Mi gente</a></p><h1>${name()}</h1></div><button type="button" class="btn soft sm" data-act="fr.free">+ Plan</button></header>
+  return `<header class="page-head"><div><p class="eyebrow"><a href="#/gente">Mi gente</a></p><h1>${globalThis.__greek() ? `${m_griega.titleIcon('amigos')} ` : ''}${name()}</h1>${globalThis.__greek() ? `<p class="h-plain">${m_names.plain('amigos')}</p>` : ''}</div><button type="button" class="btn soft sm" data-act="fr.free">+ Plan</button></header>
     <div class="seg" role="group" aria-label="Qué ver">${[['sacar', 'Sacar un plan'], ['ideas', 'Ideas'], ['hechos', 'Ya hechos']].map(([k, l]) => `<button type="button" class="${sec === k ? 'on' : ''}" aria-pressed="${sec === k}" data-act="fr.sec" data-v="${k}">${l}</button>`).join('')}</div>
     ${askRows(waiting())}
     ${sec === 'sacar' ? `<section class="card pair-draw"><h2>Uno al azar</h2><p class="muted">${CHEER[seed('ánimo') % CHEER.length]}</p>${drawBox()}${filters()}</section>
@@ -15131,7 +15284,7 @@ function hubNew() {
   const l = lvl(), full = l !== 'ahorro';
   const card = (cls, ico, title, sub, el) => el.replace('>', ` class="rescue-card ${cls}"><span class="rc-ico">${ico}</span><span class="rc-title">${title}</span><span class="rc-sub">${sub}</span>`);
   const cards = [
-    full && card('r-houston', icon('houston'), 'Houston, tengo un problema', 'No consigo empezar. Elige tú por mí; el tiempo solo corre cuando pulse «Empezar».', '<button data-act="rescue.houston">') + (full ? '</button>' : ''),
+    full && card('r-houston', globalThis.__greek() ? m_griega.art('houston') : icon('houston'), globalThis.__name('houston'), 'No consigo empezar. Elige tú por mí; el tiempo solo corre cuando pulse «Empezar».', '<button data-act="rescue.houston">') + (full ? '</button>' : ''),
     full && card('r-urgente', icon('urgente'), 'Semáforo', 'Tengo demasiado. Ayúdame a decidir: hoy, después o soltar.', '<a href="#/rescate/urgente">') + (full ? '</a>' : ''),
     card('r-ancla', icon('ancla'), 'Anclaje', 'Necesito volver al presente o un chute de dopamina.', '<a href="#/rescate/ancla">') + '</a>',
     globalThis.__modOn('donde') && card('r-ancla', icon('donde'), 'No encuentro algo', 'Míralo entre lo que guardaste, sin dar vueltas.', '<button data-act="dp.open">') + '</button>',
@@ -15420,7 +15573,10 @@ function startAreas(ids) {
 }
 reg({
   'skin.set'(el) {
-    store.setSettings({ skin: el.dataset.v, eris: el.dataset.v === 'espacial' });
+    // Con el sorteo diario puesto, la que se toca es solo para hoy
+    const v = el.dataset.v, dia = store.settings.skinDia;
+    if (dia?.on) { store.setSettings({ skinDia: { ...dia, d: today(), v } }); toast('Solo por hoy. Mañana, otra vez al azar.', { emoji: '🎲' }); }
+    else store.setSettings({ skin: v, eris: v === 'espacial' });
     el.parentElement.querySelectorAll('.skin-card').forEach((c) => { c.classList.toggle('on', c === el); c.setAttribute('aria-pressed', c === el); });
   },
   'rt.start'(el) {
@@ -15989,10 +16145,10 @@ function goBack() {
 // ---------- Cabecera única: botón atrás circular, título y, a la derecha, la acción de la pantalla ----------
 const mkBack = (label = 'Volver') => { const b = document.createElement('button'); b.type = 'button'; b.className = 'back-btn'; b.dataset.act = 'go.back'; b.setAttribute('aria-label', label); b.innerHTML = svg('left'); return b; };
 // Dibujo de cada pantalla según la temática: planeta, ilustración del Jardín o icono sencillo
-const pageId = (r) => (r.name === 'vida' ? 'inicio' : r.name === 'bandeja' && r.params[0] === 'cuaderno' ? 'cuaderno' : inNotes(r) ? r.params[1] : r.name === 'enfoque' ? 'crono' : r.name);
+const pageId = (r) => (r.name === 'vida' ? 'inicio' : r.name === 'bandeja' && r.params[0] === 'cuaderno' ? 'cuaderno' : inNotes(r) ? r.params[1] : r.name === 'gente' && r.params[0] === 'pareja' && globalThis.__greek() && m_pair.on() ? 'pareja' : r.name === 'enfoque' ? 'crono' : r.name);
 const lineIcon = (id) => (id === 'compartido' ? svg('send') : icon(id));
 globalThis.__badge = (id) => `<span class="sp-badge m-${id}">${lineIcon(id)}</span>`;
-globalThis.__emptyArt = () => { const id = pageId(parseRoute()); return globalThis.__garden() ? m_garden.art(id) || m_garden.art('proyectos') : ['hoy', 'juego', 'perfil'].includes(id) ? '' : globalThis.__space() ? globalThis.__badge(id) : lineIcon(id); };
+globalThis.__emptyArt = () => { const id = pageId(parseRoute()); return globalThis.__garden() ? m_garden.art(id) || m_garden.art('proyectos') : globalThis.__greek() && m_griega.art(id) ? m_griega.art(id) : ['hoy', 'juego', 'perfil'].includes(id) ? '' : globalThis.__space() ? globalThis.__badge(id) : lineIcon(id); };
 function unifyHead(root, r) {
   // La pestaña activa, siempre a la vista
   root.querySelectorAll('.seg button.on').forEach((b) => { const g = b.parentElement; if (g.scrollWidth > g.clientWidth + 2) g.scrollLeft = b.offsetLeft - (g.clientWidth - b.offsetWidth) / 2; });
@@ -16017,9 +16173,10 @@ function unifyHead(root, r) {
   const id = pageId(r);
   const h1 = root.querySelector('.page-head h1');
   if (!h1 || basic || detail || id === 'hoy' || !m_names.name(id)) return;
+  if (id === 'rescate' && globalThis.__greek()) { const e = root.querySelector('.page-head .eyebrow'); if (e) e.textContent = m_names.name('rescate'); h1.querySelector('.ico')?.replaceWith(document.createRange().createContextualFragment(m_griega.titleIcon('rescate'))); }
   if (id !== 'rescate') {
     const year = id === 'objetivos' && h1.textContent.match(/\d{4}/)?.[0], n = m_names.name(id);
-    h1.innerHTML = `${globalThis.__garden() ? m_garden.titleIcon(id) : id === 'perfil' ? '' : globalThis.__space() ? globalThis.__badge(id) : lineIcon(id)} <span>${year ? `${n.replace(' del año', '')} ${year}` : n}</span>`;
+    h1.innerHTML = `${globalThis.__garden() ? m_garden.titleIcon(id) : id === 'perfil' ? '' : globalThis.__greek() ? m_griega.titleIcon(id) : globalThis.__space() ? globalThis.__badge(id) : lineIcon(id)} <span>${year ? `${n.replace(' del año', '')} ${year}` : n}</span>`;
   }
   const plain = id === 'inicio' ? '' : m_names.plain(id);
   if (plain) h1.insertAdjacentHTML('afterend', `<p class="h-plain">${plain}</p>`);
@@ -16091,7 +16248,7 @@ function renderNav(active) {
   const alert = globalThis.__rdDot(active), love = globalThis.__loveDot?.();
   const sp = globalThis.__space(), SN = { hoy: '🛰️', agenda: '🗺️', avisos: '📡', inicio: '🚀' };
   nav.innerHTML = NAV.filter(([id]) => globalThis.__modOn(id) && !(id === 'avisos' && globalThis.__isBasic?.())).map(([id]) => `<a href="#/${id}" class="nav-item ${id === 'rescate' ? 'nav-rescue' : ''} ${id === 'avisos' && alert ? 'nav-alert' : ''} ${active === id ? 'on' : ''}" ${active === id ? 'aria-current="page"' : ''}>
-    <span class="nav-ico">${sp ? `<span aria-hidden="true">${SN[id]}</span>` : globalThis.__garden() ? m_garden.navIcon(id) : icon(id)}${id === 'avisos' && alert ? '<i class="nav-dot" title="Hay avisos nuevos"></i>' : ''}${id === 'hoy' && love ? `<i class="nav-love" role="img" aria-label="Tienes un mensajito" title="Tienes un mensajito">${svg('heart')}</i>` : ''}</span><span class="nav-label">${m_names.short(id)}</span></a>`).join('');
+    <span class="nav-ico">${sp ? `<span aria-hidden="true">${SN[id]}</span>` : globalThis.__garden() ? m_garden.navIcon(id) : globalThis.__greek() ? m_griega.navIcon(id) : icon(id)}${id === 'avisos' && alert ? '<i class="nav-dot" title="Hay avisos nuevos"></i>' : ''}${id === 'hoy' && love ? `<i class="nav-love" role="img" aria-label="Tienes un mensajito" title="Tienes un mensajito">${svg('heart')}</i>` : ''}</span><span class="nav-label">${m_names.short(id)}</span></a>`).join('');
 }
 
 // Cabecera fija: Ajustes y Perfil (con tu icono o foto) siempre a mano arriba a la derecha
@@ -16205,7 +16362,8 @@ setInterval(() => {
   updatePill();
 }, 1000);
 setInterval(() => {
-  if (today() !== lastDay) { lastDay = today(); ensureGenerated(); render(); }
+  const look = m_theme.refresh();
+  if (today() !== lastDay || look) { lastDay = today(); ensureGenerated(); render(); }
   notify.tick();
   globalThis.__rdTick();
   if ((document.querySelector('.nav-alert') && !globalThis.__rdDot('')) || globalThis.__loveNew?.()) render();

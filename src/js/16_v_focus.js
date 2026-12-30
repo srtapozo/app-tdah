@@ -126,7 +126,7 @@ const __default = {
       const est = pend ? Math.max(1, Math.round(pend.total / 60000)) : Number(t.duration) || 15;
       const opts = [...new Set([5, 10, 15, 25, 45, est])].sort((a, b) => a - b);
       return `<div class="focus-wrap">${top}
-        <p class="eyebrow">${pend ? '🚀 Houston te propone' : 'Vamos a empezar'}</p>${head}
+        <p class="eyebrow">${pend ? globalThis.__greek() ? '🏛️ La Pitia te propone' : '🚀 Houston te propone' : 'Vamos a empezar'}</p>${head}
         <p class="muted">${pend ? 'El tiempo no cuenta hasta que pulses «Empezar ya». Si prefieres otra, cámbiala ahora sin culpa.' : msg('start')}</p>
         <button class="btn primary xl wide" data-act="focus.start" data-id="${t.id}" data-min="${est}">${svg('play')} Empezar ya · ${fmtDur(est)}</button>
         <p class="label">¿O prefieres otro tiempo?</p>

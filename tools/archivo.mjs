@@ -62,7 +62,7 @@ const locked = async () => { // Chrome en Android puede abrir los archivos sin d
   const start = await p.run(`return !/^Cargando/.test(document.querySelector('#view').innerText.trim());`); for (let i = 0; i < 20 && !await p.run(`return !!document.querySelector('.sheet');`); i++) await W(250); await p.shot('sin_guardar'); const told = await p.run(`return !!document.querySelector('.sheet .hint-card a[href*="github.io"]');`), mal = await p.run(`m_ui.closeSheet(); ${tour} return mal;`), c = clean(p, mal);
   check(start && told && !c, `si el móvil no deja guardar, arranca igual y lo dice${start ? '' : ': se queda en «Cargando…»'}${told ? '' : ': no lo dice'}${c}`);
 };
-await Promise.all([skin('clasica', 'Clásica'), skin('espacial', 'Espacial'), skin('jardin', 'Jardín'), keeps(), syncs(), locked()]);
+await Promise.all([skin('clasica', 'Clásica'), skin('espacial', 'Espacial'), skin('jardin', 'Jardín'), skin('griega', 'Griega'), keeps(), syncs(), locked()]);
 if (bad.length) { console.log(`${bad.length} COSAS FALLAN. No se ha dejado ningún archivo`); await end(1); }
 const version = fs.readFileSync(path.join(root, 'src/version.txt'), 'utf8').trim(), out = path.join(root, 'para probar', `App-TDAH-V${version.replaceAll('.', '_')}.html`);
 fs.mkdirSync(path.dirname(out), { recursive: true }); fs.copyFileSync(file, out); console.log(`LISTO: ${path.relative(root, out)} (${(fs.statSync(out).size / 1e6).toFixed(1)} MB)`); await end(0);

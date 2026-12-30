@@ -26,15 +26,22 @@ const THEMES = [
   { id: 'noche', l: 'Noche', c: ['#151a24', '#7fa7ff'] },
 ];
 const BGS = [{ id: 'liso', l: 'Liso' }, { id: 'hojas', l: 'Hojas' }, { id: 'acuarela', l: 'Acuarela' }, { id: 'imagen', l: 'Mi imagen' }];
-// Miniaturas de las tres temáticas (también en la bienvenida)
+// Miniaturas de las temáticas (también en la bienvenida)
 const SKIN_ART = {
   clasica: '<rect width="96" height="60" fill="#eef4ee"/><rect x="10" y="10" width="44" height="6" rx="3" fill="#1e2b22"/><rect x="10" y="23" width="76" height="12" rx="5" fill="#fff" stroke="#d5e3d7"/><rect x="10" y="40" width="54" height="12" rx="5" fill="#fff" stroke="#d5e3d7"/><circle cx="78" cy="46" r="7" fill="#b5522f"/>',
   espacial: '<rect width="96" height="60" fill="#1a1545"/><circle cx="72" cy="17" r="11" fill="#a98bff"/><ellipse cx="72" cy="17" rx="18" ry="4" fill="none" stroke="#ffd9a0" stroke-width="1.6" transform="rotate(-18 72 17)"/><g fill="#fff"><circle cx="14" cy="12" r="1.1"/><circle cx="33" cy="22" r=".9"/><circle cx="48" cy="9" r="1.2"/><circle cx="88" cy="38" r="1"/></g><path d="M28 27c5 4 7 9 7 15l-3 5h-8l-3-5c0-6 2-11 7-15z" fill="#f3f1ff"/><circle cx="28" cy="38" r="2.6" fill="#4fd0dd"/><path d="M25 48h6l-3 7z" fill="#ff8a5c"/>',
+  griega: '<rect width="96" height="60" fill="#cfe6ee"/><path d="M0 26h96v18H0z" fill="#fdf0d5"/><path d="M0 40h96v20H0z" fill="#5fa9a6"/><path d="M0 40q12-5 24 0t24 0 24 0 24 0v4H0z" fill="#8cc9c4"/><path d="M96 26q-18-2-24 6-14 1-20 10h44z" fill="#a9c08a"/><path d="M96 36q-22 0-32 8h32z" fill="#c9ae80"/><path d="M66 15 78 9l12 6v2H66z" fill="#fffaf0"/><path d="M68 17v9M73 17v9M78 17v9M83 17v9M88 17v9" stroke="#fffaf0" stroke-width="2.200"/><path d="M65 26h26v2H65z" fill="#e8dcc4"/><path d="M16 46q10 5 22 0l-3 6H19z" fill="#a8472a"/><path d="M27 46V28" stroke="#6e2a16" stroke-width="1.400"/><path d="M20 30h14q2 6 0 12H20q2-6 0-12z" fill="#fff6df"/>',
   jardin: '<rect width="96" height="60" fill="#d6e8f4"/><rect width="96" height="34" y="14" fill="#fbe9dd"/><circle cx="70" cy="22" r="9" fill="#fff6d8"/><path d="M0 40q20-9 46-5t50-5v30H0z" fill="#cfdfc0"/><path d="M0 47q28-7 52-2t44-3v18H0z" fill="#a9c78f"/><path d="M0 7q18 8 38 1M16 12q6 5 13 5" fill="none" stroke="#a4705a" stroke-width="1.6" stroke-linecap="round"/><circle cx="7" cy="7.6" r="2.2" fill="#f3a9bd"/><circle cx="9.280000000000001" cy="9.25" r="2.2" fill="#f3a9bd"/><circle cx="8.41" cy="11.95" r="2.2" fill="#f3a9bd"/><circle cx="5.59" cy="11.95" r="2.2" fill="#f3a9bd"/><circle cx="4.72" cy="9.25" r="2.2" fill="#f3a9bd"/><circle cx="7" cy="10" r="1.5" fill="#fff3c4"/><circle cx="17" cy="10.6" r="2.2" fill="#f3a9bd"/><circle cx="19.28" cy="12.25" r="2.2" fill="#f3a9bd"/><circle cx="18.41" cy="14.95" r="2.2" fill="#f3a9bd"/><circle cx="15.59" cy="14.95" r="2.2" fill="#f3a9bd"/><circle cx="14.719999999999999" cy="12.25" r="2.2" fill="#f3a9bd"/><circle cx="17" cy="13" r="1.5" fill="#fff3c4"/><circle cx="27" cy="13.6" r="2.2" fill="#f3a9bd"/><circle cx="29.28" cy="15.25" r="2.2" fill="#f3a9bd"/><circle cx="28.41" cy="17.95" r="2.2" fill="#f3a9bd"/><circle cx="25.59" cy="17.95" r="2.2" fill="#f3a9bd"/><circle cx="24.72" cy="15.25" r="2.2" fill="#f3a9bd"/><circle cx="27" cy="16" r="1.5" fill="#fff3c4"/><circle cx="33" cy="5.6" r="2.2" fill="#f3a9bd"/><circle cx="35.28" cy="7.25" r="2.2" fill="#f3a9bd"/><circle cx="34.41" cy="9.95" r="2.2" fill="#f3a9bd"/><circle cx="31.59" cy="9.95" r="2.2" fill="#f3a9bd"/><circle cx="30.72" cy="7.25" r="2.2" fill="#f3a9bd"/><circle cx="33" cy="8" r="1.5" fill="#fff3c4"/><circle cx="24" cy="5.6" r="2.2" fill="#f3a9bd"/><circle cx="26.28" cy="7.25" r="2.2" fill="#f3a9bd"/><circle cx="25.41" cy="9.95" r="2.2" fill="#f3a9bd"/><circle cx="22.59" cy="9.95" r="2.2" fill="#f3a9bd"/><circle cx="21.72" cy="7.25" r="2.2" fill="#f3a9bd"/><circle cx="24" cy="8" r="1.5" fill="#fff3c4"/><g stroke="#5c8a52" stroke-width="1.3" fill="none"><path d="M16 60q1-8-1-14M33 60q-1-5 1-10M55 60q1-6-1-11M74 60q-1-7 1-13M88 60q0-4 1-8"/></g><circle cx="15.0" cy="42.44" r="2.3" fill="#e9828f"/><circle cx="17.432000000000002" cy="44.2" r="2.3" fill="#e9828f"/><circle cx="16.504" cy="47.08" r="2.3" fill="#e9828f"/><circle cx="13.496" cy="47.08" r="2.3" fill="#e9828f"/><circle cx="12.568" cy="44.2" r="2.3" fill="#e9828f"/><circle cx="15" cy="45" r="1.6" fill="#fff3c4"/><circle cx="34.0" cy="46.44" r="2.3" fill="#b79ad8"/><circle cx="36.432" cy="48.2" r="2.3" fill="#b79ad8"/><circle cx="35.504" cy="51.08" r="2.3" fill="#b79ad8"/><circle cx="32.496" cy="51.08" r="2.3" fill="#b79ad8"/><circle cx="31.567999999999998" cy="48.2" r="2.3" fill="#b79ad8"/><circle cx="34" cy="49" r="1.6" fill="#fff3c4"/><circle cx="54.0" cy="45.44" r="2.3" fill="#f6c453"/><circle cx="56.432" cy="47.2" r="2.3" fill="#f6c453"/><circle cx="55.504" cy="50.08" r="2.3" fill="#f6c453"/><circle cx="52.496" cy="50.08" r="2.3" fill="#f6c453"/><circle cx="51.568" cy="47.2" r="2.3" fill="#f6c453"/><circle cx="54" cy="48" r="1.6" fill="#fff3c4"/><circle cx="75.0" cy="43.44" r="2.3" fill="#ffffff"/><circle cx="77.432" cy="45.2" r="2.3" fill="#ffffff"/><circle cx="76.504" cy="48.08" r="2.3" fill="#ffffff"/><circle cx="73.496" cy="48.08" r="2.3" fill="#ffffff"/><circle cx="72.568" cy="45.2" r="2.3" fill="#ffffff"/><circle cx="75" cy="46" r="1.6" fill="#fff3c4"/><circle cx="89.0" cy="48.44" r="2.3" fill="#e9828f"/><circle cx="91.432" cy="50.2" r="2.3" fill="#e9828f"/><circle cx="90.504" cy="53.08" r="2.3" fill="#e9828f"/><circle cx="87.496" cy="53.08" r="2.3" fill="#e9828f"/><circle cx="86.568" cy="50.2" r="2.3" fill="#e9828f"/><circle cx="89" cy="51" r="1.6" fill="#fff3c4"/>',
 };
-const SKIN_INFO = [['clasica', 'Clásica', 'Sobria y clara'], ['espacial', 'Espacial', 'Tu nave y las estrellas'], ['jardin', 'Jardín', 'Una mañana de primavera']];
+const SKIN_INFO = [['clasica', 'Clásica', 'Sobria y clara'], ['griega', 'Griega', 'Dioses, mar y olivos'], ['espacial', 'Espacial', 'Tu nave y las estrellas'], ['jardin', 'Jardín', 'Una mañana de primavera']];
 globalThis.__skinCards = (cur) => `<div class="skin-cards" role="group" aria-label="Temática">${SKIN_INFO.map(([v, l, d]) => `<button type="button" class="skin-card ${v === cur ? 'on' : ''}" aria-pressed="${v === cur}" data-act="skin.set" data-v="${v}"><svg viewBox="0 0 96 60" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${SKIN_ART[v]}</svg><strong>${l}</strong><small>${d}</small></button>`).join('')}</div>`;
 const ui = { server: null };
+// Una temática distinta cada día (m_theme: drawn)
+function dayDraw() {
+  const r = store.settings.skinDia || {}, l = m_theme.pool(), nm = Object.fromEntries(SKIN_INFO.map(([v, n]) => [v, n]));
+  return `<label class="toggle day-draw"><input type="checkbox" data-change="set.skinDia" ${r.on ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Una distinta cada día<small>${r.on ? `Hoy, ${nm[m_theme.skin()]}. Si tocas otra aquí arriba, es solo por hoy.` : 'Al azar, sin repetir dos días seguidos.'}</small></span></label>
+    ${r.on ? `<p class="label">Entran en el sorteo</p><div class="chips">${SKIN_INFO.map(([v, n]) => `<button type="button" class="chip-btn ${l.includes(v) ? 'on' : ''}" aria-pressed="${l.includes(v)}" data-act="set.skinPool" data-v="${v}">${n}</button>`).join('')}</div>` : ''}`;
+}
 
 // Cinco grupos plegables; recuerdan si estaban abiertos al volver a pintar
 const open = new Set();
@@ -69,6 +76,7 @@ const __default = {
       ${group('look', 'sparkle', 'Apariencia', 'Temática, colores y tamaño del texto', `
       ${section('', `
         ${globalThis.__skinCards(m_theme.skin())}
+        ${dayDraw()}
         ${m_theme.skin() === 'clasica' ? `<p class="label">Paleta</p>
         <div class="swatches">${THEMES.map((t) => `<button class="swatch ${m_theme.palette() === t.id ? 'on' : ''}" data-act="set.theme" data-v="${t.id}" aria-pressed="${m_theme.palette() === t.id}" style="--a:${t.c[0]};--b:${t.c[1]}"><span></span>${t.l}</button>`).join('')}</div>
         <p class="small muted">${m_theme.autoPalette() ? 'Ahora sigue a tu dispositivo: Noche cuando está en modo oscuro y Bosque el resto del tiempo.' : '<button type="button" class="link" data-act="set.theme" data-v="auto">Seguir el modo oscuro de mi dispositivo</button>'}</p>
@@ -76,6 +84,11 @@ const __default = {
         <div class="chips">${BGS.map((b) => `<button class="chip-btn ${m_theme.back() === b.id ? 'on' : ''}" data-act="set.bg" data-v="${b.id}">${b.l}</button>`).join('')}</div>
         ${s.bg === 'imagen' ? `<label class="btn soft sm file-btn">${svg('upload')} Elegir imagen<input type="file" accept="image/*" data-change="set.bgImage" hidden></label>
           <p class="small muted">La imagen se guarda solo en este dispositivo.</p>` : ''}` : ''}
+        ${m_theme.skin() === 'griega' ? `<p class="label">Luz</p>
+        <div class="chips">${[['auto', 'Según la hora'], ['dia', 'De día'], ['noche', 'De noche']].map(([v, l]) => `<button class="chip-btn ${(s.greekLight || 'auto') === v ? 'on' : ''}" data-act="set.greekLight" data-v="${v}">${l}</button>`).join('')}</div>
+        ${(s.greekLight || 'auto') === 'auto' ? '<p class="small muted">De nueve de la noche a siete de la mañana, y siempre que tu dispositivo esté en modo oscuro.</p>' : ''}
+        <p class="label">Fondo</p>
+        <div class="chips">${[['costa', 'Costa de Ítaca'], ['liso', 'Liso']].map(([v, l]) => `<button class="chip-btn ${(s.greekBg || 'costa') === v ? 'on' : ''}" data-act="set.greekBg" data-v="${v}">${l}</button>`).join('')}</div>` : ''}
         ${m_theme.skin() === 'jardin' ? `<p class="label">Luz del jardín</p>
         <div class="chips">${[['auto', 'Según mi dispositivo'], ['dia', 'De día'], ['noche', 'De noche']].map(([v, l]) => `<button class="chip-btn ${(s.gardenLight || 'auto') === v ? 'on' : ''}" data-act="set.gardenLight" data-v="${v}">${l}</button>`).join('')}</div>
         <p class="label">Fondo</p>
@@ -182,6 +195,14 @@ reg({
   'set.theme'(el) { store.setSettings({ theme: el.dataset.v }); },
   'set.bg'(el) { store.setSettings({ bg: el.dataset.v }); },
   'set.gardenBg'(el) { store.setSettings({ gardenBg: el.dataset.v }); },
+  'set.greekLight'(el) { store.setSettings({ greekLight: el.dataset.v }); },
+  'set.greekBg'(el) { store.setSettings({ greekBg: el.dataset.v }); },
+  'set.skinPool'(el) {
+    const v = el.dataset.v, l = m_theme.pool(), next = l.includes(v) ? l.filter((x) => x !== v) : [...l, v];
+    if (!next.length) { toast('Deja al menos una.'); return; }
+    // La de hoy no cambia mientras se elige, salvo que se quite justo esa
+    const now = m_theme.skin(); store.setSettings({ skinDia: { ...store.settings.skinDia, pool: next, ...(next.includes(now) ? { d: m_utils.today(), v: now } : { d: '', v: '' }) } });
+  },
   'set.gardenLight'(el) { store.setSettings({ gardenLight: el.dataset.v }); },
   'set.menuStyle'(el) { store.setSettings({ menuStyle: el.dataset.v }); },
   'set.icons'(el) { store.setSettings({ iconStyle: el.dataset.v }); },
@@ -272,6 +293,11 @@ reg({
 });
 
 regChange({
+  'set.skinDia'(el) {
+    const now = m_theme.skin(), old = store.settings.skinDia || {};
+    if (el.checked) store.setSettings({ skinDia: { ...old, on: true, d: '', v: '' } });
+    else store.setSettings({ skinDia: { ...old, on: false, d: '', v: '' }, skin: now, eris: now === 'espacial' }); // se queda la de hoy
+  },
   'set.field'(el) { store.setSettings({ [el.dataset.k]: el.value.trim() }); },
   'set.bool'(el) { store.setSettings({ [el.dataset.k]: el.checked }); },
   'set.emoji'(el) { store.setSettings({ moduleEmoji: { ...(store.settings.moduleEmoji || {}), [el.dataset.k]: el.value.trim() || DEFAULT_EMOJI[el.dataset.k] } }); },

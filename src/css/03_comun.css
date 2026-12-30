@@ -26,7 +26,7 @@
 }
 
 /* ---------- Tarjetas de temática ---------- */
-.skin-cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.skin-cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; } @media (min-width:700px) { .skin-cards { grid-template-columns:repeat(4,minmax(0,1fr)); } }
 .skin-card { display:flex; flex-direction:column; gap:2px; padding:6px 6px 10px; border:2px solid var(--border); border-radius:16px; background:var(--surface); color:var(--text); font:inherit; text-align:center; cursor:pointer; }
 .skin-card svg { width:100%; aspect-ratio:96/60; border-radius:10px; margin-bottom:6px; }
 .skin-card small { color:var(--muted); font-size:var(--t1); line-height:1.25; }

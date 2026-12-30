@@ -1,6 +1,6 @@
 # App TDAH
 
-Un segundo cerebro para el día a día, pensado sobre todo para personas con TDAH: claro, directo y siempre en positivo. Tareas, agenda, avisos, casa, comida, dinero, estudio, notas en cuadernos y cosas compartidas con tu gente, con tres aspectos para elegir (clásico, espacial y jardín).
+Un segundo cerebro para el día a día, pensado sobre todo para personas con TDAH: claro, directo y siempre en positivo. Tareas, agenda, avisos, casa, comida, dinero, estudio, notas en cuadernos y cosas compartidas con tu gente, con cuatro aspectos para elegir (clásico, griego, espacial y jardín).
 
 **Abrir la app:** https://srtapozo.github.io/app-tdah/
 
