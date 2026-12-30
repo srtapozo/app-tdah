@@ -7874,6 +7874,7 @@ function openNotice(n = null, def = {}) {
 const CHANGELOG = [
   ['V2.57.0.0 LA COSTA DE ÍTACA', 'Temática nueva: Griega. Dioses, mar y olivos; de noche, constelaciones. El nombre de siempre, debajo de cada uno'],
   ['V2.57.0.0 LA COSTA DE ÍTACA', 'Una temática distinta cada día, al azar y sin repetir dos días seguidos. En Configuración › Apariencia eliges cuáles entran'],
+  ['V2.57.0.0 LA COSTA DE ÍTACA', 'Arreglado: Avisos no se abría si una tarea importante había pasado sola a la Bandeja y luego se le ponía otro día'],
   ['V2.57.0.0 LA COSTA DE ÍTACA', 'Mi espacio: Bandeja, Cuadernos, Cronómetro y Archivo llevan debajo su nombre de siempre, en todas las temáticas'],
   ['V2.56.1.0 CADA COSA EN SU DÍA', 'Lo que caduca sale en Hogar y en Hoy solo el día que toca. Antes, una notificación tres días antes y, en Avisos, desde una semana antes'],
   ['V2.56.1.0 CADA COSA EN SU DÍA', '¿Dónde puse…? con botones (lo último, lo importante y cada habitación) en las tres temáticas'],
@@ -8017,9 +8018,11 @@ globalThis.__cork = (secs, key = 'ckShare') => {
   return `<div class="ck-tags" role="group" aria-label="Categorías">${tags}</div><div class="ck">${body || '<section class="ck-sec"><h3>Todo despejado</h3></section>'}</div>`;
 };
 reg({ 'cork.f'(el) { const { v, key, all } = el.dataset; if (v) rdToggle(key, v, all.split(',')); else { rdClear(); store.setLocal('rdTwo', 'todo', { silent: true }); store.emit({ ui: true }); } } });
-const corkItem = ({ d, i }) => ({
+// Si un aviso viene con algún dato raro, sale sencillo: uno solo nunca puede dejar sin ver los demás
+const corkItem = (x) => { try { return corkCard(x); } catch (e) { console.error(e); return { k: 'aviso', ico: '', t: String(x.i?.title || 'Aviso'), w: '', extra: '', act: 'data-act="nav" data-href="#/agenda"' }; } };
+const corkCard = ({ d, i }) => ({
   k: rdSet(i) ? { eris: 'pago', estudio: 'estudio', carta: 'evento', trip: 'gente', salud: 'salud', ocio: 'plan', buro: 'buro' }[rdSet(i)] : catOf(i.kind, i.ref),
-  ico: i.ico || (i.kind === 'health' ? i.emoji : ''), t: i.title, w: `${i.ref?.late ? `Desde el ${fmtShort(i.ref.due)}` : d === today() ? 'Hoy' : d === addDays(today(), 1) ? 'Mañana' : cap(fmtShort(d))}${i.time ? ` · ${i.time}` : ''}${i.ref?.rep && i.kind === 'payment' ? ` · ${i.ref.rep}` : ''}`,
+  ico: i.ico || (i.kind === 'health' ? i.emoji : ''), t: i.title, w: `${i.kind === 'payment' && i.ref.late ? `Desde el ${fmtShort(i.ref.due)}` : d === today() ? 'Hoy' : d === addDays(today(), 1) ? 'Mañana' : cap(fmtShort(d))}${i.time ? ` · ${i.time}` : ''}${i.ref?.rep && i.kind === 'payment' ? ` · ${i.ref.rep}` : ''}`,
   extra: i.kind === 'caduca' ? globalThis.__caduca.boardBtn(i.ref) : i.kind === 'payment' && (i.ref.daily || i.ref.due <= addDays(today(), 7)) ? payDone(i.ref) : '',
   act: i.kind === 'caduca' ? globalThis.__caduca.boardAct(i.ref) : i.kind === 'payment' ? `data-act="pay.edit" data-id="${esc(i.ref.id)}"` : i.kind === 'gente' ? `data-act="nav" data-href="#/gente/${i.ref.id}"` : i.kind === 'task' || i.kind === 'step' ? `data-act="task.edit" data-id="${i.ref.id}"` : i.kind === 'event' ? `data-act="event.edit" data-id="${i.ref.id}"` : i.kind === 'notice' ? `data-act="notice.edit" data-id="${i.ref.id}"` : i.kind === 'plan' ? `data-act="plan.edit" data-id="${i.ref.id}"` : i.kind === 'shared' && i.ref.can ? `data-act="sh.item2" data-s="${i.ref.sid}" data-c="${i.ref.c}" data-id="${i.ref.id}"` : 'data-act="nav" data-href="#/agenda"',
 });
