@@ -111,6 +111,8 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.66.0.0', 'Estudio: modo oposiciones (se elige en Ajustes › Módulos): temarios cruzados con TRONCAL y COINCIDENTE, ordenados por cuántas lo tienen y por peso'],
+  ['V2.66.0.0', 'Perfil: la foto con icono ya no sale estirada · «Foto» o «Ambos» sin foto abren la galería'],
   ['V2.65.0.0', 'Estudio: páginas vigiladas. Pega la página de una convocatoria y, si hay algo nuevo, te llega una tarea «OPOS» (también en Radar)'],
   ['V2.65.0.0', 'Ejercicio: el año, en una sola imagen (toca y ves mes, actividad y tiempo) · el color dice si fue moderado o intenso'],
   ['V2.64.1.0', 'Presupuesto: una ✕ que quita de verdad, también lo antiguo, y «Este mes no» en el presupuesto del mes'],
@@ -417,6 +419,7 @@ regChange({
       const data = await compressImage(f, 256, 0.85);
       try { localStorage.setItem('tdah.avatar', data); } catch { toast('La imagen es demasiado grande.'); return; }
       store.emit({ local: 'avatar' });
+      if (el.dataset.mode) store.setSettings({ avatarMode: el.dataset.mode });
       toast('Foto guardada.', { emoji: '📷' });
     } catch { toast('No se pudo leer la imagen.'); }
   },

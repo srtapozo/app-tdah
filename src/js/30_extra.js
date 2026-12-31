@@ -166,7 +166,12 @@ regChange({ 'goal.ms'(el, ev) { _goalMs?.(el, ev); } });
 
 reg({
   'proj.complete'(el) { store.patch('projects', el.dataset.id, { status: 'hecho' }); toast('Proyecto marcado como terminado.', { emoji: '✅' }); },
-  'prof.mode'(el) { store.setSettings({ avatarMode: el.dataset.v }); },
+  'prof.mode'(el) {
+    const v = el.dataset.v, input = document.querySelector('[data-change="prof.photo"]');
+    // Sin foto en este dispositivo, «Foto» y «Ambos» abren directamente la galería
+    if (v !== 'icon' && !photoNow() && input) { input.dataset.mode = v; input.click(); return; }
+    store.setSettings({ avatarMode: v });
+  },
   'prof.emoji'(el) { store.setSettings({ avatar: el.dataset.v }); },
   'game.convert'(el) {
     const w = wallet();
@@ -261,7 +266,7 @@ function gameCard() {
     const s = store.settings;
     const hasPhoto = !!photoNow();
     const eff = (s.avatarMode || 'auto') === 'auto' ? (hasPhoto ? 'photo' : 'icon') : s.avatarMode;
-    const modeChips = `<p class="label">Cómo se ve tu avatar</p><div class="chips">${[['photo', 'Foto'], ['icon', 'Icono'], ['both', 'Ambos']].map(([v, l]) => `<button type="button" class="chip-btn ${eff === v ? 'on' : ''}" data-act="prof.mode" data-v="${v}">${l}</button>`).join('')}</div>${!hasPhoto && eff !== 'icon' ? '<p class="small muted">Sube una foto para verla aquí.</p>' : ''}`;
+    const modeChips = `<p class="label">Cómo se ve tu avatar</p><div class="chips">${[['photo', 'Foto'], ['icon', 'Icono'], ['both', 'Ambos']].map(([v, l]) => `<button type="button" class="chip-btn ${eff === v ? 'on' : ''}" data-act="prof.mode" data-v="${v}">${l}</button>`).join('')}</div>${!hasPhoto && eff !== 'icon' ? '<p class="small muted">En este dispositivo no hay foto guardada (no viaja entre dispositivos). Toca «Foto» o «Ambos» para ponerla.</p>' : ''}`;
     const bio = `<div class="field"><label for="prof-bio">Mi bio</label><textarea id="prof-bio" rows="3" maxlength="240" data-change="prof.bio" placeholder="Una frase sobre ti (opcional)">${esc(s.bio || '')}</textarea></div>`;
     const a1 = '<p class="muted small">La foto se queda solo en este dispositivo.</p>';
     h = h.includes(a1) ? h.replace(a1, (m) => m + modeChips) : h + modeChips;

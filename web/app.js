@@ -410,7 +410,7 @@ class Store {
 
   // ---------- Copia de seguridad ----------
   exportJSON() {
-    return { app: 'App TDAH', version: 1, appVersion: 'V2.65.0.0', exportedAt: new Date().toISOString(), data: this.data };
+    return { app: 'App TDAH', version: 1, appVersion: 'V2.66.0.0', exportedAt: new Date().toISOString(), data: this.data };
   }
   importJSON(obj) {
     if (!obj?.data) throw new Error('Archivo no válido');
@@ -1208,11 +1208,12 @@ function afterSteps(id) {
 // ======================= ESTUDIO =======================
 const REVIEW_STEPS = [1, 3, 7, 14, 30];
 function createReviews(topic) {
-  const subj = store.get('subjects', topic.subjectId);
   const base = today();
+  // Un tema compartido por varias oposiciones se repasa pensando en el examen más cercano
+  const examDate = (topic.opos?.length ? topic.opos : [topic.subjectId]).map((id) => store.get('subjects', id)?.examDate).filter((d) => d && d > base).sort()[0];
   REVIEW_STEPS.forEach((n, i) => {
     const date = addDays(base, n);
-    if (subj?.examDate && date >= subj.examDate) return;
+    if (examDate && date >= examDate) return;
     store.put('reviews', { id: `${topic.id}-r${i + 1}`, topicId: topic.id, subjectId: topic.subjectId, date, n: i + 1, done: false });
   });
 }
@@ -1223,8 +1224,9 @@ function removeFutureReviews(topicId) {
     if (t && isOpen(t)) store.del('tasks', t.id);
   }
 }
+const topicsOf = (s) => store.all('topics', (t) => (s.opo && t.opos?.length ? t.opos.includes(s.id) : t.subjectId === s.id));
 function studyStats(s) {
-  const topics = store.all('topics', (t) => t.subjectId === s.id);
+  const topics = topicsOf(s);
   const total = topics.length;
   const done = topics.filter((t) => t.studied).length;
   const remaining = total - done;
@@ -1466,7 +1468,7 @@ function addToShopping(name, extra = {}) {
   return true;
 }
 const inPantry = (name) => store.all('pantry', (p) => norm(p.name) === norm(name)).length > 0;
-return { cycleOn, cycleInfo, phaseOf, periodDay, intimOn, perEnd, uid, isOpen, tasksOn, overdueTasks, inboxTasks, doneOn, day, patchDay, newTask, rankTasks, todayPlan, completeTask, dropTask, moveTask, smartPostpone, nextChoreDate, choreOccurrences, freqLabel, REVIEW_STEPS, createReviews, removeFutureReviews, studyStats, HEALTH_KINDS, isBuy, healthKind, healthIcon, healthOn, hlogId, healthToday, doseTimes, doseLogs, doseLeft, doseOpen, monthRec, paymentsOn, upcomingPayments, ensureGenerated, itemsForDate, SECTIONS, guessSection, addToShopping, inPantry, choreMine, refreshChore, afterSteps };
+return { cycleOn, cycleInfo, phaseOf, periodDay, intimOn, perEnd, uid, isOpen, tasksOn, overdueTasks, inboxTasks, doneOn, day, patchDay, newTask, rankTasks, todayPlan, completeTask, dropTask, moveTask, smartPostpone, nextChoreDate, choreOccurrences, freqLabel, REVIEW_STEPS, createReviews, removeFutureReviews, studyStats, topicsOf, HEALTH_KINDS, isBuy, healthKind, healthIcon, healthOn, hlogId, healthToday, doseTimes, doseLogs, doseLeft, doseOpen, monthRec, paymentsOn, upcomingPayments, ensureGenerated, itemsForDate, SECTIONS, guessSection, addToShopping, inPantry, choreMine, refreshChore, afterSteps };
 })();
 
 // ===== js/theme.js =====
@@ -4989,7 +4991,7 @@ return { default: __default };
 const m_views_study = (() => {
 const { store } = m_store;
 const { esc, today, relDay, fmtShort, fmtDate, cap, DAYS_SHORT, DAYS_LONG, WEEK_ORDER, toMin, fmtDur, plural, num, uid } = m_utils;
-const { studyStats, createReviews, removeFutureReviews, REVIEW_STEPS } = m_core;
+const { studyStats, topicsOf, createReviews, removeFutureReviews, REVIEW_STEPS } = m_core;
 const { reg, regChange, regSubmit, openSheet, closeSheet, toast, tabs, bar, field, reminderEditor, readReminders, empty, confirmSheet } = m_ui;
 const { icon, svg } = m_icons;
 // Estudio: asignaturas > temas, temario pegado, repasos espaciados, cuenta atrás, ritmo, horario y simulacros.
@@ -5001,23 +5003,28 @@ const { icon, svg } = m_icons;
 
 const COLORS = ['#7aa6f0', '#f29e8e', '#8fd1a8', '#c3a6f0', '#f5c26b', '#6cc4c9', '#f08fb7'];
 
-function subjectEditor(s = null) {
+function subjectEditor(s = null, opo = !!s?.opo) {
   const v = s || { name: '', color: COLORS[store.count('subjects') % COLORS.length], examDate: '', examTime: '', reminders: store.settings.studyReminders, notes: '' };
+  const what = opo ? 'oposición' : 'asignatura';
   openSheet({
-    title: s ? 'Editar asignatura' : 'Nueva asignatura',
+    title: s ? `Editar ${what}` : `Nueva ${what}`,
     body: `
-      ${field('Nombre', `<input name="name" required value="${esc(v.name)}" placeholder="Ej.: Historia" ${s ? '' : 'autofocus'}>`)}
+      ${field('Nombre', `<input name="name" required value="${esc(v.name)}" placeholder="${opo ? 'Ej.: UCM Auxiliar' : 'Ej.: Historia'}" ${s ? '' : 'autofocus'}>`)}
+      ${s && globalThis.__opo.modes().opo ? m_ui.toggle('opo', 'Es una oposición', !!s.opo, 'Sus temas se cruzan con los de las otras') : ''}
       <div class="grid2">${field('Fecha de examen', `<input type="date" name="examDate" value="${esc(v.examDate || '')}">`)}${field('Hora', `<input type="time" name="examTime" value="${esc(v.examTime || '')}">`)}</div>
       ${field('Color', `<input type="color" name="color" value="${esc(v.color)}">`)}
       ${reminderEditor(v.reminders || [], { label: 'Avisos antes de cada sesión de estudio' })}
       ${field('Notas', `<textarea name="notes" rows="2">${esc(v.notes || '')}</textarea>`)}`,
-    footer: s ? '<button type="button" class="btn ghost danger-text" data-act="subj.del">Borrar asignatura</button>' : '',
+    footer: s ? `<button type="button" class="btn ghost danger-text" data-act="subj.del">Borrar ${what}</button>` : '',
     async onAction(act) {
       if (act === 'subj.del') {
         closeSheet();
-        if (await confirmSheet(`Se borrarán «${s.name}», sus temas y repasos.`, { ok: 'Borrar', danger: true })) {
-          store.all('topics', (t) => t.subjectId === s.id).forEach((t) => store.del('topics', t.id));
-          store.all('reviews', (r) => r.subjectId === s.id).forEach((r) => store.del('reviews', r.id));
+        if (await confirmSheet(s.opo ? `Se borrará «${s.name}». Los temas que también están en otras oposiciones se quedan.` : `Se borrarán «${s.name}», sus temas y repasos.`, { ok: 'Borrar', danger: true })) {
+          if (s.opo) globalThis.__opo.drop(s.id);
+          else {
+            store.all('topics', (t) => t.subjectId === s.id).forEach((t) => store.del('topics', t.id));
+            store.all('reviews', (r) => r.subjectId === s.id).forEach((r) => store.del('reviews', r.id));
+          }
           store.del('subjects', s.id);
           location.hash = '#/estudio';
         }
@@ -5027,7 +5034,16 @@ function subjectEditor(s = null) {
     },
     onSubmit(o) {
       if (!o.name) return false;
-      const rec = store.put('subjects', { ...(s || { slots: [] }), name: o.name, examDate: o.examDate || null, examTime: o.examTime || null, color: o.color, reminders: readReminders(o), notes: o.notes });
+      const isOpo = s && 'opo' in o ? !!o.opo : s && !globalThis.__opo.modes().opo ? !!s.opo : s ? false : opo;
+      const rec = store.put('subjects', { ...(s || { slots: [] }), opo: isOpo, name: o.name, examDate: o.examDate || null, examTime: o.examTime || null, color: o.color, reminders: readReminders(o), notes: o.notes });
+      if (s && isOpo && !s.opo) store.all('topics', (t) => t.subjectId === rec.id).forEach((t) => store.patch('topics', t.id, { opos: [rec.id] }));
+      if (s && !isOpo && s.opo) {
+        store.all('topics', (t) => (t.opos || []).includes(rec.id)).forEach((t) => {
+          const rest = t.opos.filter((x) => x !== rec.id);
+          // Si solo estaba aquí, sigue siendo de esta asignatura; si estaba en más, se queda en las otras
+          store.patch('topics', t.id, rest.length ? { opos: rest, subjectId: t.subjectId === rec.id ? rest[0] : t.subjectId } : { opos: [], subjectId: rec.id });
+        });
+      }
       if (!s) location.hash = `#/estudio/${rec.id}`;
     },
   });
@@ -5046,7 +5062,35 @@ function focusCard(topics) {
   const top = topics.filter((t) => t.prio || mastery(t) < 0.8).sort((a, b) => urgency(b) - urgency(a)).slice(0, 3);
   return top.length ? `<section class="card ac-focus"><strong>${globalThis.__space() ? '🚀 Siguiente misión' : 'Por dónde empezar'}</strong>${top.map((t) => `<button type="button" class="ac-next" data-act="topic.edit" data-id="${t.id}"><b>${esc(t.name)}</b><small>${esc(topicInfo(t))}</small><i style="width:${Math.round(mastery(t) * 100)}%"></i></button>`).join('')}</section>` : '';
 }
-const xlsBtn = (sid) => `<label class="btn soft sm file-btn">Subir Excel<input type="file" accept=".xlsx,.xls,.csv,.ods" data-change="st.xls" data-id="${sid}" hidden></label>`;
+const xlsBtn = (sid, mode = '') => `<label class="btn soft sm file-btn">Subir Excel<input type="file" accept=".xlsx,.xls,.csv,.ods" data-change="st.xls" data-id="${sid}" data-mode="${mode}" hidden></label>`;
+function topicRow(t, reviews) {
+  const next = reviews.filter((r) => r.topicId === t.id && !r.done).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const doneR = reviews.filter((r) => r.topicId === t.id && r.done).length;
+  const opo = t.opos?.length;
+  return `<div class="row ${t.studied ? 'is-studied' : ''}">
+    <label class="check-wrap"><input type="checkbox" data-change="topic.studied" data-id="${t.id}" ${t.studied ? 'checked' : ''} aria-label="Estudiado"><span class="check ${t.studied ? 'on' : ''}"></span></label>
+    <button class="row-main" data-act="topic.edit" data-id="${t.id}"><span class="row-title">${esc(t.name)}</span>
+    <span class="row-meta">${opo ? `${globalThis.__opo.tag(t)}${esc(globalThis.__opo.names(t))} · ` : ''}${esc(topicInfo(t))} · ${t.studied ? `Estudiado${next ? ` · próximo repaso ${relDay(next.date).toLowerCase()}` : ''}${doneR ? ` · ${doneR} repasos hechos` : ''}` : 'Pendiente'}</span></button></div>`;
+}
+function reviewList(reviews) {
+  const pending = reviews.filter((r) => !r.done).sort((a, b) => a.date.localeCompare(b.date));
+  return `<p class="muted small">Al marcar un tema como estudiado, programo repasos a los ${REVIEW_STEPS.join(', ')} días (antes del examen). Los que tocan aparecen en Hoy.</p>
+    ${pending.length ? `<div class="list">${pending.slice(0, 40).map((r) => {
+      const t = store.get('topics', r.topicId);
+      return `<div class="row"><span class="time-pill">${relDay(r.date)}</span><span class="row-main"><span class="row-title">${esc(t?.name || 'Tema')}</span><span class="row-meta">Repaso ${r.n} · ${fmtShort(r.date)}</span></span>
+      <button class="btn ghost sm" data-act="review.done" data-id="${r.id}">Hecho</button></div>`;
+    }).join('')}</div>` : '<p class="muted">No hay repasos pendientes.</p>'}
+    <p class="small muted">Repasos completados: ${reviews.filter((r) => r.done).length}</p>`;
+}
+function subjCard(s) {
+  const st = studyStats(s);
+  return `<a class="card subj-card" href="#/estudio/${s.id}" style="--sc:${esc(s.color)}">
+    <div class="subj-top"><strong>${esc(s.name)}</strong>${st.daysLeft !== null ? `<span class="pill">${st.daysLeft > 0 ? `Examen en ${plural(st.daysLeft, 'día', 'días')}` : st.daysLeft === 0 ? '¡Examen hoy!' : 'Examen pasado'}</span>` : ''}</div>
+    ${bar(st.pct)}
+    <p class="small muted">${st.done}/${st.total} temas estudiados${st.pace ? ` · ritmo: ${st.pace.toFixed(1)} temas/semana` : ''}</p>
+  </a>`;
+}
+globalThis.__studyKit = { focusCard, topicRow, reviewList, card: subjCard, xlsBtn };
 let xlsLib = null;
 const loadXls = () => xlsLib || (xlsLib = new Promise((ok, ko) => {
   const t = document.createElement('script');
@@ -5055,56 +5099,60 @@ const loadXls = () => xlsLib || (xlsLib = new Promise((ok, ko) => {
   document.head.appendChild(t);
 }));
 // Columnas: Tema, y opcionales Peso, Nivel, Prioritario y Asignatura
-async function importXls(file, sid) {
+async function importXls(file, sid, mode) {
   const X = await loadXls(), wb = X.read(await file.arrayBuffer(), { type: 'array', raw: file.name.endsWith('.csv'), codepage: 65001 });
   let n = 0;
+  const opoRows = [], crossRows = [], target = sid && store.get('subjects', sid);
+  const split = (v) => v.split(/[,;|]+/).map((x) => x.trim()).filter(Boolean);
   for (const sheet of wb.SheetNames) {
     const rows = X.utils.sheet_to_json(wb.Sheets[sheet], { header: 1, defval: '' }).filter((r) => r.some((c) => String(c).trim()));
     if (!rows.length) continue;
     const h = rows[0].map((c) => String(c).trim().toLowerCase()), col = (re) => h.findIndex((c) => re.test(c));
     const head = col(/^(tema|nombre|t[ií]tulo|unidad)/) >= 0;
-    const c = head ? { name: col(/^(tema|nombre|t[ií]tulo|unidad)/), weight: col(/peso|%|pondera/), level: col(/nivel|llevo|dominio/), prio: col(/priori/), sub: col(/asignatura|materia/) } : { name: 0, weight: 1, level: -1, prio: -1, sub: -1 };
+    const c = head ? { name: col(/^(tema|nombre|t[ií]tulo|unidad)/), weight: col(/peso|%|pondera/), level: col(/nivel|llevo|dominio/), prio: col(/priori/), sub: col(/asignatura|materia/), opos: col(/oposici|convocatoria/), part: col(/parte|parcial/) } : { name: 0, weight: 1, level: -1, prio: -1, sub: -1, opos: -1, part: -1 };
     for (const r of rows.slice(head ? 1 : 0)) {
       const get = (k) => (c[k] >= 0 ? String(r[c[k]] ?? '').trim() : ''), name = get('name');
       if (!name) continue;
+      const data = {}, w = num(get('weight').replace('%', '')), lv = get('level').toLowerCase();
+      if (w) data.weight = w <= 1 && /%|peso|pondera/.test(h[c.weight] || '') && typeof r[c.weight] === 'number' && w < 1 ? Math.round(w * 100) : w;
+      if (lv) data.level = /bien|^3/.test(lv) ? '3' : /regular|medio|^2/.test(lv) ? '2' : '1';
+      if (get('prio')) data.prio = /^(s[ií]|x|1|true|alta)/i.test(get('prio'));
+      if (c.opos >= 0 && get('opos')) { opoRows.push({ name, data, opos: split(get('opos')), part: split(get('part')) }); continue; }
+      if (target?.opo) { crossRows.push({ name, data }); continue; }
       let subject = sid;
       if (!subject) {
         const sn = get('sub') || (wb.SheetNames.length > 1 ? sheet : file.name.replace(/\.\w+$/, ''));
         subject = (store.all('subjects', (x) => x.name.toLowerCase() === sn.toLowerCase())[0] || store.put('subjects', { name: sn, color: '#6c8cff', slots: [], reminders: [] })).id;
       }
-      const data = {}, w = num(get('weight').replace('%', '')), lv = get('level').toLowerCase();
-      if (w) data.weight = w <= 1 && /%|peso|pondera/.test(h[c.weight] || '') && typeof r[c.weight] === 'number' && w < 1 ? Math.round(w * 100) : w;
-      if (lv) data.level = /bien|^3/.test(lv) ? '3' : /regular|medio|^2/.test(lv) ? '2' : '1';
-      if (get('prio')) data.prio = /^(s[ií]|x|1|true|alta)/i.test(get('prio'));
       const old = store.all('topics', (t) => t.subjectId === subject && t.name.toLowerCase() === name.toLowerCase())[0];
       if (old) store.patch('topics', old.id, data); else store.put('topics', { subjectId: subject, name, order: store.count('topics', (t) => t.subjectId === subject), studied: false, ...data });
       n++;
     }
   }
+  if (opoRows.length) n += globalThis.__opo.importRows(opoRows);
+  if (crossRows.length) { globalThis.__opo.cross(sid, crossRows); return; }
+  if (mode === 'opo' && !opoRows.length) { toast('Para cargarlo aquí, el Excel necesita una columna «Oposiciones».', { ms: 6000 }); return; }
   toast(n ? `${plural(n, 'tema cargado', 'temas cargados')}.` : 'No he encontrado temas. La primera columna debe ser «Tema».');
 }
-regChange({ async 'st.xls'(el) { const f = el.files?.[0]; if (!f) return; try { await importXls(f, el.dataset.id); } catch { toast('No se pudo leer el archivo. La primera vez hace falta conexión.'); } el.value = ''; } });
+regChange({ async 'st.xls'(el) { const f = el.files?.[0]; if (!f) return; try { await importXls(f, el.dataset.id, el.dataset.mode); } catch { toast('No se pudo leer el archivo. La primera vez hace falta conexión.'); } el.value = ''; } });
 function list() {
-  const subs = store.all('subjects').sort((a, b) => (a.examDate || '9999').localeCompare(b.examDate || '9999'));
+  const { modes, view, page } = globalThis.__opo, m = modes(), v = view();
+  const subs = store.all('subjects', (x) => !x.opo).sort((a, b) => (a.examDate || '9999').localeCompare(b.examDate || '9999'));
+  const ask = m.chosen ? '' : `<section class="card"><strong>¿Qué estás estudiando?</strong><p class="small muted">Se cambia cuando quieras en Ajustes › Módulos.</p><div class="quick-row">${[['reg', 'Estudios reglados'], ['opo', 'Oposiciones'], ['dos', 'Las dos cosas']].map(([k, l]) => `<button type="button" class="btn soft sm" data-act="opo.mode" data-v="${k}">${l}</button>`).join('')}</div></section>`;
   return `
     <header class="page-head"><div><p class="eyebrow"><a href="#/inicio">Mi espacio</a></p><h1>${globalThis.__space() ? 'Academia espacial' : `${icon('estudio')} Estudio`}</h1></div>
-      <button class="btn primary sm" data-act="subj.new">+ Asignatura</button></header>
-    <div class="quick-row">${xlsBtn('')}</div>
-    ${subs.length ? `<div class="list cards">${subs.map((s) => {
-      const st = studyStats(s);
-      return `<a class="card subj-card" href="#/estudio/${s.id}" style="--sc:${esc(s.color)}">
-        <div class="subj-top"><strong>${esc(s.name)}</strong>${st.daysLeft !== null ? `<span class="pill">${st.daysLeft > 0 ? `Examen en ${plural(st.daysLeft, 'día', 'días')}` : st.daysLeft === 0 ? '¡Examen hoy!' : 'Examen pasado'}</span>` : ''}</div>
-        ${bar(st.pct)}
-        <p class="small muted">${st.done}/${st.total} temas estudiados${st.pace ? ` · ritmo: ${st.pace.toFixed(1)} temas/semana` : ''}</p>
-      </a>`;
-    }).join('')}</div>` : empty('📚', 'Añade tu primera asignatura y pega el temario: yo me encargo de los repasos.', '<button class="btn primary" data-act="subj.new">+ Asignatura</button>')}
-    ${globalThis.__vigia?.card() || ''}`;
+      <button class="btn primary sm" data-act="subj.new">${v === 'opo' ? '+ Oposición' : '+ Asignatura'}</button></header>
+    ${ask}
+    ${m.reg && m.opo ? `<div class="quick-row">${[['reg', 'Reglados'], ['opo', 'Oposiciones']].map(([k, l]) => `<button type="button" class="chip-btn ${v === k ? 'on' : ''}" aria-pressed="${v === k}" data-act="opo.view" data-v="${k}">${l}</button>`).join('')}</div>` : ''}
+    ${v === 'opo' ? page() : `<div class="quick-row">${xlsBtn('')}</div>
+    ${subs.length ? `<div class="list cards">${subs.map(subjCard).join('')}</div>` : empty('📚', 'Añade tu primera asignatura y pega el temario: yo me encargo de los repasos.', '<button class="btn primary" data-act="subj.new">+ Asignatura</button>')}`}`;
 }
 
 function detail(s, tab) {
   const st = studyStats(s);
-  const topics = store.all('topics', (t) => t.subjectId === s.id).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-  const reviews = store.all('reviews', (r) => r.subjectId === s.id);
+  const topics = topicsOf(s).sort(s.opo ? globalThis.__opo.order : (a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const mineIds = new Set(topics.map((t) => t.id));
+  const reviews = store.all('reviews', (r) => mineIds.has(r.topicId));
   const mocks = store.all('mocks', (m) => m.subjectId === s.id).sort((a, b) => b.date.localeCompare(a.date));
   let body = '';
   if (tab === 'temas') {
@@ -5113,14 +5161,7 @@ function detail(s, tab) {
       <p class="small muted">Excel con columnas Tema, Peso, Nivel (flojo, regular, bien) y Prioritario (sí).</p>
       ${focusCard(topics)}
       <form class="capture slim" data-submit="topic.add" data-id="${s.id}"><input id="topic-in" name="name" placeholder="Añadir tema…" autocomplete="off"><button class="btn soft" type="submit">${svg('plus')}</button></form>
-      ${topics.length ? `<div class="list">${topics.map((t) => {
-        const next = reviews.filter((r) => r.topicId === t.id && !r.done).sort((a, b) => a.date.localeCompare(b.date))[0];
-        const doneR = reviews.filter((r) => r.topicId === t.id && r.done).length;
-        return `<div class="row ${t.studied ? 'is-studied' : ''}">
-          <label class="check-wrap"><input type="checkbox" data-change="topic.studied" data-id="${t.id}" ${t.studied ? 'checked' : ''} aria-label="Estudiado"><span class="check ${t.studied ? 'on' : ''}"></span></label>
-          <button class="row-main" data-act="topic.edit" data-id="${t.id}"><span class="row-title">${esc(t.name)}</span>
-          <span class="row-meta">${esc(topicInfo(t))} · ${t.studied ? `Estudiado${next ? ` · próximo repaso ${relDay(next.date).toLowerCase()}` : ''}${doneR ? ` · ${doneR} repasos hechos` : ''}` : 'Pendiente'}</span></button></div>`;
-      }).join('')}</div>` : '<p class="muted">Sin temas. Pega el temario entero y se crean solos (uno por línea).</p>'}`;
+      ${topics.length ? `<div class="list">${topics.map((t) => topicRow(t, reviews)).join('')}</div>` : '<p class="muted">Sin temas. Pega el temario entero y se crean solos (uno por línea).</p>'}`;
   } else if (tab === 'horario') {
     const slots = [...(s.slots || [])].sort((a, b) => (WEEK_ORDER.indexOf(Number(a.wd)) - WEEK_ORDER.indexOf(Number(b.wd))) || toMin(a.start) - toMin(b.start));
     const weekMin = slots.reduce((a, x) => a + (toMin(x.end) - toMin(x.start)), 0);
@@ -5134,18 +5175,11 @@ function detail(s, tab) {
         <button class="btn soft" type="submit">Añadir</button>
       </form>`;
   } else if (tab === 'repasos') {
-    const pending = reviews.filter((r) => !r.done).sort((a, b) => a.date.localeCompare(b.date));
-    body = `<p class="muted small">Al marcar un tema como estudiado, programo repasos a los ${REVIEW_STEPS.join(', ')} días (antes del examen). Los que tocan aparecen en Hoy.</p>
-      ${pending.length ? `<div class="list">${pending.slice(0, 40).map((r) => {
-        const t = store.get('topics', r.topicId);
-        return `<div class="row"><span class="time-pill">${relDay(r.date)}</span><span class="row-main"><span class="row-title">${esc(t?.name || 'Tema')}</span><span class="row-meta">Repaso ${r.n} · ${fmtShort(r.date)}</span></span>
-        <button class="btn ghost sm" data-act="review.done" data-id="${r.id}">Hecho</button></div>`;
-      }).join('')}</div>` : '<p class="muted">No hay repasos pendientes.</p>'}
-      <p class="small muted">Repasos completados: ${reviews.filter((r) => r.done).length}</p>`;
+    body = reviewList(reviews);
   } else {
     const scores = mocks.map((m) => num(m.score)).filter((x) => x > 0);
     body = `<form class="slot-form" data-submit="mock.add" data-id="${s.id}">
-        <input type="date" name="date" value="${today()}" required aria-label="Fecha"><input name="score" inputmode="decimal" placeholder="Nota sobre 10" aria-label="Nota sobre 10"><select name="topicId" aria-label="Tema"><option value="">Toda la asignatura</option>${topics.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select><input name="notes" placeholder="Comentario" aria-label="Comentario">
+        <input type="date" name="date" value="${today()}" required aria-label="Fecha"><input name="score" inputmode="decimal" placeholder="Nota sobre 10" aria-label="Nota sobre 10"><select name="topicId" aria-label="Tema"><option value="">${s.opo ? 'Todo el temario' : 'Toda la asignatura'}</option>${topics.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select><input name="notes" placeholder="Comentario" aria-label="Comentario">
         <button class="btn soft" type="submit">Registrar</button></form>
       ${scores.length ? `<p class="small">Media: <strong>${(scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(2)}</strong> · Último: <strong>${scores[0]}</strong></p>` : ''}
       ${mocks.length ? `<div class="list">${mocks.map((m) => `<div class="row"><span class="time-pill">${fmtShort(m.date)}</span><span class="row-main"><span class="row-title">${m.score ? `Nota: ${esc(m.score)}` : 'Simulacro'}${m.topicId ? ` · ${esc(store.get('topics', m.topicId)?.name || '')}` : ''}</span>${m.notes ? `<span class="row-meta">${esc(m.notes)}</span>` : ''}</span>
@@ -5177,7 +5211,8 @@ const __default = {
 const curSubject = () => location.hash.split('/')[2];
 
 reg({
-  'subj.new'() { subjectEditor(); },
+  'subj.new'() { subjectEditor(null, !curSubject() && globalThis.__opo.view() === 'opo'); },
+  'opo.new'() { subjectEditor(null, true); },
   'subj.edit'(el) { subjectEditor(store.get('subjects', el.dataset.id)); },
   'study.tab'(el) { location.hash = `#/estudio/${curSubject()}/${el.dataset.v}`; },
   'study.paste'(el) {
@@ -5190,6 +5225,7 @@ reg({
       onSubmit(o) {
         const lines = (o.text || '').split(/\r?\n/).map((l) => l.replace(/^\s*[-•*·]\s*/, '').trim()).filter((l) => l.length > 1);
         if (!lines.length) return false;
+        if (store.get('subjects', sid)?.opo) { setTimeout(() => globalThis.__opo.cross(sid, lines.map((name) => ({ name, data: {} }))), 60); return; }
         const start = store.count('topics', (t) => t.subjectId === sid);
         lines.forEach((name, i) => store.put('topics', { subjectId: sid, name, order: start + i, studied: false }));
         toast(`${plural(lines.length, 'tema creado', 'temas creados')}.`, { emoji: '📚' });
@@ -5198,15 +5234,30 @@ reg({
   },
   'topic.edit'(el) {
     const t = store.get('topics', el.dataset.id);
+    const O = globalThis.__opo, list = t.opos?.length ? O.opos() : [];
+    const others = list.length ? O.topics().filter((x) => x.id !== t.id) : [];
+    const crossBody = list.length ? `<fieldset class="op-in"><legend>Oposiciones que lo tienen</legend>${list.map((s) => `<label>${esc(s.name)}<select name="in_${s.id}"><option value="">No</option><option value="si" ${t.opos.includes(s.id) && !(t.part || []).includes(s.id) ? 'selected' : ''}>Sí</option><option value="parte" ${(t.part || []).includes(s.id) ? 'selected' : ''}>En parte</option></select></label>`).join('')}</fieldset>
+      ${others.length ? field('Es el mismo tema que… (se juntan en uno)', `<select name="same"><option value="">—</option>${others.map((x) => `<option value="${x.id}">${esc(x.name)} (${esc(O.names(x))})</option>`).join('')}</select>`) : ''}` : '';
     openSheet({
       title: 'Tema',
-      body: field('Nombre', `<input name="name" value="${esc(t.name)}" required>`) + field('Peso en el examen (% o puntos)', `<input name="weight" inputmode="decimal" value="${esc(t.weight || '')}">`) + field('¿Cómo lo llevas?', m_ui.chips('level', LV.map(([v, l]) => ({ v, l })), t.level || '')) + m_ui.toggle('prio', 'Tema prioritario ⭐', t.prio),
+      body: field('Nombre', `<input name="name" value="${esc(t.name)}" required>`) + field('Peso en el examen (% o puntos)', `<input name="weight" inputmode="decimal" value="${esc(t.weight || '')}">`) + field('¿Cómo lo llevas?', m_ui.chips('level', LV.map(([v, l]) => ({ v, l })), t.level || '')) + m_ui.toggle('prio', 'Tema prioritario ⭐', t.prio) + crossBody,
       footer: '<button type="button" class="btn ghost danger-text" data-act="topic.del">Borrar tema</button>',
       onAction(act) {
         if (act === 'topic.del') { removeFutureReviews(t.id); store.del('topics', t.id); closeSheet(); toast('Tema borrado.'); return true; }
         return false;
       },
-      onSubmit(o) { if (!o.name) return false; store.patch('topics', t.id, { name: o.name, weight: num(o.weight) || '', level: o.level || '', prio: !!o.prio }); },
+      onSubmit(o) {
+        if (!o.name) return false;
+        const data = { name: o.name, weight: num(o.weight) || '', level: o.level || '', prio: !!o.prio };
+        if (list.length) {
+          data.opos = list.filter((s) => o[`in_${s.id}`]).map((s) => s.id);
+          if (!data.opos.length) { toast('Tiene que estar en alguna oposición.'); return false; }
+          data.part = list.filter((s) => o[`in_${s.id}`] === 'parte').map((s) => s.id);
+          if (!data.opos.includes(t.subjectId)) data.subjectId = data.opos[0];
+        }
+        const up = store.patch('topics', t.id, data), other = o.same && store.get('topics', o.same);
+        if (other) { O.merge(up, other); toast('Juntados en un solo tema.'); }
+      },
     });
   },
   'slot.del'(el) {
@@ -5243,7 +5294,8 @@ regSubmit({
   'topic.add'(o, form) {
     if (!o.name) return;
     const sid = form.dataset.id;
-    store.put('topics', { subjectId: sid, name: o.name, order: store.count('topics', (t) => t.subjectId === sid), studied: false });
+    if (store.get('subjects', sid)?.opo) globalThis.__opo.newTopic(o.name, sid);
+    else store.put('topics', { subjectId: sid, name: o.name, order: store.count('topics', (t) => t.subjectId === sid), studied: false });
     form.reset();
   },
   'slot.add'(o, form) {
@@ -5346,6 +5398,203 @@ return { default: __default, uid };
   globalThis.__vigia = { card, checkAll, check };
   setTimeout(() => checkAll(), 5000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkAll(); });
+})();
+// ===== js/opos.js =====
+// Estudio, modo oposiciones: cada oposición es una asignatura con `opo: true`; un tema puede estar en varias (`topics.opos`).
+// TRONCAL, COINCIDENTE ALTO y COINCIDENTE salen solos de en cuántas está. El peso lo pone quien oposita.
+(() => {
+  const { store } = m_store;
+  const { esc, num, plural, today } = m_utils;
+  const { reg, regChange, openSheet, toast, tabs, empty } = m_ui;
+
+  const modes = () => {
+    const m = store.settings.study;
+    return { chosen: !!m, reg: m ? !!m.reg : true, opo: m ? !!m.opo : store.count('subjects', (s) => s.opo) > 0 || store.count('vigias') > 0 };
+  };
+  // Sin haber elegido pestaña, se abre donde ya haya cosas: nadie debe creer que ha perdido sus asignaturas
+  const view = () => {
+    const m = modes();
+    if (!(m.reg && m.opo)) return m.opo ? 'opo' : 'reg';
+    return store.getLocal('stView') || (store.count('subjects', (s) => s.opo) || !store.count('subjects', (s) => !s.opo) ? 'opo' : 'reg');
+  };
+  const opos = () => store.all('subjects', (s) => s.opo).sort((a, b) => (a.examDate || '9999').localeCompare(b.examDate || '9999') || a.name.localeCompare(b.name, 'es'));
+  const idsOf = (t) => (t.opos || []).filter((id) => store.get('subjects', id)?.opo);
+  // En cuántas está → cómo se llama. Troncal desde el 75 %; alto, si es más de la mitad.
+  function tier(count, total = opos().length) {
+    if (count < 2) return { k: 'uno', l: '' };
+    if (count / total >= 0.75) return { k: 'tron', l: 'TRONCAL' };
+    return count / total > 0.5 ? { k: 'alto', l: 'COINCIDENTE ALTO' } : { k: 'coin', l: 'COINCIDENTE' };
+  }
+  const names = (t) => idsOf(t).map((id) => `${store.get('subjects', id).name}${(t.part || []).includes(id) ? ' (en parte)' : ''}`).join(', ');
+  const tag = (t) => { const x = tier(idsOf(t).length); return x.l ? `<span class="op-tag ${x.k}">${x.l}</span> ` : ''; };
+  const order = (a, b) => idsOf(b).length - idsOf(a).length || num(b.weight) - num(a.weight) || (b.prio ? 1 : 0) - (a.prio ? 1 : 0) || (a.order ?? 0) - (b.order ?? 0);
+  const topics = () => store.all('topics', (t) => idsOf(t).length).sort(order);
+
+  // ---------- Cruzar temarios: proponer qué temas son el mismo ----------
+  const STOP = new Set('tema ley real decreto legislativo organica orden de del la las los el en y o por para que con su sus al un una se sobre como entre comunidad madrid texto refundido aprueba aprobado general regimen concepto principios clases'.split(' '));
+  const ALIAS = [[/constitucion/, 'ce'], [/estatuto basico/, '5/2015'], [/estatuto marco/, '55/2003'], [/procedimiento administrativo comun/, '39/2015'], [/regimen juridico del sector publico/, '40/2015'], [/transparencia/, '19/2013'], [/prevencion de riesgos/, '31/1995'], [/proteccion de datos/, '3/2018'], [/igualdad efectiva/, '3/2007'], [/contratos del sector publico/, '9/2017']];
+  const plain = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/^\s*(tema\s*)?\d{1,3}\s*[.):\-–]\s*/, '');
+  function print(name) {
+    const s = plain(name), laws = new Set(s.match(/\b\d{1,4}\/(?:19|20)\d\d\b/g) || []);
+    for (const [re, k] of ALIAS) if (re.test(s)) laws.add(k);
+    const words = new Set(s.replace(/\b\d{1,4}\/\d{4}\b/g, ' ').split(/[^a-z0-9ñ]+/).filter((w) => w.length > 2 && !STOP.has(w)).map((w) => w.replace(/(es|s)$/, '')));
+    return { s: s.replace(/[^a-z0-9/]+/g, ' ').trim(), laws, words };
+  }
+  function likeness(a, b) {
+    if (a.s === b.s) return 1;
+    const both = [...a.words].filter((w) => b.words.has(w)).length, dice = a.words.size + b.words.size ? (2 * both) / (a.words.size + b.words.size) : 0;
+    if (!a.laws.size || !b.laws.size) return dice;
+    const same = [...a.laws].filter((l) => b.laws.has(l)).length;
+    return same ? Math.max(dice, 0.5 * dice + 0.5 * (same / Math.max(a.laws.size, b.laws.size))) : dice * 0.5;
+  }
+
+  // ---------- Guardar ----------
+  const newTopic = (name, sid, extra = {}) => store.put('topics', { subjectId: sid, opos: [sid], name, order: store.count('topics'), studied: false, ...extra });
+  function join(t, sid, partly) {
+    const list = [...new Set([...idsOf(t), sid])];
+    store.patch('topics', t.id, { opos: list, part: partly ? [...new Set([...(t.part || []), sid])] : (t.part || []).filter((x) => x !== sid) });
+  }
+  // Junta dos temas en uno: no se pierde nada estudiado
+  function merge(keep, other) {
+    store.patch('topics', keep.id, {
+      opos: [...new Set([...idsOf(keep), ...idsOf(other)])], part: [...new Set([...(keep.part || []), ...(other.part || [])])],
+      studied: keep.studied || other.studied, studiedAt: keep.studiedAt || other.studiedAt || null,
+      weight: Math.max(num(keep.weight), num(other.weight)) || '', prio: keep.prio || other.prio, level: keep.level || other.level || '',
+    });
+    const has = store.count('reviews', (r) => r.topicId === keep.id);
+    for (const r of store.all('reviews', (r) => r.topicId === other.id)) { if (has) store.del('reviews', r.id); else store.patch('reviews', r.id, { topicId: keep.id }); }
+    store.all('mocks', (m) => m.topicId === other.id).forEach((m) => store.patch('mocks', m.id, { topicId: keep.id }));
+    store.del('topics', other.id);
+  }
+  // Quitar una oposición: los temas que también están en otras se quedan
+  function drop(sid) {
+    for (const t of store.all('topics', (t) => (t.opos || []).includes(sid) || t.subjectId === sid)) {
+      const rest = idsOf(t).filter((x) => x !== sid);
+      if (rest.length) store.patch('topics', t.id, { opos: rest, part: (t.part || []).filter((x) => x !== sid), subjectId: t.subjectId === sid ? rest[0] : t.subjectId });
+      else { store.all('reviews', (r) => r.topicId === t.id).forEach((r) => store.del('reviews', r.id)); store.del('topics', t.id); }
+    }
+  }
+
+  // Temario pegado (o Excel sin columna de oposiciones) en una oposición: antes de guardar, se confirman las coincidencias
+  function cross(sid, rows) {
+    const s = store.get('subjects', sid);
+    const pool = store.all('topics', (t) => idsOf(t).length && !idsOf(t).includes(sid)).map((t) => ({ t, p: print(t.name) }));
+    const mine = new Set(store.all('topics', (t) => idsOf(t).includes(sid)).map((t) => print(t.name).s));
+    const used = new Set();
+    const list = rows.filter((r) => !mine.has(print(r.name).s)).map((r) => {
+      const p = print(r.name), found = pool.filter((x) => !used.has(x.t.id)).map((x) => ({ t: x.t, v: likeness(p, x.p) })).filter((x) => x.v >= 0.45).sort((a, b) => b.v - a.v).slice(0, 3);
+      const sure = found[0]?.v >= 0.75;
+      if (sure) used.add(found[0].t.id);
+      return { ...r, found, sure };
+    });
+    const save = (choice) => {
+      let same = 0;
+      list.forEach((r, i) => {
+        const [how, id] = String(choice[`m${i}`] || 'new').split(':'), t = id && store.get('topics', id);
+        if (t) { join(t, sid, how === 'part'); if (r.data.weight && !num(t.weight)) store.patch('topics', t.id, { weight: r.data.weight }); same++; } else newTopic(r.name, sid, r.data);
+      });
+      toast(`${plural(list.length, 'tema añadido', 'temas añadidos')}${same ? ` · ${plural(same, 'coincidía con otra oposición', 'coincidían con otra oposición')}` : ''}.`, { emoji: '📚' });
+    };
+    if (!list.length) { toast('Esos temas ya estaban.'); return; }
+    const doubt = list.map((r, i) => ({ r, i })).filter((x) => x.r.found.length);
+    if (!doubt.length) { save({}); return; }
+    openSheet({
+      title: `Cruzar con ${s.name}`,
+      body: `<p class="muted small">${doubt.length === 1 ? 'Revisa este: ¿ya lo tienes' : `Revisa estos ${doubt.length}: ¿ya los tienes`} en otra oposición? Lo demás (${list.length - doubt.length}) entra como tema nuevo.</p>
+        ${doubt.map(({ r, i }) => `<label class="op-cross"><b>${esc(r.name)}</b><select name="m${i}">
+          <option value="new">Es un tema nuevo</option>
+          ${r.found.map((f, j) => `<option value="same:${f.t.id}" ${r.sure && !j ? 'selected' : ''}>Es el mismo: ${esc(f.t.name)} (${esc(names(f.t))})</option><option value="part:${f.t.id}">Coincide en parte: ${esc(f.t.name)}</option>`).join('')}</select></label>`).join('')}`,
+      submit: 'Guardar temario',
+      onSubmit(o) { save(o); },
+    });
+  }
+
+  // Excel con columna «Oposiciones» (separadas por comas): crea las que falten y aprovecha los temas que ya hubiera
+  function importRows(rows) {
+    const byName = (n) => store.all('subjects', (x) => x.name.trim().toLowerCase() === n.toLowerCase())[0];
+    const subject = (n) => {
+      const s = byName(n);
+      if (s?.opo) return s.id;
+      if (!s) return store.put('subjects', { name: n, opo: true, color: '#6c8cff', slots: [], reminders: [...(store.settings.studyReminders || [])] }).id;
+      store.patch('subjects', s.id, { opo: true });
+      store.all('topics', (t) => t.subjectId === s.id && !(t.opos || []).length).forEach((t) => store.patch('topics', t.id, { opos: [s.id] }));
+      return s.id;
+    };
+    const all = new Map();
+    for (const t of store.all('topics')) if (!all.has(print(t.name).s)) all.set(print(t.name).s, t);
+    const before = new Set([...all.values()].map((t) => t.subjectId));
+    let n = 0;
+    for (const r of rows) {
+      const ids = r.opos.map(subject), part = r.part.map(subject);
+      if (!ids.length) continue;
+      const old = all.get(print(r.name).s);
+      const data = { ...r.data, opos: ids, part, subjectId: ids[0] };
+      const rec = old ? store.patch('topics', old.id, data) : store.put('topics', { name: r.name, order: store.count('topics'), studied: false, ...data });
+      store.all('reviews', (x) => x.topicId === rec.id).forEach((x) => store.patch('reviews', x.id, { subjectId: ids[0] }));
+      all.set(print(r.name).s, rec);
+      n++;
+    }
+    // Una asignatura que se ha quedado sin temas (p. ej. «TRONCALES») y sin nada propio, sobra
+    for (const s of store.all('subjects', (x) => !x.opo && before.has(x.id))) {
+      if (!store.count('topics', (t) => t.subjectId === s.id) && !(s.slots || []).length && !s.examDate && !store.count('mocks', (m) => m.subjectId === s.id)) store.del('subjects', s.id);
+    }
+    const m = modes();
+    // Lo que ya se hubiera elegido se respeta
+    store.setSettings({ study: { reg: m.chosen ? m.reg : store.count('subjects', (s) => !s.opo) > 0, opo: true } });
+    return n;
+  }
+
+  // ---------- Pantalla ----------
+  const filterOf = () => store.getLocal('opoFilter') || '';
+  function temario() {
+    const list = opos(), all = topics(), f = filterOf();
+    const count = (k) => all.filter((t) => tier(idsOf(t).length).k === k).length;
+    const chips = [['', 'Todos', all.length], ['tron', 'Troncales', count('tron')], ['alto', 'Coinc. alto', count('alto')], ['coin', 'Coincidentes', count('coin')], ...list.map((s) => [s.id, s.name, all.filter((t) => idsOf(t).includes(s.id)).length])].filter(([k, , n]) => !k || n);
+    const show = !f ? all : all.filter((t) => (['tron', 'alto', 'coin'].includes(f) ? tier(idsOf(t).length).k === f : idsOf(t).includes(f)));
+    const kit = globalThis.__studyKit;
+    if (!all.length) return empty('📚', 'Añade tus oposiciones en la pestaña «Oposiciones» y pega sus temarios, o sube un Excel con las columnas Tema, Peso y Oposiciones.', `<button type="button" class="btn primary" data-act="opo.new">+ Oposición</button> ${kit.xlsBtn('', 'opo')}`);
+    const done = all.filter((t) => t.studied).length;
+    return `<section class="card">${m_ui.bar((done / all.length) * 100)}<p class="small">${done} de ${all.length} temas estudiados. Cada uno cuenta para todas las oposiciones que lo tienen.</p></section>
+      ${kit.focusCard(all)}
+      <div class="quick-row op-filter">${chips.map(([k, l, n]) => `<button type="button" class="chip-btn ${f === k ? 'on' : ''}" aria-pressed="${f === k}" data-act="opo.filter" data-v="${k}">${esc(l)} · ${n}</button>`).join('')}</div>
+      <div class="list">${show.map((t) => kit.topicRow(t, store.all('reviews', (r) => r.topicId === t.id))).join('')}</div>
+      <div class="quick-row">${kit.xlsBtn('', 'opo')}</div>
+      <p class="small muted">Excel con columnas Tema, Peso, Oposiciones (separadas por comas) y, si quieres, En parte y Prioritario.</p>`;
+  }
+  function convocatorias() {
+    const list = opos(), all = topics();
+    return `<div class="quick-row"><button type="button" class="btn primary sm" data-act="opo.new">+ Oposición</button></div>
+      ${list.length ? `<p class="small muted">Dentro de cada una: su temario, horario, repasos, simulacros y cuenta atrás.</p><div class="list cards">${list.map((s) => globalThis.__studyKit.card(s)).join('')}</div>` : '<p class="muted">Todavía no hay ninguna.</p>'}`;
+  }
+  function repasos() {
+    const ids = new Set(topics().map((t) => t.id));
+    return globalThis.__studyKit.reviewList(store.all('reviews', (r) => ids.has(r.topicId)));
+  }
+  function page() {
+    const tab = store.getLocal('opoTab') || 'temario';
+    const body = tab === 'opos' ? convocatorias() : tab === 'repasos' ? repasos() : tab === 'vigiladas' ? globalThis.__vigia?.card() || '' : temario();
+    return `${tabs([{ id: 'temario', label: 'Temario' }, { id: 'opos', label: 'Oposiciones' }, { id: 'repasos', label: 'Repasos' }, { id: 'vigiladas', label: 'Vigiladas' }], tab, 'opo.tab')}<div class="tab-body">${body}</div>`;
+  }
+
+  const set = (k, v) => { store.setLocal(k, v); store.emit({ ui: true }); };
+  reg({
+    'opo.tab'(el) { set('opoTab', el.dataset.v); },
+    'opo.view'(el) { set('stView', el.dataset.v); },
+    'opo.filter'(el) { set('opoFilter', el.dataset.v); },
+    'opo.mode'(el) {
+      const v = el.dataset.v;
+      store.setLocal('stView', v === 'reg' ? 'reg' : 'opo', { silent: true });
+      store.setSettings({ study: { reg: v !== 'opo', opo: v !== 'reg' } });
+    },
+  });
+  regChange({
+    'opo.modeset'(el) {
+      const m = modes(), next = { reg: m.reg, opo: m.opo, [el.dataset.k]: el.checked };
+      if (!next.reg && !next.opo) { el.checked = true; toast('Deja al menos uno marcado.'); return; }
+      store.setSettings({ study: next });
+    },
+  });
+  globalThis.__opo = { modes, view, opos, idsOf, tier, tag, names, order, topics, cross, importRows, merge, drop, newTopic, page, likeness, print };
 })();
 // ===== js/views/home.js =====
 const m_views_home = (() => {
@@ -7688,6 +7937,7 @@ const __default = {
         <p class="small muted">Cada tarea, evento, sesión, recordatorio de salud o pago admite hasta 5 avisos. ${ONE_FILE ? (store.getLocal('push') ? '' : 'Para que lleguen también con la app cerrada, activa los avisos en este móvil.') : srv ? '' : 'Sin el servidor de Node, los avisos llegan mientras la app está abierta o en segundo plano reciente.'}</p>
       `)}`)}
       ${group('mods', 'grid', 'Módulos', 'Qué partes de la app quieres ver', `
+      ${section('Estudio', ['reg', 'opo'].map((k) => `<label class="toggle"><input type="checkbox" data-change="opo.modeset" data-k="${k}" ${globalThis.__opo.modes()[k] ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">${k === 'reg' ? 'Estudios reglados<small>Asignaturas, temas, horario, repasos y simulacros</small>' : 'Oposiciones<small>Temarios cruzados, cuenta atrás y páginas vigiladas</small>'}</span></label>`).join(''))}
       ${section('', `<p class="small muted">Activa solo lo que vayas a usar. Lo que quites se oculta, pero tus datos se guardan.</p><label class="toggle"><input type="checkbox" data-change="set.modall" ${(globalThis.__MODS_LIST || []).every(([id]) => globalThis.__modOn(id)) ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Todos activos<small>Enciende o apaga todos los módulos a la vez (Agenda siempre se queda)</small></span></label>${(globalThis.__MODS_LIST || []).map(([id, l]) => `<label class=\"toggle\"><input type=\"checkbox\" data-change=\"set.mod\" data-k=\"${id}\" ${globalThis.__modOn(id) ? 'checked' : ''}><span class=\"switch\"></span><span class=\"toggle-text\">${l}</span></label>`).join('')}`)}`)}
       ${group('data', 'download', 'Datos y ayuda', 'Copias, sincronizar y mejoras', `
       ${section('Copia de seguridad', `<div class="quick-row">
@@ -7722,7 +7972,7 @@ const __default = {
         <button class="btn ghost sm" data-act="welcome.sample">Cargar datos de ejemplo</button>
         <button class="btn ghost sm danger-text" data-act="data.reset">Borrar todos mis datos</button></div>`)}`)}
 
-      <p class="center small muted">App TDAH · V2.65.0.0 · Hecha con cariño, sin culpa 💛</p>`;
+      <p class="center small muted">App TDAH · V2.66.0.0 · Hecha con cariño, sin culpa 💛</p>`;
   },
 };
 
@@ -7977,6 +8227,8 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.66.0.0', 'Estudio: modo oposiciones (se elige en Ajustes › Módulos): temarios cruzados con TRONCAL y COINCIDENTE, ordenados por cuántas lo tienen y por peso'],
+  ['V2.66.0.0', 'Perfil: la foto con icono ya no sale estirada · «Foto» o «Ambos» sin foto abren la galería'],
   ['V2.65.0.0', 'Estudio: páginas vigiladas. Pega la página de una convocatoria y, si hay algo nuevo, te llega una tarea «OPOS» (también en Radar)'],
   ['V2.65.0.0', 'Ejercicio: el año, en una sola imagen (toca y ves mes, actividad y tiempo) · el color dice si fue moderado o intenso'],
   ['V2.64.1.0', 'Presupuesto: una ✕ que quita de verdad, también lo antiguo, y «Este mes no» en el presupuesto del mes'],
@@ -8283,6 +8535,7 @@ regChange({
       const data = await compressImage(f, 256, 0.85);
       try { localStorage.setItem('tdah.avatar', data); } catch { toast('La imagen es demasiado grande.'); return; }
       store.emit({ local: 'avatar' });
+      if (el.dataset.mode) store.setSettings({ avatarMode: el.dataset.mode });
       toast('Foto guardada.', { emoji: '📷' });
     } catch { toast('No se pudo leer la imagen.'); }
   },
@@ -8494,7 +8747,12 @@ regChange({ 'goal.ms'(el, ev) { _goalMs?.(el, ev); } });
 
 reg({
   'proj.complete'(el) { store.patch('projects', el.dataset.id, { status: 'hecho' }); toast('Proyecto marcado como terminado.', { emoji: '✅' }); },
-  'prof.mode'(el) { store.setSettings({ avatarMode: el.dataset.v }); },
+  'prof.mode'(el) {
+    const v = el.dataset.v, input = document.querySelector('[data-change="prof.photo"]');
+    // Sin foto en este dispositivo, «Foto» y «Ambos» abren directamente la galería
+    if (v !== 'icon' && !photoNow() && input) { input.dataset.mode = v; input.click(); return; }
+    store.setSettings({ avatarMode: v });
+  },
   'prof.emoji'(el) { store.setSettings({ avatar: el.dataset.v }); },
   'game.convert'(el) {
     const w = wallet();
@@ -8589,7 +8847,7 @@ function gameCard() {
     const s = store.settings;
     const hasPhoto = !!photoNow();
     const eff = (s.avatarMode || 'auto') === 'auto' ? (hasPhoto ? 'photo' : 'icon') : s.avatarMode;
-    const modeChips = `<p class="label">Cómo se ve tu avatar</p><div class="chips">${[['photo', 'Foto'], ['icon', 'Icono'], ['both', 'Ambos']].map(([v, l]) => `<button type="button" class="chip-btn ${eff === v ? 'on' : ''}" data-act="prof.mode" data-v="${v}">${l}</button>`).join('')}</div>${!hasPhoto && eff !== 'icon' ? '<p class="small muted">Sube una foto para verla aquí.</p>' : ''}`;
+    const modeChips = `<p class="label">Cómo se ve tu avatar</p><div class="chips">${[['photo', 'Foto'], ['icon', 'Icono'], ['both', 'Ambos']].map(([v, l]) => `<button type="button" class="chip-btn ${eff === v ? 'on' : ''}" data-act="prof.mode" data-v="${v}">${l}</button>`).join('')}</div>${!hasPhoto && eff !== 'icon' ? '<p class="small muted">En este dispositivo no hay foto guardada (no viaja entre dispositivos). Toca «Foto» o «Ambos» para ponerla.</p>' : ''}`;
     const bio = `<div class="field"><label for="prof-bio">Mi bio</label><textarea id="prof-bio" rows="3" maxlength="240" data-change="prof.bio" placeholder="Una frase sobre ti (opcional)">${esc(s.bio || '')}</textarea></div>`;
     const a1 = '<p class="muted small">La foto se queda solo en este dispositivo.</p>';
     h = h.includes(a1) ? h.replace(a1, (m) => m + modeChips) : h + modeChips;
