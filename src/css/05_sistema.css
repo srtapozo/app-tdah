@@ -169,6 +169,11 @@ body.eris-space .set-group { background:rgba(255,255,255,.07); border-color:rgba
 .op-tag{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:0 8px;color:#fff;background:#3f73c4;vertical-align:baseline}
 .op-tag.tron{background:#8a3b2a}.op-tag.alto{background:#8a5a00}.op-tag.coin{background:#2f6a52}
 .op-filter{flex-wrap:wrap}
+.op-group>summary{display:flex;justify-content:space-between;align-items:center;gap:var(--e2);min-height:44px;cursor:pointer}
+.op-group>summary small{color:var(--muted);text-align:right}
+.op-group>summary::after{content:'▾';flex:none}.op-group[open]>summary::after{content:'▴'}
+.op-group>summary strong{flex:1}
+.op-group>.list{margin-top:var(--e2)}
 .op-cross{display:flex;flex-direction:column;gap:4px;margin:0 0 var(--e3)}
 .op-cross select,.op-in select{width:100%;max-width:100%}
 .op-in{border:0;padding:0;margin:var(--e3) 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:var(--e2)}

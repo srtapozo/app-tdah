@@ -2,7 +2,7 @@
 const m_views_study = (() => {
 const { store } = m_store;
 const { esc, today, relDay, fmtShort, fmtDate, cap, DAYS_SHORT, DAYS_LONG, WEEK_ORDER, toMin, fmtDur, plural, num, uid } = m_utils;
-const { studyStats, topicsOf, createReviews, removeFutureReviews, REVIEW_STEPS } = m_core;
+const { studyStats, topicsOf, createReviews, removeFutureReviews, spreadReviews, REVIEW_STEPS } = m_core;
 const { reg, regChange, regSubmit, openSheet, closeSheet, toast, tabs, bar, field, reminderEditor, readReminders, empty, confirmSheet } = m_ui;
 const { icon, svg } = m_icons;
 // Estudio: asignaturas > temas, temario pegado, repasos espaciados, cuenta atrás, ritmo, horario y simulacros.
@@ -85,7 +85,7 @@ function topicRow(t, reviews) {
 }
 function reviewList(reviews) {
   const pending = reviews.filter((r) => !r.done).sort((a, b) => a.date.localeCompare(b.date));
-  return `<p class="muted small">Al marcar un tema como estudiado, programo repasos a los ${REVIEW_STEPS.join(', ')} días (antes del examen). Los que tocan aparecen en Hoy.</p>
+  return `<p class="muted small">Al marcar un tema como estudiado, programo repasos a los ${REVIEW_STEPS.join(', ')} días (antes del examen)${(store.settings.reviewsDay ?? 2) ? `, como mucho ${store.settings.reviewsDay ?? 2} al día` : ''}. Los que tocan aparecen en Hoy.</p>
     ${pending.length ? `<div class="list">${pending.slice(0, 40).map((r) => {
       const t = store.get('topics', r.topicId);
       return `<div class="row"><span class="time-pill">${relDay(r.date)}</span><span class="row-main"><span class="row-title">${esc(t?.name || 'Tema')}</span><span class="row-meta">Repaso ${r.n} · ${fmtShort(r.date)}</span></span>
@@ -158,6 +158,7 @@ async function importXls(file, sid, mode) {
     }
   }
   if (opoRows.length) n += globalThis.__opo.importRows(opoRows);
+  spreadReviews();
   if (crossRows.length) { globalThis.__opo.cross(sid, crossRows); return; }
   if (mode === 'opo' && !opoRows.length) { toast('Para cargarlo aquí, el Excel necesita una columna «Oposiciones».', { ms: 6000 }); return; }
   toast(n ? `${plural(n, 'tema cargado', 'temas cargados')}.` : 'No he encontrado temas. La primera columna debe ser «Tema».');
@@ -310,6 +311,7 @@ regChange({
     if (el.checked) {
       const up = store.patch('topics', t.id, { studied: true, studiedAt: today() });
       createReviews(up);
+      spreadReviews();
       toast('¡Tema estudiado! Repasos programados.', { emoji: '📚' });
     } else {
       store.patch('topics', t.id, { studied: false, studiedAt: null });

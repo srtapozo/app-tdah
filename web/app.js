@@ -410,7 +410,7 @@ class Store {
 
   // ---------- Copia de seguridad ----------
   exportJSON() {
-    return { app: 'App TDAH', version: 1, appVersion: 'V2.67.0.0', exportedAt: new Date().toISOString(), data: this.data };
+    return { app: 'App TDAH', version: 1, appVersion: 'V2.68.0.0', exportedAt: new Date().toISOString(), data: this.data };
   }
   importJSON(obj) {
     if (!obj?.data) throw new Error('Archivo no válido');
@@ -1217,6 +1217,27 @@ function createReviews(topic) {
     store.put('reviews', { id: `${topic.id}-r${i + 1}`, topicId: topic.id, subjectId: topic.subjectId, date, n: i + 1, done: false });
   });
 }
+// Como mucho N repasos al día (Ajustes de Estudio; 0, sin límite): los que sobran pasan al siguiente hueco, sin amontonarse.
+// Solo se mueven los que aún no han llegado, y cada tema conserva el orden de sus repasos.
+function spreadReviews() {
+  const max = store.settings.reviewsDay ?? 2;
+  if (!max) return;
+  const t = today(), all = store.all('reviews'), used = {}, last = {};
+  const rank = (r) => { const x = store.get('topics', r.topicId) || {}; return (x.opos?.length || 1) * 1000 + (Number(x.weight) || 0); };
+  const later = all.filter((r) => !r.done && r.date > t).sort((a, b) => a.date.localeCompare(b.date) || a.n - b.n || rank(b) - rank(a));
+  for (const r of all.filter((r) => !later.includes(r))) {
+    if (!r.done) used[r.date] = (used[r.date] || 0) + 1;
+    if (!last[r.topicId] || r.date > last[r.topicId]) last[r.topicId] = r.date;
+  }
+  for (const r of later) {
+    let d = last[r.topicId] && last[r.topicId] >= r.date ? addDays(last[r.topicId], 1) : r.date;
+    while ((used[d] || 0) >= max) d = addDays(d, 1);
+    const topic = store.get('topics', r.topicId), exam = (topic?.opos?.length ? topic.opos : [r.subjectId]).map((id) => store.get('subjects', id)?.examDate).filter((x) => x && x > t).sort()[0];
+    if (exam && d >= exam) d = r.date; // antes del examen, aunque ese día haya más
+    used[d] = (used[d] || 0) + 1; last[r.topicId] = d;
+    if (d !== r.date) store.patch('reviews', r.id, { date: d });
+  }
+}
 function removeFutureReviews(topicId) {
   for (const r of store.all('reviews', (r) => r.topicId === topicId && !r.done)) {
     store.del('reviews', r.id);
@@ -1468,7 +1489,7 @@ function addToShopping(name, extra = {}) {
   return true;
 }
 const inPantry = (name) => store.all('pantry', (p) => norm(p.name) === norm(name)).length > 0;
-return { cycleOn, cycleInfo, phaseOf, periodDay, intimOn, perEnd, uid, isOpen, tasksOn, overdueTasks, inboxTasks, doneOn, day, patchDay, newTask, rankTasks, todayPlan, completeTask, dropTask, moveTask, smartPostpone, nextChoreDate, choreOccurrences, freqLabel, REVIEW_STEPS, createReviews, removeFutureReviews, studyStats, topicsOf, HEALTH_KINDS, isBuy, healthKind, healthIcon, healthOn, hlogId, healthToday, doseTimes, doseLogs, doseLeft, doseOpen, monthRec, paymentsOn, upcomingPayments, ensureGenerated, itemsForDate, SECTIONS, guessSection, addToShopping, inPantry, choreMine, refreshChore, afterSteps };
+return { cycleOn, cycleInfo, phaseOf, periodDay, intimOn, perEnd, uid, isOpen, tasksOn, overdueTasks, inboxTasks, doneOn, day, patchDay, newTask, rankTasks, todayPlan, completeTask, dropTask, moveTask, smartPostpone, nextChoreDate, choreOccurrences, freqLabel, REVIEW_STEPS, createReviews, spreadReviews, removeFutureReviews, studyStats, topicsOf, HEALTH_KINDS, isBuy, healthKind, healthIcon, healthOn, hlogId, healthToday, doseTimes, doseLogs, doseLeft, doseOpen, monthRec, paymentsOn, upcomingPayments, ensureGenerated, itemsForDate, SECTIONS, guessSection, addToShopping, inPantry, choreMine, refreshChore, afterSteps };
 })();
 
 // ===== js/theme.js =====
@@ -4991,7 +5012,7 @@ return { default: __default };
 const m_views_study = (() => {
 const { store } = m_store;
 const { esc, today, relDay, fmtShort, fmtDate, cap, DAYS_SHORT, DAYS_LONG, WEEK_ORDER, toMin, fmtDur, plural, num, uid } = m_utils;
-const { studyStats, topicsOf, createReviews, removeFutureReviews, REVIEW_STEPS } = m_core;
+const { studyStats, topicsOf, createReviews, removeFutureReviews, spreadReviews, REVIEW_STEPS } = m_core;
 const { reg, regChange, regSubmit, openSheet, closeSheet, toast, tabs, bar, field, reminderEditor, readReminders, empty, confirmSheet } = m_ui;
 const { icon, svg } = m_icons;
 // Estudio: asignaturas > temas, temario pegado, repasos espaciados, cuenta atrás, ritmo, horario y simulacros.
@@ -5074,7 +5095,7 @@ function topicRow(t, reviews) {
 }
 function reviewList(reviews) {
   const pending = reviews.filter((r) => !r.done).sort((a, b) => a.date.localeCompare(b.date));
-  return `<p class="muted small">Al marcar un tema como estudiado, programo repasos a los ${REVIEW_STEPS.join(', ')} días (antes del examen). Los que tocan aparecen en Hoy.</p>
+  return `<p class="muted small">Al marcar un tema como estudiado, programo repasos a los ${REVIEW_STEPS.join(', ')} días (antes del examen)${(store.settings.reviewsDay ?? 2) ? `, como mucho ${store.settings.reviewsDay ?? 2} al día` : ''}. Los que tocan aparecen en Hoy.</p>
     ${pending.length ? `<div class="list">${pending.slice(0, 40).map((r) => {
       const t = store.get('topics', r.topicId);
       return `<div class="row"><span class="time-pill">${relDay(r.date)}</span><span class="row-main"><span class="row-title">${esc(t?.name || 'Tema')}</span><span class="row-meta">Repaso ${r.n} · ${fmtShort(r.date)}</span></span>
@@ -5147,6 +5168,7 @@ async function importXls(file, sid, mode) {
     }
   }
   if (opoRows.length) n += globalThis.__opo.importRows(opoRows);
+  spreadReviews();
   if (crossRows.length) { globalThis.__opo.cross(sid, crossRows); return; }
   if (mode === 'opo' && !opoRows.length) { toast('Para cargarlo aquí, el Excel necesita una columna «Oposiciones».', { ms: 6000 }); return; }
   toast(n ? `${plural(n, 'tema cargado', 'temas cargados')}.` : 'No he encontrado temas. La primera columna debe ser «Tema».');
@@ -5299,6 +5321,7 @@ regChange({
     if (el.checked) {
       const up = store.patch('topics', t.id, { studied: true, studiedAt: today() });
       createReviews(up);
+      spreadReviews();
       toast('¡Tema estudiado! Repasos programados.', { emoji: '📚' });
     } else {
       store.patch('topics', t.id, { studied: false, studiedAt: null });
@@ -5515,6 +5538,7 @@ return { default: __default, uid };
           globalThis.__studyKit.reviewsFor(t.id); same++;
         } else globalThis.__studyKit.reviewsFor(newTopic(r.name, sid, r.data).id);
       });
+      m_core.spreadReviews();
       toast(`${plural(list.length, 'tema añadido', 'temas añadidos')}${same ? ` · ${plural(same, 'coincidía con otra oposición', 'coincidían con otra oposición')}` : ''}.`, { emoji: '📚' });
     };
     if (!list.length) { toast('Esos temas ya estaban.'); return; }
@@ -5568,22 +5592,33 @@ return { default: __default, uid };
     return n;
   }
 
-  const settingsHTML = () => ['reg', 'opo'].map((k) => `<label class="toggle"><input type="checkbox" data-change="opo.modeset" data-k="${k}" ${modes()[k] ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">${k === 'reg' ? 'Estudios reglados<small>Asignaturas, temas, horario, repasos y simulacros</small>' : 'Oposiciones<small>Temarios cruzados, cuenta atrás y páginas vigiladas</small>'}</span></label>`).join('');
+  const perDay = () => `<label class="field">Repasos al día, como mucho<select data-change="opo.perday">${[1, 2, 3, 4, 5, 0].map((n) => `<option value="${n}" ${(store.settings.reviewsDay ?? 2) === n ? 'selected' : ''}>${n || 'Sin límite'}</option>`).join('')}</select></label>`;
+  const settingsHTML = () => perDay() + ['reg', 'opo'].map((k) => `<label class="toggle"><input type="checkbox" data-change="opo.modeset" data-k="${k}" ${modes()[k] ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">${k === 'reg' ? 'Estudios reglados<small>Asignaturas, temas, horario, repasos y simulacros</small>' : 'Oposiciones<small>Temarios cruzados, cuenta atrás y páginas vigiladas</small>'}</span></label>`).join('');
 
   // ---------- Pantalla ----------
   const filterOf = () => store.getLocal('opoFilter') || '';
+  // Un desplegable por grupo; cada uno recuerda si estaba abierto
+  const GROUPS = [['tron', 'Troncales'], ['alto', 'Coincidentes altos'], ['coin', 'Coincidentes'], ['uno', 'De una sola oposición']];
+  const openGroups = () => store.getLocal('opoOpen', ['tron']);
+  globalThis.__opoFold = (el, k) => { const l = openGroups().filter((x) => x !== k); store.setLocal('opoOpen', el.open ? [...l, k] : l, { silent: true }); };
+  function groups(show) {
+    return GROUPS.map(([k, label]) => {
+      const l = show.filter((t) => tier(idsOf(t).length).k === k);
+      if (!l.length) return '';
+      return `<details class="card op-group" data-g="${k}" ${openGroups().includes(k) ? 'open' : ''} ontoggle="globalThis.__opoFold(this,'${k}')"><summary><strong>${label}</strong><small>${l.filter((t) => t.studied).length} de ${l.length} estudiados</small></summary><div class="list">${l.map((t) => globalThis.__studyKit.topicRow(t, store.all('reviews', (r) => r.topicId === t.id))).join('')}</div></details>`;
+    }).join('');
+  }
   function temario() {
     const list = opos(), all = topics(), f = filterOf();
-    const count = (k) => all.filter((t) => tier(idsOf(t).length).k === k).length;
-    const chips = [['', 'Todos', all.length], ['tron', 'Troncales', count('tron')], ['alto', 'Coinc. alto', count('alto')], ['coin', 'Coincidentes', count('coin')], ...list.map((s) => [s.id, s.name, all.filter((t) => idsOf(t).includes(s.id)).length])].filter(([k, , n]) => !k || n);
-    const show = !f ? all : all.filter((t) => (['tron', 'alto', 'coin'].includes(f) ? tier(idsOf(t).length).k === f : idsOf(t).includes(f)));
+    const chips = [['', 'Todas', all.length], ...list.map((s) => [s.id, s.name, all.filter((t) => idsOf(t).includes(s.id)).length])].filter(([k, , n]) => !k || n);
+    const show = list.some((s) => s.id === f) ? all.filter((t) => idsOf(t).includes(f)) : all;
     const kit = globalThis.__studyKit;
     if (!all.length) return empty('📚', 'Añade tus oposiciones en la pestaña «Oposiciones» y pega sus temarios, o sube un Excel con las columnas Tema, Peso y Oposiciones.', `<button type="button" class="btn primary" data-act="opo.new">+ Oposición</button> ${kit.xlsBtn('', 'opo')}`);
     const done = all.filter((t) => t.studied).length;
     return `<section class="card">${m_ui.bar((done / all.length) * 100)}<p class="small">${done} de ${all.length} temas estudiados. Cada uno cuenta para todas las oposiciones que lo tienen.</p></section>
       ${kit.focusCard(all)}
       <div class="quick-row op-filter">${chips.map(([k, l, n]) => `<button type="button" class="chip-btn ${f === k ? 'on' : ''}" aria-pressed="${f === k}" data-act="opo.filter" data-v="${k}">${esc(l)} · ${n}</button>`).join('')}</div>
-      <div class="list">${show.map((t) => kit.topicRow(t, store.all('reviews', (r) => r.topicId === t.id))).join('')}</div>
+      ${groups(show)}
       <div class="quick-row">${kit.xlsBtn('', 'opo')}</div>
       <p class="small muted">Excel con columnas Tema, Peso, Oposiciones (separadas por comas) y, si quieres, En parte, Prioritario y Estudiado (sí o la fecha).</p>`;
   }
@@ -5614,6 +5649,7 @@ return { default: __default, uid };
     },
   });
   regChange({
+    'opo.perday'(el) { store.setSettings({ reviewsDay: Number(el.value) }); m_core.spreadReviews(); },
     'opo.modeset'(el) {
       const m = modes(), next = { reg: m.reg, opo: m.opo, [el.dataset.k]: el.checked };
       if (!next.reg && !next.opo) { el.checked = true; toast('Deja al menos uno marcado.'); return; }
@@ -7998,7 +8034,7 @@ const __default = {
         <button class="btn ghost sm" data-act="welcome.sample">Cargar datos de ejemplo</button>
         <button class="btn ghost sm danger-text" data-act="data.reset">Borrar todos mis datos</button></div>`)}`)}
 
-      <p class="center small muted">App TDAH · V2.67.0.0 · Hecha con cariño, sin culpa 💛</p>`;
+      <p class="center small muted">App TDAH · V2.68.0.0 · Hecha con cariño, sin culpa 💛</p>`;
   },
 };
 
@@ -8279,6 +8315,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.68.0.0', 'Estudio: como mucho 2 repasos al día (se cambia en sus Ajustes) · el temario, en desplegables: troncales, coincidentes y de una sola'],
   ['V2.67.0.0', 'Estudio: el Excel puede traer la columna «Estudiado» y sus repasos quedan programados'],
   ['V2.67.0.0', 'Avisos: «Hecho» en cada cosa que puedes adelantar · Estudio: botón «Ajustes» al final para quedarte solo con oposiciones'],
   ['V2.66.0.0', 'Estudio: modo oposiciones (se elige en Ajustes): temarios cruzados con TRONCAL y COINCIDENTE, ordenados por cuántas lo tienen y por peso'],

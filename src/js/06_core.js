@@ -215,6 +215,27 @@ function createReviews(topic) {
     store.put('reviews', { id: `${topic.id}-r${i + 1}`, topicId: topic.id, subjectId: topic.subjectId, date, n: i + 1, done: false });
   });
 }
+// Como mucho N repasos al día (Ajustes de Estudio; 0, sin límite): los que sobran pasan al siguiente hueco, sin amontonarse.
+// Solo se mueven los que aún no han llegado, y cada tema conserva el orden de sus repasos.
+function spreadReviews() {
+  const max = store.settings.reviewsDay ?? 2;
+  if (!max) return;
+  const t = today(), all = store.all('reviews'), used = {}, last = {};
+  const rank = (r) => { const x = store.get('topics', r.topicId) || {}; return (x.opos?.length || 1) * 1000 + (Number(x.weight) || 0); };
+  const later = all.filter((r) => !r.done && r.date > t).sort((a, b) => a.date.localeCompare(b.date) || a.n - b.n || rank(b) - rank(a));
+  for (const r of all.filter((r) => !later.includes(r))) {
+    if (!r.done) used[r.date] = (used[r.date] || 0) + 1;
+    if (!last[r.topicId] || r.date > last[r.topicId]) last[r.topicId] = r.date;
+  }
+  for (const r of later) {
+    let d = last[r.topicId] && last[r.topicId] >= r.date ? addDays(last[r.topicId], 1) : r.date;
+    while ((used[d] || 0) >= max) d = addDays(d, 1);
+    const topic = store.get('topics', r.topicId), exam = (topic?.opos?.length ? topic.opos : [r.subjectId]).map((id) => store.get('subjects', id)?.examDate).filter((x) => x && x > t).sort()[0];
+    if (exam && d >= exam) d = r.date; // antes del examen, aunque ese día haya más
+    used[d] = (used[d] || 0) + 1; last[r.topicId] = d;
+    if (d !== r.date) store.patch('reviews', r.id, { date: d });
+  }
+}
 function removeFutureReviews(topicId) {
   for (const r of store.all('reviews', (r) => r.topicId === topicId && !r.done)) {
     store.del('reviews', r.id);
@@ -466,6 +487,6 @@ function addToShopping(name, extra = {}) {
   return true;
 }
 const inPantry = (name) => store.all('pantry', (p) => norm(p.name) === norm(name)).length > 0;
-return { cycleOn, cycleInfo, phaseOf, periodDay, intimOn, perEnd, uid, isOpen, tasksOn, overdueTasks, inboxTasks, doneOn, day, patchDay, newTask, rankTasks, todayPlan, completeTask, dropTask, moveTask, smartPostpone, nextChoreDate, choreOccurrences, freqLabel, REVIEW_STEPS, createReviews, removeFutureReviews, studyStats, topicsOf, HEALTH_KINDS, isBuy, healthKind, healthIcon, healthOn, hlogId, healthToday, doseTimes, doseLogs, doseLeft, doseOpen, monthRec, paymentsOn, upcomingPayments, ensureGenerated, itemsForDate, SECTIONS, guessSection, addToShopping, inPantry, choreMine, refreshChore, afterSteps };
+return { cycleOn, cycleInfo, phaseOf, periodDay, intimOn, perEnd, uid, isOpen, tasksOn, overdueTasks, inboxTasks, doneOn, day, patchDay, newTask, rankTasks, todayPlan, completeTask, dropTask, moveTask, smartPostpone, nextChoreDate, choreOccurrences, freqLabel, REVIEW_STEPS, createReviews, spreadReviews, removeFutureReviews, studyStats, topicsOf, HEALTH_KINDS, isBuy, healthKind, healthIcon, healthOn, hlogId, healthToday, doseTimes, doseLogs, doseLeft, doseOpen, monthRec, paymentsOn, upcomingPayments, ensureGenerated, itemsForDate, SECTIONS, guessSection, addToShopping, inPantry, choreMine, refreshChore, afterSteps };
 })();
 

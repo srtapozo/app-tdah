@@ -137,6 +137,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.68.0.0', 'Estudio: como mucho 2 repasos al día (se cambia en sus Ajustes) · el temario, en desplegables: troncales, coincidentes y de una sola'],
   ['V2.67.0.0', 'Estudio: el Excel puede traer la columna «Estudiado» y sus repasos quedan programados'],
   ['V2.67.0.0', 'Avisos: «Hecho» en cada cosa que puedes adelantar · Estudio: botón «Ajustes» al final para quedarte solo con oposiciones'],
   ['V2.66.0.0', 'Estudio: modo oposiciones (se elige en Ajustes): temarios cruzados con TRONCAL y COINCIDENTE, ordenados por cuántas lo tienen y por peso'],

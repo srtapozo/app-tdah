@@ -172,6 +172,12 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Con 5 oposiciones: TRONCAL en 4 o 5, COINCIDENTE ALTO en 3, COINCIDENTE en 2 (`tier`). Orden: cuántas lo tienen y peso. El peso es de cada tema y lo pone quien oposita.
 - Cruce: al pegar un temario se proponen parecidos (`likeness`: leyes citadas y palabras) y se confirman. En el editor se pueden juntar dos temas. Excel con columna «Oposiciones» (y «En parte»). Con «Estudiado» (sí o fecha) se marcan y se programan sus repasos; vacía no desmarca.
 
+- Repasos (V2.68, `spreadReviews`): como mucho `settings.reviewsDay` al día (2 de serie; 0 sin límite). Temario de oposiciones en desplegables por grupo (`opoOpen`, local).
+
+## Apuntado el 31-dic-2026: «Mi semana» (diseño acordado, sin programar)
+- Ajuste «¿Cómo te organizas?»: todo junto (semana, repasos y simulacros comunes, con etiquetas) u oposición por oposición.
+- Huecos semana a semana (copiar la anterior), que se llenan solos según los pasos de cada persona (en Ajustes; de serie: leer, subrayar, resumir, flashcards, test y simulacro cada 5 temas). «Sigo en el próximo». Salen en Hoy y Agenda como tarjetas; los avisos, apagados hasta que se activen.
+
 ## Herramientas
 - `node tools/local.mjs`: la app como en internet, sin salir de este ordenador. GitHub en `http://localhost:8797/app-tdah/` (solo sirve lo que se subiría) y Cloudflare en `http://localhost:8798/`, con base de datos en memoria. `http://127.0.0.1:8798/` guarda los datos aparte: otra persona. Ayudas en `tools/prueba_compartir.js`.
 - `node tools/probar_datos.mjs` (mudanza, copias, cambios de versión) y `node tools/probar_worker.mjs` (el servidor; con `"servidor TDAH.txt"`, el paso desde el anterior). `publicar.mjs` pasa las dos.
