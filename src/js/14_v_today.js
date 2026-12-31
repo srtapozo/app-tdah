@@ -125,7 +125,7 @@ const __default = {
     const ends = ['event', 'cal', 'study', 'exam'];
     // Cada cosa sale una sola vez: la gente tiene su tarjeta, y un aviso por el que ya se pregunta arriba no se repite abajo
     const asked = globalThis.__noticeHide?.() || new Set();
-    const extra = itemsForDate(today()).filter((i) => !i.done && !['task', 'health', 'payment', 'cosa', 'gente', 'caduca'].includes(i.kind) && !(i.kind === 'notice' && asked.has(i.ref.id))
+    const extra = itemsForDate(today()).filter((i) => !i.done && !i.hueco && !['task', 'health', 'payment', 'cosa', 'gente', 'caduca'].includes(i.kind) && !(i.kind === 'notice' && asked.has(i.ref.id))
       && !(i.kind === 'step' && !i.time && shownTasks.has(i.ref.id))
       && !(ends.includes(i.kind) && i.time && toMin(i.time) + (i.duration || 0) < nm));
     const dayItems = [...rest.map((t) => ({ time: t.time || null, html: taskRow(t, { actions: `<button class="icon-btn sm" data-act="task.start" data-id="${t.id}" aria-label="Empezar">${svg('play')}</button>` }) })),
@@ -205,6 +205,7 @@ const __default = {
       ${anyTime.length ? `<section class="block"><h3 class="section-title">Hoy, cuando puedas</h3><div class="list">${anyTime.map((x) => x.html).join('')}</div></section>` : ''}
       ${now && rest.length ? '<p class="small pick-now"><button class="link" data-act="today.all">Elegir otra para «Ahora toca»</button></p>' : ''}
 
+      ${globalThis.__semana?.todayCard() || ''}
       ${careBlock(healthAll)}
       ${globalThis.__routineCard?.() || ''}
       ${globalThis.__gente?.todayCard() || ''}

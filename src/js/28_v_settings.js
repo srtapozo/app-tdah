@@ -155,7 +155,7 @@ const __default = {
         <p class="small muted">Cada tarea, evento, sesión, recordatorio de salud o pago admite hasta 5 avisos. ${ONE_FILE ? (store.getLocal('push') ? '' : 'Para que lleguen también con la app cerrada, activa los avisos en este móvil.') : srv ? '' : 'Sin el servidor de Node, los avisos llegan mientras la app está abierta o en segundo plano reciente.'}</p>
       `)}`)}
       ${group('mods', 'grid', 'Módulos', 'Qué partes de la app quieres ver', `
-      ${section('Estudio', globalThis.__opo.settingsHTML())}
+      ${section('Estudio', globalThis.__opo.modeToggles())}
       ${section('', `<p class="small muted">Activa solo lo que vayas a usar. Lo que quites se oculta, pero tus datos se guardan.</p><label class="toggle"><input type="checkbox" data-change="set.modall" ${(globalThis.__MODS_LIST || []).every(([id]) => globalThis.__modOn(id)) ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Todos activos<small>Enciende o apaga todos los módulos a la vez (Agenda siempre se queda)</small></span></label>${(globalThis.__MODS_LIST || []).map(([id, l]) => `<label class=\"toggle\"><input type=\"checkbox\" data-change=\"set.mod\" data-k=\"${id}\" ${globalThis.__modOn(id) ? 'checked' : ''}><span class=\"switch\"></span><span class=\"toggle-text\">${l}</span></label>`).join('')}`)}`)}
       ${group('data', 'download', 'Datos y ayuda', 'Copias, sincronizar y mejoras', `
       ${section('Copia de seguridad', `<div class="quick-row">

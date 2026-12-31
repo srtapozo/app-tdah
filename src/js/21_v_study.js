@@ -81,7 +81,7 @@ function topicRow(t, reviews) {
   return `<div class="row ${t.studied ? 'is-studied' : ''}">
     <label class="check-wrap"><input type="checkbox" data-change="topic.studied" data-id="${t.id}" ${t.studied ? 'checked' : ''} aria-label="Estudiado"><span class="check ${t.studied ? 'on' : ''}"></span></label>
     <button class="row-main" data-act="topic.edit" data-id="${t.id}"><span class="row-title">${esc(t.name)}</span>
-    <span class="row-meta">${opo ? `${globalThis.__opo.tag(t)}${esc(globalThis.__opo.names(t))} · ` : ''}${esc(topicInfo(t))} · ${t.studied ? `Estudiado${next ? ` · próximo repaso ${relDay(next.date).toLowerCase()}` : ''}${doneR ? ` · ${doneR} repasos hechos` : ''}` : 'Pendiente'}</span></button></div>`;
+    <span class="row-meta">${opo ? `${globalThis.__opo.tag(t)}${esc(globalThis.__opo.names(t))} · ` : ''}${esc(topicInfo(t))} · ${t.studied ? `Estudiado${next ? ` · próximo repaso ${relDay(next.date).toLowerCase()}` : ''}${doneR ? ` · ${doneR} repasos hechos` : ''}` : opo && globalThis.__semana.junto() ? `Toca: ${esc(globalThis.__semana.nextStep(t)?.name.toLowerCase() || 'repasar')}` : 'Pendiente'}</span></button></div>`;
 }
 function reviewList(reviews) {
   const pending = reviews.filter((r) => !r.done).sort((a, b) => a.date.localeCompare(b.date));
@@ -183,6 +183,8 @@ function detail(s, tab) {
   const mineIds = new Set(topics.map((t) => t.id));
   const reviews = store.all('reviews', (r) => mineIds.has(r.topicId));
   const mocks = store.all('mocks', (m) => m.subjectId === s.id).sort((a, b) => b.date.localeCompare(a.date));
+  const only = s.opo && globalThis.__semana.junto();
+  if (only) tab = 'temas';
   let body = '';
   if (tab === 'temas') {
     body = `
@@ -223,7 +225,7 @@ function detail(s, tab) {
       <p class="small">${st.done} de ${st.total} temas estudiados${st.remaining ? ` · quedan ${st.remaining}` : st.total ? ' · ¡todo visto!' : ''}</p>
       ${st.pace ? `<p class="pace">Ritmo necesario: <strong>${st.pace.toFixed(1)} temas/semana</strong> <span class="muted small">(${st.paceNote})</span></p>` : ''}
     </section>
-    ${tabs([{ id: 'temas', label: 'Temas' }, { id: 'horario', label: 'Horario' }, { id: 'repasos', label: 'Repasos' }, { id: 'simulacros', label: 'Simulacros' }], tab, 'study.tab')}
+    ${only ? '' : tabs([{ id: 'temas', label: 'Temas' }, { id: 'horario', label: 'Horario' }, { id: 'repasos', label: 'Repasos' }, { id: 'simulacros', label: 'Simulacros' }], tab, 'study.tab')}
     <div class="tab-body">${body}</div>`;
 }
 

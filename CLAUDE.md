@@ -174,9 +174,12 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 
 - Repasos (V2.68, `spreadReviews`): como mucho `settings.reviewsDay` al día (2 de serie; 0 sin límite). Temario de oposiciones en desplegables por grupo (`opoOpen`, local).
 
-## Apuntado el 31-dic-2026: «Mi semana» (diseño acordado, sin programar)
-- Ajuste «¿Cómo te organizas?»: todo junto (semana, repasos y simulacros comunes, con etiquetas) u oposición por oposición.
-- Huecos semana a semana (copiar la anterior), que se llenan solos según los pasos de cada persona (en Ajustes; de serie: leer, subrayar, resumir, flashcards, test y simulacro cada 5 temas). «Sigo en el próximo». Salen en Hoy y Agenda como tarjetas; los avisos, apagados hasta que se activen.
+## Mi semana (V2.69, `21d_semana.js`)
+- `settings.studyOrg`: `junto` (de serie: semana, repasos y simulacros comunes) u `opo` (como antes, por oposición). Ajustes de Estudio.
+- `huecos`: `date`, `start`, `min`, `kind` (`estudio`, `repaso`, `test`, `simulacro`, `ofimatica`, `supuesto`), `opo`, `pick`, `log` (lo hecho, con lo de antes para poder reabrir), `done`.
+- Lo que queda no se guarda: `plan` lo calcula en orden, así lo no marcado pasa solo al siguiente hueco. No mostrarlo nunca como fallo.
+- Pasos por tema: `settings.studySteps` (nombre y minutos; de serie leer 45, subrayar 30, resumir 45, flashcards 20, test 20). En cada tema, `hechos` y `pasoMin`. Al completar todos queda estudiado y programa repasos; cada `simEvery` temas (5), un simulacro.
+- Salen en Hoy como tarjeta (no también en la lista) y en la Agenda. Avisos apagados de serie (`studyNotify`).
 
 ## Herramientas
 - `node tools/local.mjs`: la app como en internet, sin salir de este ordenador. GitHub en `http://localhost:8797/app-tdah/` (solo sirve lo que se subiría) y Cloudflare en `http://localhost:8798/`, con base de datos en memoria. `http://127.0.0.1:8798/` guarda los datos aparte: otra persona. Ayudas en `tools/prueba_compartir.js`.

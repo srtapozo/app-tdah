@@ -56,6 +56,7 @@ function itemRowBase(i, d) {
     : i.kind === 'pstep' ? `data-act="pair.edit" data-id="${i.ref.id}"`
     : i.kind === 'shared' ? (i.ref.can ? `data-act="sh.item2" data-s="${i.ref.sid}" data-c="${i.ref.c || 'events'}" data-id="${i.ref.id}"` : '')
     : i.kind === 'cal' ? `data-act="ag.calInfo" data-key="${esc(i.key)}" data-d="${d}"`
+    : i.hueco ? `data-act="sem.go" data-d="${i.ref.date}"`
     : i.kind === 'study' || i.kind === 'exam' ? `data-act="nav" data-href="#/estudio/${i.ref.id}"`
     : i.kind === 'review' ? `data-act="nav" data-href="#/estudio/${i.ref.subjectId}"`
     : i.kind === 'chore' ? 'data-act="nav" data-href="#/hogar"'

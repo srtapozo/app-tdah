@@ -182,3 +182,14 @@ body.eris-space .set-group { background:rgba(255,255,255,.07); border-color:rgba
 
 /* La foto de perfil con icono («Ambos») salía estirada */
 .profile-avatar .avatar-combo{width:96px;height:96px}
+
+/* Mi semana */
+.sem-nav{display:flex;align-items:center;gap:var(--e2)}
+.sem-nav strong{flex:1;text-align:center}.sem-nav small{display:block;font-weight:400;color:var(--muted);font-size:var(--t1)}
+.sem-nav .icon-btn{font-size:var(--t5)}
+.sem-slot{display:grid;gap:var(--e2)}
+.sem-head{display:flex;align-items:center;justify-content:space-between;gap:var(--e2)}
+.sem-head small{display:block;color:var(--muted);font-size:var(--t1)}
+.sem-line.done .row-title{text-decoration:line-through;color:var(--muted)}
+.sem-step{display:flex;align-items:center;gap:var(--e2);margin-bottom:var(--e2)}
+.sem-step input{min-height:44px}.sem-step input:first-child{flex:1;min-width:0}.sem-step input[inputmode]{width:64px;flex:none;text-align:right}

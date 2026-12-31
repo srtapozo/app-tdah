@@ -152,7 +152,9 @@
   }
 
   const perDay = () => `<label class="field">Repasos al día, como mucho<select data-change="opo.perday">${[1, 2, 3, 4, 5, 0].map((n) => `<option value="${n}" ${(store.settings.reviewsDay ?? 2) === n ? 'selected' : ''}>${n || 'Sin límite'}</option>`).join('')}</select></label>`;
-  const settingsHTML = () => perDay() + ['reg', 'opo'].map((k) => `<label class="toggle"><input type="checkbox" data-change="opo.modeset" data-k="${k}" ${modes()[k] ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">${k === 'reg' ? 'Estudios reglados<small>Asignaturas, temas, horario, repasos y simulacros</small>' : 'Oposiciones<small>Temarios cruzados, cuenta atrás y páginas vigiladas</small>'}</span></label>`).join('');
+  const modeToggles = () => ['reg', 'opo'].map((k) => `<label class="toggle"><input type="checkbox" data-change="opo.modeset" data-k="${k}" ${modes()[k] ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">${k === 'reg' ? 'Estudios reglados<small>Asignaturas, temas, horario, repasos y simulacros</small>' : 'Oposiciones<small>Temarios cruzados, cuenta atrás y páginas vigiladas</small>'}</span></label>`).join('');
+
+  const settingsHTML = () => (modes().opo ? globalThis.__semana.settingsHTML() : '') + globalThis.__setSec('Repasos', perDay()) + globalThis.__setSec('Qué estás estudiando', modeToggles());
 
   // ---------- Pantalla ----------
   const filterOf = () => store.getLocal('opoFilter') || '';
@@ -184,16 +186,18 @@
   function convocatorias() {
     const list = opos(), all = topics();
     return `<div class="quick-row"><button type="button" class="btn primary sm" data-act="opo.new">+ Oposición</button></div>
-      ${list.length ? `<p class="small muted">Dentro de cada una: su temario, horario, repasos, simulacros y cuenta atrás.</p><div class="list cards">${list.map((s) => globalThis.__studyKit.card(s)).join('')}</div>` : '<p class="muted">Todavía no hay ninguna.</p>'}`;
+      ${list.length ? `<p class="small muted">${globalThis.__semana.junto() ? 'Dentro de cada una: su temario, fecha de examen y cuenta atrás.' : 'Dentro de cada una: su temario, horario, repasos, simulacros y cuenta atrás.'}</p><div class="list cards">${list.map((s) => globalThis.__studyKit.card(s)).join('')}</div>` : '<p class="muted">Todavía no hay ninguna.</p>'}`;
   }
   function repasos() {
     const ids = new Set(topics().map((t) => t.id));
     return globalThis.__studyKit.reviewList(store.all('reviews', (r) => ids.has(r.topicId)));
   }
   function page() {
-    const tab = store.getLocal('opoTab') || 'temario';
-    const body = tab === 'opos' ? convocatorias() : tab === 'repasos' ? repasos() : tab === 'vigiladas' ? globalThis.__vigia?.card() || '' : temario();
-    return `${tabs([{ id: 'temario', label: 'Temario' }, { id: 'opos', label: 'Oposiciones' }, { id: 'repasos', label: 'Repasos' }, { id: 'vigiladas', label: 'Vigiladas' }], tab, 'opo.tab')}<div class="tab-body">${body}</div>`;
+    const sem = globalThis.__semana, junto = sem.junto();
+    const list = [...(junto ? [{ id: 'semana', label: 'Mi semana' }] : []), { id: 'temario', label: 'Temario' }, { id: 'repasos', label: 'Repasos' }, ...(junto ? [{ id: 'simulacros', label: 'Simulacros' }] : []), { id: 'opos', label: 'Oposiciones' }, { id: 'vigiladas', label: 'Vigiladas' }];
+    const saved = store.getLocal('opoTab'), tab = list.some((x) => x.id === saved) ? saved : junto && topics().length ? 'semana' : 'temario';
+    const body = tab === 'semana' ? sem.tab() : tab === 'simulacros' ? sem.mocksTab() : tab === 'opos' ? convocatorias() : tab === 'repasos' ? repasos() : tab === 'vigiladas' ? globalThis.__vigia?.card() || '' : temario();
+    return `${tabs(list, tab, 'opo.tab')}<div class="tab-body">${body}</div>`;
   }
 
   const set = (k, v) => { store.setLocal(k, v); store.emit({ ui: true }); };
@@ -215,5 +219,5 @@
       store.setSettings({ study: next });
     },
   });
-  globalThis.__opo = { modes, view, opos, idsOf, tier, tag, names, order, topics, cross, importRows, merge, drop, newTopic, page, likeness, print, settingsHTML };
+  globalThis.__opo = { modes, view, opos, idsOf, tier, tag, names, order, topics, cross, importRows, merge, drop, newTopic, page, likeness, print, settingsHTML, modeToggles };
 })();

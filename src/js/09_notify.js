@@ -57,7 +57,7 @@ function computeSchedule(from = Date.now() - 60000, to = Date.now() + 7 * 864000
     const d = addDays(d0, i);
     for (const sub of store.all('subjects')) {
       if (i > reach(sub.reminders || s.studyReminders)) continue;
-      for (const slot of sub.slots || []) {
+      for (const slot of sub.opo && globalThis.__semana?.junto() ? [] : sub.slots || []) {
         if (Number(slot.wd) === weekday(d) && (!sub.examDate || d <= sub.examDate)) {
           add(`s:${sub.id}:${d}:${slot.start}`, at(d, slot.start), sub.reminders || s.studyReminders, `📚 Estudio: ${sub.name}`, `${slot.start}–${slot.end}`, `#/estudio/${sub.id}`);
         }
@@ -71,6 +71,7 @@ function computeSchedule(from = Date.now() - 60000, to = Date.now() + 7 * 864000
       }
     }
   }
+  for (const h of globalThis.__semana?.schedule() || []) add(h.key, at(h.day, h.time), [0], h.title, h.body, '#/estudio');
   for (const sub of store.all('subjects', (x) => x.examDate)) {
     add(`x:${sub.id}:${sub.examDate}`, at(sub.examDate, sub.examTime || '09:00'), [10080, 1440], `📝 Examen: ${sub.name}`, sub.examTime ? `a las ${sub.examTime}` : '', `#/estudio/${sub.id}`);
   }

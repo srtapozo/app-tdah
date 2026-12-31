@@ -394,6 +394,7 @@ function itemsForDate(d) {
     items.push({ key: `e-${e.id}`, kind: 'event', title: e.title, time: e.time, duration: e.duration, important: e.important, ref: e, emoji: '📌' });
   }
   items.push(...(window.__sharedEvents?.(d) || []));
+  items.push(...(globalThis.__semana?.items(d) || []));
   items.push(...(globalThis.__gente?.items(d) || []));
   items.push(...(globalThis.__pairSteps?.(d) || []));
   items.push(...(globalThis.__find?.items(d) || []));
@@ -409,7 +410,7 @@ function itemsForDate(d) {
     }
   }
   for (const s of store.all('subjects')) {
-    for (const slot of s.slots || []) {
+    for (const slot of s.opo && globalThis.__semana?.junto() ? [] : s.slots || []) {
       if (Number(slot.wd) === weekday(d) && (!s.examDate || d <= s.examDate)) {
         items.push({ key: `s-${s.id}-${slot.start}`, kind: 'study', title: `Estudio: ${s.name}`, time: slot.start, duration: toMin(slot.end) - toMin(slot.start), ref: s, emoji: '📚', color: s.color });
       }

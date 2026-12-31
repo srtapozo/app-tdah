@@ -137,6 +137,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.69.0.0', 'Estudio: «Mi semana». Pon tus huecos y se llenan solos con lo que toca de cada tema, según tus pasos. Repasos y simulacros, comunes a todas las oposiciones'],
   ['V2.68.0.0', 'Estudio: como mucho 2 repasos al día (se cambia en sus Ajustes) · el temario, en desplegables: troncales, coincidentes y de una sola'],
   ['V2.67.0.0', 'Estudio: el Excel puede traer la columna «Estudiado» y sus repasos quedan programados'],
   ['V2.67.0.0', 'Avisos: «Hecho» en cada cosa que puedes adelantar · Estudio: botón «Ajustes» al final para quedarte solo con oposiciones'],

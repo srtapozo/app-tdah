@@ -17,6 +17,7 @@ const noSave = storageOK ? '' : /^https?:$/.test(location.protocol) ? '⚠️ <s
   : '⚠️ Abierta desde un archivo, aquí la app no puede guardar: sirve para probarla, pero al cerrarla empieza de cero. Para que se quede lo que apuntes, entra en <a href="https://__WEB__/">__WEB__</a>.';
 
 const COLLECTIONS = [
+  'huecos',
   'tasks', 'events', 'days', 'followups',
   'chores', 'subjects', 'topics', 'reviews', 'mocks',
   'menus', 'pantry', 'shopping', 'months', 'recipes', 'notes', 'prodmem',
