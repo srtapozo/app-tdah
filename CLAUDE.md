@@ -164,6 +164,9 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Presupuestos: en «¿Se repite?», añadir «Anualmente en este mismo mes».
 - Presupuestos: poder poner la categoría de cada cosa (soporte vital, actividades del programa Artemisa, etc.).
 - Rehacer Estudio: en Ajustes, elegir estudios reglados u oposiciones. Reglados: asignaturas, temas y lo de antes de las páginas vigiladas. Oposiciones: vigiladas en una pestaña; varios temarios que se cruzan (TRONCALES: en la mayoría; COINCIDENTES: en 2 o 3, habiendo más de 3, con sus oposiciones), ordenados por número de oposiciones y por peso de cada examen.
+  - Aclarado: el modo oposiciones tiene también horario, repasos, simulacros y cuenta atrás. Se pueden usar los dos modos a la vez.
+  - El peso es de cada tema o norma (cuánto cae en el examen), lo pone a mano quien oposita; la app no lo calcula.
+  - Con 5 oposiciones: TRONCAL en 4 o 5, COINCIDENTE ALTO en 3, COINCIDENTE en 2. Con otro número: troncal desde el 75 %, alto si es más de la mitad.
 
 ## Herramientas
 - `node tools/local.mjs`: la app como en internet, sin salir de este ordenador. GitHub en `http://localhost:8797/app-tdah/` (solo sirve lo que se subiría) y Cloudflare en `http://localhost:8798/`, con base de datos en memoria. `http://127.0.0.1:8798/` guarda los datos aparte: otra persona. Ayudas en `tools/prueba_compartir.js`.
