@@ -23,6 +23,32 @@ function yearly(date, year) {
 }
 const nextOf = (date) => { const y = Number(today().slice(0, 4)), a = yearly(date, y); return !a ? '' : a >= today() ? a : yearly(date, y + 1); };
 const nextBday = (p) => nextOf(p.birthday), nextAnniv = (p) => nextOf(p.anniv);
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+function dateBox(name, label, val, hint) {
+  const ny = String(val || '').startsWith('1904-'), [, m, d] = String(val || '').split('-').map(Number);
+  const sel = (k, first, l, v) => `<select name="${name}_${k}" aria-label="${first} de ${label}"><option value="">${first}</option>${l.map((t, i) => `<option value="${i + 1}" ${v === i + 1 ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  return `<div class="field dt" data-dt="${name}"><span>${label}</span><input type="date" name="${name}" aria-label="${label}" max="${today()}" value="${ny ? '' : esc(val || '')}" ${ny ? 'hidden' : ''}>
+    <div class="grid2" data-md ${ny ? '' : 'hidden'}>${sel('d', 'Día', Array.from({ length: 31 }, (_, i) => i + 1), d)}${sel('m', 'Mes', MESES, m)}</div>
+    <div class="dt-act"><label><input type="checkbox" name="${name}_ny" ${ny ? 'checked' : ''}> Sin año</label><button type="button" class="btn ghost sm" data-act="dt.clear" data-n="${name}">Borrar fecha</button></div><small class="hint">${hint}</small></div>`;
+}
+function setDate(form, name, val) {
+  const f = form.elements, ny = String(val || '').startsWith('1904-'), [, m, d] = String(val || '').split('-').map(Number), box = form.querySelector(`[data-dt="${name}"]`);
+  f[name].value = ny ? '' : val || ''; f[`${name}_d`].value = d || ''; f[`${name}_m`].value = m || ''; f[`${name}_ny`].checked = ny;
+  f[name].hidden = ny; box.querySelector('[data-md]').hidden = !ny;
+}
+const bindDates = (form) => form.querySelectorAll('[data-dt]').forEach((box) => {
+  const name = box.dataset.dt, f = form.elements;
+  f[`${name}_ny`].addEventListener('change', () => {
+    const on = f[`${name}_ny`].checked, [, m, d] = f[name].value.split('-').map(Number);
+    if (on && m) { f[`${name}_m`].value = m; f[`${name}_d`].value = d; }
+    f[name].hidden = on; box.querySelector('[data-md]').hidden = !on;
+  });
+});
+function readDate(o, name) {
+  if (!o[`${name}_ny`]) return o[name] || '';
+  const m = Number(o[`${name}_m`]), d = Math.min(Number(o[`${name}_d`]), new Date(1904, m, 0).getDate());
+  return m && d ? `1904-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` : '';
+}
 // Años que se cumplen en esa fecha, si se puso el año de verdad
 const yearsAt = (p, d) => { const n = Number(d.slice(0, 4)) - Number(String(p.anniv || '').slice(0, 4)); return n > 0 && n < 100 ? n : 0; };
 const isPartner = (p) => !!p && cfg().parejaPid === p.id;
@@ -78,17 +104,19 @@ function personEditor(p = null) {
   openSheet({
     title: p ? 'Editar persona' : 'Nueva persona',
     body: `${field('Nombre', `<input name="name" maxlength="40" required value="${esc(p?.name || '')}" ${p ? '' : 'autofocus'}>`)}
-      ${field('Cumpleaños (opcional)', `<input type="date" name="birthday" max="${today()}" value="${esc(p?.birthday || '')}">`, 'Si no sabes el año, pon cualquiera: solo cuentan el día y el mes.')}
-      ${field(isPartner(p) ? 'Vuestro aniversario (opcional)' : 'Aniversario (opcional)', `<input type="date" name="anniv" max="${today()}" value="${esc(p?.anniv || '')}">`, 'Con el año, te dice también cuántos son.')}
+      ${dateBox('birthday', 'Cumpleaños (opcional)', p?.birthday, 'Si no sabes el año, marca «Sin año».')}
+      ${dateBox('anniv', isPartner(p) ? 'Vuestro aniversario (opcional)' : 'Aniversario (opcional)', p?.anniv, 'Con el año, te dice también cuántos son.')}
       ${m_circles.personField(p)}`,
     footer: p ? '<button type="button" class="btn ghost danger-text" data-act="gt.drop">Quitar</button>' : '',
-    onAction(act) {
+    onOpen: bindDates,
+    onAction(act, el) {
+      if (act === 'dt.clear') { setDate(el.closest('form') || document.querySelector('#sheet-root form'), el.dataset.n, ''); return true; }
       if (act === 'gt.drop') { closeSheet(); confirmSheet(`Se borrará la ficha de ${p.name}.`, { ok: 'Borrar', danger: true }).then((ok) => { if (ok) { store.del('people', p.id); location.hash = '#/gente'; } }); return true; }
       return false;
     },
     onSubmit(o) {
       const name = clean(o.name, 40); if (!name) return false;
-      store.put('people', { things: [], wishes: [], ...(p || { id: uid() }), name, birthday: o.birthday || '', anniv: o.anniv || '', circ: m_circles.readPerson(o) });
+      store.put('people', { things: [], wishes: [], ...(p || { id: uid() }), name, birthday: readDate(o, 'birthday'), anniv: readDate(o, 'anniv'), circ: m_circles.readPerson(o) });
     },
   });
 }
@@ -230,6 +258,6 @@ globalThis.__gente = {
 };
 const agendaItem = (x, i) => ({ key: `g-${x.pid}-${x.date}-${i}`, kind: 'gente', title: x.title, time: null, duration: null, important: !!x.emoji, ref: { id: x.pid, cumple: x.kind === 'cumple' }, emoji: x.emoji || '💛' });
 
-return { View, settingsHTML, cfg, setCfg, people, nextBday, nextAnniv, yearsAt, isPartner };
+return { dateBox, setDate, bindDates, readDate, View, settingsHTML, cfg, setCfg, people, nextBday, nextAnniv, yearsAt, isPartner };
 })();
 

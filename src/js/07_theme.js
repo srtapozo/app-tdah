@@ -113,5 +113,20 @@ const plain = (id) => { const n = name(id); return globalThis.__skin() === 'clas
 const SHORT = { espacial: { inicio: 'Puente', agenda: 'Carta' }, griega: { hoy: 'Travesía', agenda: 'Oráculo', avisos: 'Hermes', inicio: 'Olimpo' } };
 const short = (id) => SHORT[globalThis.__skin()]?.[id] || name(id); // en la barra no cabe el nombre entero
 globalThis.__name = name;
+// Con «nombres normales», cambia los rótulos de menús, títulos y pestañas. Solo textos que coinciden enteros.
+const MAP = new Map();
+for (const v of Object.values(N)) v.slice(1).forEach((t) => { if (t !== v[0]) MAP.set(t, v[0]); });
+for (const sk of Object.values(SHORT)) for (const [id, t] of Object.entries(sk)) MAP.set(t, N[id][0]);
+Object.entries({ 'Enfermería': 'Salud', 'Academia de astronautas': 'Estudio', 'Entrenamiento de astronauta': 'Ejercicio', 'Control': 'Resumen', 'Bitácora': 'Movimientos', 'En ruta': 'Próximos', 'Misiones': 'Ahorro', 'La Estación': 'Casa', 'Gravedad': 'Va y vuelve' }).forEach(([a, b]) => MAP.set(a, b));
+const UI = '#nav, h1, h2, h3, h4, summary, .eyebrow, button, a, .toggle-text';
+const plainify = (root) => {
+  if (!m_store.store.settings.navPlain) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    const m = n.nodeValue.match(/^([^A-Za-zÁÉÍÓÚÑáéíóúñ¿]*)(.*?)(\s*)$/s);
+    if (m && MAP.has(m[2]) && n.parentElement?.closest(UI)) n.nodeValue = m[1] + MAP.get(m[2]) + m[3];
+  }
+};
+new MutationObserver(() => plainify(document.body)).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 return { name, plain, short };
 })();

@@ -410,7 +410,7 @@ class Store {
 
   // ---------- Copia de seguridad ----------
   exportJSON() {
-    return { app: 'App TDAH', version: 1, appVersion: 'V2.57.0.0', exportedAt: new Date().toISOString(), data: this.data };
+    return { app: 'App TDAH', version: 1, appVersion: 'V2.63.1.0', exportedAt: new Date().toISOString(), data: this.data };
   }
   importJSON(obj) {
     if (!obj?.data) throw new Error('Archivo no válido');
@@ -1584,6 +1584,21 @@ const plain = (id) => { const n = name(id); return globalThis.__skin() === 'clas
 const SHORT = { espacial: { inicio: 'Puente', agenda: 'Carta' }, griega: { hoy: 'Travesía', agenda: 'Oráculo', avisos: 'Hermes', inicio: 'Olimpo' } };
 const short = (id) => SHORT[globalThis.__skin()]?.[id] || name(id); // en la barra no cabe el nombre entero
 globalThis.__name = name;
+// Con «nombres normales», cambia los rótulos de menús, títulos y pestañas. Solo textos que coinciden enteros.
+const MAP = new Map();
+for (const v of Object.values(N)) v.slice(1).forEach((t) => { if (t !== v[0]) MAP.set(t, v[0]); });
+for (const sk of Object.values(SHORT)) for (const [id, t] of Object.entries(sk)) MAP.set(t, N[id][0]);
+Object.entries({ 'Enfermería': 'Salud', 'Academia de astronautas': 'Estudio', 'Entrenamiento de astronauta': 'Ejercicio', 'Control': 'Resumen', 'Bitácora': 'Movimientos', 'En ruta': 'Próximos', 'Misiones': 'Ahorro', 'La Estación': 'Casa', 'Gravedad': 'Va y vuelve' }).forEach(([a, b]) => MAP.set(a, b));
+const UI = '#nav, h1, h2, h3, h4, summary, .eyebrow, button, a, .toggle-text';
+const plainify = (root) => {
+  if (!m_store.store.settings.navPlain) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    const m = n.nodeValue.match(/^([^A-Za-zÁÉÍÓÚÑáéíóúñ¿]*)(.*?)(\s*)$/s);
+    if (m && MAP.has(m[2]) && n.parentElement?.closest(UI)) n.nodeValue = m[1] + MAP.get(m[2]) + m[3];
+  }
+};
+new MutationObserver(() => plainify(document.body)).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 return { name, plain, short };
 })();
 // ===== js/sync.js =====
@@ -2909,7 +2924,7 @@ const __default = {
     const timed = () => itemsForDate(today()).filter((i) => i.time && !['payment', 'gente', 'cosa', 'caduca', 'notice', 'cycle'].includes(i.kind) && !(i.kind === 'health' && i.ref.sched !== 'once'));
 
     return `
-      ${space ? `<div class="sp-hero">${head}${orbit(prog)}</div>${dayCtl}` : classic ? `${m_odisea.scene({ head, clock: fromMin(nm), txt: prog.txt, items: timed() })}${dayCtl}` : `${head}
+      ${space ? `<div class="sp-hero">${head}${orbit(prog)}</div>${dayCtl}` : classic ? `${globalThis.__skin() === 'clasica' ? globalThis.__win({ head, pct: prog.pct, done: done.length, txt: prog.txt }) : m_odisea.scene({ head, clock: fromMin(nm), txt: prog.txt, items: timed() })}${dayCtl}` : `${head}
       ${dayCtl}
       ${daybar}`}
       ${globalThis.__find?.btn(true) || ''}
@@ -7467,6 +7482,7 @@ const SKIN_INFO = [['clasica', 'Clásica', 'Sobria y clara'], ['griega', 'Griega
 globalThis.__skinCards = (cur) => `<div class="skin-cards" role="group" aria-label="Temática">${SKIN_INFO.map(([v, l, d]) => `<button type="button" class="skin-card ${v === cur ? 'on' : ''}" aria-pressed="${v === cur}" data-act="skin.set" data-v="${v}"><svg viewBox="0 0 96 60" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${SKIN_ART[v]}</svg><strong>${l}</strong><small>${d}</small></button>`).join('')}</div>`;
 const ui = { server: null };
 // Una temática distinta cada día (m_theme: drawn)
+regChange({ 'set.navTheme'(el) { store.setSettings({ navPlain: !el.checked }); } });
 function dayDraw() {
   const r = store.settings.skinDia || {}, l = m_theme.pool(), nm = Object.fromEntries(SKIN_INFO.map(([v, n]) => [v, n]));
   return `<label class="toggle day-draw"><input type="checkbox" data-change="set.skinDia" ${r.on ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Una distinta cada día<small>${r.on ? `Hoy, ${nm[m_theme.skin()]}. Si tocas otra aquí arriba, es solo por hoy.` : 'Al azar, sin repetir dos días seguidos.'}</small></span></label>
@@ -7506,6 +7522,7 @@ const __default = {
       ${group('look', 'sparkle', 'Apariencia', 'Temática, colores y tamaño del texto', `
       ${section('', `
         ${globalThis.__skinCards(m_theme.skin())}
+        ${m_theme.skin() === 'clasica' ? '' : `<label class="toggle"><input type="checkbox" data-change="set.navTheme" ${store.settings.navPlain ? '' : 'checked'}><span class="switch"></span><span class="toggle-text">Nombres temáticos<small>En todos los menús. Apagado, nombres normales. Los iconos no cambian.</small></span></label>`}
         ${dayDraw()}
         ${m_theme.skin() === 'clasica' ? `<p class="label">Paleta</p>
         <div class="swatches">${THEMES.map((t) => `<button class="swatch ${m_theme.palette() === t.id ? 'on' : ''}" data-act="set.theme" data-v="${t.id}" aria-pressed="${m_theme.palette() === t.id}" style="--a:${t.c[0]};--b:${t.c[1]}"><span></span>${t.l}</button>`).join('')}</div>
@@ -7617,7 +7634,7 @@ const __default = {
         <button class="btn ghost sm" data-act="welcome.sample">Cargar datos de ejemplo</button>
         <button class="btn ghost sm danger-text" data-act="data.reset">Borrar todos mis datos</button></div>`)}`)}
 
-      <p class="center small muted">App TDAH · V2.57.0.0 · Hecha con cariño, sin culpa 💛</p>`;
+      <p class="center small muted">App TDAH · V2.63.1.0 · Hecha con cariño, sin culpa 💛</p>`;
   },
 };
 
@@ -7841,7 +7858,7 @@ const askItem = (q) => (q.left
   : { k: 'dinero', t: `¿Has hecho este pago? ${globalThis.__eris.nameOf(q.i)}, ${globalThis.__eris.money(q.i.unit)}`, w: '', act: `data-act="pay.edit" data-id="${esc(q.i.id)}"`, extra: `<div class="ck-ask">${globalThis.__eris.askBtns(q.i)}</div>` });
 
 function openNotice(n = null, def = {}) {
-  const v = n || { title: '', date: addDays(today(), 10), time: '', notes: '', ...def };
+  const v = n || { title: '', date: today(), time: '', notes: '', ...def };
   openSheet({
     title: n ? 'Editar aviso' : 'Nuevo aviso',
     body: `
@@ -7872,6 +7889,18 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.63.1.0', 'Los nombres normales se aplican a todos los menús'],
+  ['V2.63.0.0', 'Eliges si el menú de abajo usa nombres de la temática o normales'],
+  ['V2.62.0.1', 'El rincón sin efectos y sin el símbolo suelto'],
+  ['V2.62.0.0', 'El rincón de lectura ilustrado, con tres luces'],
+  ['V2.61.0.0', 'La escena de la Clásica, redibujada en acuarela · Avisos de la Clásica en corcho, sin elementos griegos'],
+  ['V2.60.0.0', 'Margaritas en los avisos · Ventana con rincón de lectura en la Clásica'],
+  ['V2.59.0.0', 'Barquitos en la Griega · Botón Copiar en las notas · Las notas son de texto salvo que marques Lista'],
+  ['V2.58.0.0 MAR Y SEMILLAS', 'Cuadernos: arrastra una nota por su asa ⠿ a otro apartado'],
+  ['V2.58.0.0 MAR Y SEMILLAS', 'Avisos: el aviso nuevo empieza con el día de hoy, y el mar y el semillero llegan hasta 30 días'],
+  ['V2.58.0.0 MAR Y SEMILLAS', 'Pareja: los pasos van dentro de la tarjeta de su cita y salen a quien se encarga, aunque no tengan día'],
+  ['V2.58.0.0 MAR Y SEMILLAS', 'Fichas: cumpleaños y aniversario se pueden guardar sin año o borrar'],
+  ['V2.58.0.0 MAR Y SEMILLAS', 'Avisos: mar con las sandalias de Hermes (Griega) y semillero (Jardín), con palabras clave'],
   ['V2.57.0.0 LA COSTA DE ÍTACA', 'Temática nueva: Griega. Dioses, mar y olivos; de noche, constelaciones. El nombre de siempre, debajo de cada uno'],
   ['V2.57.0.0 LA COSTA DE ÍTACA', 'Una temática distinta cada día, al azar y sin repetir dos días seguidos. En Configuración › Apariencia eliges cuáles entran'],
   ['V2.57.0.0 LA COSTA DE ÍTACA', 'Arreglado: Avisos no se abría si una tarea importante había pasado sola a la Bandeja y luego se le ponía otro día'],
@@ -8006,7 +8035,7 @@ globalThis.__cork = (secs, key = 'ckShare') => {
   const f = two || eris ? [] : store.getLocal(key, []).filter((k) => types.includes(k)), ok = (i) => isM(i) === eris && (!f.length || f.includes(i.k)), n = split ? toConfirm() : 0;
   const tag = (on, c, act, v, l) => `<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on}" ${c ? `style="--c:${c}"` : ''} ${act} data-v="${v}">${c ? '<i></i>' : ''}${l}</button>`;
   // En la clásica, las categorías de Avisos son libros de un estante (29b_olimpo.js)
-  const ol = key === 'ckCats' && ['clasica', 'griega'].includes(globalThis.__skin());
+  const ol = key === 'ckCats' && globalThis.__skin() === 'griega';
   const books = () => m_olimpo.shelf([{ k: 'todo', on: !f.length && !eris, act: 'data-act="cork.f" data-v=""', label: 'Todo' },
     ...(split ? [{ k: 'dinero', on: eris, c: CK.dinero[1], act: 'data-act="rd.two" data-v="dinero"', label: m_names.plain('gastos') || CK.dinero[0], n, aria: n ? `${CK.dinero[0]}, ${n} por confirmar` : '' }] : []),
     ...(two || types.length < 2 ? [] : types.map((k) => ({ k, on: f.includes(k), c: CK[k][1], act: `data-act="cork.f" data-key="${key}" data-all="${types.join(',')}" data-v="${k}"`, label: CK[k][0] })))]);
@@ -8067,20 +8096,25 @@ globalThis.__rdTick = async () => {
 const rdCats = () => RD.filter((c) => globalThis.__modOn(c[3]));
 reg({ 'rd.cat'(el) { rdSel = ''; rdToggle('rdCats', el.dataset.v, rdCats().map((c) => c[0]).filter((k) => k !== 'eris')); } });
 regChange({ 'rd.kw'(el) { store.setSettings({ rdKw: { ...(store.settings.rdKw || {}), [el.dataset.k]: el.value.trim().slice(0, 14) } }); } });
-function radarSpace(week, days, month) {
+const SANDAL = '<svg class="rd-boat" viewBox="0 0 40 32" aria-hidden="true"><path d="M20 2v20" stroke="#5c3b1c" stroke-width="2"/><path d="M22 4q13 7 12 15H22z" fill="#fff" stroke="#5c3b1c"/><path d="M18 8Q9 12 7 19h11z" fill="var(--cat)" stroke="#5c3b1c"/><path d="M3 22h34q-4 9-12 9H14q-8 0-11-9z" fill="#a9743f" stroke="#5c3b1c"/></svg>';
+const seed = (day) => `<svg viewBox="0 0 32 32" aria-hidden="true">${day <= 0 ? `<path d="M16 30V17" stroke="#3c6e47" stroke-width="2.5"/>${[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((a) => `<ellipse cx="16" cy="6" rx="2.6" ry="6.5" fill="var(--cat)" stroke="#fff" stroke-width=".8" transform="rotate(${a} 16 13)"/>`).join('')}<circle cx="16" cy="13" r="4.5" fill="#f6b91f" stroke="#8a5a10"/>` : day < 4 ? '<path d="M16 28V15" stroke="#3c6e47" stroke-width="3"/><path d="M16 18Q4 19 4 8q11-1 12 10zM16 15q0-11 12-10 0 11-12 10z" fill="#7fb069" stroke="#3c6e47"/><circle cx="16" cy="28" r="3.5" fill="var(--cat)"/>' : '<path d="M16 9q10 9 6 17-6 7-12 0-4-8 6-17z" fill="#c99a5b" stroke="var(--cat)" stroke-width="2.5"/>'}</svg>`;
+function radarSpace(week, days, month, kind = '') {
   const split = rdSplit(), two = rdTwo(), eris = rdPick() === 'dinero', cats = rdCats().filter((c) => c[0] !== 'eris'), f = two || eris ? [] : store.getLocal('rdCats', []).filter((k) => cats.some((c) => c[0] === k)), ok = (k) => (split && (k === 'eris') !== eris ? false : !f.length || f.includes(k));
-  const id = (x) => `${rdKey(x.i)}:${x.d}`, shown = week.filter((x) => ok(rdOf(x.i))), sel = shown.find((x) => id(x) === rdSel);
+  const id = (x) => `${rdKey(x.i)}:${x.d}`, pool = kind ? [...store.all('notices', (n) => !n.radarOff && asking(n)).map((n) => ({ d: n.date, i: noticeItem(n) })), ...week, ...days.filter((x) => x.d <= addDays(today(), 30)).flatMap((x) => x.items.map((i) => ({ d: x.d, i })))] : week, shown = pool.filter((x) => ok(rdOf(x.i))), sel = shown.find((x) => id(x) === rdSel);
   const col = (i) => RD.find((c) => c[0] === rdOf(i))[2];
-  const dots = shown.map((x, n) => { const r = 8 + Math.max(0, Math.min(7, Math.round((new Date(x.d) - new Date(today())) / 864e5))) * 4.6, a = n * 2.4; return `<button type="button" class="${x === sel ? 'on' : ''}" data-act="rd.sel" data-k="${esc(id(x))}" aria-label="${esc(x.i.title)}" aria-pressed="${x === sel}" style="--cat:${col(x.i)};left:${50 + r * Math.cos(a)}%;top:${50 + r * Math.sin(a)}%"><span>${esc(rdWord(x.i))}</span></button>`; }).join('');
+  const dist = (x) => Math.max(0, Math.min(30, Math.round((new Date(x.d) - new Date(today())) / 864e5)));
+  const scene = () => shown.map((x, n) => { const day = dist(x), left = [22, 68, 45, 84, 33, 57, 76, 16][n % 8], top = (day <= 7 ? 80 - day * 5.5 : 41.5 - (day - 7) * 1.35) + (Math.floor(n / 8) % 2) * 4 + (n % 3) * 1.5; return `<button type="button" class="${x === sel ? 'on' : ''}" data-act="rd.sel" data-k="${esc(id(x))}" aria-label="${esc(x.i.title)}" aria-pressed="${x === sel}" style="--cat:${col(x.i)};left:${left}%;top:${top}%">${kind === 'sea' ? SANDAL : seed(day)}<span>${esc(rdWord(x.i))}</span></button>`; }).join('');
+  const space = () =>  shown.map((x, n) => { const r = 8 + Math.max(0, Math.min(7, Math.round((new Date(x.d) - new Date(today())) / 864e5))) * 4.6, a = n * 2.4; return `<button type="button" class="${x === sel ? 'on' : ''}" data-act="rd.sel" data-k="${esc(id(x))}" aria-label="${esc(x.i.title)}" aria-pressed="${x === sel}" style="--cat:${col(x.i)};left:${50 + r * Math.cos(a)}%;top:${50 + r * Math.sin(a)}%"><span>${esc(rdWord(x.i))}</span></button>`; }).join('');
+
   const sec = (h, l) => (l.length ? `<section class="rd-sec"><h3>${h}</h3>${l.map(rdRow).join('')}</section>` : '');
   const paid = new Set(week.filter((x) => x.i.kind === 'payment').map((x) => x.i.ref.id));
   const chip = (on, act, k, l, c, aria = '') => `<button type="button" class="chip-btn ${on ? 'on' : ''}" data-act="${act}" data-v="${k}" aria-pressed="${on}"${aria ? ` aria-label="${aria}"` : ''}><i style="background:${c}"></i>${l}</button>`;
   const n = split ? toConfirm() : 0;
-  const tabsRd = chip(!f.length && !eris, 'rd.cat', '', 'Todo', '#f3f1ff') + (split ? chip(eris, 'rd.two', 'dinero', `${RD[0][1]}${n ? ` · ${n}` : ''}`, RD[0][2], n ? `${RD[0][1]}, ${n} por confirmar` : '') : '')
-    + (two ? '' : cats.map(([k, l, c]) => chip(f.includes(k), 'rd.cat', k, l, c)).join(''));
-  return `<figure class="rd"><div class="rd-scope">${dots}</div><figcaption>${shown.length ? (sel ? '' : 'Toca un punto para ver qué es. Los del centro llegan antes.') : 'Sin señales en los próximos 7 días.'}</figcaption></figure>
+  const tabsRd = chip(!f.length && !eris, 'rd.cat', '', 'Todo', '#f3f1ff') + (split ? chip(eris, 'rd.two', 'dinero', `${kind ? rdName(RD[0]) : RD[0][1]}${n ? ` · ${n}` : ''}`, RD[0][2], n ? `${RD[0][1]}, ${n} por confirmar` : '') : '')
+    + (two ? '' : cats.map((r) => chip(f.includes(r[0]), 'rd.cat', r[0], kind ? rdName(r) : r[1], r[2])).join(''));
+  return `<figure class="rd"><div class="${kind ? `rx-map` : 'rd-scope'}">${kind ? `<i class="rx-l" style="top:80%">Hoy</i><i class="rx-l" style="top:41%">1 semana</i><i class="rx-l" style="top:10%">1 mes</i>${scene()}` : space()}</div><figcaption>${shown.length ? (sel ? '' : kind === 'sea' ? 'Barquitos: cuanto más cerca de la orilla, antes llega.' : kind ? 'Semilla: aún queda. Brote: en pocos días. Flor: hoy.' : 'Toca un punto para ver qué es. Los del centro llegan antes.') : kind === 'sea' ? 'Mar en calma los próximos 30 días.' : kind ? 'Nada sembrado para los próximos 30 días.' : 'Sin señales en los próximos 7 días.'}</figcaption></figure>
     <div class="chips rd-tabs" role="group" aria-label="Categorías">${tabsRd}</div>
-    <div aria-live="polite">${sel ? `<div class="rd-pick">${rdRow(corkItem(sel))}${rdSelect(sel.i)}<label class="rd-kw">Palabra en el radar <input data-change="rd.kw" data-k="${esc(rdKey(sel.i))}" value="${esc(rdWord(sel.i))}" maxlength="14"></label></div>` : ''}</div>
+    <div aria-live="polite">${sel ? `<div class="rd-pick">${rdRow(corkItem(sel))}${rdSelect(sel.i)}<label class="rd-kw">Palabra clave <input data-change="rd.kw" data-k="${esc(rdKey(sel.i))}" value="${esc(rdWord(sel.i))}" maxlength="14"></label></div>` : ''}</div>
     ${sec('¿Lo sacamos?', noticeAsks().map(askNotice))}
     ${ok('eris') ? sec('Te pregunto', erisAsks().map((q) => rdTint(askItem(q), 'eris'))) + sec('Pagos del mes', month.filter((p) => !paid.has(p.id)).map((p) => rdTint(corkItem({ d: p.date, i: payItem(p) }), rdOf(payItem(p))))) : ''}${sec('Más adelante', days.flatMap((x) => x.items.filter((i) => ok(rdOf(i))).map((i) => rdTint(corkItem({ d: x.d, i }), rdOf(i)))))}`;
 }
@@ -8095,7 +8129,7 @@ const Avisos = {
         <div><p class="eyebrow">Del ${fmtShort(today())} al ${fmtShort(addDays(today(), 30))}</p><h1>${icon('avisos')} Avisos</h1></div>
         <button class="btn soft sm" data-act="notice.new">+ Aviso</button>
       </header>
-      ${globalThis.__space() ? radarSpace(week, days, month) : globalThis.__cork([
+      ${globalThis.__space() ? radarSpace(week, days, month) : globalThis.__greek() || globalThis.__garden() ? `<div class="rx rx-${globalThis.__greek() ? 'sea' : 'garden'}">${radarSpace(week, days, month, globalThis.__greek() ? 'sea' : 'garden')}</div>` : globalThis.__cork([
         { h: 'Te pregunto', items: [...noticeAsks().map(askNotice), ...erisAsks().map(askItem)] },
         { h: 'Esta semana', items: week.map(rdCard) },
         { h: 'Pagos del mes', small: true, items: month.map((p) => rdCard({ d: p.date, i: payItem(p) })) },
@@ -12171,28 +12205,40 @@ function bookView(b) {
   const secs = secsOf(b), notes = notesOf(b).sort(byRecent), ids = secs.map((s) => s.id), loose = notes.filter((n) => !ids.includes(n.secId)), fold = folded();
   const who = b.src ? [m_share.whoOf(b.src)] : b.kind === 'loose' ? [] : seenBy(b.kind === 'sec' ? 'sections' : 'notebooks', b.rec);
   const add = (sec, l = 'Nota') => (b.can && b.kind !== 'loose' ? `<button type="button" class="bk-add" data-act="note.new" data-b="${b.ref}" data-sec="${sec}">${svg('plus')} ${l}</button>` : '');
-  const rows = (l) => (l.length ? `<div class="list">${l.map((n) => noteRow({ n, b })).join('')}</div>` : '');
+  const drag = b.can && b.kind === 'nb' && secs.length;
+  const grip = (n) => (drag ? `<div class="nt-drag">${noteRow({ n, b })}<button type="button" class="nt-grip" data-act="bk.grip" data-b="${b.ref}" data-id="${n.id}" aria-label="Arrastrar a otro apartado">⠿</button></div>` : noteRow({ n, b }));
+  const rows = (l) => (l.length ? `<div class="list">${l.map(grip).join('')}</div>` : '');
   const part = (s) => {
     const l = notes.filter((n) => n.secId === s.id), shut = fold.includes(s.id);
-    return `<section class="bk-sec"><header><button type="button" class="bk-sec-t" data-act="bk.fold" data-id="${s.id}" aria-expanded="${!shut}">${svg('right')}<strong>${esc(s.name)}</strong><small>${l.length}</small>${s.shareId && !b.src ? `<span class="nt-mark" title="Compartido">${svg('send')}</span>` : ''}</button>${b.can ? moreBtn('bk.secMenu', `data-b="${b.ref}" data-id="${s.id}"`, `Opciones de ${s.name}`) : ''}</header>${shut ? '' : `${rows(l)}${add(s.id)}`}</section>`;
+    return `<section class="bk-sec" data-sec="${s.id}"><header><button type="button" class="bk-sec-t" data-act="bk.fold" data-id="${s.id}" aria-expanded="${!shut}">${svg('right')}<strong>${esc(s.name)}</strong><small>${l.length}</small>${s.shareId && !b.src ? `<span class="nt-mark" title="Compartido">${svg('send')}</span>` : ''}</button>${b.can ? moreBtn('bk.secMenu', `data-b="${b.ref}" data-id="${s.id}"`, `Opciones de ${s.name}`) : ''}</header>${shut ? '' : `${rows(l)}${add(s.id)}`}</section>`;
   };
   const sum = [secs.length ? plural(secs.length, 'apartado', 'apartados') : '', plural(notes.length, 'nota', 'notas'), who.length ? `${b.src ? 'De' : 'Con'} ${who.join(' y ')}` : '', b.src && !b.can ? 'Solo lectura' : ''].filter(Boolean).join(' · ');
   return wrap(`<header class="page-head"><div><h1>${esc(b.name)}</h1><p class="h-plain">${esc(sum)}</p></div>${b.kind === 'loose' ? '' : moreBtn('bk.menu', `data-b="${b.ref}"`, `Opciones de ${b.name}`)}</header>
     <div class="nbk bk-in c-${b.rec.color || 'hoja'}">
       ${!notes.length && !secs.length ? `<p class="muted">${b.can ? 'Por estrenar. Escribe una nota o divídelo en apartados.' : 'Todavía no hay notas.'}</p>` : ''}
-      ${secs.length && loose.length ? `<section class="bk-sec"><header><p class="bk-sec-t"><strong>Sin apartado</strong><small>${loose.length}</small></p></header>${rows(loose)}${add('')}</section>` : secs.length ? '' : `${rows(loose)}${add('')}`}
+      ${secs.length && (loose.length || b.can) ? `<section class="bk-sec" data-sec=""><header><p class="bk-sec-t"><strong>Sin apartado</strong><small>${loose.length}</small></p></header>${rows(loose)}${add('')}</section>` : secs.length ? '' : `${rows(loose)}${add('')}`}
       ${secs.map(part).join('')}</div>
     ${b.can && b.kind === 'nb' ? `<button type="button" class="btn soft wide" data-act="bk.secNew" data-b="${b.ref}">${svg('plus')} Apartado</button>` : ''}`);
 }
 
 // ---------- Pantalla 3: una nota ----------
+reg({ async 'note.copy'(el) {
+  const t = el.dataset.t;
+  try { await navigator.clipboard.writeText(t); } catch {
+    const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select();
+    const ok = document.execCommand('copy'); a.remove();
+    if (!ok) { toast('No he podido copiar.'); return; }
+  }
+  toast('Copiado.');
+} });
 function noteView(b, n) {
   const who = b.src ? [] : seenBy('notes', n), at = `data-b="${b.ref}" data-id="${n.id}"`, off = b.can ? '' : 'disabled';
   const by = other(n) && n.by ? `La escribió ${n.by}` : b.src && b.kind === 'loose' ? `De ${m_share.whoOf(b.src)}` : '';
   const list = n.kind === 'list', due = !b.src && n.remind && !n.reviewed;
   const info = [by, who.length ? `La ve ${who.join(' y ')}` : '', isPsi(n) ? 'Solo la ves tú: esta no se comparte nunca' : '', n.updatedAt ? `Cambiada: ${fmtShort(new Date(n.updatedAt).toLocaleDateString('sv-SE'))}` : ''].filter(Boolean).join(' · ');
   const tags = b.src ? [] : [...tagsOf(n).map((t) => `<span class="chip"><span>${esc(tagName(t))}</span></span>`), ...rels(n)];
-  return wrap(`<header class="page-head"><div><h1>${esc(n.title || 'Sin título')}</h1></div><div class="quick-row">${b.can ? `<button type="button" class="icon-btn" data-act="note.edit" ${at} aria-label="Editar">${svg('edit')}</button>` : ''}${moreBtn('note.menu', at, 'Más opciones')}</div></header>
+  const copy = [n.title, list ? (n.items || []).map((i) => `${i.done ? '✓' : '-'} ${i.t}`).join('\n') : n.body, ...(n.links || [])].filter(Boolean).join('\n');
+  return wrap(`<header class="page-head"><div><h1>${esc(n.title || 'Sin título')}</h1></div><div class="quick-row"><button type="button" class="btn soft sm" data-act="note.copy" data-t="${esc(copy)}">Copiar</button>${b.can ? `<button type="button" class="icon-btn" data-act="note.edit" ${at} aria-label="Editar">${svg('edit')}</button>` : ''}${moreBtn('note.menu', at, 'Más opciones')}</div></header>
     <p class="bk-path"><a href="${bookHref(b)}">${esc(pathOf(b, n))}</a></p>
     <article class="note-card nt-page">
       ${list ? `<div class="list compact">${(n.items || []).map((i, k) => `<label class="row mini"><input type="checkbox" data-change="note.chk" ${at} data-i="${k}" ${i.done ? 'checked' : ''} ${off}><span class="row-title ${i.done ? 'is-done' : ''}">${linkify(i.t)}</span></label>`).join('')}</div>` : n.body ? `<p class="nt-text">${linkify(n.body)}</p>` : n.links?.length ? '' : '<p class="muted">Está en blanco.</p>'}
@@ -12301,7 +12347,7 @@ function noteEditor(n = null, b = null, sec = '') {
   openSheet({
     title: isNew ? 'Nota nueva' : 'Editar nota',
     body: `${field('Título', `<input name="title" value="${esc(v.title)}" placeholder="Ej.: ideas para el viaje" ${isNew ? 'autofocus' : ''}>`)}
-      ${field('Tipo', chips('kind', [{ v: 'text', l: 'Texto' }, { v: 'list', l: 'Lista para marcar' }], v.kind))}
+      ${toggle('isList', 'Lista para marcar', v.kind === 'list')}
       ${field('Contenido', `<textarea name="body" rows="7" placeholder="Escribe libremente. En una lista, una línea por elemento">${esc(text)}</textarea>`)}
       ${field('Dónde se guarda', placeField(b, b.kind === 'sec' ? '' : sec || v.secId, n))}
       <details class="nt-more" ${extra ? 'open' : ''}><summary>Más opciones</summary>
@@ -12329,7 +12375,7 @@ function noteEditor(n = null, b = null, sec = '') {
       el.remove(); return true;
     },
     onSubmit(o) {
-      const lines = String(o.body || '').split(/\r?\n/).map((x) => x.trim()), kind = o.kind || 'text', now = (n && (b.src ? m_share.recOf(b.src, 'notes', n.id) : store.get('notes', n.id))) || n;
+      const lines = String(o.body || '').split(/\r?\n/).map((x) => x.trim()), kind = o.isList ? 'list' : 'text', now = (n && (b.src ? m_share.recOf(b.src, 'notes', n.id) : store.get('notes', n.id))) || n;
       const items = kind === 'list' ? lines.filter(Boolean).map((t) => ({ t, done: !!(now?.items || []).find((i) => i.t === t)?.done })) : [];
       const links = String(o.links || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
       if (!String(o.title || '').trim() && !lines.some(Boolean) && !links.length) { toast('Escribe algo, aunque sea una palabra.'); return false; }
@@ -12352,6 +12398,34 @@ function noteEditor(n = null, b = null, sec = '') {
   });
   document.querySelector('#sheet-root .sheet')?.classList.add('nb-sheet');
 }
+// Arrastrar una nota por su asa a otro apartado del mismo cuaderno (dedo o ratón)
+let dragged = false;
+document.addEventListener('pointerdown', (e) => {
+  const grip = e.target.closest?.('.nt-grip'); if (!grip || e.button) return;
+  e.preventDefault();
+  const row = grip.closest('.nt-drag'), from = row.closest('.bk-sec'), y0 = e.clientY;
+  let over = null, y = y0, moving = false, timer = 0;
+  const mark = () => {
+    const t = document.elementsFromPoint(e.clientX, y).map((el) => el.closest('.bk-sec[data-sec]')).find(Boolean) || null;
+    over?.classList.remove('nt-over'); over = t === from ? null : t; over?.classList.add('nt-over');
+  };
+  const move = (ev) => {
+    y = ev.clientY; if (!moving && Math.abs(y - y0) < 6) return;
+    if (!moving) { moving = true; row.classList.add('nt-moving'); timer = setInterval(() => { const d = y < 110 ? -12 : y > innerHeight - 130 ? 12 : 0; if (d) { scrollBy(0, d); mark(); } }, 30); }
+    row.style.transform = `translateY(${y - y0}px)`; mark();
+  };
+  const end = (ev) => {
+    removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
+    clearInterval(timer); row.classList.remove('nt-moving'); row.style.transform = ''; over?.classList.remove('nt-over');
+    if (!moving) return;
+    dragged = true; setTimeout(() => { dragged = false; }, 80);
+    const x = over && ev.type === 'pointerup' ? at(grip) : null; if (!x) return;
+    const sec = over.dataset.sec, name = secsOf(x.b).find((s) => s.id === sec)?.name || 'Sin apartado';
+    saveNote(x.n, x.b, x.b, sec, {}); store.emit({ ui: true }); toast(`Ahora está en «${name}».`);
+  };
+  addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+});
+document.addEventListener('click', (e) => { if (dragged && e.target.closest('.nt-drag')) { e.preventDefault(); e.stopPropagation(); } }, true);
 function moveSheet({ n, b }) {
   openSheet({ title: 'Mover la nota', size: 'compact', submit: 'Mover', body: field('A dónde', placeField(b, n.secId, n)),
     onSubmit(o) {
@@ -12375,6 +12449,7 @@ const at = (el) => { const b = el.dataset.b ? bookOf(el.dataset.b) : null, n = b
 reg({
   'inbox.tab'(el) { location.hash = el.dataset.v === 'cuaderno' ? '#/bandeja/cuaderno' : '#/bandeja'; },
   'bk.new'() { bookEditor(); },
+  'bk.grip'(el) { const x = at(el); if (x) moveSheet(x); },
   'bk.tag'(el) { nb.tag = nb.tag === el.dataset.v ? '' : el.dataset.v; store.emit({ ui: true }); },
   'bk.fold'(el) { const f = folded(), id = el.dataset.id; store.setLocal('nbFold', f.includes(id) ? f.filter((x) => x !== id) : [...f, id]); },
   'bk.secNew'(el) { const b = bookOf(el.dataset.b); if (b) secEditor(b); },
@@ -13197,6 +13272,32 @@ function yearly(date, year) {
 }
 const nextOf = (date) => { const y = Number(today().slice(0, 4)), a = yearly(date, y); return !a ? '' : a >= today() ? a : yearly(date, y + 1); };
 const nextBday = (p) => nextOf(p.birthday), nextAnniv = (p) => nextOf(p.anniv);
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+function dateBox(name, label, val, hint) {
+  const ny = String(val || '').startsWith('1904-'), [, m, d] = String(val || '').split('-').map(Number);
+  const sel = (k, first, l, v) => `<select name="${name}_${k}" aria-label="${first} de ${label}"><option value="">${first}</option>${l.map((t, i) => `<option value="${i + 1}" ${v === i + 1 ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  return `<div class="field dt" data-dt="${name}"><span>${label}</span><input type="date" name="${name}" aria-label="${label}" max="${today()}" value="${ny ? '' : esc(val || '')}" ${ny ? 'hidden' : ''}>
+    <div class="grid2" data-md ${ny ? '' : 'hidden'}>${sel('d', 'Día', Array.from({ length: 31 }, (_, i) => i + 1), d)}${sel('m', 'Mes', MESES, m)}</div>
+    <div class="dt-act"><label><input type="checkbox" name="${name}_ny" ${ny ? 'checked' : ''}> Sin año</label><button type="button" class="btn ghost sm" data-act="dt.clear" data-n="${name}">Borrar fecha</button></div><small class="hint">${hint}</small></div>`;
+}
+function setDate(form, name, val) {
+  const f = form.elements, ny = String(val || '').startsWith('1904-'), [, m, d] = String(val || '').split('-').map(Number), box = form.querySelector(`[data-dt="${name}"]`);
+  f[name].value = ny ? '' : val || ''; f[`${name}_d`].value = d || ''; f[`${name}_m`].value = m || ''; f[`${name}_ny`].checked = ny;
+  f[name].hidden = ny; box.querySelector('[data-md]').hidden = !ny;
+}
+const bindDates = (form) => form.querySelectorAll('[data-dt]').forEach((box) => {
+  const name = box.dataset.dt, f = form.elements;
+  f[`${name}_ny`].addEventListener('change', () => {
+    const on = f[`${name}_ny`].checked, [, m, d] = f[name].value.split('-').map(Number);
+    if (on && m) { f[`${name}_m`].value = m; f[`${name}_d`].value = d; }
+    f[name].hidden = on; box.querySelector('[data-md]').hidden = !on;
+  });
+});
+function readDate(o, name) {
+  if (!o[`${name}_ny`]) return o[name] || '';
+  const m = Number(o[`${name}_m`]), d = Math.min(Number(o[`${name}_d`]), new Date(1904, m, 0).getDate());
+  return m && d ? `1904-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` : '';
+}
 // Años que se cumplen en esa fecha, si se puso el año de verdad
 const yearsAt = (p, d) => { const n = Number(d.slice(0, 4)) - Number(String(p.anniv || '').slice(0, 4)); return n > 0 && n < 100 ? n : 0; };
 const isPartner = (p) => !!p && cfg().parejaPid === p.id;
@@ -13252,17 +13353,19 @@ function personEditor(p = null) {
   openSheet({
     title: p ? 'Editar persona' : 'Nueva persona',
     body: `${field('Nombre', `<input name="name" maxlength="40" required value="${esc(p?.name || '')}" ${p ? '' : 'autofocus'}>`)}
-      ${field('Cumpleaños (opcional)', `<input type="date" name="birthday" max="${today()}" value="${esc(p?.birthday || '')}">`, 'Si no sabes el año, pon cualquiera: solo cuentan el día y el mes.')}
-      ${field(isPartner(p) ? 'Vuestro aniversario (opcional)' : 'Aniversario (opcional)', `<input type="date" name="anniv" max="${today()}" value="${esc(p?.anniv || '')}">`, 'Con el año, te dice también cuántos son.')}
+      ${dateBox('birthday', 'Cumpleaños (opcional)', p?.birthday, 'Si no sabes el año, marca «Sin año».')}
+      ${dateBox('anniv', isPartner(p) ? 'Vuestro aniversario (opcional)' : 'Aniversario (opcional)', p?.anniv, 'Con el año, te dice también cuántos son.')}
       ${m_circles.personField(p)}`,
     footer: p ? '<button type="button" class="btn ghost danger-text" data-act="gt.drop">Quitar</button>' : '',
-    onAction(act) {
+    onOpen: bindDates,
+    onAction(act, el) {
+      if (act === 'dt.clear') { setDate(el.closest('form') || document.querySelector('#sheet-root form'), el.dataset.n, ''); return true; }
       if (act === 'gt.drop') { closeSheet(); confirmSheet(`Se borrará la ficha de ${p.name}.`, { ok: 'Borrar', danger: true }).then((ok) => { if (ok) { store.del('people', p.id); location.hash = '#/gente'; } }); return true; }
       return false;
     },
     onSubmit(o) {
       const name = clean(o.name, 40); if (!name) return false;
-      store.put('people', { things: [], wishes: [], ...(p || { id: uid() }), name, birthday: o.birthday || '', anniv: o.anniv || '', circ: m_circles.readPerson(o) });
+      store.put('people', { things: [], wishes: [], ...(p || { id: uid() }), name, birthday: readDate(o, 'birthday'), anniv: readDate(o, 'anniv'), circ: m_circles.readPerson(o) });
     },
   });
 }
@@ -13404,7 +13507,7 @@ globalThis.__gente = {
 };
 const agendaItem = (x, i) => ({ key: `g-${x.pid}-${x.date}-${i}`, kind: 'gente', title: x.title, time: null, duration: null, important: !!x.emoji, ref: { id: x.pid, cumple: x.kind === 'cumple' }, emoji: x.emoji || '💛' });
 
-return { View, settingsHTML, cfg, setCfg, people, nextBday, nextAnniv, yearsAt, isPartner };
+return { dateBox, setDate, bindDates, readDate, View, settingsHTML, cfg, setCfg, people, nextBday, nextAnniv, yearsAt, isPartner };
 })();
 
 // ===== V2.55 · CÍRCULOS (dentro de Mi gente) =====
@@ -13854,11 +13957,11 @@ function stepRows(p) {
   return (p.steps || []).map((x) => `<div class="row pair-step ${x.done ? 'is-done' : ''}">${can ? `<button type="button" class="check ${x.done ? 'on' : ''}" data-act="pair.step" data-id="${p.id}" data-step="${x.id}" aria-pressed="${!!x.done}" aria-label="${x.done ? 'Desmarcar' : 'Hecho'}: ${esc(x.text)}"></button>` : ''}<span class="row-main"><span class="row-title">${esc(x.text)}</span><span class="row-meta">${esc([turnName(p, x), stepWhen(x)].filter(Boolean).join(' · '))}</span></span></div>`).join('');
 }
 // En Hoy y en la Agenda solo salen los que me tocan. Si se pasa el día, siguen en Hoy hasta que se hacen o llega la cita
-const liveSteps = () => (on() ? plansOf().filter((p) => !p.done && p.steps?.length).flatMap((p) => p.steps.filter((x) => x.day && !x.done && myTurn(p, x)).map((x) => ({ p, x }))) : []);
+const liveSteps = () => (on() ? plansOf().filter((p) => !p.done && p.steps?.length).flatMap((p) => p.steps.filter((x) => !x.done && myTurn(p, x) && (x.day || x.who === side(p))).map((x) => ({ p, x }))) : []);
 globalThis.__pairSteps = (d) => {
   const t = today();
-  return liveSteps().filter(({ p, x }) => x.day === d || (d === t && x.day < t && !(p.date && p.date < t)))
-    .map(({ p, x }) => ({ key: `ps-${p.id}-${x.id}`, kind: 'pstep', title: x.text, time: x.day === d ? x.time || null : null, duration: null, important: false, ref: p, step: x, sub: p.title, late: x.day < d ? x.day : '', can: canStep(p), emoji: '👣' }));
+  return liveSteps().filter(({ p, x }) => x.day === d || (d === t && (!x.day || x.day < t) && !(p.date && p.date < t)))
+    .map(({ p, x }) => ({ key: `ps-${p.id}-${x.id}`, kind: 'pstep', title: x.text, time: x.day === d ? x.time || null : null, duration: null, important: false, ref: p, step: x, sub: p.title, late: x.day && x.day < d ? x.day : '', can: canStep(p), emoji: '👣' }));
 };
 globalThis.__pairSchedule = (days = 7) => {
   const to = addDays(today(), days), t = today();
@@ -13869,7 +13972,7 @@ const stepForm = (x, mine) => `<div class="card pstep"><input type="hidden" name
     <div class="grid2"><label><span>Día</span><input type="date" name="pday[]" value="${esc(x.day || '')}"></label><label><span>Hora</span><input type="time" name="ptime[]" value="${esc(x.time || '')}"></label></div>
     <label><span>¿Quién se encarga?</span><select name="pwho[]">${[['', 'Los dos'], [mine, 'Yo'], [mine === 'o' ? 'g' : 'o', otherName()]].map(([v, l]) => `<option value="${v}" ${(x.who || '') === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>`;
 const stepsField = (steps, mine) => `<div class="field"><label>Pasos <small class="muted">(reservar, comprar entradas…)</small></label><div class="psteps" data-mine="${mine}">${(steps || []).map((x) => stepForm(x, mine)).join('')}<button type="button" class="btn soft sm" data-act="pstep.add">+ Añadir paso</button></div>
-    <small class="hint">Los veis los dos. En Hoy, en la Agenda y como aviso solo le salen a quien se encarga.</small></div>`;
+    <small class="hint">Los veis los dos. Le salen a quien se encarga: con día, ese día; sin día, desde hoy. El aviso llega solo si tiene día.</small></div>`;
 const stepAct = (act, el) => {
   if (act === 'pstep.add') { el.insertAdjacentHTML('beforebegin', stepForm({ id: uid() }, el.parentElement.dataset.mine)); el.previousElementSibling.querySelector('[name="ptxt[]"]').focus(); return true; }
   if (act === 'pstep.del') { el.closest('.pstep').remove(); return true; }
@@ -13904,17 +14007,17 @@ function linkSheet() {
     title: 'Su ficha', submit: 'Guardar',
     body: `${field('¿Quién es?', chips('pid', [...l.map((x) => ({ v: x.id, l: esc(x.name) })), { v: 'nueva', l: '+ Ficha nueva' }], v))}
       <div data-new ${v === 'nueva' ? '' : 'hidden'}>${field('Nombre', `<input name="name" maxlength="40" value="${esc(name)}">`)}</div>
-      ${field('Vuestro aniversario (opcional)', `<input type="date" name="anniv" max="${today()}" value="${esc((cur || same)?.anniv || '')}">`, 'Con el año, te dice también cuántos hacéis. Sale en la Agenda y en Avisos.')}`,
+      ${m_gente.dateBox('anniv', 'Vuestro aniversario (opcional)', (cur || same)?.anniv, 'Con el año, te dice también cuántos hacéis. Sale en la Agenda y en Avisos.')}`,
     footer: cur ? '<button type="button" class="btn ghost" data-act="pair.unlink">Desvincular</button>' : '',
     onOpen(form) {
-      let mine = false; const day = form.elements.anniv; day.addEventListener('input', () => { mine = true; });
-      form.querySelectorAll('input[name=pid]').forEach((r) => r.addEventListener('change', () => { form.querySelector('[data-new]').hidden = r.value !== 'nueva'; if (!mine) day.value = store.get('people', r.value)?.anniv || ''; }));
+      let mine = false; const day = form.elements.anniv; m_gente.bindDates(form); form.querySelector('[data-dt]').addEventListener('input', () => { mine = true; });
+      form.querySelectorAll('input[name=pid]').forEach((r) => r.addEventListener('change', () => { form.querySelector('[data-new]').hidden = r.value !== 'nueva'; if (!mine) m_gente.setDate(form, 'anniv', store.get('people', r.value)?.anniv || ''); }));
     },
-    onAction(act) { if (act !== 'pair.unlink') return false; const old = cfg().parejaPid; setCfg({ parejaPid: '' }); closeSheet(); toast('Desvinculada. La ficha sigue en su sitio.', { undo: () => setCfg({ parejaPid: old }) }); return true; },
+    onAction(act, el) { if (act === 'dt.clear') { m_gente.setDate(el.closest('form') || document.querySelector('#sheet-root form'), 'anniv', ''); return true; } if (act !== 'pair.unlink') return false; const old = cfg().parejaPid; setCfg({ parejaPid: '' }); closeSheet(); toast('Desvinculada. La ficha sigue en su sitio.', { undo: () => setCfg({ parejaPid: old }) }); return true; },
     onSubmit(o) {
       if (!o.pid) { toast('Elige quién es.'); return false; }
-      const nm = String(o.name || '').trim(); if (o.pid === 'nueva' && !nm) { toast('Escribe su nombre.'); return false; }
-      const p = o.pid === 'nueva' ? store.put('people', { id: uid(), name: nm, birthday: '', things: [], wishes: [], anniv: o.anniv || '' }) : store.patch('people', o.pid, { anniv: o.anniv || '' });
+      const nm = String(o.name || '').trim(), anniv = m_gente.readDate(o, 'anniv'); if (o.pid === 'nueva' && !nm) { toast('Escribe su nombre.'); return false; }
+      const p = o.pid === 'nueva' ? store.put('people', { id: uid(), name: nm, birthday: '', things: [], wishes: [], anniv }) : store.patch('people', o.pid, { anniv });
       setCfg({ parejaPid: p.id }); store.emit({ ui: true });
       toast('Guardado.', { emoji: '💞' });
     },
@@ -13948,7 +14051,7 @@ const row = (i) => `<div class="row"><button type="button" class="row-main" data
 // Una cita con sus pasos debajo
 function citaCard(p) {
   const n = p.steps?.length || 0, k = n ? p.steps.filter((x) => x.done).length : 0;
-  return `<div class="list pair-cita"><button type="button" class="row pair-next" ${edit(p)}><span class="row-main"><span class="row-title">${esc(p.title)}</span><span class="row-meta">${[numOf(p) && `Cita ${numOf(p)}`, p.date ? when(p) : 'Sin día todavía', n && `${k} de ${plural(n, 'paso', 'pasos')}`].filter(Boolean).join(' · ')}</span></span>${svg('heart')}</button>${stepRows(p)}${canStep(p) ? `<button type="button" class="btn ghost sm" data-act="pair.addstep" data-id="${p.id}">+ Paso</button>` : ''}</div>`;
+  return `<div class="card pair-cita"><button type="button" class="row pair-next" ${edit(p)}><span class="row-main"><span class="row-title">${esc(p.title)}</span><span class="row-meta">${[numOf(p) && `Cita ${numOf(p)}`, p.date ? when(p) : 'Sin día todavía', n && `${k} de ${plural(n, 'paso', 'pasos')}`].filter(Boolean).join(' · ')}</span></span>${svg('heart')}</button>${stepRows(p)}${canStep(p) ? `<button type="button" class="btn ghost sm" data-act="pair.addstep" data-id="${p.id}">+ Paso</button>` : ''}</div>`;
 }
 function view() {
   const open = plansOf().filter((p) => !p.date && !p.done).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
@@ -15554,6 +15657,7 @@ function openWelcome() {
     title: 'Empecemos a tu ritmo',
     body: `${m_store.noSave ? `<p class="hint-card">${m_store.noSave}</p>` : ''}<p class="muted">Aquí no hay prisa ni culpa. Puedes cambiarlo cuando quieras en Configuración.</p>
       <p class="label">¿Qué aspecto te gusta más?</p>${globalThis.__skinCards(globalThis.__skin())}
+<div class="navq" ${globalThis.__skin() === 'clasica' ? 'hidden' : ''}><p class="label">¿Qué nombres quieres en los menús?</p><div class="chips">${[['', 'Con nombres de la temática'], ['1', 'Con nombres normales']].map(([v, l]) => `<button type="button" class="chip-btn ${!!store.settings.navPlain === !!v ? 'on' : ''}" aria-pressed="${!!store.settings.navPlain === !!v}" data-act="nav.names" data-v="${v}">${l}</button>`).join('')}</div><p class="muted small">Los iconos son los de la temática en los dos casos. Puedes cambiarlo en Configuración.</p></div>
       <p class="label">¿Con cuánto empezamos?</p>
       ${card('minimo', 'heart', 'Lo mínimo', 'Con una rutina pequeña')}
       ${card('ritmo', 'plus', 'A mi ritmo', 'Voy sumando cosas poco a poco (sugerido)', true)}
@@ -15575,7 +15679,12 @@ function startAreas(ids) {
   return a;
 }
 reg({
+  'nav.names'(el) {
+    store.setSettings({ navPlain: !!el.dataset.v });
+    el.parentElement.querySelectorAll('.chip-btn').forEach((c) => { c.classList.toggle('on', c === el); c.setAttribute('aria-pressed', c === el); });
+  },
   'skin.set'(el) {
+    const q = document.querySelector('.navq'); if (q) q.hidden = el.dataset.v === 'clasica';
     // Con el sorteo diario puesto, la que se toca es solo para hoy
     const v = el.dataset.v, dia = store.settings.skinDia;
     if (dia?.on) { store.setSettings({ skinDia: { ...dia, d: today(), v } }); toast('Solo por hoy. Mañana, otra vez al azar.', { emoji: '🎲' }); }
@@ -16245,13 +16354,18 @@ function stripEmojis(root) {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
 }
 try { if (!store.getLocal('lineMig')) { store.setLocal('lineMig', 1, { silent: true }); if (store.settings.iconStyle !== 'line') store.setSettings({ iconStyle: 'line' }); } } catch {}
+function winScene({ head, txt = '' }) {
+  const h = new Date().getHours(), k = h >= 21 || h < 7 ? 'noche' : h >= 18 ? 'tarde' : 'dia';
+  return `<div class="win">${head}<div class="win-img win-${k}" role="img" aria-label="Tu rincón de lectura, con el gato dormido"></div><p class="small muted">${txt}</p></div>`;
+}
+globalThis.__win = winScene;
 function renderNav(active) {
   const nav = document.getElementById('nav');
   globalThis.__skinBody?.();
   const alert = globalThis.__rdDot(active), love = globalThis.__loveDot?.();
   const sp = globalThis.__space(), SN = { hoy: '🛰️', agenda: '🗺️', avisos: '📡', inicio: '🚀' };
   nav.innerHTML = NAV.filter(([id]) => globalThis.__modOn(id) && !(id === 'avisos' && globalThis.__isBasic?.())).map(([id]) => `<a href="#/${id}" class="nav-item ${id === 'rescate' ? 'nav-rescue' : ''} ${id === 'avisos' && alert ? 'nav-alert' : ''} ${active === id ? 'on' : ''}" ${active === id ? 'aria-current="page"' : ''}>
-    <span class="nav-ico">${sp ? `<span aria-hidden="true">${SN[id]}</span>` : globalThis.__garden() ? m_garden.navIcon(id) : globalThis.__greek() ? m_griega.navIcon(id) : icon(id)}${id === 'avisos' && alert ? '<i class="nav-dot" title="Hay avisos nuevos"></i>' : ''}${id === 'hoy' && love ? `<i class="nav-love" role="img" aria-label="Tienes un mensajito" title="Tienes un mensajito">${svg('heart')}</i>` : ''}</span><span class="nav-label">${m_names.short(id)}</span></a>`).join('');
+    <span class="nav-ico">${sp ? `<span aria-hidden="true">${SN[id]}</span>` : globalThis.__garden() ? m_garden.navIcon(id) : globalThis.__greek() ? m_griega.navIcon(id) : icon(id)}${id === 'avisos' && alert ? '<i class="nav-dot" title="Hay avisos nuevos"></i>' : ''}${id === 'hoy' && love ? `<i class="nav-love" role="img" aria-label="Tienes un mensajito" title="Tienes un mensajito">${svg('heart')}</i>` : ''}</span><span class="nav-label">${m_store.store.settings.navPlain ? Object.fromEntries(NAV)[id] : m_names.short(id)}</span></a>`).join('');
 }
 
 // Cabecera fija: Ajustes y Perfil (con tu icono o foto) siempre a mano arriba a la derecha

@@ -147,28 +147,40 @@ function bookView(b) {
   const secs = secsOf(b), notes = notesOf(b).sort(byRecent), ids = secs.map((s) => s.id), loose = notes.filter((n) => !ids.includes(n.secId)), fold = folded();
   const who = b.src ? [m_share.whoOf(b.src)] : b.kind === 'loose' ? [] : seenBy(b.kind === 'sec' ? 'sections' : 'notebooks', b.rec);
   const add = (sec, l = 'Nota') => (b.can && b.kind !== 'loose' ? `<button type="button" class="bk-add" data-act="note.new" data-b="${b.ref}" data-sec="${sec}">${svg('plus')} ${l}</button>` : '');
-  const rows = (l) => (l.length ? `<div class="list">${l.map((n) => noteRow({ n, b })).join('')}</div>` : '');
+  const drag = b.can && b.kind === 'nb' && secs.length;
+  const grip = (n) => (drag ? `<div class="nt-drag">${noteRow({ n, b })}<button type="button" class="nt-grip" data-act="bk.grip" data-b="${b.ref}" data-id="${n.id}" aria-label="Arrastrar a otro apartado">⠿</button></div>` : noteRow({ n, b }));
+  const rows = (l) => (l.length ? `<div class="list">${l.map(grip).join('')}</div>` : '');
   const part = (s) => {
     const l = notes.filter((n) => n.secId === s.id), shut = fold.includes(s.id);
-    return `<section class="bk-sec"><header><button type="button" class="bk-sec-t" data-act="bk.fold" data-id="${s.id}" aria-expanded="${!shut}">${svg('right')}<strong>${esc(s.name)}</strong><small>${l.length}</small>${s.shareId && !b.src ? `<span class="nt-mark" title="Compartido">${svg('send')}</span>` : ''}</button>${b.can ? moreBtn('bk.secMenu', `data-b="${b.ref}" data-id="${s.id}"`, `Opciones de ${s.name}`) : ''}</header>${shut ? '' : `${rows(l)}${add(s.id)}`}</section>`;
+    return `<section class="bk-sec" data-sec="${s.id}"><header><button type="button" class="bk-sec-t" data-act="bk.fold" data-id="${s.id}" aria-expanded="${!shut}">${svg('right')}<strong>${esc(s.name)}</strong><small>${l.length}</small>${s.shareId && !b.src ? `<span class="nt-mark" title="Compartido">${svg('send')}</span>` : ''}</button>${b.can ? moreBtn('bk.secMenu', `data-b="${b.ref}" data-id="${s.id}"`, `Opciones de ${s.name}`) : ''}</header>${shut ? '' : `${rows(l)}${add(s.id)}`}</section>`;
   };
   const sum = [secs.length ? plural(secs.length, 'apartado', 'apartados') : '', plural(notes.length, 'nota', 'notas'), who.length ? `${b.src ? 'De' : 'Con'} ${who.join(' y ')}` : '', b.src && !b.can ? 'Solo lectura' : ''].filter(Boolean).join(' · ');
   return wrap(`<header class="page-head"><div><h1>${esc(b.name)}</h1><p class="h-plain">${esc(sum)}</p></div>${b.kind === 'loose' ? '' : moreBtn('bk.menu', `data-b="${b.ref}"`, `Opciones de ${b.name}`)}</header>
     <div class="nbk bk-in c-${b.rec.color || 'hoja'}">
       ${!notes.length && !secs.length ? `<p class="muted">${b.can ? 'Por estrenar. Escribe una nota o divídelo en apartados.' : 'Todavía no hay notas.'}</p>` : ''}
-      ${secs.length && loose.length ? `<section class="bk-sec"><header><p class="bk-sec-t"><strong>Sin apartado</strong><small>${loose.length}</small></p></header>${rows(loose)}${add('')}</section>` : secs.length ? '' : `${rows(loose)}${add('')}`}
+      ${secs.length && (loose.length || b.can) ? `<section class="bk-sec" data-sec=""><header><p class="bk-sec-t"><strong>Sin apartado</strong><small>${loose.length}</small></p></header>${rows(loose)}${add('')}</section>` : secs.length ? '' : `${rows(loose)}${add('')}`}
       ${secs.map(part).join('')}</div>
     ${b.can && b.kind === 'nb' ? `<button type="button" class="btn soft wide" data-act="bk.secNew" data-b="${b.ref}">${svg('plus')} Apartado</button>` : ''}`);
 }
 
 // ---------- Pantalla 3: una nota ----------
+reg({ async 'note.copy'(el) {
+  const t = el.dataset.t;
+  try { await navigator.clipboard.writeText(t); } catch {
+    const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select();
+    const ok = document.execCommand('copy'); a.remove();
+    if (!ok) { toast('No he podido copiar.'); return; }
+  }
+  toast('Copiado.');
+} });
 function noteView(b, n) {
   const who = b.src ? [] : seenBy('notes', n), at = `data-b="${b.ref}" data-id="${n.id}"`, off = b.can ? '' : 'disabled';
   const by = other(n) && n.by ? `La escribió ${n.by}` : b.src && b.kind === 'loose' ? `De ${m_share.whoOf(b.src)}` : '';
   const list = n.kind === 'list', due = !b.src && n.remind && !n.reviewed;
   const info = [by, who.length ? `La ve ${who.join(' y ')}` : '', isPsi(n) ? 'Solo la ves tú: esta no se comparte nunca' : '', n.updatedAt ? `Cambiada: ${fmtShort(new Date(n.updatedAt).toLocaleDateString('sv-SE'))}` : ''].filter(Boolean).join(' · ');
   const tags = b.src ? [] : [...tagsOf(n).map((t) => `<span class="chip"><span>${esc(tagName(t))}</span></span>`), ...rels(n)];
-  return wrap(`<header class="page-head"><div><h1>${esc(n.title || 'Sin título')}</h1></div><div class="quick-row">${b.can ? `<button type="button" class="icon-btn" data-act="note.edit" ${at} aria-label="Editar">${svg('edit')}</button>` : ''}${moreBtn('note.menu', at, 'Más opciones')}</div></header>
+  const copy = [n.title, list ? (n.items || []).map((i) => `${i.done ? '✓' : '-'} ${i.t}`).join('\n') : n.body, ...(n.links || [])].filter(Boolean).join('\n');
+  return wrap(`<header class="page-head"><div><h1>${esc(n.title || 'Sin título')}</h1></div><div class="quick-row"><button type="button" class="btn soft sm" data-act="note.copy" data-t="${esc(copy)}">Copiar</button>${b.can ? `<button type="button" class="icon-btn" data-act="note.edit" ${at} aria-label="Editar">${svg('edit')}</button>` : ''}${moreBtn('note.menu', at, 'Más opciones')}</div></header>
     <p class="bk-path"><a href="${bookHref(b)}">${esc(pathOf(b, n))}</a></p>
     <article class="note-card nt-page">
       ${list ? `<div class="list compact">${(n.items || []).map((i, k) => `<label class="row mini"><input type="checkbox" data-change="note.chk" ${at} data-i="${k}" ${i.done ? 'checked' : ''} ${off}><span class="row-title ${i.done ? 'is-done' : ''}">${linkify(i.t)}</span></label>`).join('')}</div>` : n.body ? `<p class="nt-text">${linkify(n.body)}</p>` : n.links?.length ? '' : '<p class="muted">Está en blanco.</p>'}
@@ -277,7 +289,7 @@ function noteEditor(n = null, b = null, sec = '') {
   openSheet({
     title: isNew ? 'Nota nueva' : 'Editar nota',
     body: `${field('Título', `<input name="title" value="${esc(v.title)}" placeholder="Ej.: ideas para el viaje" ${isNew ? 'autofocus' : ''}>`)}
-      ${field('Tipo', chips('kind', [{ v: 'text', l: 'Texto' }, { v: 'list', l: 'Lista para marcar' }], v.kind))}
+      ${toggle('isList', 'Lista para marcar', v.kind === 'list')}
       ${field('Contenido', `<textarea name="body" rows="7" placeholder="Escribe libremente. En una lista, una línea por elemento">${esc(text)}</textarea>`)}
       ${field('Dónde se guarda', placeField(b, b.kind === 'sec' ? '' : sec || v.secId, n))}
       <details class="nt-more" ${extra ? 'open' : ''}><summary>Más opciones</summary>
@@ -305,7 +317,7 @@ function noteEditor(n = null, b = null, sec = '') {
       el.remove(); return true;
     },
     onSubmit(o) {
-      const lines = String(o.body || '').split(/\r?\n/).map((x) => x.trim()), kind = o.kind || 'text', now = (n && (b.src ? m_share.recOf(b.src, 'notes', n.id) : store.get('notes', n.id))) || n;
+      const lines = String(o.body || '').split(/\r?\n/).map((x) => x.trim()), kind = o.isList ? 'list' : 'text', now = (n && (b.src ? m_share.recOf(b.src, 'notes', n.id) : store.get('notes', n.id))) || n;
       const items = kind === 'list' ? lines.filter(Boolean).map((t) => ({ t, done: !!(now?.items || []).find((i) => i.t === t)?.done })) : [];
       const links = String(o.links || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
       if (!String(o.title || '').trim() && !lines.some(Boolean) && !links.length) { toast('Escribe algo, aunque sea una palabra.'); return false; }
@@ -328,6 +340,34 @@ function noteEditor(n = null, b = null, sec = '') {
   });
   document.querySelector('#sheet-root .sheet')?.classList.add('nb-sheet');
 }
+// Arrastrar una nota por su asa a otro apartado del mismo cuaderno (dedo o ratón)
+let dragged = false;
+document.addEventListener('pointerdown', (e) => {
+  const grip = e.target.closest?.('.nt-grip'); if (!grip || e.button) return;
+  e.preventDefault();
+  const row = grip.closest('.nt-drag'), from = row.closest('.bk-sec'), y0 = e.clientY;
+  let over = null, y = y0, moving = false, timer = 0;
+  const mark = () => {
+    const t = document.elementsFromPoint(e.clientX, y).map((el) => el.closest('.bk-sec[data-sec]')).find(Boolean) || null;
+    over?.classList.remove('nt-over'); over = t === from ? null : t; over?.classList.add('nt-over');
+  };
+  const move = (ev) => {
+    y = ev.clientY; if (!moving && Math.abs(y - y0) < 6) return;
+    if (!moving) { moving = true; row.classList.add('nt-moving'); timer = setInterval(() => { const d = y < 110 ? -12 : y > innerHeight - 130 ? 12 : 0; if (d) { scrollBy(0, d); mark(); } }, 30); }
+    row.style.transform = `translateY(${y - y0}px)`; mark();
+  };
+  const end = (ev) => {
+    removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
+    clearInterval(timer); row.classList.remove('nt-moving'); row.style.transform = ''; over?.classList.remove('nt-over');
+    if (!moving) return;
+    dragged = true; setTimeout(() => { dragged = false; }, 80);
+    const x = over && ev.type === 'pointerup' ? at(grip) : null; if (!x) return;
+    const sec = over.dataset.sec, name = secsOf(x.b).find((s) => s.id === sec)?.name || 'Sin apartado';
+    saveNote(x.n, x.b, x.b, sec, {}); store.emit({ ui: true }); toast(`Ahora está en «${name}».`);
+  };
+  addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+});
+document.addEventListener('click', (e) => { if (dragged && e.target.closest('.nt-drag')) { e.preventDefault(); e.stopPropagation(); } }, true);
 function moveSheet({ n, b }) {
   openSheet({ title: 'Mover la nota', size: 'compact', submit: 'Mover', body: field('A dónde', placeField(b, n.secId, n)),
     onSubmit(o) {
@@ -351,6 +391,7 @@ const at = (el) => { const b = el.dataset.b ? bookOf(el.dataset.b) : null, n = b
 reg({
   'inbox.tab'(el) { location.hash = el.dataset.v === 'cuaderno' ? '#/bandeja/cuaderno' : '#/bandeja'; },
   'bk.new'() { bookEditor(); },
+  'bk.grip'(el) { const x = at(el); if (x) moveSheet(x); },
   'bk.tag'(el) { nb.tag = nb.tag === el.dataset.v ? '' : el.dataset.v; store.emit({ ui: true }); },
   'bk.fold'(el) { const f = folded(), id = el.dataset.id; store.setLocal('nbFold', f.includes(id) ? f.filter((x) => x !== id) : [...f, id]); },
   'bk.secNew'(el) { const b = bookOf(el.dataset.b); if (b) secEditor(b); },

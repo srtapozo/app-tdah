@@ -191,7 +191,7 @@ const __default = {
     const timed = () => itemsForDate(today()).filter((i) => i.time && !['payment', 'gente', 'cosa', 'caduca', 'notice', 'cycle'].includes(i.kind) && !(i.kind === 'health' && i.ref.sched !== 'once'));
 
     return `
-      ${space ? `<div class="sp-hero">${head}${orbit(prog)}</div>${dayCtl}` : classic ? `${m_odisea.scene({ head, clock: fromMin(nm), txt: prog.txt, items: timed() })}${dayCtl}` : `${head}
+      ${space ? `<div class="sp-hero">${head}${orbit(prog)}</div>${dayCtl}` : classic ? `${globalThis.__skin() === 'clasica' ? globalThis.__win({ head, pct: prog.pct, done: done.length, txt: prog.txt }) : m_odisea.scene({ head, clock: fromMin(nm), txt: prog.txt, items: timed() })}${dayCtl}` : `${head}
       ${dayCtl}
       ${daybar}`}
       ${globalThis.__find?.btn(true) || ''}

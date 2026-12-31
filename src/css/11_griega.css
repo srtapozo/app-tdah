@@ -57,3 +57,33 @@
 .day-draw { margin-top:var(--e4); }
 @media (min-width:960px) { .theme-griega-noche::before { background-size:640px auto,auto; } .skin-griega::after { background-position:left 92px bottom -10px,left max(120px,14%) bottom 100px,right bottom 100px,left bottom -66px; } }
 @media (min-width:700px) { .anf-row { --n:4; } }
+
+.pair-cita { display:flex; flex-direction:column; gap:2px; padding:6px; } body .pair-cita > .row { background:transparent !important; border:0 !important; box-shadow:none !important; } body .pair-cita > .pair-step { border-top:1px solid var(--border) !important; border-radius:0; }
+.dt > span { display:block; } .dt [hidden] { display:none !important; } .dt-act { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.rx-map { position:relative; height:370px; border-radius:22px; overflow:hidden; border:1px solid var(--border); }
+.rx-sea .rx-map { background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='37'%3E%3Cpath d='M0 18q15-8 30 0t30 0' fill='none' stroke='white' stroke-opacity='.28' stroke-width='1.5'/%3E%3C/svg%3E"),linear-gradient(#1d4e78,#3d8fac 70%,#8cc9cc); }
+.rx-sea .rx-map::after { content:""; position:absolute; left:-10%; right:-10%; bottom:-34px; height:64px; border-radius:50% 50% 0 0; background:#e8d3a2; }
+.rx-garden .rx-map { background:radial-gradient(rgba(255,230,190,.18) 1.5px,transparent 2px) 0 0/17px 19px,repeating-linear-gradient(176deg,#76533a 0 26px,#664630 26px 37px); border:6px solid #c9a07a; }
+.rx-map button { position:absolute; z-index:1; width:44px; height:44px; margin:-12px -22px 0; padding:2px; border:0; border-radius:50%; background:none; cursor:pointer; text-shadow:none; }
+.rx-map button.on { background:rgba(255,255,255,.4); } .rx-map svg { width:40px; height:36px; }
+.rx-map button span { position:absolute; top:35px; left:50%; transform:translateX(-50%); font-size:12px; white-space:nowrap; color:#fff; text-shadow:0 0 3px #000,0 0 3px #000; }
+.rx-l { position:absolute; left:6px; font-size:11px; font-style:normal; color:#fff; opacity:.75; text-shadow:0 0 3px #000; }
+.rx .rd-pick,.rx .rd-sec { background:var(--surface); border-color:var(--border); } .rx .rd-sec h3 { color:var(--primary); } .rx .rd-row+.rd-row { border-color:var(--border); } .rx figure { margin:0 0 10px; } .rx figcaption { text-align:center; font-size:var(--t1); padding-top:6px; }
+
+.nt-drag { display:flex; align-items:stretch; gap:4px; position:relative; } .nt-drag > .row { flex:1; min-width:0; }
+.nt-grip { flex:none; width:40px; border:0; background:none; color:var(--muted); font-size:20px; cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; }
+.nt-moving { z-index:20; opacity:.85; pointer-events:none; } .bk-sec.nt-over { outline:2px dashed var(--primary); outline-offset:4px; border-radius:10px; }
+.rd-boat{animation:boat 3s ease-in-out infinite;transform-origin:50% 90%}button:nth-child(even) .rd-boat{animation-delay:-1.5s}
+@keyframes boat{0%,100%{transform:translate(-3px,1px) rotate(-7deg)}50%{transform:translate(3px,-3px) rotate(7deg)}}
+@media(prefers-reduced-motion:reduce){.rd-boat{animation:none}}
+.win>img{display:block;height:auto;margin:8px 0;border-radius:18px;width:100%;height:auto;display:block;margin:8px 0}.win .steam{animation:steam 2.4s ease-in-out infinite}
+@keyframes steam{50%{transform:translateY(-4px);opacity:.3}}
+@media(prefers-reduced-motion:reduce){.win .steam{animation:none}}
+.skin-clasica .ck{background:#efe0c6;border:8px solid #b98559;border-radius:18px;padding:10px;color:#4a3426}
+.skin-clasica .ck .ck-n{position:relative;background:#fffaf0;color:#4a3426;border-radius:6px;box-shadow:0 3px 8px rgba(90,60,40,.2)}
+.skin-clasica .ck .ck-n::before{content:"";position:absolute;top:-6px;left:50%;width:44px;height:13px;transform:translateX(-50%) rotate(-3deg);background:rgba(217,130,91,.55)}
+.skin-clasica .ck :is(h3,small,strong,.muted){color:#4a3426}
+.win-img{aspect-ratio:4/3;border-radius:18px;margin:8px 0;background-size:cover}
+.win-dia{background-image:url(img/rincon_dia.webp)}
+.win-tarde{background-image:url(img/rincon_tarde.webp)}
+.win-noche{background-image:url(img/rincon_noche.webp)}

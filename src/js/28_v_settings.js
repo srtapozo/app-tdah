@@ -37,6 +37,7 @@ const SKIN_INFO = [['clasica', 'Clásica', 'Sobria y clara'], ['griega', 'Griega
 globalThis.__skinCards = (cur) => `<div class="skin-cards" role="group" aria-label="Temática">${SKIN_INFO.map(([v, l, d]) => `<button type="button" class="skin-card ${v === cur ? 'on' : ''}" aria-pressed="${v === cur}" data-act="skin.set" data-v="${v}"><svg viewBox="0 0 96 60" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${SKIN_ART[v]}</svg><strong>${l}</strong><small>${d}</small></button>`).join('')}</div>`;
 const ui = { server: null };
 // Una temática distinta cada día (m_theme: drawn)
+regChange({ 'set.navTheme'(el) { store.setSettings({ navPlain: !el.checked }); } });
 function dayDraw() {
   const r = store.settings.skinDia || {}, l = m_theme.pool(), nm = Object.fromEntries(SKIN_INFO.map(([v, n]) => [v, n]));
   return `<label class="toggle day-draw"><input type="checkbox" data-change="set.skinDia" ${r.on ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Una distinta cada día<small>${r.on ? `Hoy, ${nm[m_theme.skin()]}. Si tocas otra aquí arriba, es solo por hoy.` : 'Al azar, sin repetir dos días seguidos.'}</small></span></label>
@@ -76,6 +77,7 @@ const __default = {
       ${group('look', 'sparkle', 'Apariencia', 'Temática, colores y tamaño del texto', `
       ${section('', `
         ${globalThis.__skinCards(m_theme.skin())}
+        ${m_theme.skin() === 'clasica' ? '' : `<label class="toggle"><input type="checkbox" data-change="set.navTheme" ${store.settings.navPlain ? '' : 'checked'}><span class="switch"></span><span class="toggle-text">Nombres temáticos<small>En todos los menús. Apagado, nombres normales. Los iconos no cambian.</small></span></label>`}
         ${dayDraw()}
         ${m_theme.skin() === 'clasica' ? `<p class="label">Paleta</p>
         <div class="swatches">${THEMES.map((t) => `<button class="swatch ${m_theme.palette() === t.id ? 'on' : ''}" data-act="set.theme" data-v="${t.id}" aria-pressed="${m_theme.palette() === t.id}" style="--a:${t.c[0]};--b:${t.c[1]}"><span></span>${t.l}</button>`).join('')}</div>

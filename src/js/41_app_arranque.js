@@ -191,13 +191,18 @@ function stripEmojis(root) {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
 }
 try { if (!store.getLocal('lineMig')) { store.setLocal('lineMig', 1, { silent: true }); if (store.settings.iconStyle !== 'line') store.setSettings({ iconStyle: 'line' }); } } catch {}
+function winScene({ head, txt = '' }) {
+  const h = new Date().getHours(), k = h >= 21 || h < 7 ? 'noche' : h >= 18 ? 'tarde' : 'dia';
+  return `<div class="win">${head}<div class="win-img win-${k}" role="img" aria-label="Tu rincón de lectura, con el gato dormido"></div><p class="small muted">${txt}</p></div>`;
+}
+globalThis.__win = winScene;
 function renderNav(active) {
   const nav = document.getElementById('nav');
   globalThis.__skinBody?.();
   const alert = globalThis.__rdDot(active), love = globalThis.__loveDot?.();
   const sp = globalThis.__space(), SN = { hoy: '🛰️', agenda: '🗺️', avisos: '📡', inicio: '🚀' };
   nav.innerHTML = NAV.filter(([id]) => globalThis.__modOn(id) && !(id === 'avisos' && globalThis.__isBasic?.())).map(([id]) => `<a href="#/${id}" class="nav-item ${id === 'rescate' ? 'nav-rescue' : ''} ${id === 'avisos' && alert ? 'nav-alert' : ''} ${active === id ? 'on' : ''}" ${active === id ? 'aria-current="page"' : ''}>
-    <span class="nav-ico">${sp ? `<span aria-hidden="true">${SN[id]}</span>` : globalThis.__garden() ? m_garden.navIcon(id) : globalThis.__greek() ? m_griega.navIcon(id) : icon(id)}${id === 'avisos' && alert ? '<i class="nav-dot" title="Hay avisos nuevos"></i>' : ''}${id === 'hoy' && love ? `<i class="nav-love" role="img" aria-label="Tienes un mensajito" title="Tienes un mensajito">${svg('heart')}</i>` : ''}</span><span class="nav-label">${m_names.short(id)}</span></a>`).join('');
+    <span class="nav-ico">${sp ? `<span aria-hidden="true">${SN[id]}</span>` : globalThis.__garden() ? m_garden.navIcon(id) : globalThis.__greek() ? m_griega.navIcon(id) : icon(id)}${id === 'avisos' && alert ? '<i class="nav-dot" title="Hay avisos nuevos"></i>' : ''}${id === 'hoy' && love ? `<i class="nav-love" role="img" aria-label="Tienes un mensajito" title="Tienes un mensajito">${svg('heart')}</i>` : ''}</span><span class="nav-label">${m_store.store.settings.navPlain ? Object.fromEntries(NAV)[id] : m_names.short(id)}</span></a>`).join('');
 }
 
 // Cabecera fija: Ajustes y Perfil (con tu icono o foto) siempre a mano arriba a la derecha

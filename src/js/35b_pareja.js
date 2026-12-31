@@ -315,11 +315,11 @@ function stepRows(p) {
   return (p.steps || []).map((x) => `<div class="row pair-step ${x.done ? 'is-done' : ''}">${can ? `<button type="button" class="check ${x.done ? 'on' : ''}" data-act="pair.step" data-id="${p.id}" data-step="${x.id}" aria-pressed="${!!x.done}" aria-label="${x.done ? 'Desmarcar' : 'Hecho'}: ${esc(x.text)}"></button>` : ''}<span class="row-main"><span class="row-title">${esc(x.text)}</span><span class="row-meta">${esc([turnName(p, x), stepWhen(x)].filter(Boolean).join(' · '))}</span></span></div>`).join('');
 }
 // En Hoy y en la Agenda solo salen los que me tocan. Si se pasa el día, siguen en Hoy hasta que se hacen o llega la cita
-const liveSteps = () => (on() ? plansOf().filter((p) => !p.done && p.steps?.length).flatMap((p) => p.steps.filter((x) => x.day && !x.done && myTurn(p, x)).map((x) => ({ p, x }))) : []);
+const liveSteps = () => (on() ? plansOf().filter((p) => !p.done && p.steps?.length).flatMap((p) => p.steps.filter((x) => !x.done && myTurn(p, x) && (x.day || x.who === side(p))).map((x) => ({ p, x }))) : []);
 globalThis.__pairSteps = (d) => {
   const t = today();
-  return liveSteps().filter(({ p, x }) => x.day === d || (d === t && x.day < t && !(p.date && p.date < t)))
-    .map(({ p, x }) => ({ key: `ps-${p.id}-${x.id}`, kind: 'pstep', title: x.text, time: x.day === d ? x.time || null : null, duration: null, important: false, ref: p, step: x, sub: p.title, late: x.day < d ? x.day : '', can: canStep(p), emoji: '👣' }));
+  return liveSteps().filter(({ p, x }) => x.day === d || (d === t && (!x.day || x.day < t) && !(p.date && p.date < t)))
+    .map(({ p, x }) => ({ key: `ps-${p.id}-${x.id}`, kind: 'pstep', title: x.text, time: x.day === d ? x.time || null : null, duration: null, important: false, ref: p, step: x, sub: p.title, late: x.day && x.day < d ? x.day : '', can: canStep(p), emoji: '👣' }));
 };
 globalThis.__pairSchedule = (days = 7) => {
   const to = addDays(today(), days), t = today();
@@ -330,7 +330,7 @@ const stepForm = (x, mine) => `<div class="card pstep"><input type="hidden" name
     <div class="grid2"><label><span>Día</span><input type="date" name="pday[]" value="${esc(x.day || '')}"></label><label><span>Hora</span><input type="time" name="ptime[]" value="${esc(x.time || '')}"></label></div>
     <label><span>¿Quién se encarga?</span><select name="pwho[]">${[['', 'Los dos'], [mine, 'Yo'], [mine === 'o' ? 'g' : 'o', otherName()]].map(([v, l]) => `<option value="${v}" ${(x.who || '') === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>`;
 const stepsField = (steps, mine) => `<div class="field"><label>Pasos <small class="muted">(reservar, comprar entradas…)</small></label><div class="psteps" data-mine="${mine}">${(steps || []).map((x) => stepForm(x, mine)).join('')}<button type="button" class="btn soft sm" data-act="pstep.add">+ Añadir paso</button></div>
-    <small class="hint">Los veis los dos. En Hoy, en la Agenda y como aviso solo le salen a quien se encarga.</small></div>`;
+    <small class="hint">Los veis los dos. Le salen a quien se encarga: con día, ese día; sin día, desde hoy. El aviso llega solo si tiene día.</small></div>`;
 const stepAct = (act, el) => {
   if (act === 'pstep.add') { el.insertAdjacentHTML('beforebegin', stepForm({ id: uid() }, el.parentElement.dataset.mine)); el.previousElementSibling.querySelector('[name="ptxt[]"]').focus(); return true; }
   if (act === 'pstep.del') { el.closest('.pstep').remove(); return true; }
@@ -365,17 +365,17 @@ function linkSheet() {
     title: 'Su ficha', submit: 'Guardar',
     body: `${field('¿Quién es?', chips('pid', [...l.map((x) => ({ v: x.id, l: esc(x.name) })), { v: 'nueva', l: '+ Ficha nueva' }], v))}
       <div data-new ${v === 'nueva' ? '' : 'hidden'}>${field('Nombre', `<input name="name" maxlength="40" value="${esc(name)}">`)}</div>
-      ${field('Vuestro aniversario (opcional)', `<input type="date" name="anniv" max="${today()}" value="${esc((cur || same)?.anniv || '')}">`, 'Con el año, te dice también cuántos hacéis. Sale en la Agenda y en Avisos.')}`,
+      ${m_gente.dateBox('anniv', 'Vuestro aniversario (opcional)', (cur || same)?.anniv, 'Con el año, te dice también cuántos hacéis. Sale en la Agenda y en Avisos.')}`,
     footer: cur ? '<button type="button" class="btn ghost" data-act="pair.unlink">Desvincular</button>' : '',
     onOpen(form) {
-      let mine = false; const day = form.elements.anniv; day.addEventListener('input', () => { mine = true; });
-      form.querySelectorAll('input[name=pid]').forEach((r) => r.addEventListener('change', () => { form.querySelector('[data-new]').hidden = r.value !== 'nueva'; if (!mine) day.value = store.get('people', r.value)?.anniv || ''; }));
+      let mine = false; const day = form.elements.anniv; m_gente.bindDates(form); form.querySelector('[data-dt]').addEventListener('input', () => { mine = true; });
+      form.querySelectorAll('input[name=pid]').forEach((r) => r.addEventListener('change', () => { form.querySelector('[data-new]').hidden = r.value !== 'nueva'; if (!mine) m_gente.setDate(form, 'anniv', store.get('people', r.value)?.anniv || ''); }));
     },
-    onAction(act) { if (act !== 'pair.unlink') return false; const old = cfg().parejaPid; setCfg({ parejaPid: '' }); closeSheet(); toast('Desvinculada. La ficha sigue en su sitio.', { undo: () => setCfg({ parejaPid: old }) }); return true; },
+    onAction(act, el) { if (act === 'dt.clear') { m_gente.setDate(el.closest('form') || document.querySelector('#sheet-root form'), 'anniv', ''); return true; } if (act !== 'pair.unlink') return false; const old = cfg().parejaPid; setCfg({ parejaPid: '' }); closeSheet(); toast('Desvinculada. La ficha sigue en su sitio.', { undo: () => setCfg({ parejaPid: old }) }); return true; },
     onSubmit(o) {
       if (!o.pid) { toast('Elige quién es.'); return false; }
-      const nm = String(o.name || '').trim(); if (o.pid === 'nueva' && !nm) { toast('Escribe su nombre.'); return false; }
-      const p = o.pid === 'nueva' ? store.put('people', { id: uid(), name: nm, birthday: '', things: [], wishes: [], anniv: o.anniv || '' }) : store.patch('people', o.pid, { anniv: o.anniv || '' });
+      const nm = String(o.name || '').trim(), anniv = m_gente.readDate(o, 'anniv'); if (o.pid === 'nueva' && !nm) { toast('Escribe su nombre.'); return false; }
+      const p = o.pid === 'nueva' ? store.put('people', { id: uid(), name: nm, birthday: '', things: [], wishes: [], anniv }) : store.patch('people', o.pid, { anniv });
       setCfg({ parejaPid: p.id }); store.emit({ ui: true });
       toast('Guardado.', { emoji: '💞' });
     },
@@ -409,7 +409,7 @@ const row = (i) => `<div class="row"><button type="button" class="row-main" data
 // Una cita con sus pasos debajo
 function citaCard(p) {
   const n = p.steps?.length || 0, k = n ? p.steps.filter((x) => x.done).length : 0;
-  return `<div class="list pair-cita"><button type="button" class="row pair-next" ${edit(p)}><span class="row-main"><span class="row-title">${esc(p.title)}</span><span class="row-meta">${[numOf(p) && `Cita ${numOf(p)}`, p.date ? when(p) : 'Sin día todavía', n && `${k} de ${plural(n, 'paso', 'pasos')}`].filter(Boolean).join(' · ')}</span></span>${svg('heart')}</button>${stepRows(p)}${canStep(p) ? `<button type="button" class="btn ghost sm" data-act="pair.addstep" data-id="${p.id}">+ Paso</button>` : ''}</div>`;
+  return `<div class="card pair-cita"><button type="button" class="row pair-next" ${edit(p)}><span class="row-main"><span class="row-title">${esc(p.title)}</span><span class="row-meta">${[numOf(p) && `Cita ${numOf(p)}`, p.date ? when(p) : 'Sin día todavía', n && `${k} de ${plural(n, 'paso', 'pasos')}`].filter(Boolean).join(' · ')}</span></span>${svg('heart')}</button>${stepRows(p)}${canStep(p) ? `<button type="button" class="btn ghost sm" data-act="pair.addstep" data-id="${p.id}">+ Paso</button>` : ''}</div>`;
 }
 function view() {
   const open = plansOf().filter((p) => !p.date && !p.done).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));

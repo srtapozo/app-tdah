@@ -80,7 +80,7 @@ const askItem = (q) => (q.left
   : { k: 'dinero', t: `¿Has hecho este pago? ${globalThis.__eris.nameOf(q.i)}, ${globalThis.__eris.money(q.i.unit)}`, w: '', act: `data-act="pay.edit" data-id="${esc(q.i.id)}"`, extra: `<div class="ck-ask">${globalThis.__eris.askBtns(q.i)}</div>` });
 
 function openNotice(n = null, def = {}) {
-  const v = n || { title: '', date: addDays(today(), 10), time: '', notes: '', ...def };
+  const v = n || { title: '', date: today(), time: '', notes: '', ...def };
   openSheet({
     title: n ? 'Editar aviso' : 'Nuevo aviso',
     body: `
@@ -111,6 +111,18 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.63.1.0', 'Los nombres normales se aplican a todos los menús'],
+  ['V2.63.0.0', 'Eliges si el menú de abajo usa nombres de la temática o normales'],
+  ['V2.62.0.1', 'El rincón sin efectos y sin el símbolo suelto'],
+  ['V2.62.0.0', 'El rincón de lectura ilustrado, con tres luces'],
+  ['V2.61.0.0', 'La escena de la Clásica, redibujada en acuarela · Avisos de la Clásica en corcho, sin elementos griegos'],
+  ['V2.60.0.0', 'Margaritas en los avisos · Ventana con rincón de lectura en la Clásica'],
+  ['V2.59.0.0', 'Barquitos en la Griega · Botón Copiar en las notas · Las notas son de texto salvo que marques Lista'],
+  ['V2.58.0.0 MAR Y SEMILLAS', 'Cuadernos: arrastra una nota por su asa ⠿ a otro apartado'],
+  ['V2.58.0.0 MAR Y SEMILLAS', 'Avisos: el aviso nuevo empieza con el día de hoy, y el mar y el semillero llegan hasta 30 días'],
+  ['V2.58.0.0 MAR Y SEMILLAS', 'Pareja: los pasos van dentro de la tarjeta de su cita y salen a quien se encarga, aunque no tengan día'],
+  ['V2.58.0.0 MAR Y SEMILLAS', 'Fichas: cumpleaños y aniversario se pueden guardar sin año o borrar'],
+  ['V2.58.0.0 MAR Y SEMILLAS', 'Avisos: mar con las sandalias de Hermes (Griega) y semillero (Jardín), con palabras clave'],
   ['V2.57.0.0 LA COSTA DE ÍTACA', 'Temática nueva: Griega. Dioses, mar y olivos; de noche, constelaciones. El nombre de siempre, debajo de cada uno'],
   ['V2.57.0.0 LA COSTA DE ÍTACA', 'Una temática distinta cada día, al azar y sin repetir dos días seguidos. En Configuración › Apariencia eliges cuáles entran'],
   ['V2.57.0.0 LA COSTA DE ÍTACA', 'Arreglado: Avisos no se abría si una tarea importante había pasado sola a la Bandeja y luego se le ponía otro día'],
@@ -245,7 +257,7 @@ globalThis.__cork = (secs, key = 'ckShare') => {
   const f = two || eris ? [] : store.getLocal(key, []).filter((k) => types.includes(k)), ok = (i) => isM(i) === eris && (!f.length || f.includes(i.k)), n = split ? toConfirm() : 0;
   const tag = (on, c, act, v, l) => `<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on}" ${c ? `style="--c:${c}"` : ''} ${act} data-v="${v}">${c ? '<i></i>' : ''}${l}</button>`;
   // En la clásica, las categorías de Avisos son libros de un estante (29b_olimpo.js)
-  const ol = key === 'ckCats' && ['clasica', 'griega'].includes(globalThis.__skin());
+  const ol = key === 'ckCats' && globalThis.__skin() === 'griega';
   const books = () => m_olimpo.shelf([{ k: 'todo', on: !f.length && !eris, act: 'data-act="cork.f" data-v=""', label: 'Todo' },
     ...(split ? [{ k: 'dinero', on: eris, c: CK.dinero[1], act: 'data-act="rd.two" data-v="dinero"', label: m_names.plain('gastos') || CK.dinero[0], n, aria: n ? `${CK.dinero[0]}, ${n} por confirmar` : '' }] : []),
     ...(two || types.length < 2 ? [] : types.map((k) => ({ k, on: f.includes(k), c: CK[k][1], act: `data-act="cork.f" data-key="${key}" data-all="${types.join(',')}" data-v="${k}"`, label: CK[k][0] })))]);
@@ -306,20 +318,25 @@ globalThis.__rdTick = async () => {
 const rdCats = () => RD.filter((c) => globalThis.__modOn(c[3]));
 reg({ 'rd.cat'(el) { rdSel = ''; rdToggle('rdCats', el.dataset.v, rdCats().map((c) => c[0]).filter((k) => k !== 'eris')); } });
 regChange({ 'rd.kw'(el) { store.setSettings({ rdKw: { ...(store.settings.rdKw || {}), [el.dataset.k]: el.value.trim().slice(0, 14) } }); } });
-function radarSpace(week, days, month) {
+const SANDAL = '<svg class="rd-boat" viewBox="0 0 40 32" aria-hidden="true"><path d="M20 2v20" stroke="#5c3b1c" stroke-width="2"/><path d="M22 4q13 7 12 15H22z" fill="#fff" stroke="#5c3b1c"/><path d="M18 8Q9 12 7 19h11z" fill="var(--cat)" stroke="#5c3b1c"/><path d="M3 22h34q-4 9-12 9H14q-8 0-11-9z" fill="#a9743f" stroke="#5c3b1c"/></svg>';
+const seed = (day) => `<svg viewBox="0 0 32 32" aria-hidden="true">${day <= 0 ? `<path d="M16 30V17" stroke="#3c6e47" stroke-width="2.5"/>${[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((a) => `<ellipse cx="16" cy="6" rx="2.6" ry="6.5" fill="var(--cat)" stroke="#fff" stroke-width=".8" transform="rotate(${a} 16 13)"/>`).join('')}<circle cx="16" cy="13" r="4.5" fill="#f6b91f" stroke="#8a5a10"/>` : day < 4 ? '<path d="M16 28V15" stroke="#3c6e47" stroke-width="3"/><path d="M16 18Q4 19 4 8q11-1 12 10zM16 15q0-11 12-10 0 11-12 10z" fill="#7fb069" stroke="#3c6e47"/><circle cx="16" cy="28" r="3.5" fill="var(--cat)"/>' : '<path d="M16 9q10 9 6 17-6 7-12 0-4-8 6-17z" fill="#c99a5b" stroke="var(--cat)" stroke-width="2.5"/>'}</svg>`;
+function radarSpace(week, days, month, kind = '') {
   const split = rdSplit(), two = rdTwo(), eris = rdPick() === 'dinero', cats = rdCats().filter((c) => c[0] !== 'eris'), f = two || eris ? [] : store.getLocal('rdCats', []).filter((k) => cats.some((c) => c[0] === k)), ok = (k) => (split && (k === 'eris') !== eris ? false : !f.length || f.includes(k));
-  const id = (x) => `${rdKey(x.i)}:${x.d}`, shown = week.filter((x) => ok(rdOf(x.i))), sel = shown.find((x) => id(x) === rdSel);
+  const id = (x) => `${rdKey(x.i)}:${x.d}`, pool = kind ? [...store.all('notices', (n) => !n.radarOff && asking(n)).map((n) => ({ d: n.date, i: noticeItem(n) })), ...week, ...days.filter((x) => x.d <= addDays(today(), 30)).flatMap((x) => x.items.map((i) => ({ d: x.d, i })))] : week, shown = pool.filter((x) => ok(rdOf(x.i))), sel = shown.find((x) => id(x) === rdSel);
   const col = (i) => RD.find((c) => c[0] === rdOf(i))[2];
-  const dots = shown.map((x, n) => { const r = 8 + Math.max(0, Math.min(7, Math.round((new Date(x.d) - new Date(today())) / 864e5))) * 4.6, a = n * 2.4; return `<button type="button" class="${x === sel ? 'on' : ''}" data-act="rd.sel" data-k="${esc(id(x))}" aria-label="${esc(x.i.title)}" aria-pressed="${x === sel}" style="--cat:${col(x.i)};left:${50 + r * Math.cos(a)}%;top:${50 + r * Math.sin(a)}%"><span>${esc(rdWord(x.i))}</span></button>`; }).join('');
+  const dist = (x) => Math.max(0, Math.min(30, Math.round((new Date(x.d) - new Date(today())) / 864e5)));
+  const scene = () => shown.map((x, n) => { const day = dist(x), left = [22, 68, 45, 84, 33, 57, 76, 16][n % 8], top = (day <= 7 ? 80 - day * 5.5 : 41.5 - (day - 7) * 1.35) + (Math.floor(n / 8) % 2) * 4 + (n % 3) * 1.5; return `<button type="button" class="${x === sel ? 'on' : ''}" data-act="rd.sel" data-k="${esc(id(x))}" aria-label="${esc(x.i.title)}" aria-pressed="${x === sel}" style="--cat:${col(x.i)};left:${left}%;top:${top}%">${kind === 'sea' ? SANDAL : seed(day)}<span>${esc(rdWord(x.i))}</span></button>`; }).join('');
+  const space = () =>  shown.map((x, n) => { const r = 8 + Math.max(0, Math.min(7, Math.round((new Date(x.d) - new Date(today())) / 864e5))) * 4.6, a = n * 2.4; return `<button type="button" class="${x === sel ? 'on' : ''}" data-act="rd.sel" data-k="${esc(id(x))}" aria-label="${esc(x.i.title)}" aria-pressed="${x === sel}" style="--cat:${col(x.i)};left:${50 + r * Math.cos(a)}%;top:${50 + r * Math.sin(a)}%"><span>${esc(rdWord(x.i))}</span></button>`; }).join('');
+
   const sec = (h, l) => (l.length ? `<section class="rd-sec"><h3>${h}</h3>${l.map(rdRow).join('')}</section>` : '');
   const paid = new Set(week.filter((x) => x.i.kind === 'payment').map((x) => x.i.ref.id));
   const chip = (on, act, k, l, c, aria = '') => `<button type="button" class="chip-btn ${on ? 'on' : ''}" data-act="${act}" data-v="${k}" aria-pressed="${on}"${aria ? ` aria-label="${aria}"` : ''}><i style="background:${c}"></i>${l}</button>`;
   const n = split ? toConfirm() : 0;
-  const tabsRd = chip(!f.length && !eris, 'rd.cat', '', 'Todo', '#f3f1ff') + (split ? chip(eris, 'rd.two', 'dinero', `${RD[0][1]}${n ? ` · ${n}` : ''}`, RD[0][2], n ? `${RD[0][1]}, ${n} por confirmar` : '') : '')
-    + (two ? '' : cats.map(([k, l, c]) => chip(f.includes(k), 'rd.cat', k, l, c)).join(''));
-  return `<figure class="rd"><div class="rd-scope">${dots}</div><figcaption>${shown.length ? (sel ? '' : 'Toca un punto para ver qué es. Los del centro llegan antes.') : 'Sin señales en los próximos 7 días.'}</figcaption></figure>
+  const tabsRd = chip(!f.length && !eris, 'rd.cat', '', 'Todo', '#f3f1ff') + (split ? chip(eris, 'rd.two', 'dinero', `${kind ? rdName(RD[0]) : RD[0][1]}${n ? ` · ${n}` : ''}`, RD[0][2], n ? `${RD[0][1]}, ${n} por confirmar` : '') : '')
+    + (two ? '' : cats.map((r) => chip(f.includes(r[0]), 'rd.cat', r[0], kind ? rdName(r) : r[1], r[2])).join(''));
+  return `<figure class="rd"><div class="${kind ? `rx-map` : 'rd-scope'}">${kind ? `<i class="rx-l" style="top:80%">Hoy</i><i class="rx-l" style="top:41%">1 semana</i><i class="rx-l" style="top:10%">1 mes</i>${scene()}` : space()}</div><figcaption>${shown.length ? (sel ? '' : kind === 'sea' ? 'Barquitos: cuanto más cerca de la orilla, antes llega.' : kind ? 'Semilla: aún queda. Brote: en pocos días. Flor: hoy.' : 'Toca un punto para ver qué es. Los del centro llegan antes.') : kind === 'sea' ? 'Mar en calma los próximos 30 días.' : kind ? 'Nada sembrado para los próximos 30 días.' : 'Sin señales en los próximos 7 días.'}</figcaption></figure>
     <div class="chips rd-tabs" role="group" aria-label="Categorías">${tabsRd}</div>
-    <div aria-live="polite">${sel ? `<div class="rd-pick">${rdRow(corkItem(sel))}${rdSelect(sel.i)}<label class="rd-kw">Palabra en el radar <input data-change="rd.kw" data-k="${esc(rdKey(sel.i))}" value="${esc(rdWord(sel.i))}" maxlength="14"></label></div>` : ''}</div>
+    <div aria-live="polite">${sel ? `<div class="rd-pick">${rdRow(corkItem(sel))}${rdSelect(sel.i)}<label class="rd-kw">Palabra clave <input data-change="rd.kw" data-k="${esc(rdKey(sel.i))}" value="${esc(rdWord(sel.i))}" maxlength="14"></label></div>` : ''}</div>
     ${sec('¿Lo sacamos?', noticeAsks().map(askNotice))}
     ${ok('eris') ? sec('Te pregunto', erisAsks().map((q) => rdTint(askItem(q), 'eris'))) + sec('Pagos del mes', month.filter((p) => !paid.has(p.id)).map((p) => rdTint(corkItem({ d: p.date, i: payItem(p) }), rdOf(payItem(p))))) : ''}${sec('Más adelante', days.flatMap((x) => x.items.filter((i) => ok(rdOf(i))).map((i) => rdTint(corkItem({ d: x.d, i }), rdOf(i)))))}`;
 }
@@ -334,7 +351,7 @@ const Avisos = {
         <div><p class="eyebrow">Del ${fmtShort(today())} al ${fmtShort(addDays(today(), 30))}</p><h1>${icon('avisos')} Avisos</h1></div>
         <button class="btn soft sm" data-act="notice.new">+ Aviso</button>
       </header>
-      ${globalThis.__space() ? radarSpace(week, days, month) : globalThis.__cork([
+      ${globalThis.__space() ? radarSpace(week, days, month) : globalThis.__greek() || globalThis.__garden() ? `<div class="rx rx-${globalThis.__greek() ? 'sea' : 'garden'}">${radarSpace(week, days, month, globalThis.__greek() ? 'sea' : 'garden')}</div>` : globalThis.__cork([
         { h: 'Te pregunto', items: [...noticeAsks().map(askNotice), ...erisAsks().map(askItem)] },
         { h: 'Esta semana', items: week.map(rdCard) },
         { h: 'Pagos del mes', small: true, items: month.map((p) => rdCard({ d: p.date, i: payItem(p) })) },

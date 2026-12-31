@@ -47,7 +47,8 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Nombres de cada módulo por temática: `m_names` (`07_theme.js`). Ilustraciones y escena del Jardín: `13b_jardin.js`; estilos: `04_jardin.css`. Lo común a todas: `03_comun.css`.
 - Griega (V2.57): medallones de cerámica e iconos en `13c_griega.js` (`m_griega`), estilos en `11_griega.css`, El ánfora (la bandeja) en `15c_anforas.js`. El fondo, la costa de Ítaca, sale de `node tools/griega.mjs` (escribe `10_griega_fondo.css`, no se edita a mano): dibujos dentro del CSS, sin archivos aparte. Títulos bien oscuros, que se lean sobre el mar. De noche, constelaciones: de nueve a siete o con el dispositivo en oscuro (`greekLight`); fondo liso en `greekBg`.
 - En la Griega, cada nombre lleva debajo el de siempre (`m_names.plain`). Lo que no tiene sitio para los dos (pestañas, botones) lleva el de siempre.
-- La travesía de Hoy y los libros de Avisos son de la Clásica y de la Griega.
+- La travesía de Hoy y los libros de Avisos son solo de la Griega (V2.63). En la Clásica, Hoy lleva el rincón de lectura (`winScene`, `41_app_arranque.js`; `src/img/rincon_*.webp`: día, de 18 a 21 h y noche, sin efectos encima) y Avisos, un corcho.
+- Nombres normales (V2.63, `settings.navPlain`): se pregunta al empezar y se cambia en Ajustes › Apariencia. Vale para todos los menús; los iconos no cambian (`plainify`, `07_theme.js`).
 - Una distinta cada día (V2.57, `settings.skinDia`: `on`, `pool`, `d`, `v`): de serie apagado y sin la Clásica en el sorteo. Sale cada una una vez antes de repetir, nunca dos días seguidos la misma, y la misma en todos los dispositivos (`drawn`). Con el sorteo puesto, tocar una temática la cambia solo por hoy.
 - La cabecera (atrás circular y título) la unifica `unifyHead` en `41_app_arranque.js`. El icono grande del «+» sale de `third()` en `39_boton_mas.js`.
 
@@ -153,7 +154,6 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Acuarelas y rocas: `http://localhost:8797/app-tdah/tools/acuarela/index.html` (`pintarTodo()`, `pintarRocas()`) → `src/img/*.webp`. Llevan la transparencia simplificada (pasos de 12 a 17): si se vuelven a pintar, hay que repetirlo, o pesan el doble.
 
 ## Pendiente
-- La Clásica vuelve a ser la normal, como antes de la V2.56 (sin travesía ni libros), con un encabezado sencillo. Pedido el 30-dic-2026 y dejado pendiente a propósito: no hacerlo sin que lo digan.
 - No se añaden más temáticas: la Griega es la última.
 - Fotos en las notas: cuando haya un servidor mejor (GitHub guarda la app, no lo que escribe cada persona).
 - Ideas sin decidir: abrir la app sin internet, e instalarla con su icono (ahora hay archivos sueltos donde ponerlo).
