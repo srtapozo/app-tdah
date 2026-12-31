@@ -25,7 +25,7 @@ const COLLECTIONS = [
   'sky', 'monthsCasa', 'plan', 'wallets', 'cats', 'dayblocks', 'gpay', 'people',
   'notebooks', 'sections', 'dates',
   'mensajes', 'ideas', 'muebles', 'cosas',
-  'hitos', 'circulos',
+  'hitos', 'circulos', 'vigias',
 ];
 
 const DEFAULT_SETTINGS = {

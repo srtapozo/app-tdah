@@ -111,6 +111,8 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.65.0.0', 'Estudio: páginas vigiladas. Pega la página de una convocatoria y, si hay algo nuevo, te llega una tarea «OPOS» (también en Radar)'],
+  ['V2.65.0.0', 'Ejercicio: el año, en una sola imagen (toca y ves mes, actividad y tiempo) · el color dice si fue moderado o intenso'],
   ['V2.64.1.0', 'Presupuesto: una ✕ que quita de verdad, también lo antiguo, y «Este mes no» en el presupuesto del mes'],
   ['V2.64.0.0', 'Ejercicio en dibujos: manta de retales, sandalias sobre la isla y plantas'],
   ['V2.63.1.0', 'Los nombres normales se aplican a todos los menús'],
@@ -284,7 +286,7 @@ reg({ 'rd.sel'(el) { rdSel = rdSel === el.dataset.k ? '' : el.dataset.k; store.e
 const rdRow = (c) => `<div class="rd-row" ${c.c ? `style="border-left:4px solid ${c.c};padding-left:10px"` : ''}><${c.act ? `button type="button" ${c.act}` : 'div'} class="rd-b">${c.w || c.n ? `<small>${esc([c.n, c.w].filter(Boolean).join(', '))}</small>` : ''}<strong>${c.ico ? `<span data-noemo>${c.ico}</span> ` : ''}${esc(c.t)}</strong></${c.act ? 'button' : 'div'}>${c.extra || ''}</div>`;
 const RD = [['eris', 'Misión ERIS', '#ffc24d', 'gastos'], ['estudio', 'Academia espacial', '#6fe3ff', 'estudio'], ['carta', 'Carta', '#a98bff', 'agenda'], ['trip', 'Tripulación', '#ff79b4', 'gente'], ['salud', 'Enfermería', '#6ff0a5', 'salud'], ['buro', 'Burocracia', '#e3c9a3', 'agenda'], ['ocio', 'Ocio', '#ff8a5c', 'ocio']];
 // Una categoría que ya no existe no cuenta («cocina» estuvo solo en la V2.56.0)
-const rdSet = (i) => { const c = i.kind === 'notice' ? i.ref?.cat : store.settings.rdCats?.[rdKey(i)]; return RD.some(([k]) => k === c) ? c : i.ref?.buro ? 'buro' : ''; };
+const rdSet = (i) => { const c = i.kind === 'notice' ? i.ref?.cat : store.settings.rdCats?.[rdKey(i)]; return RD.some(([k]) => k === c) ? c : i.ref?.buro ? 'buro' : i.ref?.opos ? 'estudio' : ''; };
 const rdOf = (i) => rdSet(i) || ({ payment: 'eris', study: 'estudio', exam: 'estudio', review: 'estudio', gente: 'trip', health: 'salud', plan: 'ocio' }[i.kind] || 'carta');
 const rdKey = (i) => `${i.kind}:${i.ref?.id || i.title}`;
 const rdWord = (i) => store.settings.rdKw?.[rdKey(i)] || (String(i.title).replace(/\([^)]*\)/g, '').split(/\s+/).find((w) => w.length > 3 && !/^(para|con|del|una|unos|cita|tengo)$/i.test(w)) || String(i.title).replace(/\s*\([^)]*\)/g, '')).slice(0, 10);

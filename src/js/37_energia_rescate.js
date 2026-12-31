@@ -95,8 +95,11 @@ function rollover() {
   try {
     const d = ld();
     const late = store.all('tasks', (t) => t.status === 'todo' && t.date && t.date < d && !(t.endDate && t.endDate >= d) && !t.choreId && !t.reviewId && !t.projectId);
-    if (!late.length) return;
-    late.forEach((t) => store.patch('tasks', t.id, { date: null, time: null, endDate: null, origDate: t.origDate || t.date, movedFrom: t.date, late: true }));
+    // Las novedades de las oposiciones no se van a la Bandeja: siguen en Hoy y en Radar hasta marcarlas
+    late.filter((t) => t.opos).forEach((t) => store.patch('tasks', t.id, { date: d }));
+    const rest = late.filter((t) => !t.opos);
+    if (!rest.length) return;
+    rest.forEach((t) => store.patch('tasks', t.id, { date: null, time: null, endDate: null, origDate: t.origDate || t.date, movedFrom: t.date, late: true }));
     if (store.getLocal('lateToast') !== d) { store.setLocal('lateToast', d, { silent: true }); toast('Lo de otros días te espera en la Bandeja, sin prisa.', { emoji: '📥', ms: 6000 }); }
   } catch (e) { console.error(e); }
 }

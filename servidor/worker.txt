@@ -220,6 +220,62 @@ async function share(req, env) {
   return json({ sid, role, seq: list.length ? list[list.length - 1].seq : since, records: list.map((x) => ({ c: x.c, id: x.id, u: x.u, r: JSON.parse(x.r) })) });
 }
 
+// ---------- Páginas vigiladas (/api/watch) ----------
+// Lee una página oficial y devuelve sus documentos y novedades. No guarda nada: la app compara con lo que ya vio.
+const WATCH_HOSTS = /(^|\.)(gob\.es|comunidad\.madrid|madrid\.org|madrid\.es|boe\.es|bocm\.es|ucm\.es|uam\.es|uc3m\.es|urjc\.es|uah\.es|upm\.es|uned\.es|csic\.es)$/i;
+const WATCH_WORDS = /admitid|excluid|plantilla|examen|ejercicio|tribunal|calificaci|aprobad|resoluci|acuerdo|\borden\b|convocatoria|listad|relaci[oó]n|fecha|plazo|subsanaci|alegaci|destino|adjudica|nombramiento|temario|correcci|bolsa|llamamiento|m[eé]rito|baremo|cuestionario|nota informativa/i;
+const WATCH_NEWS = /admitid|excluid|plantilla|examen|tribunal|calificaci|aprobad|llamamiento|\d{1,2}\/\d{1,2}\/\d{2,4}|\d{1,2} de (enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)/i;
+const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ', aacute: 'á', eacute: 'é', iacute: 'í', oacute: 'ó', uacute: 'ú', ntilde: 'ñ', Aacute: 'Á', Eacute: 'É', Iacute: 'Í', Oacute: 'Ó', Uacute: 'Ú', Ntilde: 'Ñ', uuml: 'ü', ordm: 'º', ordf: 'ª' };
+const decode = (t) => t.replace(/&(#x?[0-9a-f]+|\w+);/gi, (m, e) => { if (e[0] !== '#') return ENT[e] ?? m; const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1)); return n > 0 && n < 1114112 ? String.fromCodePoint(n) : m; });
+const bare = (h) => decode(h.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+const watchable = (u) => u.protocol === 'https:' && WATCH_HOSTS.test(u.hostname) && !u.port && !u.username;
+async function watchItems(html, base) {
+  let h = html.replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style|noscript|svg|header|nav|footer|aside)\b[\s\S]*?<\/\1\s*>/gi, ' ');
+  const main = h.match(/<main\b[\s\S]*<\/main\s*>/i);
+  if (main) h = main[0];
+  const found = new Map();
+  for (const m of h.matchAll(/<a\b[^>]*?\shref\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>([\s\S]*?)<\/a\s*>/gi)) {
+    let u; try { u = new URL(decode(m[1] ?? m[2]).trim(), base); } catch (e) { continue; }
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') continue;
+    u.hash = '';
+    for (const k of [...u.searchParams.keys()]) if (/^(utm_|fbclid|jsessionid|t$)/i.test(k)) u.searchParams.delete(k);
+    const t = bare(m[3]), doc = /\.(pdf|docx?|xlsx?|odt|ods|zip)($|\?)|BOE-A-\d|bocm-\d{8}/i.test(u.href);
+    if (!doc && !(t.length > 3 && WATCH_WORDS.test(t))) continue;
+    if (u.href.split('#')[0] === String(base).split('#')[0]) continue;
+    found.set('l ' + u.href, { t: (t || decodeURIComponent(u.pathname.split('/').pop() || 'Documento')).slice(0, 200), u: u.href });
+  }
+  for (const part of h.split(/<\/(?:p|li|h[1-6]|td|tr|div|dt|dd)\s*>|<br\s*\/?>/i)) {
+    const t = bare(part);
+    if (t.length < 15 || t.length > 300 || !WATCH_WORDS.test(t) || !WATCH_NEWS.test(t) || /actualiza|cookie/i.test(t)) continue;
+    found.set('t ' + t.toLowerCase(), { t: t.slice(0, 200), u: '' });
+  }
+  const out = [];
+  for (const [k, v] of [...found].slice(0, 300)) out.push({ k: (await hash('watch:' + k)).slice(0, 16), ...v });
+  return out;
+}
+async function watch(req) {
+  const text = await req.text();
+  if (text.length > 2000) return json({ error: 'Demasiado grande' }, 413);
+  let u; try { u = new URL(JSON.parse(text).url); } catch (e) { return json({ error: 'Esa dirección no vale' }, 400); }
+  if (!watchable(u)) return json({ error: 'Solo puedo vigilar páginas oficiales (https) de administraciones, boletines y universidades' }, 400);
+  let r;
+  try {
+    for (let hop = 0; ; hop++) {
+      r = await fetch(u.href, { redirect: 'manual', signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; AppTDAH/1.0; aviso de novedades)', 'Accept-Language': 'es-ES,es', Accept: 'text/html' } });
+      if (r.status < 300 || r.status > 399) break;
+      u = new URL(r.headers.get('Location') || '', u);
+      if (hop > 4 || !watchable(u)) return json({ error: 'La página redirige a un sitio que no puedo vigilar' }, 502);
+    }
+  } catch (e) { return json({ error: 'La página no contesta' }, 502); }
+  if (!r.ok) return json({ error: 'La página no me deja entrar (error ' + r.status + ')' }, 502);
+  if (!/html/i.test(r.headers.get('Content-Type') || '')) return json({ error: 'Eso no es una página web' }, 400);
+  const buf = await r.arrayBuffer();
+  if (buf.byteLength > 3000000) return json({ error: 'La página es demasiado grande' }, 502);
+  const cs = (/charset=([\w-]+)/i.exec(r.headers.get('Content-Type')) || [])[1] || (/<meta[^>]+charset=["']?([\w-]+)/i.exec(new TextDecoder().decode(buf.slice(0, 3000))) || [])[1] || 'utf-8';
+  let html; try { html = new TextDecoder(cs).decode(buf); } catch (e) { html = new TextDecoder().decode(buf); }
+  return json({ ok: true, items: await watchItems(html, u.href) });
+}
+
 // ---------- Avisos push ----------
 const SW = `self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',(e)=>e.waitUntil(self.clients.claim()));
@@ -301,9 +357,10 @@ export default {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     try {
-      if (url.pathname === '/api/health') { let ver = null; if (env.DB) { await init(env.DB); const r = await getRow(env.DB, 'index'); ver = r ? r.updated : null; } return json({ ok: true, version: 'cf-2.2', db: !!env.DB, appUploaded: ver, web: env.WEB || WEB }); }
+      if (url.pathname === '/api/health') { let ver = null; if (env.DB) { await init(env.DB); const r = await getRow(env.DB, 'index'); ver = r ? r.updated : null; } return json({ ok: true, version: 'cf-2.3', db: !!env.DB, appUploaded: ver, web: env.WEB || WEB }); }
       if (url.pathname === '/api/sync' && req.method === 'POST') return await sync(req, env);
       if (url.pathname === '/sw.js') return new Response(SW, { headers: { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-cache' } });
+      if (url.pathname === '/api/watch' && req.method === 'POST') return await watch(req);
       if (url.pathname.startsWith('/api/push/')) return await push(url.pathname, req, env);
       if (url.pathname === '/api/share' && req.method === 'POST') return await share(req, env);
       if (url.pathname.startsWith('/api/')) return json({ error: 'No disponible en este servidor' }, 404);

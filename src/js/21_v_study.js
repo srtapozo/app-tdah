@@ -110,7 +110,8 @@ function list() {
         ${bar(st.pct)}
         <p class="small muted">${st.done}/${st.total} temas estudiados${st.pace ? ` · ritmo: ${st.pace.toFixed(1)} temas/semana` : ''}</p>
       </a>`;
-    }).join('')}</div>` : empty('📚', 'Añade tu primera asignatura y pega el temario: yo me encargo de los repasos.', '<button class="btn primary" data-act="subj.new">+ Asignatura</button>')}`;
+    }).join('')}</div>` : empty('📚', 'Añade tu primera asignatura y pega el temario: yo me encargo de los repasos.', '<button class="btn primary" data-act="subj.new">+ Asignatura</button>')}
+    ${globalThis.__vigia?.card() || ''}`;
 }
 
 function detail(s, tab) {

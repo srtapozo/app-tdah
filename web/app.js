@@ -188,7 +188,7 @@ const COLLECTIONS = [
   'sky', 'monthsCasa', 'plan', 'wallets', 'cats', 'dayblocks', 'gpay', 'people',
   'notebooks', 'sections', 'dates',
   'mensajes', 'ideas', 'muebles', 'cosas',
-  'hitos', 'circulos',
+  'hitos', 'circulos', 'vigias',
 ];
 
 const DEFAULT_SETTINGS = {
@@ -410,7 +410,7 @@ class Store {
 
   // ---------- Copia de seguridad ----------
   exportJSON() {
-    return { app: 'App TDAH', version: 1, appVersion: 'V2.64.1.0', exportedAt: new Date().toISOString(), data: this.data };
+    return { app: 'App TDAH', version: 1, appVersion: 'V2.65.0.0', exportedAt: new Date().toISOString(), data: this.data };
   }
   importJSON(obj) {
     if (!obj?.data) throw new Error('Archivo no válido');
@@ -5097,7 +5097,8 @@ function list() {
         ${bar(st.pct)}
         <p class="small muted">${st.done}/${st.total} temas estudiados${st.pace ? ` · ritmo: ${st.pace.toFixed(1)} temas/semana` : ''}</p>
       </a>`;
-    }).join('')}</div>` : empty('📚', 'Añade tu primera asignatura y pega el temario: yo me encargo de los repasos.', '<button class="btn primary" data-act="subj.new">+ Asignatura</button>')}`;
+    }).join('')}</div>` : empty('📚', 'Añade tu primera asignatura y pega el temario: yo me encargo de los repasos.', '<button class="btn primary" data-act="subj.new">+ Asignatura</button>')}
+    ${globalThis.__vigia?.card() || ''}`;
 }
 
 function detail(s, tab) {
@@ -5259,6 +5260,93 @@ regSubmit({
 return { default: __default, uid };
 })();
 
+// ===== js/vigia.js =====
+// Páginas vigiladas (Estudio): el servidor lee cada página oficial (/api/watch) y aquí se compara con lo ya visto.
+// Cuando aparece algo nuevo se crea una tarea «OPOS · …» esencial, importante y urgente, que sale en Radar.
+(() => {
+  const { store } = m_store;
+  const { esc, today, plural, linkOf } = m_utils;
+  const { reg, openSheet, toast, field } = m_ui;
+  const { svg } = m_icons;
+  const HOUR = 3600000, busy = new Set();
+  const all = () => store.all('vigias').sort((a, b) => a.name.localeCompare(b.name, 'es'));
+
+  function task(v, fresh) {
+    const id = `opos-${v.id}-${fresh[0].k}`;
+    if (store.get('tasks', id)) return;
+    const list = fresh.slice(0, 8).map((i) => `• ${i.t}${i.u ? `\n  ${i.u}` : ''}`).join('\n');
+    store.put('tasks', {
+      id, title: `OPOS · ${v.name}: hay novedades`, notes: `${list}${fresh.length > 8 ? `\n… y ${fresh.length - 8} más en la página.` : ''}`, link: v.url,
+      date: today(), time: null, duration: null, important: true, basic: true, urgent: true, radar: 'si', opos: true, status: 'todo', steps: [], reminders: [], spent: 0, area: 'general',
+    });
+  }
+
+  async function check(id) {
+    const v = store.get('vigias', id);
+    if (!v || busy.has(id) || !navigator.onLine) return;
+    busy.add(id);
+    let res;
+    try {
+      const r = await fetch(`${m_sync.apiBase()}/api/watch`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: v.url }) });
+      res = await r.json();
+      if (!r.ok && !res.error) res = { error: `Error ${r.status}` };
+      if (res.error === 'No disponible en este servidor') res = { error: 'Falta actualizar el servidor' };
+    } catch { res = { error: 'Sin conexión con el servidor' }; }
+    busy.delete(id);
+    const now = store.get('vigias', id);
+    if (!now || now.url !== v.url) return;
+    // Una página vacía no borra lo ya visto: puede ser un fallo de la web
+    if (res.error || !res.items?.length) { store.patch('vigias', id, { tried: Date.now(), error: res.error || 'No encuentro documentos ni novedades en la página' }); return; }
+    const seen = new Set(now.seen || []), fresh = res.items.filter((i) => !seen.has(i.k));
+    if (now.seen && fresh.length) { task(now, fresh); toast(`OPOS · ${now.name}: hay novedades. La tienes en Hoy.`, { emoji: '📣', ms: 6000 }); }
+    store.patch('vigias', id, { seen: [...fresh.map((i) => i.k), ...(now.seen || [])].slice(0, 700), checked: today(), tried: Date.now(), count: res.items.length, error: '', ...(now.seen && fresh.length ? { news: today() } : {}) });
+  }
+  // Una vez al día; si falló, se vuelve a probar pasada una hora
+  async function checkAll(force = false) {
+    if (globalThis.__modOn && !globalThis.__modOn('estudio')) return;
+    for (const v of all()) if (force || (v.checked !== today() && Date.now() - (v.tried || 0) > HOUR)) await check(v.id);
+  }
+
+  const status = (v) => (v.error ? `⚠️ ${v.error}` : v.checked ? `Revisada ${v.checked === today() ? 'hoy' : `el ${v.checked.split('-').reverse().join('/')}`} · ${plural(v.count || 0, 'cosa vigilada', 'cosas vigiladas')}${v.news ? ` · última novedad: ${v.news.split('-').reverse().join('/')}` : ''}` : 'Sin revisar todavía');
+  const card = () => {
+    const list = all();
+    return `<section class="card vg-card"><div class="vg-head"><strong>👀 Páginas vigiladas</strong><button type="button" class="btn soft sm" data-act="vg.new">+ Página</button></div>
+      <p class="small muted">Pega la página de una convocatoria o bolsa. La miro una vez al día, al abrir la app, y si hay algo nuevo te dejo una tarea «OPOS».</p>
+      ${list.length ? `<div class="list">${list.map((v) => `<div class="row"><button type="button" class="row-main" data-act="vg.edit" data-id="${v.id}"><span class="row-title">${esc(v.name)}</span><span class="row-meta">${esc(status(v))}</span></button>
+        <a class="icon-btn sm" href="${esc(v.url)}" target="_blank" rel="noopener" aria-label="${esc(`Abrir la página de ${v.name}`)}">${svg('enlace')}</a></div>`).join('')}</div>
+      <button type="button" class="btn ghost sm" data-act="vg.check">Revisar ahora</button>` : ''}</section>`;
+  };
+  function edit(v = null) {
+    openSheet({
+      title: v ? 'Página vigilada' : 'Vigilar una página',
+      body: field('Nombre', `<input name="name" required maxlength="40" value="${esc(v?.name || '')}" placeholder="Ej.: UCM, Bolsa SERMAS" ${v ? '' : 'autofocus'}>`)
+        + field('Dirección de la página', `<input name="url" required inputmode="url" value="${esc(v?.url || '')}" placeholder="https://…">`),
+      footer: v ? '<button type="button" class="btn ghost danger-text" data-act="vg.del">Dejar de vigilar</button>' : '',
+      onAction(act) {
+        if (act !== 'vg.del') return false;
+        const snap = store.snapshot('vigias', v.id);
+        store.del('vigias', v.id); m_ui.closeSheet();
+        toast('Ya no la vigilo.', { undo: () => store.restore('vigias', snap) });
+        return true;
+      },
+      onSubmit(o) {
+        const url = linkOf(o.url || '');
+        if (!o.name?.trim() || !url) { toast('Revisa la dirección: tiene que empezar por https://'); return false; }
+        const changed = v && v.url !== url;
+        const rec = store.put('vigias', { ...(v || {}), name: o.name.trim(), url, ...(changed ? { seen: null, checked: '', count: 0, news: '' } : {}), tried: 0, error: '' });
+        setTimeout(() => check(rec.id), 50);
+      },
+    });
+  }
+  reg({
+    'vg.new'() { edit(); },
+    'vg.edit'(el) { edit(store.get('vigias', el.dataset.id)); },
+    async 'vg.check'() { toast('Mirando las páginas…', { emoji: '👀' }); await checkAll(true); },
+  });
+  globalThis.__vigia = { card, checkAll, check };
+  setTimeout(() => checkAll(), 5000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkAll(); });
+})();
 // ===== js/views/home.js =====
 const m_views_home = (() => {
 const { store } = m_store;
@@ -7634,7 +7722,7 @@ const __default = {
         <button class="btn ghost sm" data-act="welcome.sample">Cargar datos de ejemplo</button>
         <button class="btn ghost sm danger-text" data-act="data.reset">Borrar todos mis datos</button></div>`)}`)}
 
-      <p class="center small muted">App TDAH · V2.64.1.0 · Hecha con cariño, sin culpa 💛</p>`;
+      <p class="center small muted">App TDAH · V2.65.0.0 · Hecha con cariño, sin culpa 💛</p>`;
   },
 };
 
@@ -7889,6 +7977,8 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.65.0.0', 'Estudio: páginas vigiladas. Pega la página de una convocatoria y, si hay algo nuevo, te llega una tarea «OPOS» (también en Radar)'],
+  ['V2.65.0.0', 'Ejercicio: el año, en una sola imagen (toca y ves mes, actividad y tiempo) · el color dice si fue moderado o intenso'],
   ['V2.64.1.0', 'Presupuesto: una ✕ que quita de verdad, también lo antiguo, y «Este mes no» en el presupuesto del mes'],
   ['V2.64.0.0', 'Ejercicio en dibujos: manta de retales, sandalias sobre la isla y plantas'],
   ['V2.63.1.0', 'Los nombres normales se aplican a todos los menús'],
@@ -8062,7 +8152,7 @@ reg({ 'rd.sel'(el) { rdSel = rdSel === el.dataset.k ? '' : el.dataset.k; store.e
 const rdRow = (c) => `<div class="rd-row" ${c.c ? `style="border-left:4px solid ${c.c};padding-left:10px"` : ''}><${c.act ? `button type="button" ${c.act}` : 'div'} class="rd-b">${c.w || c.n ? `<small>${esc([c.n, c.w].filter(Boolean).join(', '))}</small>` : ''}<strong>${c.ico ? `<span data-noemo>${c.ico}</span> ` : ''}${esc(c.t)}</strong></${c.act ? 'button' : 'div'}>${c.extra || ''}</div>`;
 const RD = [['eris', 'Misión ERIS', '#ffc24d', 'gastos'], ['estudio', 'Academia espacial', '#6fe3ff', 'estudio'], ['carta', 'Carta', '#a98bff', 'agenda'], ['trip', 'Tripulación', '#ff79b4', 'gente'], ['salud', 'Enfermería', '#6ff0a5', 'salud'], ['buro', 'Burocracia', '#e3c9a3', 'agenda'], ['ocio', 'Ocio', '#ff8a5c', 'ocio']];
 // Una categoría que ya no existe no cuenta («cocina» estuvo solo en la V2.56.0)
-const rdSet = (i) => { const c = i.kind === 'notice' ? i.ref?.cat : store.settings.rdCats?.[rdKey(i)]; return RD.some(([k]) => k === c) ? c : i.ref?.buro ? 'buro' : ''; };
+const rdSet = (i) => { const c = i.kind === 'notice' ? i.ref?.cat : store.settings.rdCats?.[rdKey(i)]; return RD.some(([k]) => k === c) ? c : i.ref?.buro ? 'buro' : i.ref?.opos ? 'estudio' : ''; };
 const rdOf = (i) => rdSet(i) || ({ payment: 'eris', study: 'estudio', exam: 'estudio', review: 'estudio', gente: 'trip', health: 'salud', plan: 'ocio' }[i.kind] || 'carta');
 const rdKey = (i) => `${i.kind}:${i.ref?.id || i.title}`;
 const rdWord = (i) => store.settings.rdKw?.[rdKey(i)] || (String(i.title).replace(/\([^)]*\)/g, '').split(/\s+/).find((w) => w.length > 3 && !/^(para|con|del|una|unos|cita|tengo)$/i.test(w)) || String(i.title).replace(/\s*\([^)]*\)/g, '')).slice(0, 10);
@@ -8733,7 +8823,6 @@ reg({
     if (exui.view === 'mes' && exMode() !== 'lista') exui.ym = addMonths(exui.ym, v); else exui.y += v;
     store.emit({ ui: true });
   },
-  'ex.month'(el) { exui.ym = el.dataset.ym; exui.view = 'mes'; store.emit({ ui: true }); },
 });
 function exStats(list) {
   if (!globalThis.__space()) return list.length ? `<p class="small"><b>${exCount(list)}</b> · ${fmtDur(list.reduce((a, b) => a + (Number(b.min) || 0), 0))}</p>` : '';
@@ -8750,7 +8839,7 @@ function galaxySvg(y) {
     const i = Number(b.date.slice(5, 7)) - 1, a = i * 0.96, d = 55 + i * 14;
     const x = (d * Math.cos(a) + (b.x - 50) * 0.5).toFixed(1), yy = (d * Math.sin(a) + (b.y - 60) * 0.5).toFixed(1);
     const kind = KINDS.find((k) => k[0] === b.kind)?.[1] || 'Otro';
-    return `<g class="gx-b" data-info="${esc(`${cap(fmtMonth(b.date.slice(0, 7)).split(' ')[0])} · ${kind}`)}">${bodySvg({ ...b, x, y: yy }, false)}</g>`;
+    return `<g class="gx-b" data-info="${esc(`${cap(fmtMonth(b.date.slice(0, 7)).split(' ')[0])} · ${kind} · ${fmtDur(Number(b.min) || 30)}`)}">${bodySvg({ ...b, x, y: yy }, false)}</g>`;
   }).join('');
   return `<div class="sky-wrap gx-wrap"><svg class="gx" viewBox="-250 -250 500 500" role="img" aria-label="Mi galaxia ${y}"><rect x="-900" y="-900" width="1800" height="1800" fill="#0b1026"/><defs><radialGradient id="pshade" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></radialGradient></defs>${bg}${bodies}</svg></div>
     <div class="quick-row gx-ctl"><button type="button" class="btn ghost sm" data-gx="0.7" aria-label="Acercar">＋</button><button type="button" class="btn ghost sm" data-gx="1.4" aria-label="Alejar">−</button><button type="button" class="btn ghost sm" data-gx="0">Ver todo</button></div>
@@ -8800,48 +8889,68 @@ function exList(all) {
     return `<details class="card" ${n === 0 ? 'open' : ''}><summary><strong>${cap(fmtMonth(ym))}</strong></summary>${exStats(l)}<div class="list compact">${l.map((b) => `<button type="button" class="row mini ex-row" data-act="sky.open" data-id="${esc(b.id)}"><span class="row-main"><span class="row-title">${b.kind} ${KINDS.find((k) => k[0] === b.kind)?.[1] || 'Otro'}</span><span class="row-meta">${fmtShort(b.date)} · ${b.level === 'int' ? 'Intenso' : 'Moderado'} · ${fmtDur(Number(b.min) || 0)}</span></span></button>`).join('')}</div></details>`; }).join('') || '<p class="muted small center">No hay ejercicio registrado este año.</p>';
 }
 // Fuera de la espacial: manta de retales (clásica), sandalias sobre la isla (griega) y plantas (jardín).
-// Color = actividad, tamaño = tiempo, y la intensidad cambia el dibujo.
-const KCOL = ['#c9705a', '#d99a3d', '#6d7fb3', '#8fa876', '#5b9aa8', '#b56f8c', '#e0806e', '#7a9a5a', '#9a7560', '#b8a15a'];
+// El color dice la intensidad, el tamaño el tiempo, y la actividad se ve al tocar.
 const kindAt = (b) => { const i = KINDS.findIndex((k) => k[0] === b.kind); return i < 0 ? KINDS.length - 1 : i; };
 const exTime = (b) => (Number(b.min) >= 60 ? 3 : Number(b.min) >= 30 ? 2 : 1);
-const exTap = (b, on) => (on ? `data-act="sky.open" data-id="${esc(b.id)}" role="button" tabindex="0" aria-label="${esc(`${fmtShort(b.date)}: ${KINDS[kindAt(b)][1]}, ${fmtDur(Number(b.min) || 30)}${b.level === 'int' ? ', intenso' : ''}`)}"` : '');
+const exHard = (b) => b.level === 'int';
+const exWhat = (b) => `${KINDS[kindAt(b)][1]} · ${fmtDur(Number(b.min) || 30)} · ${exHard(b) ? 'intenso' : 'moderado'}`;
+// En el mes, tocar abre el apunte; en el año, dice primero el mes, la actividad y el tiempo
+const exTap = (b, on, year) => (on ? `data-act="${year ? 'ex.info' : 'sky.open'}" data-id="${esc(b.id)}" role="button" tabindex="0" aria-label="${esc(`${fmtShort(b.date)}: ${exWhat(b)}`)}"` : '');
 const byDate = (l) => [...l].sort((a, b) => a.date.localeCompare(b.date));
-function quilt(list, on) {
-  return `<div class="ex-quilt ${on ? '' : 'mini'}">${byDate(list).map((b) => `<${on ? 'button type="button"' : 'span'} class="ex-patch t${exTime(b)} ${b.level === 'int' ? 'int' : ''}" style="--c:${KCOL[kindAt(b)]}" ${exTap(b, on)}>${on ? `<i>${b.kind}</i>` : ''}</${on ? 'button' : 'span'}>`).join('')}</div>`;
+// Moderado e intenso: dos familias de color por temática, con tonos parecidos para que la manta no quede plana
+const EXCOL = { clasica: [['#8fa876', '#7f9c80', '#a3b07a'], ['#c9705a', '#b8604f', '#d4825c']], griega: [['#2f8f9d'], ['#c2452f']], jardin: [['#e8ab23'], ['#c4417c']] };
+const exSkin = () => (globalThis.__greek() ? 'griega' : globalThis.__garden() ? 'jardin' : 'clasica');
+const exCol = (b, n = 0) => { const l = EXCOL[exSkin()][exHard(b) ? 1 : 0]; return l[n % l.length]; };
+function quilt(list, on, year) {
+  return `<div class="ex-quilt ${year ? 'all' : ''}">${byDate(list).map((b, n) => `<button type="button" class="ex-patch t${exTime(b)} ${exHard(b) ? 'int' : ''}" style="--c:${exCol(b, n)}" ${exTap(b, on, year)}></button>`).join('')}</div>`;
 }
-function island(list, on) {
-  const shoes = byDate(list).map((b, n) => {
-    const k = [0.7, 1, 1.35][exTime(b) - 1], x = Math.max(10, Math.min(90, Number(b.x) || 50)), y = 10 + (Number(b.y) || 60) * 0.55;
-    return `<g transform="translate(${x} ${y}) scale(${k})" ${exTap(b, on)} ${on ? 'style="cursor:pointer"' : ''}><circle r="8" fill="transparent"/><g class="ex-fly" style="animation-delay:-${n % 5 * 0.4}s">
-      <path d="M-6 2q5 3 11 1t5 1q-2 3-9 3t-7-5z" fill="${KCOL[kindAt(b)]}" stroke="#5c3b1c" stroke-width=".5"/><path d="M-2 4q2-6 6 0" fill="none" stroke="#5c3b1c" stroke-width=".8"/>
-      <path class="ex-wing ${b.level === 'int' ? 'fast' : ''}" d="M-2 1q-3-8-11-8q2 2 2 3l-2 1q3 1 4 2l-2 1q4 3 9 1z" fill="#fff" stroke="${KCOL[kindAt(b)]}" stroke-width=".7"/></g></g>`;
+function island(list, on, year) {
+  const l = byDate(list), cols = 7, rows = year ? Math.max(5, Math.ceil(l.length / cols)) : 0, up = year ? Math.max(0, rows * 13 - 68) : 0;
+  const shoes = l.map((b, n) => {
+    const k = [0.7, 1, 1.35][exTime(b) - 1] * (year ? 0.65 : 1);
+    const x = year ? 11 + (n % cols) * 13 + (Math.floor(n / cols) % 2) * 3 : Math.max(10, Math.min(90, Number(b.x) || 50));
+    const y = year ? 12 - up + Math.floor(n / cols) * 13 + (n % 3) : 10 + (Number(b.y) || 60) * 0.55;
+    const c = exCol(b);
+    return `<g transform="translate(${x} ${y}) scale(${k})" ${exTap(b, on, year)} ${on ? 'style="cursor:pointer"' : ''}><circle r="9" fill="transparent"/><g class="ex-fly" style="animation-delay:-${n % 5 * 0.4}s">
+      <path d="M-6 2q5 3 11 1t5 1q-2 3-9 3t-7-5z" fill="${c}" stroke="#5c3b1c" stroke-width=".5"/><path d="M-2 4q2-6 6 0" fill="none" stroke="#5c3b1c" stroke-width=".8"/>
+      <path class="ex-wing ${exHard(b) ? 'fast' : ''}" d="M-2 1q-3-8-11-8q2 2 2 3l-2 1q3 1 4 2l-2 1q4 3 9 1z" fill="${exHard(b) ? '#ffd9cf' : '#e4f6f8'}" stroke="${c}" stroke-width=".9"/></g></g>`;
   }).join('');
-  return `<svg viewBox="0 0 100 120" class="ex-scene" ${on ? '' : 'aria-hidden="true"'}><rect width="100" height="120" fill="#cfe6ed"/><circle cx="82" cy="14" r="7" fill="#ffe3a0"/><rect y="86" width="100" height="34" fill="#4f93ad"/><path d="M0 96q12-4 25 0t25 0t25 0t25 0M0 108q12-4 25 0t25 0t25 0t25 0" fill="none" stroke="#bfe0e6" stroke-width=".8"/>
+  return `<svg viewBox="0 ${-up} 100 ${120 + up}" class="ex-scene" ${on ? '' : 'aria-hidden="true"'}><rect y="${-up}" width="100" height="${120 + up}" fill="#cfe6ed"/><circle cx="90" cy="${6 - up}" r="5" fill="#ffe3a0"/><rect y="86" width="100" height="34" fill="#4f93ad"/><path d="M0 96q12-4 25 0t25 0t25 0t25 0M0 108q12-4 25 0t25 0t25 0t25 0" fill="none" stroke="#bfe0e6" stroke-width=".8"/>
     <path d="M10 98q14-24 34-18q14-12 28 0q14 2 20 18q-42 8-82 0z" fill="#b9a57a"/><path d="M22 92q10-14 24-9q16-6 34 9q-28 5-58 0z" fill="#8a9a5b"/><path d="M50 82v-9M55 82v-9M60 82v-9M65 82v-9M47 82h21M47 73h21l-10.500-7z" fill="#f6efdc" stroke="#d8c9a0" stroke-width="1.4"/>
     <path d="M28 88v-8" stroke="#6b4a32" stroke-width="1.5"/><circle cx="28" cy="78" r="4.500" fill="#6f8a4c"/>${shoes}</svg>`;
 }
-function plot(list, on) {
-  const l = byDate(list), rows = Math.max(3, Math.ceil(l.length / 5)), H = 14 + rows * 34;
-  const beds = Array.from({ length: rows }, (_, r) => `<ellipse cx="50" cy="${44 + r * 34}" rx="47" ry="6" fill="#9a7250"/>`).join('');
+function plot(list, on, year) {
+  const l = byDate(list), cols = year ? 7 : 5, rows = Math.max(year ? 5 : 3, Math.ceil(l.length / cols)), step = year ? 24 : 34, H = 14 + rows * step, gap = year ? 13 : 18;
+  const beds = Array.from({ length: rows }, (_, r) => `<ellipse cx="50" cy="${step + 10 + r * step}" rx="47" ry="${year ? 4 : 6}" fill="#9a7250"/>`).join('');
   const plants = l.map((b, n) => {
-    const x = 14 + (n % 5) * 18, y = 43 + Math.floor(n / 5) * 34, h = [10, 17, 25][exTime(b) - 1], c = KCOL[kindAt(b)], form = kindAt(b) % 3, top = y - h;
+    const x = (year ? 11 : 14) + (n % cols) * gap, y = step + 9 + Math.floor(n / cols) * step, h = [10, 17, 25][exTime(b) - 1], c = exCol(b), form = kindAt(b) % 3, top = y - h;
     const leaves = `<path d="M${x} ${y}v-${h}" stroke="#4f7a44" stroke-width="1.6"/><path d="M${x} ${y - h * 0.35}q-8 0-8-6q8 0 8 6M${x} ${y - h * 0.55}q8 0 8-6q-8 0-8 6" fill="#77a85c"/>`;
-    const bloom = b.level !== 'int' ? `<circle cx="${x}" cy="${top}" r="3.500" fill="${c}"/>`
+    // Moderado: capullo redondo. Intenso: en plena flor
+    const bloom = !exHard(b) ? `<circle cx="${x}" cy="${top}" r="4" fill="${c}"/>`
       : form === 0 ? [0, 60, 120].map((a) => `<ellipse cx="${x}" cy="${top}" rx="2.400" ry="7" fill="${c}" transform="rotate(${a} ${x} ${top})"/>`).join('') + `<circle cx="${x}" cy="${top}" r="2.400" fill="#f6b91f"/>`
         : form === 1 ? `<path d="M${x - 6} ${top - 6}l3 3 3-5 3 5 3-3q1 11-6 11t-6-11z" fill="${c}"/>`
           : [[0, -5], [5, -1], [3, 5], [-3, 5], [-5, -1]].map(([dx, dy]) => `<circle cx="${x + dx}" cy="${top + dy}" r="3.200" fill="${c}"/>`).join('') + `<circle cx="${x}" cy="${top}" r="2.400" fill="#f6b91f"/>`;
-    return `<g ${exTap(b, on)} ${on ? 'style="cursor:pointer"' : ''}><rect x="${x - 9}" y="${y - 30}" width="18" height="32" fill="transparent"/>${leaves}${bloom}</g>`;
+    const art = `<rect x="${x - 9}" y="${y - 30}" width="18" height="32" fill="transparent"/>${leaves}${bloom}`;
+    return `<g ${exTap(b, on, year)} ${on ? 'style="cursor:pointer"' : ''}>${year ? `<g transform="translate(${x} ${y}) scale(.68) translate(${-x} ${-y})">${art}</g>` : art}</g>`;
   }).join('');
   return `<svg viewBox="0 0 100 ${H}" class="ex-scene" ${on ? '' : 'aria-hidden="true"'}><rect width="100" height="${H}" fill="#e6f0d8"/>${beds}${plants}</svg>`;
 }
-const exArt = () => (globalThis.__greek() ? { draw: island, hint: 'Cada sandalia es una actividad: más grande cuanto más rato, y aletea más deprisa si fue intenso.', year: 'Tus islas del año' }
-  : globalThis.__garden() ? { draw: plot, hint: 'Cada planta es una actividad: más alta cuanto más rato, y en plena flor si fue intenso.', year: 'Tus bancales del año' }
-    : { draw: quilt, hint: 'Cada retal es una actividad: más grande cuanto más rato, y acolchado si fue intenso.', year: 'La colcha del año' });
-const exLegend = (l) => `<div class="sky-legend">${[...new Set(l.map(kindAt))].sort((a, b) => a - b).map((i) => `<span><i style="background:${KCOL[i]}"></i>${KINDS[i][1]}</span>`).join('')}</div>`;
+const exArt = () => (globalThis.__greek() ? { draw: island, hint: 'Cada sandalia es una actividad. El color dice si fue moderada o intensa; el tamaño, cuánto rato. Toca una para verla.', year: 'Tu año en la isla' }
+  : globalThis.__garden() ? { draw: plot, hint: 'Cada planta es una actividad. El color dice si fue moderada o intensa; la altura, cuánto rato. Toca una para verla.', year: 'Tu bancal del año' }
+    : { draw: quilt, hint: 'Cada retal es una actividad. El color dice si fue moderada o intensa; el tamaño, cuánto rato. Toca uno para verlo.', year: 'La colcha del año' });
+const exLegend = () => `<div class="sky-legend">${['Moderado', 'Intenso'].map((t, i) => `<span><i style="background:${EXCOL[exSkin()][i][0]}"></i>${t}</span>`).join('')}</div>`;
 function exYear(y) {
-  const art = exArt();
-  return `<p class="small muted center">${art.year}. Toca un mes para verlo.</p><div class="ex-year">${Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, '0')}`).map((ym) => `<button type="button" class="ex-month" data-act="ex.month" data-ym="${ym}">${art.draw(skyOf(ym), false)}<small>${cap(fmtMonth(ym).split(' ')[0])}</small></button>`).join('')}</div>`;
+  const art = exArt(), list = store.all('sky', (b) => b.date.startsWith(String(y)));
+  return `<p class="small muted center">${art.year}. Toca para ver mes, ejercicio y tiempo.</p><div class="ex-all">${art.draw(list, true, true)}</div><div class="ex-info" data-ex-info aria-live="polite"></div>`;
 }
+reg({
+  'ex.info'(el) {
+    const b = store.get('sky', el.dataset.id), box = document.querySelector('[data-ex-info]'); if (!b || !box) return;
+    document.querySelectorAll('.ex-all .on').forEach((x) => x.classList.remove('on'));
+    el.classList.add('on');
+    box.innerHTML = `<p><b>${cap(fmtMonth(b.date.slice(0, 7)).split(' ')[0])}</b> · ${esc(exWhat(b))}<br><span class="muted small">${fmtShort(b.date)}</span></p><button type="button" class="btn ghost sm" data-act="sky.open" data-id="${esc(b.id)}">Cambiar</button>`;
+  },
+});
 const exMode = () => (globalThis.__space() ? 'galaxia' : globalThis.__isBasic?.() ? 'lista' : 'escena');
 const exName = () => (globalThis.__space() ? 'Entrenamiento de astronauta' : 'Ejercicio');
 const exSettings = () => '';
@@ -8860,7 +8969,7 @@ const Exercise = {
     if (!space && !basic) {
       const year = exui.view === 'anio', list = year ? store.all('sky', (b) => b.date.startsWith(String(exui.y))) : skyOf(exui.ym), art = exArt();
       return `${head}${tabs([{ id: 'mes', label: 'Mes' }, { id: 'anio', label: 'Año' }], exui.view, 'ex.view')}${nav(year ? String(exui.y) : fmtMonth(exui.ym))}
-        ${year ? exYear(exui.y) : `${art.draw(list, true)}<p class="small muted">${art.hint}</p>`}${exStats(list)}${exLegend(list)}
+        ${year ? exYear(exui.y) : `${art.draw(list, true)}<p class="small muted">${art.hint}</p>`}${exStats(list)}${exLegend()}
         ${year || list.length ? '' : '<p class="muted small center">Aún no hay nada este mes. Cuando te muevas, añade el primero.</p>'}
         <button class="btn soft wide" data-act="ex.new">+ Añadir actividad</button>${exSettings()}`;
     }
@@ -15454,8 +15563,11 @@ function rollover() {
   try {
     const d = ld();
     const late = store.all('tasks', (t) => t.status === 'todo' && t.date && t.date < d && !(t.endDate && t.endDate >= d) && !t.choreId && !t.reviewId && !t.projectId);
-    if (!late.length) return;
-    late.forEach((t) => store.patch('tasks', t.id, { date: null, time: null, endDate: null, origDate: t.origDate || t.date, movedFrom: t.date, late: true }));
+    // Las novedades de las oposiciones no se van a la Bandeja: siguen en Hoy y en Radar hasta marcarlas
+    late.filter((t) => t.opos).forEach((t) => store.patch('tasks', t.id, { date: d }));
+    const rest = late.filter((t) => !t.opos);
+    if (!rest.length) return;
+    rest.forEach((t) => store.patch('tasks', t.id, { date: null, time: null, endDate: null, origDate: t.origDate || t.date, movedFrom: t.date, late: true }));
     if (store.getLocal('lateToast') !== d) { store.setLocal('lateToast', d, { silent: true }); toast('Lo de otros días te espera en la Bandeja, sin prisa.', { emoji: '📥', ms: 6000 }); }
   } catch (e) { console.error(e); }
 }
