@@ -179,6 +179,7 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - `huecos`: `date`, `start`, `min`, `kind` (`estudio`, `repaso`, `test`, `simulacro`, `ofimatica`, `supuesto`), `opo`, `pick`, `log` (lo hecho, con lo de antes para poder reabrir), `done`.
 - Lo que queda no se guarda: `plan` lo calcula en orden, así lo no marcado pasa solo al siguiente hueco. No mostrarlo nunca como fallo.
 - Pasos por tema: `settings.studySteps` (nombre y minutos; de serie leer 45, subrayar 30, resumir 45, flashcards 20, test 20). En cada tema, `hechos` y `pasoMin`. Al completar todos queda estudiado y programa repasos; cada `simEvery` temas (5), un simulacro.
+- La pantalla es a semana vista (V2.69.1): de hoy al mismo día de la semana siguiente, los dos incluidos, con todos los días aunque estén vacíos. No es de lunes a domingo.
 - Salen en Hoy como tarjeta (no también en la lista) y en la Agenda. Avisos apagados de serie (`studyNotify`).
 
 ## Herramientas

@@ -159,20 +159,22 @@
     </section>`;
   }
 
-  const monday = (d) => addDays(d, -((weekday(d) + 6) % 7));
-  const weekStart = () => monday(store.getLocal('semWeek') || today());
-  const inWeek = (from) => all((h) => h.date >= from && h.date <= addDays(from, 6));
+  // Semana vista: de hoy al mismo día de la semana que viene. Las flechas saltan de siete en siete
+  const off = () => Number(store.getLocal('semOff') || 0);
+  const weekStart = () => addDays(today(), off());
+  const inRange = (a, b) => all((h) => h.date >= a && h.date <= b);
+  const viewDays = () => Array.from({ length: 8 }, (_, i) => addDays(weekStart(), i));
   function tab() {
-    const from = weekStart(), list = inWeek(from), prev = inWeek(addDays(from, -7)), p = planAll(), isNow = from === monday(today());
+    const days = viewDays(), from = days[0], to = days[7], list = inRange(from, to), prev = inRange(addDays(from, -7), from), p = planAll();
     const head = `<div class="sem-nav"><button type="button" class="icon-btn" data-act="sem.week" data-v="-7" aria-label="Semana anterior">‹</button>
-        <strong>${isNow ? 'Esta semana' : `Semana del ${fmtShort(from)}`}<small>${fmtShort(from)} – ${fmtShort(addDays(from, 6))}</small></strong>
+        <strong>${off() === 0 ? 'Semana vista' : off() > 0 ? 'Más adelante' : 'Antes'}<small>${fmtShort(from)} – ${fmtShort(to)}</small></strong>
         <button type="button" class="icon-btn" data-act="sem.week" data-v="7" aria-label="Semana siguiente">›</button></div>
-      <div class="quick-row"><button type="button" class="btn primary sm" data-act="sem.add">+ Hueco</button>${prev.length ? '<button type="button" class="btn soft sm" data-act="sem.copy">Copiar la semana anterior</button>' : ''}</div>`;
-    if (!list.length) return head + empty('🗓️', 'Pon los huecos en los que vas a estudiar esta semana. Yo escribo en cada uno qué toca.');
-    const days = [...new Set(list.map((h) => h.date))];
+      <div class="quick-row"><button type="button" class="btn primary sm" data-act="sem.add">+ Hueco</button>${prev.length ? '<button type="button" class="btn soft sm" data-act="sem.copy">Copiar la semana anterior</button>' : ''}</div>
+      ${list.length ? '' : '<p class="muted">Pon los huecos en los que vas a estudiar. Yo escribo en cada uno qué toca.</p>'}`;
     const total = list.reduce((a, h) => a + num(h.min), 0);
-    return `${head}${days.map((d) => `<h3 class="section-title">${cap(DAYS_LONG[weekday(d)])} ${fmtShort(d)}${d === today() ? ' · hoy' : ''}</h3>${list.filter((h) => h.date === d).map((h) => card(h, p)).join('')}`).join('')}
-      <p class="small muted">En total, ${fmtDur(total)} esta semana.</p>`;
+    return `${head}${days.map((d) => { const mine = list.filter((h) => h.date === d), name = `${cap(DAYS_LONG[weekday(d)])} ${fmtShort(d)}`;
+      return `<div class="sem-day"><h3 class="section-title">${name}${d === today() ? ' · hoy' : ''}</h3><button type="button" class="btn ghost sm" data-act="sem.add" data-d="${d}" aria-label="Poner un hueco el ${name}">+</button></div>${mine.map((h) => card(h, p)).join('')}`; }).join('')}
+      ${total ? `<p class="small muted">En total, ${fmtDur(total)} en estos días.</p>` : ''}`;
   }
   function todayCard() {
     if (!on()) return '';
@@ -209,10 +211,11 @@
   }
 
   // ---------- Poner y cambiar huecos ----------
-  function editor(h = null) {
-    const from = weekStart(), days = Array.from({ length: 7 }, (_, i) => addDays(from, i));
+  function editor(h = null, day = '') {
+    const days = viewDays();
+    if (h && !days.includes(h.date)) days.unshift(h.date);
     const last = all().slice(-1)[0];
-    const v = h || { date: days.includes(today()) ? today() : days[0], start: last?.start || '17:00', min: last?.min || 120, kind: 'estudio', opo: '' };
+    const v = h || { date: day || days[0], start: last?.start || '17:00', min: last?.min || 120, kind: 'estudio', opo: '' };
     const opos = globalThis.__opo.opos();
     const picks = h && !h.done && (h.kind === 'estudio' || h.kind === 'ofimatica') ? globalThis.__opo.topics().filter((t) => !t.studied && (h.kind !== 'ofimatica' || isOfi(t))) : [];
     openSheet({
@@ -259,19 +262,25 @@
   const saveSteps = (l) => store.setSettings({ studySteps: l });
   const redraw = () => globalThis.__reopenSet('estudio');
   reg({
-    'sem.go'(el) { store.setLocal('semWeek', el.dataset.d); store.setLocal('opoTab', 'semana'); location.hash = '#/estudio'; },
-    'sem.week'(el) { store.setLocal('semWeek', addDays(weekStart(), Number(el.dataset.v))); store.emit({ ui: true }); },
-    'sem.add'() { editor(); },
+    'sem.go'(el) { store.setLocal('semOff', Math.floor(m_utils.diffDays(today(), el.dataset.d) / 7) * 7); store.setLocal('opoTab', 'semana'); location.hash = '#/estudio'; },
+    'sem.week'(el) { store.setLocal('semOff', off() + Number(el.dataset.v)); store.emit({ ui: true }); },
+    'sem.add'(el) { editor(null, el.dataset.d || ''); },
     'sem.edit'(el) { const h = store.get('huecos', el.dataset.id); if (h) editor(h); },
     'sem.line'(el) { mark(el.dataset.id, Number(el.dataset.i)); },
     'sem.all'(el) { mark(el.dataset.id); },
     'sem.next'(el) { const id = el.dataset.id; store.patch('huecos', id, { done: true }); toast('Lo que falta pasa al siguiente hueco.', { emoji: '💛', undo: () => store.patch('huecos', id, { done: false }) }); },
     'sem.reopen'(el) { reopen(el.dataset.id); },
     'sem.copy'() {
-      const from = weekStart(), have = new Set(inWeek(from).map((h) => `${h.date} ${h.start}`));
-      const add = inWeek(addDays(from, -7)).map((h) => ({ date: addDays(h.date, 7), start: h.start, min: h.min, kind: h.kind, opo: h.opo || '', done: false, log: [] })).filter((h) => !have.has(`${h.date} ${h.start}`));
-      add.forEach((h) => store.put('huecos', h));
-      toast(add.length ? `${plural(add.length, 'hueco copiado', 'huecos copiados')}.` : 'Ya los tenías.', { emoji: '🗓️' });
+      // Día a día y en orden: cada uno toma lo de siete días antes (el último, lo del primero)
+      let n = 0;
+      for (const date of viewDays()) {
+        const have = new Set(inRange(date, date).map((h) => h.start));
+        for (const h of inRange(addDays(date, -7), addDays(date, -7))) {
+          if (have.has(h.start)) continue;
+          store.put('huecos', { date, start: h.start, min: h.min, kind: h.kind, opo: h.opo || '', done: false, log: [] }); n++;
+        }
+      }
+      toast(n ? `${plural(n, 'hueco copiado', 'huecos copiados')}.` : 'Ya los tenías.', { emoji: '🗓️' });
     },
     'sem.org'(el) { store.setSettings({ studyOrg: el.dataset.v }); store.setLocal('opoTab', el.dataset.v === 'junto' ? 'semana' : 'temario'); redraw(); },
     'sem.stepadd'() { saveSteps([...steps(), { id: m_utils.uid(), name: 'Nuevo paso', min: 30 }]); redraw(); },
