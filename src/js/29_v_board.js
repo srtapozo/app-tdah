@@ -72,6 +72,31 @@ const boardCount = () => noticeAsks().length + erisAsks().length + boardDays().r
 const monthlyPays = () => boardPays().filter((p) => p.monthly && p.date <= addDays(today(), 7));
 // Cada pago lleva su «Hecho»; los diarios se quedan fijos y se vuelven a marcar al día siguiente
 const payDone = (p) => (p.done ? `<div class="ck-ask"><button type="button" class="btn ghost sm" data-act="pay.undo" data-id="${esc(p.id)}">✓ Hecho hoy</button></div>` : `<div class="ck-ask"><button type="button" class="btn soft sm" data-act="pay.ok" data-id="${esc(p.id)}" aria-label="${esc(`Hecho: ${p.title}`)}">Hecho</button></div>`);
+// Cada cosa de Avisos que se puede hacer antes lleva su «Hecho» (lo que solo pasa, como un evento o un examen, no)
+const hecho = (attrs, title, label = 'Hecho') => `<div class="ck-ask"><button type="button" class="btn soft sm" ${attrs} aria-label="${esc(`${label}: ${title}`)}">${label}</button></div>`;
+function doneBtn(d, i) {
+  const r = i.ref, id = esc(r?.id || '');
+  if (i.kind === 'payment') return payDone(r);
+  if (i.kind === 'notice') return hecho(`data-act="av.done" data-kind="notice" data-id="${id}"`, i.title);
+  if (i.kind === 'task') return hecho(`data-act="task.done" data-id="${id}"`, i.title);
+  if (i.kind === 'step') return hecho(`data-act="av.done" data-kind="step" data-id="${id}" data-step="${esc(i.step.id)}"`, i.title);
+  if (i.kind === 'plan') return hecho(r.amigos ? `data-act="fr.done" data-id="${id}"` : `data-act="av.done" data-kind="plan" data-id="${id}"`, i.title);
+  if (i.kind === 'health' && i.key.startsWith('rf-')) return hecho(`data-act="av.done" data-kind="refill" data-id="${id}"`, i.title);
+  if (i.kind === 'health') return hecho(`data-act="health.log" data-hid="${id}" data-time="${esc(i.time || '')}" data-date="${d}"`, i.title);
+  if (i.kind === 'gente' && r.gk) return hecho(`data-act="gt.ok" data-id="${id}" data-k="${r.gk}" data-i="${esc(r.gi || '')}" data-d="${d}"`, i.title, 'Ya está 💛');
+  return '';
+}
+reg({
+  'av.done'(el) {
+    const { kind, id, step } = el.dataset, col = { notice: 'notices', plan: 'plans', refill: 'health', step: 'tasks' }[kind], x = store.get(col, id);
+    if (!x) return;
+    if (kind === 'plan' && x.pair && globalThis.__pairDone?.(id)) return;
+    const snap = store.snapshot(col, id);
+    if (kind === 'step') { store.patch(col, id, { steps: x.steps.map((s) => (s.id === step ? { ...s, done: true } : s)) }); m_core.afterSteps(id); toast('Paso hecho.', { emoji: '👣', undo: () => store.restore(col, snap) }); return; }
+    store.patch(col, id, kind === 'notice' ? { done: true, radarOff: true } : kind === 'plan' ? { done: true } : { refill: addDays(x.refill, Number(x.refillEvery) || 30) });
+    toast(kind === 'refill' ? 'Recogida. Apunto la siguiente.' : 'Hecho. Una menos.', { emoji: '✅', undo: () => store.restore(col, snap) });
+  },
+});
 // «¿Repasamos el presupuesto?» a principios de mes y «¿Has hecho este pago?» el último día
 const askItem = (q) => (q.left
   ? { k: 'dinero', t: globalThis.__eris.leftText(q), w: '', act: 'data-act="nav" data-href="#/gastos/control"', extra: `<div class="ck-ask">${globalThis.__eris.leftBtns(q)}</div>` }
@@ -104,14 +129,17 @@ function openNotice(n = null, def = {}) {
     },
     onSubmit(o) {
       if (!o.title || !o.date) { toast('Falta el nombre o el día.'); return false; }
-      store.put('notices', { ...(n || {}), title: o.title, date: o.date, time: o.time || null, notes: o.notes || '', cat: o.cat || 'carta' });
+      const moved = n && (n.date !== o.date || (n.time || null) !== (o.time || null));
+      store.put('notices', { ...(n || {}), ...(moved ? { done: false, radarOff: false } : {}), title: o.title, date: o.date, time: o.time || null, notes: o.notes || '', cat: o.cat || 'carta' });
       toast(n ? 'Cambios guardados.' : 'Aviso guardado.', { emoji: '📢' });
     },
   });
 }
 
 const CHANGELOG = [
-  ['V2.66.0.0', 'Estudio: modo oposiciones (se elige en Ajustes › Módulos): temarios cruzados con TRONCAL y COINCIDENTE, ordenados por cuántas lo tienen y por peso'],
+  ['V2.67.0.0', 'Estudio: el Excel puede traer la columna «Estudiado» y sus repasos quedan programados'],
+  ['V2.67.0.0', 'Avisos: «Hecho» en cada cosa que puedes adelantar · Estudio: botón «Ajustes» al final para quedarte solo con oposiciones'],
+  ['V2.66.0.0', 'Estudio: modo oposiciones (se elige en Ajustes): temarios cruzados con TRONCAL y COINCIDENTE, ordenados por cuántas lo tienen y por peso'],
   ['V2.66.0.0', 'Perfil: la foto con icono ya no sale estirada · «Foto» o «Ambos» sin foto abren la galería'],
   ['V2.65.0.0', 'Estudio: páginas vigiladas. Pega la página de una convocatoria y, si hay algo nuevo, te llega una tarea «OPOS» (también en Radar)'],
   ['V2.65.0.0', 'Ejercicio: el año, en una sola imagen (toca y ves mes, actividad y tiempo) · el color dice si fue moderado o intenso'],
@@ -280,7 +308,7 @@ const corkItem = (x) => { try { return corkCard(x); } catch (e) { console.error(
 const corkCard = ({ d, i }) => ({
   k: rdSet(i) ? { eris: 'pago', estudio: 'estudio', carta: 'evento', trip: 'gente', salud: 'salud', ocio: 'plan', buro: 'buro' }[rdSet(i)] : catOf(i.kind, i.ref),
   ico: i.ico || (i.kind === 'health' ? i.emoji : ''), t: i.title, w: `${i.kind === 'payment' && i.ref.late ? `Desde el ${fmtShort(i.ref.due)}` : d === today() ? 'Hoy' : d === addDays(today(), 1) ? 'Mañana' : cap(fmtShort(d))}${i.time ? ` · ${i.time}` : ''}${i.ref?.rep && i.kind === 'payment' ? ` · ${i.ref.rep}` : ''}`,
-  extra: i.kind === 'caduca' ? globalThis.__caduca.boardBtn(i.ref) : i.kind === 'payment' && (i.ref.daily || i.ref.due <= addDays(today(), 7)) ? payDone(i.ref) : '',
+  extra: i.kind === 'caduca' ? globalThis.__caduca.boardBtn(i.ref) : doneBtn(d, i),
   act: i.kind === 'caduca' ? globalThis.__caduca.boardAct(i.ref) : i.kind === 'payment' ? `data-act="pay.edit" data-id="${esc(i.ref.id)}"` : i.kind === 'gente' ? `data-act="nav" data-href="#/gente/${i.ref.id}"` : i.kind === 'task' || i.kind === 'step' ? `data-act="task.edit" data-id="${i.ref.id}"` : i.kind === 'event' ? `data-act="event.edit" data-id="${i.ref.id}"` : i.kind === 'notice' ? `data-act="notice.edit" data-id="${i.ref.id}"` : i.kind === 'plan' ? `data-act="plan.edit" data-id="${i.ref.id}"` : i.kind === 'shared' && i.ref.can ? `data-act="sh.item2" data-s="${i.ref.sid}" data-c="${i.ref.c}" data-id="${i.ref.id}"` : 'data-act="nav" data-href="#/agenda"',
 });
 let rdSel = '';

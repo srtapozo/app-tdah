@@ -410,7 +410,7 @@ class Store {
 
   // ---------- Copia de seguridad ----------
   exportJSON() {
-    return { app: 'App TDAH', version: 1, appVersion: 'V2.66.0.0', exportedAt: new Date().toISOString(), data: this.data };
+    return { app: 'App TDAH', version: 1, appVersion: 'V2.67.0.0', exportedAt: new Date().toISOString(), data: this.data };
   }
   importJSON(obj) {
     if (!obj?.data) throw new Error('Archivo no válido');
@@ -1424,7 +1424,7 @@ function itemsForDate(d) {
   }
   if (store.settings.linkBoard !== false) {
     for (const n of store.all('notices', (n) => n.date === d)) {
-      items.push({ key: `n-${n.id}`, kind: 'notice', title: n.title, time: n.time || null, duration: null, important: false, ref: n, emoji: '📢' });
+      items.push({ key: `n-${n.id}`, kind: 'notice', title: n.title, time: n.time || null, duration: null, important: false, ref: n, emoji: '📢', done: !!n.done });
     }
   }
   return items.sort((a, b) => (a.time ? toMin(a.time) : -1) - (b.time ? toMin(b.time) : -1));
@@ -5090,7 +5090,7 @@ function subjCard(s) {
     <p class="small muted">${st.done}/${st.total} temas estudiados${st.pace ? ` · ritmo: ${st.pace.toFixed(1)} temas/semana` : ''}</p>
   </a>`;
 }
-globalThis.__studyKit = { focusCard, topicRow, reviewList, card: subjCard, xlsBtn };
+globalThis.__studyKit = { reviewsFor, focusCard, topicRow, reviewList, card: subjCard, xlsBtn };
 let xlsLib = null;
 const loadXls = () => xlsLib || (xlsLib = new Promise((ok, ko) => {
   const t = document.createElement('script');
@@ -5099,6 +5099,20 @@ const loadXls = () => xlsLib || (xlsLib = new Promise((ok, ko) => {
   document.head.appendChild(t);
 }));
 // Columnas: Tema, y opcionales Peso, Nivel, Prioritario y Asignatura
+// «Estudiado»: sí, x, hecho o la fecha en que se estudió. Vacío no desmarca nada
+function studiedOn(v) {
+  const s = String(v ?? '').trim();
+  if (typeof v === 'number' && v > 40000) return new Date(Math.round((v - 25569) * 864e5)).toISOString().slice(0, 10);
+  const d = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/), iso = s.match(/^\d{4}-\d\d-\d\d$/);
+  if (d) return `${d[3]}-${d[2].padStart(2, '0')}-${d[1].padStart(2, '0')}`;
+  if (iso) return s;
+  return /^(s[ií]|x|1|true|hecho|✓|✔|✅)/i.test(s) ? today() : '';
+}
+// Al cargar temas ya estudiados, sus repasos quedan programados (una sola vez)
+function reviewsFor(id) {
+  const t = store.get('topics', id);
+  if (t?.studied && !store.count('reviews', (r) => r.topicId === id)) createReviews(t);
+}
 async function importXls(file, sid, mode) {
   const X = await loadXls(), wb = X.read(await file.arrayBuffer(), { type: 'array', raw: file.name.endsWith('.csv'), codepage: 65001 });
   let n = 0;
@@ -5109,7 +5123,7 @@ async function importXls(file, sid, mode) {
     if (!rows.length) continue;
     const h = rows[0].map((c) => String(c).trim().toLowerCase()), col = (re) => h.findIndex((c) => re.test(c));
     const head = col(/^(tema|nombre|t[ií]tulo|unidad)/) >= 0;
-    const c = head ? { name: col(/^(tema|nombre|t[ií]tulo|unidad)/), weight: col(/peso|%|pondera/), level: col(/nivel|llevo|dominio/), prio: col(/priori/), sub: col(/asignatura|materia/), opos: col(/oposici|convocatoria/), part: col(/parte|parcial/) } : { name: 0, weight: 1, level: -1, prio: -1, sub: -1, opos: -1, part: -1 };
+    const c = head ? { name: col(/^(tema|nombre|t[ií]tulo|unidad)/), weight: col(/peso|%|pondera/), level: col(/nivel|llevo|dominio/), prio: col(/priori/), sub: col(/asignatura|materia/), opos: col(/oposici|convocatoria/), part: col(/parte|parcial/), done: col(/estudiad|hecho/) } : { name: 0, weight: 1, level: -1, prio: -1, sub: -1, opos: -1, part: -1, done: -1 };
     for (const r of rows.slice(head ? 1 : 0)) {
       const get = (k) => (c[k] >= 0 ? String(r[c[k]] ?? '').trim() : ''), name = get('name');
       if (!name) continue;
@@ -5117,6 +5131,8 @@ async function importXls(file, sid, mode) {
       if (w) data.weight = w <= 1 && /%|peso|pondera/.test(h[c.weight] || '') && typeof r[c.weight] === 'number' && w < 1 ? Math.round(w * 100) : w;
       if (lv) data.level = /bien|^3/.test(lv) ? '3' : /regular|medio|^2/.test(lv) ? '2' : '1';
       if (get('prio')) data.prio = /^(s[ií]|x|1|true|alta)/i.test(get('prio'));
+      const on = c.done >= 0 ? studiedOn(r[c.done]) : '';
+      if (on) Object.assign(data, { studied: true, studiedAt: on });
       if (c.opos >= 0 && get('opos')) { opoRows.push({ name, data, opos: split(get('opos')), part: split(get('part')) }); continue; }
       if (target?.opo) { crossRows.push({ name, data }); continue; }
       let subject = sid;
@@ -5125,7 +5141,8 @@ async function importXls(file, sid, mode) {
         subject = (store.all('subjects', (x) => x.name.toLowerCase() === sn.toLowerCase())[0] || store.put('subjects', { name: sn, color: '#6c8cff', slots: [], reminders: [] })).id;
       }
       const old = store.all('topics', (t) => t.subjectId === subject && t.name.toLowerCase() === name.toLowerCase())[0];
-      if (old) store.patch('topics', old.id, data); else store.put('topics', { subjectId: subject, name, order: store.count('topics', (t) => t.subjectId === subject), studied: false, ...data });
+      if (old?.studied) { delete data.studied; delete data.studiedAt; }
+      reviewsFor((old ? store.patch('topics', old.id, data) : store.put('topics', { subjectId: subject, name, order: store.count('topics', (t) => t.subjectId === subject), studied: false, ...data })).id);
       n++;
     }
   }
@@ -5138,7 +5155,7 @@ regChange({ async 'st.xls'(el) { const f = el.files?.[0]; if (!f) return; try { 
 function list() {
   const { modes, view, page } = globalThis.__opo, m = modes(), v = view();
   const subs = store.all('subjects', (x) => !x.opo).sort((a, b) => (a.examDate || '9999').localeCompare(b.examDate || '9999'));
-  const ask = m.chosen ? '' : `<section class="card"><strong>¿Qué estás estudiando?</strong><p class="small muted">Se cambia cuando quieras en Ajustes › Módulos.</p><div class="quick-row">${[['reg', 'Estudios reglados'], ['opo', 'Oposiciones'], ['dos', 'Las dos cosas']].map(([k, l]) => `<button type="button" class="btn soft sm" data-act="opo.mode" data-v="${k}">${l}</button>`).join('')}</div></section>`;
+  const ask = m.chosen ? '' : `<section class="card"><strong>¿Qué estás estudiando?</strong><p class="small muted">Se cambia cuando quieras en «⚙️ Ajustes», al final de esta pantalla.</p><div class="quick-row">${[['reg', 'Estudios reglados'], ['opo', 'Oposiciones'], ['dos', 'Las dos cosas']].map(([k, l]) => `<button type="button" class="btn soft sm" data-act="opo.mode" data-v="${k}">${l}</button>`).join('')}</div></section>`;
   return `
     <header class="page-head"><div><p class="eyebrow"><a href="#/inicio">Mi espacio</a></p><h1>${globalThis.__space() ? 'Academia espacial' : `${icon('estudio')} Estudio`}</h1></div>
       <button class="btn primary sm" data-act="subj.new">${v === 'opo' ? '+ Oposición' : '+ Asignatura'}</button></header>
@@ -5158,7 +5175,7 @@ function detail(s, tab) {
   if (tab === 'temas') {
     body = `
       <div class="quick-row"><button class="btn soft sm" data-act="study.paste" data-id="${s.id}">📋 Pegar temario</button>${xlsBtn(s.id)}</div>
-      <p class="small muted">Excel con columnas Tema, Peso, Nivel (flojo, regular, bien) y Prioritario (sí).</p>
+      <p class="small muted">Excel con columnas Tema, Peso, Nivel (flojo, regular, bien), Prioritario (sí) y Estudiado (sí o la fecha).</p>
       ${focusCard(topics)}
       <form class="capture slim" data-submit="topic.add" data-id="${s.id}"><input id="topic-in" name="name" placeholder="Añadir tema…" autocomplete="off"><button class="btn soft" type="submit">${svg('plus')}</button></form>
       ${topics.length ? `<div class="list">${topics.map((t) => topicRow(t, reviews)).join('')}</div>` : '<p class="muted">Sin temas. Pega el temario entero y se crean solos (uno por línea).</p>'}`;
@@ -5491,7 +5508,12 @@ return { default: __default, uid };
       let same = 0;
       list.forEach((r, i) => {
         const [how, id] = String(choice[`m${i}`] || 'new').split(':'), t = id && store.get('topics', id);
-        if (t) { join(t, sid, how === 'part'); if (r.data.weight && !num(t.weight)) store.patch('topics', t.id, { weight: r.data.weight }); same++; } else newTopic(r.name, sid, r.data);
+        if (t) {
+          join(t, sid, how === 'part');
+          if (r.data.weight && !num(t.weight)) store.patch('topics', t.id, { weight: r.data.weight });
+          if (r.data.studied && !t.studied) store.patch('topics', t.id, { studied: true, studiedAt: r.data.studiedAt });
+          globalThis.__studyKit.reviewsFor(t.id); same++;
+        } else globalThis.__studyKit.reviewsFor(newTopic(r.name, sid, r.data).id);
       });
       toast(`${plural(list.length, 'tema añadido', 'temas añadidos')}${same ? ` · ${plural(same, 'coincidía con otra oposición', 'coincidían con otra oposición')}` : ''}.`, { emoji: '📚' });
     };
@@ -5529,8 +5551,10 @@ return { default: __default, uid };
       if (!ids.length) continue;
       const old = all.get(print(r.name).s);
       const data = { ...r.data, opos: ids, part, subjectId: ids[0] };
+      if (old?.studied) { delete data.studied; delete data.studiedAt; }
       const rec = old ? store.patch('topics', old.id, data) : store.put('topics', { name: r.name, order: store.count('topics'), studied: false, ...data });
       store.all('reviews', (x) => x.topicId === rec.id).forEach((x) => store.patch('reviews', x.id, { subjectId: ids[0] }));
+      globalThis.__studyKit.reviewsFor(rec.id);
       all.set(print(r.name).s, rec);
       n++;
     }
@@ -5543,6 +5567,8 @@ return { default: __default, uid };
     store.setSettings({ study: { reg: m.chosen ? m.reg : store.count('subjects', (s) => !s.opo) > 0, opo: true } });
     return n;
   }
+
+  const settingsHTML = () => ['reg', 'opo'].map((k) => `<label class="toggle"><input type="checkbox" data-change="opo.modeset" data-k="${k}" ${modes()[k] ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">${k === 'reg' ? 'Estudios reglados<small>Asignaturas, temas, horario, repasos y simulacros</small>' : 'Oposiciones<small>Temarios cruzados, cuenta atrás y páginas vigiladas</small>'}</span></label>`).join('');
 
   // ---------- Pantalla ----------
   const filterOf = () => store.getLocal('opoFilter') || '';
@@ -5559,7 +5585,7 @@ return { default: __default, uid };
       <div class="quick-row op-filter">${chips.map(([k, l, n]) => `<button type="button" class="chip-btn ${f === k ? 'on' : ''}" aria-pressed="${f === k}" data-act="opo.filter" data-v="${k}">${esc(l)} · ${n}</button>`).join('')}</div>
       <div class="list">${show.map((t) => kit.topicRow(t, store.all('reviews', (r) => r.topicId === t.id))).join('')}</div>
       <div class="quick-row">${kit.xlsBtn('', 'opo')}</div>
-      <p class="small muted">Excel con columnas Tema, Peso, Oposiciones (separadas por comas) y, si quieres, En parte y Prioritario.</p>`;
+      <p class="small muted">Excel con columnas Tema, Peso, Oposiciones (separadas por comas) y, si quieres, En parte, Prioritario y Estudiado (sí o la fecha).</p>`;
   }
   function convocatorias() {
     const list = opos(), all = topics();
@@ -5594,7 +5620,7 @@ return { default: __default, uid };
       store.setSettings({ study: next });
     },
   });
-  globalThis.__opo = { modes, view, opos, idsOf, tier, tag, names, order, topics, cross, importRows, merge, drop, newTopic, page, likeness, print };
+  globalThis.__opo = { modes, view, opos, idsOf, tier, tag, names, order, topics, cross, importRows, merge, drop, newTopic, page, likeness, print, settingsHTML };
 })();
 // ===== js/views/home.js =====
 const m_views_home = (() => {
@@ -7937,7 +7963,7 @@ const __default = {
         <p class="small muted">Cada tarea, evento, sesión, recordatorio de salud o pago admite hasta 5 avisos. ${ONE_FILE ? (store.getLocal('push') ? '' : 'Para que lleguen también con la app cerrada, activa los avisos en este móvil.') : srv ? '' : 'Sin el servidor de Node, los avisos llegan mientras la app está abierta o en segundo plano reciente.'}</p>
       `)}`)}
       ${group('mods', 'grid', 'Módulos', 'Qué partes de la app quieres ver', `
-      ${section('Estudio', ['reg', 'opo'].map((k) => `<label class="toggle"><input type="checkbox" data-change="opo.modeset" data-k="${k}" ${globalThis.__opo.modes()[k] ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">${k === 'reg' ? 'Estudios reglados<small>Asignaturas, temas, horario, repasos y simulacros</small>' : 'Oposiciones<small>Temarios cruzados, cuenta atrás y páginas vigiladas</small>'}</span></label>`).join(''))}
+      ${section('Estudio', globalThis.__opo.settingsHTML())}
       ${section('', `<p class="small muted">Activa solo lo que vayas a usar. Lo que quites se oculta, pero tus datos se guardan.</p><label class="toggle"><input type="checkbox" data-change="set.modall" ${(globalThis.__MODS_LIST || []).every(([id]) => globalThis.__modOn(id)) ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Todos activos<small>Enciende o apaga todos los módulos a la vez (Agenda siempre se queda)</small></span></label>${(globalThis.__MODS_LIST || []).map(([id, l]) => `<label class=\"toggle\"><input type=\"checkbox\" data-change=\"set.mod\" data-k=\"${id}\" ${globalThis.__modOn(id) ? 'checked' : ''}><span class=\"switch\"></span><span class=\"toggle-text\">${l}</span></label>`).join('')}`)}`)}
       ${group('data', 'download', 'Datos y ayuda', 'Copias, sincronizar y mejoras', `
       ${section('Copia de seguridad', `<div class="quick-row">
@@ -7972,7 +7998,7 @@ const __default = {
         <button class="btn ghost sm" data-act="welcome.sample">Cargar datos de ejemplo</button>
         <button class="btn ghost sm danger-text" data-act="data.reset">Borrar todos mis datos</button></div>`)}`)}
 
-      <p class="center small muted">App TDAH · V2.66.0.0 · Hecha con cariño, sin culpa 💛</p>`;
+      <p class="center small muted">App TDAH · V2.67.0.0 · Hecha con cariño, sin culpa 💛</p>`;
   },
 };
 
@@ -8188,6 +8214,31 @@ const boardCount = () => noticeAsks().length + erisAsks().length + boardDays().r
 const monthlyPays = () => boardPays().filter((p) => p.monthly && p.date <= addDays(today(), 7));
 // Cada pago lleva su «Hecho»; los diarios se quedan fijos y se vuelven a marcar al día siguiente
 const payDone = (p) => (p.done ? `<div class="ck-ask"><button type="button" class="btn ghost sm" data-act="pay.undo" data-id="${esc(p.id)}">✓ Hecho hoy</button></div>` : `<div class="ck-ask"><button type="button" class="btn soft sm" data-act="pay.ok" data-id="${esc(p.id)}" aria-label="${esc(`Hecho: ${p.title}`)}">Hecho</button></div>`);
+// Cada cosa de Avisos que se puede hacer antes lleva su «Hecho» (lo que solo pasa, como un evento o un examen, no)
+const hecho = (attrs, title, label = 'Hecho') => `<div class="ck-ask"><button type="button" class="btn soft sm" ${attrs} aria-label="${esc(`${label}: ${title}`)}">${label}</button></div>`;
+function doneBtn(d, i) {
+  const r = i.ref, id = esc(r?.id || '');
+  if (i.kind === 'payment') return payDone(r);
+  if (i.kind === 'notice') return hecho(`data-act="av.done" data-kind="notice" data-id="${id}"`, i.title);
+  if (i.kind === 'task') return hecho(`data-act="task.done" data-id="${id}"`, i.title);
+  if (i.kind === 'step') return hecho(`data-act="av.done" data-kind="step" data-id="${id}" data-step="${esc(i.step.id)}"`, i.title);
+  if (i.kind === 'plan') return hecho(r.amigos ? `data-act="fr.done" data-id="${id}"` : `data-act="av.done" data-kind="plan" data-id="${id}"`, i.title);
+  if (i.kind === 'health' && i.key.startsWith('rf-')) return hecho(`data-act="av.done" data-kind="refill" data-id="${id}"`, i.title);
+  if (i.kind === 'health') return hecho(`data-act="health.log" data-hid="${id}" data-time="${esc(i.time || '')}" data-date="${d}"`, i.title);
+  if (i.kind === 'gente' && r.gk) return hecho(`data-act="gt.ok" data-id="${id}" data-k="${r.gk}" data-i="${esc(r.gi || '')}" data-d="${d}"`, i.title, 'Ya está 💛');
+  return '';
+}
+reg({
+  'av.done'(el) {
+    const { kind, id, step } = el.dataset, col = { notice: 'notices', plan: 'plans', refill: 'health', step: 'tasks' }[kind], x = store.get(col, id);
+    if (!x) return;
+    if (kind === 'plan' && x.pair && globalThis.__pairDone?.(id)) return;
+    const snap = store.snapshot(col, id);
+    if (kind === 'step') { store.patch(col, id, { steps: x.steps.map((s) => (s.id === step ? { ...s, done: true } : s)) }); m_core.afterSteps(id); toast('Paso hecho.', { emoji: '👣', undo: () => store.restore(col, snap) }); return; }
+    store.patch(col, id, kind === 'notice' ? { done: true, radarOff: true } : kind === 'plan' ? { done: true } : { refill: addDays(x.refill, Number(x.refillEvery) || 30) });
+    toast(kind === 'refill' ? 'Recogida. Apunto la siguiente.' : 'Hecho. Una menos.', { emoji: '✅', undo: () => store.restore(col, snap) });
+  },
+});
 // «¿Repasamos el presupuesto?» a principios de mes y «¿Has hecho este pago?» el último día
 const askItem = (q) => (q.left
   ? { k: 'dinero', t: globalThis.__eris.leftText(q), w: '', act: 'data-act="nav" data-href="#/gastos/control"', extra: `<div class="ck-ask">${globalThis.__eris.leftBtns(q)}</div>` }
@@ -8220,14 +8271,17 @@ function openNotice(n = null, def = {}) {
     },
     onSubmit(o) {
       if (!o.title || !o.date) { toast('Falta el nombre o el día.'); return false; }
-      store.put('notices', { ...(n || {}), title: o.title, date: o.date, time: o.time || null, notes: o.notes || '', cat: o.cat || 'carta' });
+      const moved = n && (n.date !== o.date || (n.time || null) !== (o.time || null));
+      store.put('notices', { ...(n || {}), ...(moved ? { done: false, radarOff: false } : {}), title: o.title, date: o.date, time: o.time || null, notes: o.notes || '', cat: o.cat || 'carta' });
       toast(n ? 'Cambios guardados.' : 'Aviso guardado.', { emoji: '📢' });
     },
   });
 }
 
 const CHANGELOG = [
-  ['V2.66.0.0', 'Estudio: modo oposiciones (se elige en Ajustes › Módulos): temarios cruzados con TRONCAL y COINCIDENTE, ordenados por cuántas lo tienen y por peso'],
+  ['V2.67.0.0', 'Estudio: el Excel puede traer la columna «Estudiado» y sus repasos quedan programados'],
+  ['V2.67.0.0', 'Avisos: «Hecho» en cada cosa que puedes adelantar · Estudio: botón «Ajustes» al final para quedarte solo con oposiciones'],
+  ['V2.66.0.0', 'Estudio: modo oposiciones (se elige en Ajustes): temarios cruzados con TRONCAL y COINCIDENTE, ordenados por cuántas lo tienen y por peso'],
   ['V2.66.0.0', 'Perfil: la foto con icono ya no sale estirada · «Foto» o «Ambos» sin foto abren la galería'],
   ['V2.65.0.0', 'Estudio: páginas vigiladas. Pega la página de una convocatoria y, si hay algo nuevo, te llega una tarea «OPOS» (también en Radar)'],
   ['V2.65.0.0', 'Ejercicio: el año, en una sola imagen (toca y ves mes, actividad y tiempo) · el color dice si fue moderado o intenso'],
@@ -8396,7 +8450,7 @@ const corkItem = (x) => { try { return corkCard(x); } catch (e) { console.error(
 const corkCard = ({ d, i }) => ({
   k: rdSet(i) ? { eris: 'pago', estudio: 'estudio', carta: 'evento', trip: 'gente', salud: 'salud', ocio: 'plan', buro: 'buro' }[rdSet(i)] : catOf(i.kind, i.ref),
   ico: i.ico || (i.kind === 'health' ? i.emoji : ''), t: i.title, w: `${i.kind === 'payment' && i.ref.late ? `Desde el ${fmtShort(i.ref.due)}` : d === today() ? 'Hoy' : d === addDays(today(), 1) ? 'Mañana' : cap(fmtShort(d))}${i.time ? ` · ${i.time}` : ''}${i.ref?.rep && i.kind === 'payment' ? ` · ${i.ref.rep}` : ''}`,
-  extra: i.kind === 'caduca' ? globalThis.__caduca.boardBtn(i.ref) : i.kind === 'payment' && (i.ref.daily || i.ref.due <= addDays(today(), 7)) ? payDone(i.ref) : '',
+  extra: i.kind === 'caduca' ? globalThis.__caduca.boardBtn(i.ref) : doneBtn(d, i),
   act: i.kind === 'caduca' ? globalThis.__caduca.boardAct(i.ref) : i.kind === 'payment' ? `data-act="pay.edit" data-id="${esc(i.ref.id)}"` : i.kind === 'gente' ? `data-act="nav" data-href="#/gente/${i.ref.id}"` : i.kind === 'task' || i.kind === 'step' ? `data-act="task.edit" data-id="${i.ref.id}"` : i.kind === 'event' ? `data-act="event.edit" data-id="${i.ref.id}"` : i.kind === 'notice' ? `data-act="notice.edit" data-id="${i.ref.id}"` : i.kind === 'plan' ? `data-act="plan.edit" data-id="${i.ref.id}"` : i.kind === 'shared' && i.ref.can ? `data-act="sh.item2" data-s="${i.ref.sid}" data-c="${i.ref.c}" data-id="${i.ref.id}"` : 'data-act="nav" data-href="#/agenda"',
 });
 let rdSel = '';
@@ -12529,9 +12583,10 @@ const MSET = {
   ejercicio: () => globalThis.__ejercicioSet(),
   hogar: () => globalThis.__hogarSet(),
   cocina: () => globalThis.__cocinaSet(),
+  estudio: () => globalThis.__setSec('Qué estás estudiando', globalThis.__opo.settingsHTML()),
 };
 globalThis.__modSetBtn = (r) => (MSET[r.name] && !globalThis.__isBasic?.() ? `<div class="stack"><button type="button" class="btn ghost" data-act="mset.open" data-m="${r.name}">⚙️ Ajustes</button></div>` : '');
-const SET_NAMES = { get salud() { return globalThis.__space() ? 'Enfermería' : 'Salud'; }, hoy: 'Hoy', rescate: 'Rescate', get gastos() { return globalThis.__eris.name(); }, gente: 'Mi gente', juego: 'Gamificación', agenda: 'Agenda', avisos: 'Avisos', ejercicio: 'Ejercicio', hogar: 'Hogar', get cocina() { return globalThis.__name('cocina'); } };
+const SET_NAMES = { get salud() { return globalThis.__space() ? 'Enfermería' : 'Salud'; }, hoy: 'Hoy', rescate: 'Rescate', get gastos() { return globalThis.__eris.name(); }, gente: 'Mi gente', juego: 'Gamificación', agenda: 'Agenda', avisos: 'Avisos', ejercicio: 'Ejercicio', hogar: 'Hogar', estudio: 'Estudio', get cocina() { return globalThis.__name('cocina'); } };
 globalThis.__setSec = (title, body) => `<section class="set-sec"><h4>${title}</h4>${body}</section>`;
 globalThis.__reopenSet = (m) => { const f = MSET[m]; if (f) m_ui.openSheet({ title: `⚙️ Ajustes de ${SET_NAMES[m]}`, body: f(), submit: 'Listo', onSubmit() {} }); };
 reg({ 'mset.open'(el) { globalThis.__reopenSet(el.dataset.m); } });
@@ -13987,7 +14042,7 @@ globalThis.__gente = {
   birthdays: (d) => (on() && cfg().bat ? onDate(d).filter((x) => x.emoji) : []),
   todayCard,
 };
-const agendaItem = (x, i) => ({ key: `g-${x.pid}-${x.date}-${i}`, kind: 'gente', title: x.title, time: null, duration: null, important: !!x.emoji, ref: { id: x.pid, cumple: x.kind === 'cumple' }, emoji: x.emoji || '💛' });
+const agendaItem = (x, i) => ({ key: `g-${x.pid}-${x.date}-${i}`, kind: 'gente', title: x.title, time: null, duration: null, important: !!x.emoji, ref: { id: x.pid, cumple: x.kind === 'cumple', gk: x.kind, gi: x.id }, emoji: x.emoji || '💛' });
 
 return { dateBox, setDate, bindDates, readDate, View, settingsHTML, cfg, setCfg, people, nextBday, nextAnniv, yearsAt, isPartner };
 })();

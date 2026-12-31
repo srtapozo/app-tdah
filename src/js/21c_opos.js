@@ -90,7 +90,12 @@
       let same = 0;
       list.forEach((r, i) => {
         const [how, id] = String(choice[`m${i}`] || 'new').split(':'), t = id && store.get('topics', id);
-        if (t) { join(t, sid, how === 'part'); if (r.data.weight && !num(t.weight)) store.patch('topics', t.id, { weight: r.data.weight }); same++; } else newTopic(r.name, sid, r.data);
+        if (t) {
+          join(t, sid, how === 'part');
+          if (r.data.weight && !num(t.weight)) store.patch('topics', t.id, { weight: r.data.weight });
+          if (r.data.studied && !t.studied) store.patch('topics', t.id, { studied: true, studiedAt: r.data.studiedAt });
+          globalThis.__studyKit.reviewsFor(t.id); same++;
+        } else globalThis.__studyKit.reviewsFor(newTopic(r.name, sid, r.data).id);
       });
       toast(`${plural(list.length, 'tema añadido', 'temas añadidos')}${same ? ` · ${plural(same, 'coincidía con otra oposición', 'coincidían con otra oposición')}` : ''}.`, { emoji: '📚' });
     };
@@ -128,8 +133,10 @@
       if (!ids.length) continue;
       const old = all.get(print(r.name).s);
       const data = { ...r.data, opos: ids, part, subjectId: ids[0] };
+      if (old?.studied) { delete data.studied; delete data.studiedAt; }
       const rec = old ? store.patch('topics', old.id, data) : store.put('topics', { name: r.name, order: store.count('topics'), studied: false, ...data });
       store.all('reviews', (x) => x.topicId === rec.id).forEach((x) => store.patch('reviews', x.id, { subjectId: ids[0] }));
+      globalThis.__studyKit.reviewsFor(rec.id);
       all.set(print(r.name).s, rec);
       n++;
     }
@@ -142,6 +149,8 @@
     store.setSettings({ study: { reg: m.chosen ? m.reg : store.count('subjects', (s) => !s.opo) > 0, opo: true } });
     return n;
   }
+
+  const settingsHTML = () => ['reg', 'opo'].map((k) => `<label class="toggle"><input type="checkbox" data-change="opo.modeset" data-k="${k}" ${modes()[k] ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">${k === 'reg' ? 'Estudios reglados<small>Asignaturas, temas, horario, repasos y simulacros</small>' : 'Oposiciones<small>Temarios cruzados, cuenta atrás y páginas vigiladas</small>'}</span></label>`).join('');
 
   // ---------- Pantalla ----------
   const filterOf = () => store.getLocal('opoFilter') || '';
@@ -158,7 +167,7 @@
       <div class="quick-row op-filter">${chips.map(([k, l, n]) => `<button type="button" class="chip-btn ${f === k ? 'on' : ''}" aria-pressed="${f === k}" data-act="opo.filter" data-v="${k}">${esc(l)} · ${n}</button>`).join('')}</div>
       <div class="list">${show.map((t) => kit.topicRow(t, store.all('reviews', (r) => r.topicId === t.id))).join('')}</div>
       <div class="quick-row">${kit.xlsBtn('', 'opo')}</div>
-      <p class="small muted">Excel con columnas Tema, Peso, Oposiciones (separadas por comas) y, si quieres, En parte y Prioritario.</p>`;
+      <p class="small muted">Excel con columnas Tema, Peso, Oposiciones (separadas por comas) y, si quieres, En parte, Prioritario y Estudiado (sí o la fecha).</p>`;
   }
   function convocatorias() {
     const list = opos(), all = topics();
@@ -193,5 +202,5 @@
       store.setSettings({ study: next });
     },
   });
-  globalThis.__opo = { modes, view, opos, idsOf, tier, tag, names, order, topics, cross, importRows, merge, drop, newTopic, page, likeness, print };
+  globalThis.__opo = { modes, view, opos, idsOf, tier, tag, names, order, topics, cross, importRows, merge, drop, newTopic, page, likeness, print, settingsHTML };
 })();

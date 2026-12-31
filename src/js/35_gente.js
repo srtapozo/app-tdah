@@ -256,7 +256,7 @@ globalThis.__gente = {
   birthdays: (d) => (on() && cfg().bat ? onDate(d).filter((x) => x.emoji) : []),
   todayCard,
 };
-const agendaItem = (x, i) => ({ key: `g-${x.pid}-${x.date}-${i}`, kind: 'gente', title: x.title, time: null, duration: null, important: !!x.emoji, ref: { id: x.pid, cumple: x.kind === 'cumple' }, emoji: x.emoji || '💛' });
+const agendaItem = (x, i) => ({ key: `g-${x.pid}-${x.date}-${i}`, kind: 'gente', title: x.title, time: null, duration: null, important: !!x.emoji, ref: { id: x.pid, cumple: x.kind === 'cumple', gk: x.kind, gi: x.id }, emoji: x.emoji || '💛' });
 
 return { dateBox, setDate, bindDates, readDate, View, settingsHTML, cfg, setCfg, people, nextBday, nextAnniv, yearsAt, isPartner };
 })();

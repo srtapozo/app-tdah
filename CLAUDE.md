@@ -36,7 +36,7 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - **La web**: GitHub Pages desde `main` (raíz), `https://srtapozo.github.io/app-tdah/`. Solo sirve archivos: no guarda datos ni manda avisos.
 - **El servidor**: Worker de Cloudflare `agenda-tdah`, `https://agenda-tdah.pozocomunicacion.workers.dev`, con una base de datos D1 (`DB`) y dos secretos (`SETUP_CODE`, `VAPID_JWK`). Sincroniza (`/api/sync`), comparte (`/api/share`), avisa (`/api/push/*`) y lee las páginas vigiladas (`/api/watch`).
 - Desde GitHub y desde un archivo suelto, la app llama a ese servidor (`HOME` en `08_sync.js`). En cualquier otra dirección, al de la propia dirección.
-- `servidor/worker.txt` (`cf-2.2`): además, la dirección de siempre enseña lo que haya en GitHub, para que los móviles que ya la usan no pierdan datos ni avisos (los datos del navegador van por dirección). Si GitHub no contesta, lo dice; no enseña una versión antigua. Puesto en Cloudflare el 27-dic-2026. Se pega a mano, con la cuenta de Cloudflare: si cambia, avisar.
+- `servidor/worker.txt` (`cf-2.3`): además, la dirección de siempre enseña lo que haya en GitHub, para que los móviles que ya la usan no pierdan datos ni avisos (los datos del navegador van por dirección). Si GitHub no contesta, lo dice; no enseña una versión antigua. Puesto en Cloudflare el 27-dic-2026. Se pega a mano, con la cuenta de Cloudflare: si cambia, avisar.
 - Los móviles guardan cada pieza con su huella (`?v=`). GitHub hace guardar todo 10 minutos: una versión nueva puede tardar eso en verse.
 - Nunca probar contra el servidor real: solo leer (`/api/health`).
 - GitHub admite archivos de hasta 100 MB y una web de hasta 1 GB. Lo que escribe cada persona no va ahí: va al servidor, con piezas de hasta 2 MB.
@@ -147,6 +147,8 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Leer tickets (V2.55, `23_v_food.js`): admite varias fotos o capturas del mismo ticket (`mergeTickets`: lo que se repite cuenta una vez). Se lee de dos formas, por renglones y por el sitio de cada palabra (`ticketRows`), y se queda la que cuadra con el total. Dia: «Total sin promociones» va antes de los productos, los nombres ocupan dos líneas y la lectura pierde la coma de los precios en gris («190 €»). Al terminar dice si cuadra. Para probarlo de verdad, el mismo motor está en npm (`tesseract.js` y `@tesseract.js-data/spa`).
 - «¿Sacar del Radar?» (V2.52): «Todavía no» lo deja a la vista; «Revisar mañana» lo quita solo por hoy (`restOn`). En los dos casos, al día siguiente pregunta otra vez.
 
+- «Hecho» en Avisos (V2.67, `doneBtn`, `29_v_board.js`): avisos sueltos, tareas, pasos, citas y planes, recogida de medicación, pagos (todos) y la gente. Eventos, calendario, exámenes y lo compartido no. Un aviso hecho queda `done` y `radarOff`; si se le cambia el día, vuelve.
+
 ## Ejercicio (V2.64 y V2.65, `30_extra.js`)
 - Colección `sky`: un apunte por actividad. La primera del día es `ex-<fecha>` y las demás `ex-<fecha>-<algo>`. Los días se cuentan una vez (`exDays`).
 - En dibujos: manta de retales (clásica), sandalias sobre la isla (griega), plantas (jardín), estrellas y planetas (espacial).
@@ -168,7 +170,7 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - `settings.study` = `{reg, opo}` (se pueden los dos; Ajustes › Módulos). Sin elegir: reglados, y oposiciones si ya hay páginas vigiladas.
 - Cada oposición es una `subjects` con `opo: true`: así tiene horario, repasos, simulacros, cuenta atrás y avisos. Un tema puede estar en varias (`topics.opos`; `part`, las que solo en parte). Los temas de una asignatura salen de `topicsOf`, nunca de `subjectId` a secas.
 - Con 5 oposiciones: TRONCAL en 4 o 5, COINCIDENTE ALTO en 3, COINCIDENTE en 2 (`tier`). Orden: cuántas lo tienen y peso. El peso es de cada tema y lo pone quien oposita.
-- Cruce: al pegar un temario se proponen parecidos (`likeness`: leyes citadas y palabras) y se confirman. En el editor se pueden juntar dos temas. Excel con columna «Oposiciones» (y «En parte»).
+- Cruce: al pegar un temario se proponen parecidos (`likeness`: leyes citadas y palabras) y se confirman. En el editor se pueden juntar dos temas. Excel con columna «Oposiciones» (y «En parte»). Con «Estudiado» (sí o fecha) se marcan y se programan sus repasos; vacía no desmarca.
 
 ## Herramientas
 - `node tools/local.mjs`: la app como en internet, sin salir de este ordenador. GitHub en `http://localhost:8797/app-tdah/` (solo sirve lo que se subiría) y Cloudflare en `http://localhost:8798/`, con base de datos en memoria. `http://127.0.0.1:8798/` guarda los datos aparte: otra persona. Ayudas en `tools/prueba_compartir.js`.

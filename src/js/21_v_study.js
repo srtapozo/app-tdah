@@ -101,7 +101,7 @@ function subjCard(s) {
     <p class="small muted">${st.done}/${st.total} temas estudiados${st.pace ? ` · ritmo: ${st.pace.toFixed(1)} temas/semana` : ''}</p>
   </a>`;
 }
-globalThis.__studyKit = { focusCard, topicRow, reviewList, card: subjCard, xlsBtn };
+globalThis.__studyKit = { reviewsFor, focusCard, topicRow, reviewList, card: subjCard, xlsBtn };
 let xlsLib = null;
 const loadXls = () => xlsLib || (xlsLib = new Promise((ok, ko) => {
   const t = document.createElement('script');
@@ -110,6 +110,20 @@ const loadXls = () => xlsLib || (xlsLib = new Promise((ok, ko) => {
   document.head.appendChild(t);
 }));
 // Columnas: Tema, y opcionales Peso, Nivel, Prioritario y Asignatura
+// «Estudiado»: sí, x, hecho o la fecha en que se estudió. Vacío no desmarca nada
+function studiedOn(v) {
+  const s = String(v ?? '').trim();
+  if (typeof v === 'number' && v > 40000) return new Date(Math.round((v - 25569) * 864e5)).toISOString().slice(0, 10);
+  const d = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/), iso = s.match(/^\d{4}-\d\d-\d\d$/);
+  if (d) return `${d[3]}-${d[2].padStart(2, '0')}-${d[1].padStart(2, '0')}`;
+  if (iso) return s;
+  return /^(s[ií]|x|1|true|hecho|✓|✔|✅)/i.test(s) ? today() : '';
+}
+// Al cargar temas ya estudiados, sus repasos quedan programados (una sola vez)
+function reviewsFor(id) {
+  const t = store.get('topics', id);
+  if (t?.studied && !store.count('reviews', (r) => r.topicId === id)) createReviews(t);
+}
 async function importXls(file, sid, mode) {
   const X = await loadXls(), wb = X.read(await file.arrayBuffer(), { type: 'array', raw: file.name.endsWith('.csv'), codepage: 65001 });
   let n = 0;
@@ -120,7 +134,7 @@ async function importXls(file, sid, mode) {
     if (!rows.length) continue;
     const h = rows[0].map((c) => String(c).trim().toLowerCase()), col = (re) => h.findIndex((c) => re.test(c));
     const head = col(/^(tema|nombre|t[ií]tulo|unidad)/) >= 0;
-    const c = head ? { name: col(/^(tema|nombre|t[ií]tulo|unidad)/), weight: col(/peso|%|pondera/), level: col(/nivel|llevo|dominio/), prio: col(/priori/), sub: col(/asignatura|materia/), opos: col(/oposici|convocatoria/), part: col(/parte|parcial/) } : { name: 0, weight: 1, level: -1, prio: -1, sub: -1, opos: -1, part: -1 };
+    const c = head ? { name: col(/^(tema|nombre|t[ií]tulo|unidad)/), weight: col(/peso|%|pondera/), level: col(/nivel|llevo|dominio/), prio: col(/priori/), sub: col(/asignatura|materia/), opos: col(/oposici|convocatoria/), part: col(/parte|parcial/), done: col(/estudiad|hecho/) } : { name: 0, weight: 1, level: -1, prio: -1, sub: -1, opos: -1, part: -1, done: -1 };
     for (const r of rows.slice(head ? 1 : 0)) {
       const get = (k) => (c[k] >= 0 ? String(r[c[k]] ?? '').trim() : ''), name = get('name');
       if (!name) continue;
@@ -128,6 +142,8 @@ async function importXls(file, sid, mode) {
       if (w) data.weight = w <= 1 && /%|peso|pondera/.test(h[c.weight] || '') && typeof r[c.weight] === 'number' && w < 1 ? Math.round(w * 100) : w;
       if (lv) data.level = /bien|^3/.test(lv) ? '3' : /regular|medio|^2/.test(lv) ? '2' : '1';
       if (get('prio')) data.prio = /^(s[ií]|x|1|true|alta)/i.test(get('prio'));
+      const on = c.done >= 0 ? studiedOn(r[c.done]) : '';
+      if (on) Object.assign(data, { studied: true, studiedAt: on });
       if (c.opos >= 0 && get('opos')) { opoRows.push({ name, data, opos: split(get('opos')), part: split(get('part')) }); continue; }
       if (target?.opo) { crossRows.push({ name, data }); continue; }
       let subject = sid;
@@ -136,7 +152,8 @@ async function importXls(file, sid, mode) {
         subject = (store.all('subjects', (x) => x.name.toLowerCase() === sn.toLowerCase())[0] || store.put('subjects', { name: sn, color: '#6c8cff', slots: [], reminders: [] })).id;
       }
       const old = store.all('topics', (t) => t.subjectId === subject && t.name.toLowerCase() === name.toLowerCase())[0];
-      if (old) store.patch('topics', old.id, data); else store.put('topics', { subjectId: subject, name, order: store.count('topics', (t) => t.subjectId === subject), studied: false, ...data });
+      if (old?.studied) { delete data.studied; delete data.studiedAt; }
+      reviewsFor((old ? store.patch('topics', old.id, data) : store.put('topics', { subjectId: subject, name, order: store.count('topics', (t) => t.subjectId === subject), studied: false, ...data })).id);
       n++;
     }
   }
@@ -149,7 +166,7 @@ regChange({ async 'st.xls'(el) { const f = el.files?.[0]; if (!f) return; try { 
 function list() {
   const { modes, view, page } = globalThis.__opo, m = modes(), v = view();
   const subs = store.all('subjects', (x) => !x.opo).sort((a, b) => (a.examDate || '9999').localeCompare(b.examDate || '9999'));
-  const ask = m.chosen ? '' : `<section class="card"><strong>¿Qué estás estudiando?</strong><p class="small muted">Se cambia cuando quieras en Ajustes › Módulos.</p><div class="quick-row">${[['reg', 'Estudios reglados'], ['opo', 'Oposiciones'], ['dos', 'Las dos cosas']].map(([k, l]) => `<button type="button" class="btn soft sm" data-act="opo.mode" data-v="${k}">${l}</button>`).join('')}</div></section>`;
+  const ask = m.chosen ? '' : `<section class="card"><strong>¿Qué estás estudiando?</strong><p class="small muted">Se cambia cuando quieras en «⚙️ Ajustes», al final de esta pantalla.</p><div class="quick-row">${[['reg', 'Estudios reglados'], ['opo', 'Oposiciones'], ['dos', 'Las dos cosas']].map(([k, l]) => `<button type="button" class="btn soft sm" data-act="opo.mode" data-v="${k}">${l}</button>`).join('')}</div></section>`;
   return `
     <header class="page-head"><div><p class="eyebrow"><a href="#/inicio">Mi espacio</a></p><h1>${globalThis.__space() ? 'Academia espacial' : `${icon('estudio')} Estudio`}</h1></div>
       <button class="btn primary sm" data-act="subj.new">${v === 'opo' ? '+ Oposición' : '+ Asignatura'}</button></header>
@@ -169,7 +186,7 @@ function detail(s, tab) {
   if (tab === 'temas') {
     body = `
       <div class="quick-row"><button class="btn soft sm" data-act="study.paste" data-id="${s.id}">📋 Pegar temario</button>${xlsBtn(s.id)}</div>
-      <p class="small muted">Excel con columnas Tema, Peso, Nivel (flojo, regular, bien) y Prioritario (sí).</p>
+      <p class="small muted">Excel con columnas Tema, Peso, Nivel (flojo, regular, bien), Prioritario (sí) y Estudiado (sí o la fecha).</p>
       ${focusCard(topics)}
       <form class="capture slim" data-submit="topic.add" data-id="${s.id}"><input id="topic-in" name="name" placeholder="Añadir tema…" autocomplete="off"><button class="btn soft" type="submit">${svg('plus')}</button></form>
       ${topics.length ? `<div class="list">${topics.map((t) => topicRow(t, reviews)).join('')}</div>` : '<p class="muted">Sin temas. Pega el temario entero y se crean solos (uno por línea).</p>'}`;
