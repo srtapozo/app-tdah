@@ -336,7 +336,7 @@ const provPlans = (k) => allPlans().filter((p) => activeIn({ ...p, off: null, of
 const num = (n) => String(r2(n)).replace('.', ',');
 function provBlock(k) {
   if (k < now()) return '';
-  const l = allPlans().filter((p) => isProv(p, k)).sort(byGrp); if (!l.length || l.every((p) => isOff(p, k))) return '';
+  const l = allPlans().filter((p) => isProv(p, k) && !(p.closed && isOff(p, k))).sort(byGrp); if (!l.length || l.every((p) => isOff(p, k))) return '';
   return `<section class="card"><h3>📝 Provisional de ${monthName(k)}</h3><p class="small">${l.map((p) => `${esc(p.name)}: ${isOff(p, k) ? 'quitado' : money(baseAmt(p, k))}`).join(' · ')}</p><p class="small muted">Libre con estos cambios: <b>${money(status(k).fuel)}</b></p>${k === now() ? '' : `<div class="quick-row">${btn('sim.open', `data-k="${k}"`, 'Modificar')}</div>`}</section>`;
 }
 function provForm(key = addMonths(now(), 1), mode = 'one') {
@@ -346,7 +346,8 @@ function provForm(key = addMonths(now(), 1), mode = 'one') {
   const months = Array.from({ length: 12 }, (_, i) => { const k = addMonths(now(), i + (key === now() ? 0 : 1)); return [k, fmtMonth(k)]; });
   const repSel = (attr, monthly, none) => `<label><span>¿Se repite?</span><select ${attr}><option value="una" ${monthly ? '' : 'selected'}>${none}</option><option value="mes" ${monthly ? 'selected' : ''}>Cada mes</option></select></label>`;
   const title = (p) => `${kind[p.type]}${p.scope === 'casa' ? ' · casa' : ''}${isProv(p, key) ? ' · 📝 provisional' : ''}`;
-  const row = (p, i) => `<div class="card" data-row>${isSim(p) ? `<label><span>Concepto <small class="muted">${title(p)}</small></span><input name="n${i}" value="${esc(p.name)}"></label>` : ''}<label><span>${isSim(p) ? 'Importe' : `${esc(p.name)} <small class="muted">${title(p)}</small>`}</span><input name="a${i}" inputmode="decimal" value="${num(baseAmt(p, key))}" data-t="${p.type}" data-n="${Number(p.times) || 1}"></label>${isSim(p) ? repSel(`name="r${i}"`, p.rep !== 'una', 'Solo ese mes') : p.type === 'variable' && p.rep !== 'una' ? repSel(`name="r${i}"`, !p.only, 'No se repite (quitar desde este mes)') : ''}<label class="check-line"><input type="checkbox" name="x${i}" ${isOff(p, key) ? 'checked' : ''}> <span>Quitar</span></label></div>`;
+  const gone = new Set();
+  const row = (p, i) => `<div class="card" data-row="${i}"><div class="er-rowhead"><b>${esc(p.name)} <small class="muted">${title(p)}</small></b><button type="button" class="er-x" data-x="${i}" aria-label="Quitar ${esc(p.name)}">✕</button></div><p class="small muted" data-goneline hidden>Se quitará al guardar. <button type="button" class="btn ghost sm" data-unx="${i}">Deshacer</button></p><div data-fields>${isSim(p) ? `<label><span>Concepto</span><input name="n${i}" value="${esc(p.name)}"></label>` : ''}<label><span>Importe</span><input name="a${i}" inputmode="decimal" value="${num(baseAmt(p, key))}" data-t="${p.type}" data-n="${Number(p.times) || 1}"></label>${isSim(p) ? repSel(`name="r${i}"`, p.rep !== 'una', 'Solo ese mes') : p.type === 'variable' && p.rep !== 'una' ? repSel(`name="r${i}"`, !p.only, 'No se repite (quitar desde este mes)') : ''}<label class="check-line"><input type="checkbox" name="x${i}" ${isOff(p, key) ? 'checked' : ''}> <span>Este mes no</span></label></div></div>`;
   const extra = () => `<div class="card" data-new><input data-f="name" placeholder="Nuevo concepto (ej.: paga extra)" aria-label="Concepto nuevo"><div class="grid2"><select data-f="type" aria-label="Tipo"><option value="income">Ingreso</option><option value="fixed">Pago</option><option value="variable">Presupuesto</option></select><input data-f="amt" inputmode="decimal" placeholder="Importe €" aria-label="Importe"></div>${repSel('data-f="rep"', false, 'Solo ese mes')}</div>`;
   openSheet({
     title: key === now() ? `Presupuesto de ${monthName(key)}` : 'Preparar próximos meses', submit: key === now() ? 'Guardar cambios' : 'Guardar como provisional',
@@ -357,13 +358,20 @@ function provForm(key = addMonths(now(), 1), mode = 'one') {
       const tot = () => {
         let inc = 0, out = 0;
         const add = (t, v) => { if (t === 'income') inc += v; else out += v; };
-        list.forEach((p, i) => { if (!form.elements[`x${i}`].checked) { const e = form.elements[`a${i}`]; add(p.type, (euros(e.value) || 0) * e.dataset.n); } });
+        list.forEach((p, i) => { if (!gone.has(i) && !form.elements[`x${i}`].checked) { const e = form.elements[`a${i}`]; add(p.type, (euros(e.value) || 0) * e.dataset.n); } });
         idle.forEach((w, i) => add('savings', euros(form.elements[`w${i}`].value) || 0));
         form.querySelectorAll('[data-new]').forEach((n) => add(n.querySelector('[data-f=type]').value, euros(n.querySelector('[data-f=amt]').value) || 0));
         form.querySelector('[data-tot]').innerHTML = `Ingresos <b>${money(inc)}</b> · Gastos <b>${money(out)}</b><br>Diferencia <b>${money(inc - out)}</b>`;
       };
       form.addEventListener('input', tot);
       form.addEventListener('change', (e) => { if (e.target.name === 'month') { const m = picked(form, 'mode') || mode, k = e.target.value; closeSheet(); setTimeout(() => provForm(k, m), 60); } else tot(); });
+      form.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-x], [data-unx]'); if (!b) return;
+        const i = Number(b.dataset.x ?? b.dataset.unx), off = 'x' in b.dataset, card = form.querySelector(`[data-row="${i}"]`);
+        if (off) gone.add(i); else gone.delete(i);
+        card.querySelector('[data-fields]').hidden = off; card.querySelector('[data-goneline]').hidden = !off; card.querySelector('[data-x]').hidden = off;
+        tot();
+      });
       form.querySelector('[data-add]').addEventListener('click', () => form.querySelector('[data-news]').insertAdjacentHTML('beforeend', extra()));
       tot();
     },
@@ -371,6 +379,7 @@ function provForm(key = addMonths(now(), 1), mode = 'one') {
       const from = o.mode === 'from', edits = [], news = [];
       const changes = []; // nombre y repetición
       for (const [i, p] of list.entries()) {
+        if (gone.has(i)) continue;
         const a = euros(form.elements[`a${i}`].value), off = form.elements[`x${i}`].checked;
         if (!off && !(a >= 0)) return bad(`Revisa el importe de ${p.name}.`);
         const name = form.elements[`n${i}`]?.value.trim() || p.name, r = form.elements[`r${i}`]?.value;
@@ -385,9 +394,10 @@ function provForm(key = addMonths(now(), 1), mode = 'one') {
         news.push({ name, a, type: v('type'), monthly: v('rep') === 'mes' });
       }
       const gives = idle.map((w, i) => ({ w, a: euros(form.elements[`w${i}`].value) || 0 })).filter((x) => x.a > 0);
-      if (!edits.length && !news.length && !changes.length && !gives.length) return true;
+      if (!edits.length && !news.length && !changes.length && !gives.length && !gone.size) return true;
       const mark = (p) => (from ? { ...p.prov, from: p.prov?.from && p.prov.from < key ? p.prov.from : key } : { ...p.prov, m: { ...p.prov?.m, [key]: true } });
       const before = [], months0 = [], added = [];
+      const undos = [...gone].map((i) => removeBudgeted(list[i].scope, key, list[i], list[i].name));
       for (const [p, name, r, a, off] of changes) {
         before.push(p);
         const rec = { ...p, name, off: { ...p.off } };
@@ -400,21 +410,21 @@ function provForm(key = addMonths(now(), 1), mode = 'one') {
           else setAmount(rec, p, a, key, o.mode === 'from' ? 'from' : 'one');
         } else if (r === 'una') Object.assign(rec, { only: addMonths(key, -1), offFrom: key });
         else if (r === 'mes') { Object.assign(rec, { only: '', offFrom: '' }); if (!off) setAmount(rec, p, a, key, o.mode === 'from' ? 'from' : 'one'); }
-        if (off) { if (rec.rep === 'una') rec.off[key] = true; else rec.offFrom = key; }
+        if (off) rec.off[key] = true;
         store.put('plan', rec);
         for (let n = 0; n <= 12; n++) { // meses que ya estaban abiertos
           const k = addMonths(key, n), m = store.get(coll(p.scope), k); if (!m?.[p.type]) continue;
           const hit = (x) => !x.loose && !x.paid && samePlan(x, p), gone = !activeIn(rec, k);
           if (!m[p.type].some(hit)) continue;
           months0.push([p.scope, m]);
-          putMonth(p.scope, { ...m, [p.type]: m[p.type].flatMap((x) => (!hit(x) ? [x] : gone && !x.entries?.length ? [] : [{ ...x, name, ...(gone ? {} : { [p.type === 'variable' ? 'budget' : 'amount']: amt(rec, k) }) }])) });
+          putMonth(p.scope, { ...m, [p.type]: m[p.type].flatMap((x) => (!hit(x) ? [x] : gone && !x.entries?.length ? [] : [{ ...x, name, planId: p.id, ...(gone ? {} : { [p.type === 'variable' ? 'budget' : 'amount']: amt(rec, k) }) }])) });
         }
       }
       for (const [p, a, off] of edits) {
         before.push(p);
         const rec = { ...p, prov: mark(p), off: { ...p.off } };
-        if (from) { rec.offFrom = off ? key : ''; rec.off = Object.fromEntries(Object.entries(rec.off).filter(([k]) => k < key)); }
-        else if (off) rec.off[key] = true;
+        if (off) rec.off[key] = true;
+        else if (from) { rec.offFrom = ''; rec.off = Object.fromEntries(Object.entries(rec.off).filter(([k]) => k < key)); }
         else { delete rec.off[key]; if (rec.offFrom && key >= rec.offFrom) return bad(`${p.name} está quitado en adelante: elige «Desde ese mes».`); }
         if (!off) setAmount(rec, p, a, key, from ? 'from' : 'one');
         store.put('plan', rec);
@@ -424,7 +434,7 @@ function provForm(key = addMonths(now(), 1), mode = 'one') {
           const hit = (x) => !x.loose && !x.paid && samePlan(x, p);
           if (!m[p.type].some(hit)) continue;
           months0.push([p.scope, m]);
-          putMonth(p.scope, { ...m, [p.type]: off ? m[p.type].filter((x) => !hit(x) || x.entries?.length) : m[p.type].map((x) => (hit(x) ? { ...x, [p.type === 'variable' ? 'budget' : 'amount']: amt(rec, k) } : x)) });
+          putMonth(p.scope, { ...m, [p.type]: !activeIn(rec, k) ? m[p.type].flatMap((x) => (!hit(x) ? [x] : x.entries?.length ? [{ ...x, planId: p.id }] : [])) : m[p.type].map((x) => (hit(x) ? { ...x, [p.type === 'variable' ? 'budget' : 'amount']: amt(rec, k) } : x)) });
         }
       }
       for (const n of news) {
@@ -437,7 +447,7 @@ function provForm(key = addMonths(now(), 1), mode = 'one') {
           ...(from ? { rep: '', anchor: key, prov: { from: key } } : { rep: 'una', date: lastDay(key), prov: { m: { [key]: true } } }) };
         added.push(store.put('plan', rec) || rec);
       }
-      toast(`Guardado como provisional desde ${monthName(key)}.`, { emoji: '📝', undo: () => { before.forEach((p) => store.put('plan', p)); added.forEach((p) => store.put('plan', { ...p, state: 'dropped' })); months0.reverse().forEach(([sc, m]) => putMonth(sc, m)); } });
+      toast(gone.size && !edits.length && !news.length && !changes.length && !gives.length ? 'Quitado.' : `Guardado como provisional desde ${monthName(key)}.`, { emoji: '📝', undo: () => { before.forEach((p) => store.put('plan', p)); added.forEach((p) => store.put('plan', { ...p, state: 'dropped' })); months0.reverse().forEach(([sc, m]) => putMonth(sc, m)); undos.reverse().forEach((u) => u()); } });
       return true;
     },
   });
@@ -991,9 +1001,57 @@ function purgeAfter(sc, key, pid, name) {
     putMonth(sc, c);
   }
 }
+// Quita un presupuesto del mes: lo ya gastado pasa a «Sin presupuesto» y no se pierde
+function detach(m, hit) {
+  const out = (m.variable || []).filter((v) => !v.loose && hit(v)); if (!out.length) return m;
+  let variable = m.variable.filter((v) => !out.includes(v));
+  const entries = out.flatMap((v) => v.entries || []), cover = r2(sum(out, (v) => Number(v.cover) || 0));
+  if (entries.length || cover) {
+    const l = variable.find((v) => v.loose) || { id: uid(), name: 'Gastos sueltos', loose: true, budget: 0, cat: '', entries: [] };
+    const next = { ...l, entries: [...(l.entries || []), ...entries], ...(cover ? { cover: r2((Number(l.cover) || 0) + cover) } : {}) };
+    variable = variable.includes(l) ? variable.map((v) => (v === l ? next : v)) : [...variable, next];
+  }
+  return { ...m, variable };
+}
+// La X: fuera desde ese mes (lo anterior y lo ya pagado se quedan). Devuelve cómo deshacerlo
+function removeBudgeted(sc, key, p, name) {
+  const before = p && store.get('plan', p.id), hit = (x) => (p && x.planId === p.id) || (!x.planId && norm(x.name) === norm(name)), snaps = [];
+  if (before) {
+    const all = before.rep === 'una' || born(before) >= key;
+    const rec = all ? { ...before, state: 'dropped' } : { ...before, offFrom: before.offFrom && before.offFrom < key ? before.offFrom : key, closed: true };
+    store.put('plan', rec);
+    if (all || key <= now()) syncEndTask({ ...rec, state: 'dropped' });
+  }
+  const months = new Set([key, ...store.all(coll(sc), (m) => m.id > key).map((m) => m.id)]);
+  for (const k of months) {
+    const m = store.get(coll(sc), k); if (!m) continue;
+    const c = detach(m, hit);
+    const next = { ...c, fixed: (c.fixed || []).filter((x) => x.paid || !hit(x)) };
+    if (k > key) for (const t of ['income', 'savings']) next[t] = (c[t] || []).filter((x) => !hit(x));
+    snaps.push([k, store.snapshot(coll(sc), k)]);
+    putMonth(sc, next);
+  }
+  return () => { snaps.forEach(([, snap]) => store.restore(coll(sc), snap)); if (before) { store.put('plan', before); syncEndTask(before); } };
+}
+function removeCard(b) {
+  const undo = removeBudgeted(b.sc, b.key, b.p, b.name);
+  toast(b.entries.length ? 'Quitado. Lo gastado queda en «Sin presupuesto».' : 'Quitado.', { emoji: '👌', undo });
+}
+// «Este mes no» en algo que solo existe en este mes (lo apuntado antes de que fuera un plan)
+function skipCard(b) {
+  const snap = store.snapshot(coll(b.sc), b.key);
+  putMonth(b.sc, detach(mrec(b.sc, b.key), (v) => v.id === b.id));
+  toast('Este mes no.', { emoji: '👌', undo: () => store.restore(coll(b.sc), snap) });
+}
 function skipMonth(p, key) {
+  // Se apaga en el plan y se limpia lo que ese mes ya tuviera guardado (antes se quedaba pegado)
+  const sc = p.scope, m = store.get(coll(sc), key), snap = m && store.snapshot(coll(sc), key);
   store.put('plan', { ...p, off: { ...(p.off || {}), [key]: true } });
-  toast('Este mes no. El que viene vuelve a salir.', { emoji: '👌', undo: () => store.put('plan', p) });
+  if (m) {
+    const hit = (x) => !x.loose && samePlan(x, p);
+    putMonth(sc, { ...m, variable: (m.variable || []).flatMap((v) => (!hit(v) ? [v] : v.entries?.length ? [{ ...v, planId: p.id }] : [])), fixed: (m.fixed || []).filter((x) => x.paid || !hit(x)) });
+  }
+  toast('Este mes no. El que viene vuelve a salir.', { emoji: '👌', undo: () => { store.put('plan', p); if (m) store.restore(coll(sc), snap); } });
 }
 const kindBtns = '<button type="button" class="btn ghost" data-act="er.month">Este mes no</button><button type="button" class="btn ghost" data-act="er.kind">Cambiar tipo</button>';
 function kindSheet(p) {
@@ -1169,7 +1227,7 @@ function budgetForm(b = null, pre = {}) {
       ${b && p ? fromWhen : ''}${!b || p ? field('¿Se repite?', chips('brep', [{ v: 'mes', l: 'Todos los meses' }, { v: 'una', l: 'No se repite' }], p && (p.rep === 'una' || p.only) ? 'una' : 'mes')) : ''}${grpChips(b ? b.g : 'art', ['sv', 'art', 'esc'])}
       ${list.length ? `<div class="field"><label>Gastos de ${monthName(key)}</label><div class="list">${list.map((e) => `<div class="row mini"><button type="button" class="row-main" data-act="mv.edit" data-id="${moveId([sc, key, 'entry', e.id])}"><span class="row-title">${esc(e.note || b.name)}</span><span class="row-meta">${e.date ? fmtShort(e.date) : ''}</span></button><span class="amount">${money(e.amount)}</span></div>`).join('')}</div></div>` : ''}
       ${more('Categoría y más detalles', `${b ? '' : scopeChips(sc)}${catField('cat', b?.cat || '', 'Sin categoría')}`, !b && sc === 'casa')}`,
-    footer: b ? `${quit('Quitar')}${p ? kindBtns : ''}` : '',
+    footer: b ? `${quit('Quitar')}${p ? kindBtns : '<button type="button" class="btn ghost" data-act="er.month">Este mes no</button>'}` : '',
     onOpen(form) {
       if (!b) wireGrp(form, 'art');
       const when = form.querySelector('[data-when]');
@@ -1177,13 +1235,11 @@ function budgetForm(b = null, pre = {}) {
     },
     onAction(act, el) {
       if (act === 'mv.edit') { closeSheet(); setTimeout(() => moveForm(el.dataset.id), 60); return true; }
-      if (act === 'er.month') { closeSheet(); skipMonth(p, key); return true; }
+      if (act === 'er.month') { closeSheet(); if (p) skipMonth(p, key); else skipCard(b); return true; }
       if (act === 'er.kind') { closeSheet(); setTimeout(() => kindSheet(p), 60); return true; }
       if (act !== 'er.quit') return false;
       closeSheet();
-      if (!p) purgeAfter(sc, key, null, b.name);
-      if (p) dropPlan(p, b.entries.length ? 'Quitado. Sus gastos de este mes siguen contando.' : 'Quitado.');
-      else { const m = mrec(sc, key), snap = store.snapshot(coll(sc), key); putMonth(sc, { ...m, variable: m.variable.flatMap((v) => (v.id !== b.id ? [v] : v.entries?.length ? [{ ...v, budget: 0 }] : [])) }); toast('Quitado.', { emoji: '👌', undo: () => store.restore(coll(sc), snap) }); }
+      if (b) { removeCard(b); return true; }
       return true;
     },
     onSubmit(o) {
@@ -1671,10 +1727,11 @@ function payLine(list) {
   return row(esc(title), meta.map(esc).join(' · '), money(mine), { act: `data-act="pay.edit" data-id="${esc(i.id)}"`, right });
 }
 const payLines = (items) => { const map = new Map(); for (const i of items) { const k = i.p ? i.p.id : i.from ? i.from.id : i.id; (map.get(k) || map.set(k, []).get(k)).push(i); } return [...map.values()].map(payLine).join(''); };
+const xBtn = (b, id) => (b.sc === 'personal' || b.sc === 'casa' ? `<button type="button" class="er-x" data-act="bd.gone" data-id="${id}" aria-label="Quitar ${esc(b.name)}">✕</button>` : '');
 function budgetCard(b) {
-  if (b.gone && b.key >= now()) return `<div class="er-budget"><button type="button" class="er-budget-top" data-act="bd.edit" data-id="${esc([b.sc, b.key, b.id].map(encodeURIComponent).join('~'))}"><strong>${esc(b.name)}</strong><span>${money(b.spent)}</span></button><p class="small muted">Ya gastado. Este mes no tiene presupuesto.</p></div>`;
+  if (b.gone && b.key >= now()) return `<div class="er-budget"><div class="er-rowhead"><button type="button" class="er-budget-top" data-act="bd.edit" data-id="${esc([b.sc, b.key, b.id].map(encodeURIComponent).join('~'))}"><strong>${esc(b.name)}</strong><span>${money(b.spent)}</span></button>${xBtn(b, esc([b.sc, b.key, b.id].map(encodeURIComponent).join('~')))}</div><p class="small muted">Ya gastado. Este mes no tiene presupuesto.</p></div>`;
   const id = esc([b.sc, b.key, b.id].map(encodeURIComponent).join('~')), over = b.left < 0, was = b.v.base != null && r2(b.v.base) !== b.budget;
-  return `<div class="er-budget"><button type="button" class="er-budget-top" data-act="bd.edit" data-id="${id}"><strong>${esc(b.name)}</strong><span>${money(b.spent)} de ${money(b.budget)}</span></button>
+  return `<div class="er-budget"><div class="er-rowhead"><button type="button" class="er-budget-top" data-act="bd.edit" data-id="${id}"><strong>${esc(b.name)}</strong><span>${money(b.spent)} de ${money(b.budget)}</span></button>${xBtn(b, id)}</div>
     ${meter(b.budget ? (b.spent / b.budget) * 100 : b.spent ? 100 : 0, over ? 'bad' : b.g, `${b.name}: gastado ${money(b.spent)} de ${money(b.budget)}`)}
     <p class="small muted">${over ? `Te has pasado ${money(-b.left)}. Pasa, no pasa nada.` : `Quedan ${money(b.left)}`}${was ? ` · ajustado este mes (antes ${money(b.v.base)})` : ''}${b.v.cover ? ` · ${money(b.v.cover)} cubiertos con ahorro` : ''}</p>
     ${over && b.key === now() ? `<div class="quick-row">${btn('bd.fuel', `data-id="${id}"`, `Cubrirlo con ${fuelName()}`, 'primary')}${btn('bd.recalc', `data-id="${id}"`, 'Recalcular el resto')}${wallets().some((w) => (w.cur || 'EUR') === 'EUR' && w.saved > 0) ? btn('bd.over', `data-id="${id}"`, T('Cubrirlo con una misión', 'Cubrirlo con mi ahorro'), 'ghost') : ''}</div>` : ''}</div>`;
@@ -2389,6 +2446,7 @@ reg({
     }));
   },
   'bd.edit'(el) { const b = budgetFrom(el.dataset.id); if (b) budgetForm(b); },
+  'bd.gone'(el) { const b = budgetFrom(el.dataset.id); if (b) removeCard(b); },
   'bd.recalc'(el) { const b = budgetFrom(el.dataset.id); if (!b) return; const snap = store.snapshot(coll(b.sc), b.key); if (recalc(b.sc, b.key, b.id)) toast('Reajustado entre los demás presupuestos.', { emoji: '⚖️', undo: () => store.restore(coll(b.sc), snap) }); else toast('No queda margen en los otros presupuestos.'); },
   'bd.fuel'(el) { const b = budgetFrom(el.dataset.id); if (b) { setBudgets(b.sc, b.key, [[b.id, b.spent]]); toast(`Cubierto con ${fuelName()}. Todo en orden ✨`); } },
   'bd.over'(el) { const b = budgetFrom(el.dataset.id); if (b) overSheet(b.sc, b.key, b.id); },

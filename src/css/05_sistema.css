@@ -161,3 +161,6 @@ body.eris-space .set-group { background:rgba(255,255,255,.07); border-color:rgba
 
 /* Enlaces sueltos dentro de un texto: mismo dibujo, zona táctil de 44 px */
 :is(.hint-card,.small.muted,.row-main) > a { position:relative; } :is(.hint-card,.small.muted,.row-main) > a::after { content:""; position:absolute; left:-4px; right:-4px; top:50%; height:44px; transform:translateY(-50%); }
+.er-rowhead { display: flex; align-items: center; gap: 8px; }
+.er-rowhead > b, .er-rowhead > .er-budget-top { flex: 1; min-width: 0; }
+.er-x { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--border) 45%, transparent); color: inherit; font-size: 16px; cursor: pointer; }

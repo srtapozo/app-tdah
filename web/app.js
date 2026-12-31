@@ -410,7 +410,7 @@ class Store {
 
   // ---------- Copia de seguridad ----------
   exportJSON() {
-    return { app: 'App TDAH', version: 1, appVersion: 'V2.63.1.0', exportedAt: new Date().toISOString(), data: this.data };
+    return { app: 'App TDAH', version: 1, appVersion: 'V2.64.1.0', exportedAt: new Date().toISOString(), data: this.data };
   }
   importJSON(obj) {
     if (!obj?.data) throw new Error('Archivo no válido');
@@ -7634,7 +7634,7 @@ const __default = {
         <button class="btn ghost sm" data-act="welcome.sample">Cargar datos de ejemplo</button>
         <button class="btn ghost sm danger-text" data-act="data.reset">Borrar todos mis datos</button></div>`)}`)}
 
-      <p class="center small muted">App TDAH · V2.63.1.0 · Hecha con cariño, sin culpa 💛</p>`;
+      <p class="center small muted">App TDAH · V2.64.1.0 · Hecha con cariño, sin culpa 💛</p>`;
   },
 };
 
@@ -7889,6 +7889,8 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.64.1.0', 'Presupuesto: una ✕ que quita de verdad, también lo antiguo, y «Este mes no» en el presupuesto del mes'],
+  ['V2.64.0.0', 'Ejercicio en dibujos: manta de retales, sandalias sobre la isla y plantas'],
   ['V2.63.1.0', 'Los nombres normales se aplican a todos los menús'],
   ['V2.63.0.0', 'Eliges si el menú de abajo usa nombres de la temática o normales'],
   ['V2.62.0.1', 'El rincón sin efectos y sin el símbolo suelto'],
@@ -8657,14 +8659,19 @@ function freeSpot(list) {
   }
   return { x: +best.x.toFixed(1), y: +best.y.toFixed(1) };
 }
-function openSky(date = today()) {
-  const ex = store.get('sky', `ex-${date}`);
+// Cada actividad es un apunte: la primera del día es ex-<fecha> (como siempre) y las demás llevan algo detrás.
+const exDay = (date) => store.all('sky', (b) => b.date === date);
+const exNewId = (date) => (store.get('sky', `ex-${date}`) ? `ex-${date}-${Date.now().toString(36)}` : `ex-${date}`);
+const exDays = (l) => new Set(l.map((b) => b.date)).size;
+const exCount = (l) => `${plural(exDays(l), 'día', 'días')}${l.length > exDays(l) ? ` · ${l.length} actividades` : ''}`;
+function openSky(date = today(), id = null) {
+  const ex = id ? store.get('sky', id) : null;
   const ym = monthKey(date);
-  const others = () => skyOf(ym).filter((b) => b.id !== `ex-${date}`);
+  const others = () => skyOf(ym).filter((b) => b.id !== ex?.id);
   const v = ex || { date, level: 'mod', kind: '🚶', min: 30, ...freeSpot(skyOf(ym)) };
   const mins = [10, 20, 30, 45, 60, 90, 120];
   openSheet({
-    title: ex ? 'Ejercicio de ese día' : '¡Ejercicio hecho! 🌟',
+    title: ex ? 'Ejercicio de ese día' : exDay(date).length ? 'Otra actividad' : '¡Ejercicio hecho! 🌟',
     body: `${field('Día', `<input type="date" name="date" required value="${esc(v.date)}">`)}
       ${field('¿Qué hiciste?', chips('kind', KINDS.map(([e, l]) => ({ v: e, l: `${e} ${l}` })), v.kind))}
       ${field('Intensidad', chips('level', globalThis.__space() ? [{ v: 'mod', l: '⭐ Moderado (estrella)' }, { v: 'int', l: '🪐 Intenso (planeta)' }] : [{ v: 'mod', l: 'Moderado' }, { v: 'int', l: 'Intenso' }], v.level))}
@@ -8679,7 +8686,7 @@ function openSky(date = today()) {
     onSubmit(o) {
       const date2 = o.date || today();
       const min = num(o.minCustom) || num(o.min) || 30;
-      const rec = { id: `ex-${date2}`, date: date2, level: o.level || 'mod', kind: o.kind || '✨', min, x: num(o.x) || 50, y: num(o.y) || 60 };
+      const rec = { id: ex && ex.date === date2 ? ex.id : exNewId(date2), date: date2, level: o.level || 'mod', kind: o.kind || '✨', min, x: num(o.x) || 50, y: num(o.y) || 60 };
       if (ex && ex.id !== rec.id) store.del('sky', ex.id);
       store.put('sky', rec);
       exui.ym = monthKey(date2);
@@ -8714,12 +8721,12 @@ reg({
     _hlog?.(el);
     if (!was) {
       const h = store.get('health', el.dataset.hid);
-      if (h && h.kind === 'ejercicio' && !store.get('sky', `ex-${d}`)) setTimeout(() => openSky(d), 350);
+      if (h && h.kind === 'ejercicio' && !exDay(d).length) setTimeout(() => openSky(d), 350);
     }
   },
   'ex.new'() { openSky(today()); },
   'ex.mode'(el) { store.setSettings({ exView: el.dataset.v }); },
-  'sky.open'(el) { const b = store.get('sky', el.dataset.id); if (b) openSky(b.date); },
+  'sky.open'(el) { const b = store.get('sky', el.dataset.id); if (b) openSky(b.date, b.id); },
   'ex.view'(el) { exui.view = el.dataset.v; store.emit({ ui: true }); },
   'ex.shift'(el) {
     const v = Number(el.dataset.v);
@@ -8729,12 +8736,12 @@ reg({
   'ex.month'(el) { exui.ym = el.dataset.ym; exui.view = 'mes'; store.emit({ ui: true }); },
 });
 function exStats(list) {
-  if (!globalThis.__space()) return list.length ? `<p class="small"><b>${plural(list.length, 'día', 'días')}</b> · ${fmtDur(list.reduce((a, b) => a + (Number(b.min) || 0), 0))}</p>` : '';
+  if (!globalThis.__space()) return list.length ? `<p class="small"><b>${exCount(list)}</b> · ${fmtDur(list.reduce((a, b) => a + (Number(b.min) || 0), 0))}</p>` : '';
   const st = list.filter((b) => b.level !== 'int').length, pl = list.length - st;
   return `<p class="small">⭐ <b>${st}</b> · 🪐 <b>${pl}</b>${list.length ? ` · ${fmtDur(list.reduce((a, b) => a + (Number(b.min) || 0), 0))}` : ''}</p>`;
 }
 { const m = store.settings.mods; if (m && 'ejercicio' in m) { const { ejercicio, ...rest } = m; store.setSettings({ mods: { ...rest, ...(ejercicio ? { salud: true } : {}) } }); } }
-globalThis.__exLine = () => { const l = skyOf(monthKey(today())); if (!globalThis.__space()) return l.length ? `${plural(l.length, 'día', 'días')} este mes` : 'Aún sin apuntes este mes'; return l.length ? `${l.filter((b) => b.level !== 'int').length} ⭐ · ${l.filter((b) => b.level === 'int').length} 🪐 este mes` : 'Tu cielo de estrellas y planetas'; };
+globalThis.__exLine = () => { const l = skyOf(monthKey(today())); if (!globalThis.__space()) return l.length ? `${exCount(l)} este mes` : 'Aún sin apuntes este mes'; return l.length ? `${l.filter((b) => b.level !== 'int').length} ⭐ · ${l.filter((b) => b.level === 'int').length} 🪐 este mes` : 'Tu cielo de estrellas y planetas'; };
 // Mi galaxia: todo el año en una sola imagen, con los meses en espiral
 function galaxySvg(y) {
   const r = rng(`gx-${y}`);
@@ -8792,10 +8799,53 @@ function exList(all) {
   return months.map((ym, n) => { const l = all.filter((b) => b.date.startsWith(ym)).sort((a, b) => b.date.localeCompare(a.date));
     return `<details class="card" ${n === 0 ? 'open' : ''}><summary><strong>${cap(fmtMonth(ym))}</strong></summary>${exStats(l)}<div class="list compact">${l.map((b) => `<button type="button" class="row mini ex-row" data-act="sky.open" data-id="${esc(b.id)}"><span class="row-main"><span class="row-title">${b.kind} ${KINDS.find((k) => k[0] === b.kind)?.[1] || 'Otro'}</span><span class="row-meta">${fmtShort(b.date)} · ${b.level === 'int' ? 'Intenso' : 'Moderado'} · ${fmtDur(Number(b.min) || 0)}</span></span></button>`).join('')}</div></details>`; }).join('') || '<p class="muted small center">No hay ejercicio registrado este año.</p>';
 }
-const exMode = () => (globalThis.__space() ? 'galaxia' : 'lista');
+// Fuera de la espacial: manta de retales (clásica), sandalias sobre la isla (griega) y plantas (jardín).
+// Color = actividad, tamaño = tiempo, y la intensidad cambia el dibujo.
+const KCOL = ['#c9705a', '#d99a3d', '#6d7fb3', '#8fa876', '#5b9aa8', '#b56f8c', '#e0806e', '#7a9a5a', '#9a7560', '#b8a15a'];
+const kindAt = (b) => { const i = KINDS.findIndex((k) => k[0] === b.kind); return i < 0 ? KINDS.length - 1 : i; };
+const exTime = (b) => (Number(b.min) >= 60 ? 3 : Number(b.min) >= 30 ? 2 : 1);
+const exTap = (b, on) => (on ? `data-act="sky.open" data-id="${esc(b.id)}" role="button" tabindex="0" aria-label="${esc(`${fmtShort(b.date)}: ${KINDS[kindAt(b)][1]}, ${fmtDur(Number(b.min) || 30)}${b.level === 'int' ? ', intenso' : ''}`)}"` : '');
+const byDate = (l) => [...l].sort((a, b) => a.date.localeCompare(b.date));
+function quilt(list, on) {
+  return `<div class="ex-quilt ${on ? '' : 'mini'}">${byDate(list).map((b) => `<${on ? 'button type="button"' : 'span'} class="ex-patch t${exTime(b)} ${b.level === 'int' ? 'int' : ''}" style="--c:${KCOL[kindAt(b)]}" ${exTap(b, on)}>${on ? `<i>${b.kind}</i>` : ''}</${on ? 'button' : 'span'}>`).join('')}</div>`;
+}
+function island(list, on) {
+  const shoes = byDate(list).map((b, n) => {
+    const k = [0.7, 1, 1.35][exTime(b) - 1], x = Math.max(10, Math.min(90, Number(b.x) || 50)), y = 10 + (Number(b.y) || 60) * 0.55;
+    return `<g transform="translate(${x} ${y}) scale(${k})" ${exTap(b, on)} ${on ? 'style="cursor:pointer"' : ''}><circle r="8" fill="transparent"/><g class="ex-fly" style="animation-delay:-${n % 5 * 0.4}s">
+      <path d="M-6 2q5 3 11 1t5 1q-2 3-9 3t-7-5z" fill="${KCOL[kindAt(b)]}" stroke="#5c3b1c" stroke-width=".5"/><path d="M-2 4q2-6 6 0" fill="none" stroke="#5c3b1c" stroke-width=".8"/>
+      <path class="ex-wing ${b.level === 'int' ? 'fast' : ''}" d="M-2 1q-3-8-11-8q2 2 2 3l-2 1q3 1 4 2l-2 1q4 3 9 1z" fill="#fff" stroke="${KCOL[kindAt(b)]}" stroke-width=".7"/></g></g>`;
+  }).join('');
+  return `<svg viewBox="0 0 100 120" class="ex-scene" ${on ? '' : 'aria-hidden="true"'}><rect width="100" height="120" fill="#cfe6ed"/><circle cx="82" cy="14" r="7" fill="#ffe3a0"/><rect y="86" width="100" height="34" fill="#4f93ad"/><path d="M0 96q12-4 25 0t25 0t25 0t25 0M0 108q12-4 25 0t25 0t25 0t25 0" fill="none" stroke="#bfe0e6" stroke-width=".8"/>
+    <path d="M10 98q14-24 34-18q14-12 28 0q14 2 20 18q-42 8-82 0z" fill="#b9a57a"/><path d="M22 92q10-14 24-9q16-6 34 9q-28 5-58 0z" fill="#8a9a5b"/><path d="M50 82v-9M55 82v-9M60 82v-9M65 82v-9M47 82h21M47 73h21l-10.500-7z" fill="#f6efdc" stroke="#d8c9a0" stroke-width="1.4"/>
+    <path d="M28 88v-8" stroke="#6b4a32" stroke-width="1.5"/><circle cx="28" cy="78" r="4.500" fill="#6f8a4c"/>${shoes}</svg>`;
+}
+function plot(list, on) {
+  const l = byDate(list), rows = Math.max(3, Math.ceil(l.length / 5)), H = 14 + rows * 34;
+  const beds = Array.from({ length: rows }, (_, r) => `<ellipse cx="50" cy="${44 + r * 34}" rx="47" ry="6" fill="#9a7250"/>`).join('');
+  const plants = l.map((b, n) => {
+    const x = 14 + (n % 5) * 18, y = 43 + Math.floor(n / 5) * 34, h = [10, 17, 25][exTime(b) - 1], c = KCOL[kindAt(b)], form = kindAt(b) % 3, top = y - h;
+    const leaves = `<path d="M${x} ${y}v-${h}" stroke="#4f7a44" stroke-width="1.6"/><path d="M${x} ${y - h * 0.35}q-8 0-8-6q8 0 8 6M${x} ${y - h * 0.55}q8 0 8-6q-8 0-8 6" fill="#77a85c"/>`;
+    const bloom = b.level !== 'int' ? `<circle cx="${x}" cy="${top}" r="3.500" fill="${c}"/>`
+      : form === 0 ? [0, 60, 120].map((a) => `<ellipse cx="${x}" cy="${top}" rx="2.400" ry="7" fill="${c}" transform="rotate(${a} ${x} ${top})"/>`).join('') + `<circle cx="${x}" cy="${top}" r="2.400" fill="#f6b91f"/>`
+        : form === 1 ? `<path d="M${x - 6} ${top - 6}l3 3 3-5 3 5 3-3q1 11-6 11t-6-11z" fill="${c}"/>`
+          : [[0, -5], [5, -1], [3, 5], [-3, 5], [-5, -1]].map(([dx, dy]) => `<circle cx="${x + dx}" cy="${top + dy}" r="3.200" fill="${c}"/>`).join('') + `<circle cx="${x}" cy="${top}" r="2.400" fill="#f6b91f"/>`;
+    return `<g ${exTap(b, on)} ${on ? 'style="cursor:pointer"' : ''}><rect x="${x - 9}" y="${y - 30}" width="18" height="32" fill="transparent"/>${leaves}${bloom}</g>`;
+  }).join('');
+  return `<svg viewBox="0 0 100 ${H}" class="ex-scene" ${on ? '' : 'aria-hidden="true"'}><rect width="100" height="${H}" fill="#e6f0d8"/>${beds}${plants}</svg>`;
+}
+const exArt = () => (globalThis.__greek() ? { draw: island, hint: 'Cada sandalia es una actividad: más grande cuanto más rato, y aletea más deprisa si fue intenso.', year: 'Tus islas del año' }
+  : globalThis.__garden() ? { draw: plot, hint: 'Cada planta es una actividad: más alta cuanto más rato, y en plena flor si fue intenso.', year: 'Tus bancales del año' }
+    : { draw: quilt, hint: 'Cada retal es una actividad: más grande cuanto más rato, y acolchado si fue intenso.', year: 'La colcha del año' });
+const exLegend = (l) => `<div class="sky-legend">${[...new Set(l.map(kindAt))].sort((a, b) => a - b).map((i) => `<span><i style="background:${KCOL[i]}"></i>${KINDS[i][1]}</span>`).join('')}</div>`;
+function exYear(y) {
+  const art = exArt();
+  return `<p class="small muted center">${art.year}. Toca un mes para verlo.</p><div class="ex-year">${Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, '0')}`).map((ym) => `<button type="button" class="ex-month" data-act="ex.month" data-ym="${ym}">${art.draw(skyOf(ym), false)}<small>${cap(fmtMonth(ym).split(' ')[0])}</small></button>`).join('')}</div>`;
+}
+const exMode = () => (globalThis.__space() ? 'galaxia' : globalThis.__isBasic?.() ? 'lista' : 'escena');
 const exName = () => (globalThis.__space() ? 'Entrenamiento de astronauta' : 'Ejercicio');
 const exSettings = () => '';
-globalThis.__ejercicioSet = () => globalThis.__setSec('Temática', '<p class="small muted">Clásica: lista. Espacial: Entrenamiento de astronauta. Se elige en Configuración › Apariencia.</p>');
+globalThis.__ejercicioSet = () => globalThis.__setSec('Temática', '<p class="small muted">Clásica: manta de retales. Griega: sandalias sobre la isla. Jardín: plantas. Espacial: Entrenamiento de astronauta. Se elige en Configuración › Apariencia.</p>');
 const Exercise = {
   get title() { return exName(); },
   render() {
@@ -8807,6 +8857,13 @@ const Exercise = {
       ${basic || !space ? '' : tabs([{ id: 'mes', label: 'Mes' }, { id: 'anio', label: 'Año' }], exui.view, 'ex.view')}`;
     const nav = (label) => `<div class="week-nav"><button class="icon-btn" data-act="ex.shift" data-v="-1" aria-label="Anterior">‹</button><strong>${label}</strong><button class="icon-btn" data-act="ex.shift" data-v="1" aria-label="Siguiente">›</button></div>`;
     const legend = `<div class="sky-legend">${MINCOL.map((c) => `<span><i style="background:${c[1]}"></i>${c[2]}</span>`).join('')}</div>`;
+    if (!space && !basic) {
+      const year = exui.view === 'anio', list = year ? store.all('sky', (b) => b.date.startsWith(String(exui.y))) : skyOf(exui.ym), art = exArt();
+      return `${head}${tabs([{ id: 'mes', label: 'Mes' }, { id: 'anio', label: 'Año' }], exui.view, 'ex.view')}${nav(year ? String(exui.y) : fmtMonth(exui.ym))}
+        ${year ? exYear(exui.y) : `${art.draw(list, true)}<p class="small muted">${art.hint}</p>`}${exStats(list)}${exLegend(list)}
+        ${year || list.length ? '' : '<p class="muted small center">Aún no hay nada este mes. Cuando te muevas, añade el primero.</p>'}
+        <button class="btn soft wide" data-act="ex.new">+ Añadir actividad</button>${exSettings()}`;
+    }
     if (!space) {
       return `${head.slice(0, head.indexOf('</header>') + 9)}${nav(String(exui.y))}${exList(store.all('sky', (b) => b.date.startsWith(String(exui.y))))}${exSettings()}`;
     }
@@ -8814,7 +8871,7 @@ const Exercise = {
       const list = skyOf(exui.ym);
       return `${head}${nav(fmtMonth(exui.ym))}<div class="sky-wrap">${skySvg(list, exui.ym, { interactive: true })}</div>${exStats(list)}${legend}
         ${list.length ? '' : '<p class="muted small center">Aún no hay luces este mes. Cuando te muevas, añade la primera.</p>'}
-        <button class="btn soft wide" data-act="ex.new">+ Añadir ejercicio de un día</button>${basic ? '' : exSettings()}`;
+        <button class="btn soft wide" data-act="ex.new">+ Añadir actividad</button>${basic ? '' : exSettings()}`;
     }
     const all = store.all('sky', (b) => b.date.startsWith(String(exui.y)));
     return `${head}${nav(String(exui.y))}${exStats(all)}
@@ -9512,7 +9569,7 @@ const provPlans = (k) => allPlans().filter((p) => activeIn({ ...p, off: null, of
 const num = (n) => String(r2(n)).replace('.', ',');
 function provBlock(k) {
   if (k < now()) return '';
-  const l = allPlans().filter((p) => isProv(p, k)).sort(byGrp); if (!l.length || l.every((p) => isOff(p, k))) return '';
+  const l = allPlans().filter((p) => isProv(p, k) && !(p.closed && isOff(p, k))).sort(byGrp); if (!l.length || l.every((p) => isOff(p, k))) return '';
   return `<section class="card"><h3>📝 Provisional de ${monthName(k)}</h3><p class="small">${l.map((p) => `${esc(p.name)}: ${isOff(p, k) ? 'quitado' : money(baseAmt(p, k))}`).join(' · ')}</p><p class="small muted">Libre con estos cambios: <b>${money(status(k).fuel)}</b></p>${k === now() ? '' : `<div class="quick-row">${btn('sim.open', `data-k="${k}"`, 'Modificar')}</div>`}</section>`;
 }
 function provForm(key = addMonths(now(), 1), mode = 'one') {
@@ -9522,7 +9579,8 @@ function provForm(key = addMonths(now(), 1), mode = 'one') {
   const months = Array.from({ length: 12 }, (_, i) => { const k = addMonths(now(), i + (key === now() ? 0 : 1)); return [k, fmtMonth(k)]; });
   const repSel = (attr, monthly, none) => `<label><span>¿Se repite?</span><select ${attr}><option value="una" ${monthly ? '' : 'selected'}>${none}</option><option value="mes" ${monthly ? 'selected' : ''}>Cada mes</option></select></label>`;
   const title = (p) => `${kind[p.type]}${p.scope === 'casa' ? ' · casa' : ''}${isProv(p, key) ? ' · 📝 provisional' : ''}`;
-  const row = (p, i) => `<div class="card" data-row>${isSim(p) ? `<label><span>Concepto <small class="muted">${title(p)}</small></span><input name="n${i}" value="${esc(p.name)}"></label>` : ''}<label><span>${isSim(p) ? 'Importe' : `${esc(p.name)} <small class="muted">${title(p)}</small>`}</span><input name="a${i}" inputmode="decimal" value="${num(baseAmt(p, key))}" data-t="${p.type}" data-n="${Number(p.times) || 1}"></label>${isSim(p) ? repSel(`name="r${i}"`, p.rep !== 'una', 'Solo ese mes') : p.type === 'variable' && p.rep !== 'una' ? repSel(`name="r${i}"`, !p.only, 'No se repite (quitar desde este mes)') : ''}<label class="check-line"><input type="checkbox" name="x${i}" ${isOff(p, key) ? 'checked' : ''}> <span>Quitar</span></label></div>`;
+  const gone = new Set();
+  const row = (p, i) => `<div class="card" data-row="${i}"><div class="er-rowhead"><b>${esc(p.name)} <small class="muted">${title(p)}</small></b><button type="button" class="er-x" data-x="${i}" aria-label="Quitar ${esc(p.name)}">✕</button></div><p class="small muted" data-goneline hidden>Se quitará al guardar. <button type="button" class="btn ghost sm" data-unx="${i}">Deshacer</button></p><div data-fields>${isSim(p) ? `<label><span>Concepto</span><input name="n${i}" value="${esc(p.name)}"></label>` : ''}<label><span>Importe</span><input name="a${i}" inputmode="decimal" value="${num(baseAmt(p, key))}" data-t="${p.type}" data-n="${Number(p.times) || 1}"></label>${isSim(p) ? repSel(`name="r${i}"`, p.rep !== 'una', 'Solo ese mes') : p.type === 'variable' && p.rep !== 'una' ? repSel(`name="r${i}"`, !p.only, 'No se repite (quitar desde este mes)') : ''}<label class="check-line"><input type="checkbox" name="x${i}" ${isOff(p, key) ? 'checked' : ''}> <span>Este mes no</span></label></div></div>`;
   const extra = () => `<div class="card" data-new><input data-f="name" placeholder="Nuevo concepto (ej.: paga extra)" aria-label="Concepto nuevo"><div class="grid2"><select data-f="type" aria-label="Tipo"><option value="income">Ingreso</option><option value="fixed">Pago</option><option value="variable">Presupuesto</option></select><input data-f="amt" inputmode="decimal" placeholder="Importe €" aria-label="Importe"></div>${repSel('data-f="rep"', false, 'Solo ese mes')}</div>`;
   openSheet({
     title: key === now() ? `Presupuesto de ${monthName(key)}` : 'Preparar próximos meses', submit: key === now() ? 'Guardar cambios' : 'Guardar como provisional',
@@ -9533,13 +9591,20 @@ function provForm(key = addMonths(now(), 1), mode = 'one') {
       const tot = () => {
         let inc = 0, out = 0;
         const add = (t, v) => { if (t === 'income') inc += v; else out += v; };
-        list.forEach((p, i) => { if (!form.elements[`x${i}`].checked) { const e = form.elements[`a${i}`]; add(p.type, (euros(e.value) || 0) * e.dataset.n); } });
+        list.forEach((p, i) => { if (!gone.has(i) && !form.elements[`x${i}`].checked) { const e = form.elements[`a${i}`]; add(p.type, (euros(e.value) || 0) * e.dataset.n); } });
         idle.forEach((w, i) => add('savings', euros(form.elements[`w${i}`].value) || 0));
         form.querySelectorAll('[data-new]').forEach((n) => add(n.querySelector('[data-f=type]').value, euros(n.querySelector('[data-f=amt]').value) || 0));
         form.querySelector('[data-tot]').innerHTML = `Ingresos <b>${money(inc)}</b> · Gastos <b>${money(out)}</b><br>Diferencia <b>${money(inc - out)}</b>`;
       };
       form.addEventListener('input', tot);
       form.addEventListener('change', (e) => { if (e.target.name === 'month') { const m = picked(form, 'mode') || mode, k = e.target.value; closeSheet(); setTimeout(() => provForm(k, m), 60); } else tot(); });
+      form.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-x], [data-unx]'); if (!b) return;
+        const i = Number(b.dataset.x ?? b.dataset.unx), off = 'x' in b.dataset, card = form.querySelector(`[data-row="${i}"]`);
+        if (off) gone.add(i); else gone.delete(i);
+        card.querySelector('[data-fields]').hidden = off; card.querySelector('[data-goneline]').hidden = !off; card.querySelector('[data-x]').hidden = off;
+        tot();
+      });
       form.querySelector('[data-add]').addEventListener('click', () => form.querySelector('[data-news]').insertAdjacentHTML('beforeend', extra()));
       tot();
     },
@@ -9547,6 +9612,7 @@ function provForm(key = addMonths(now(), 1), mode = 'one') {
       const from = o.mode === 'from', edits = [], news = [];
       const changes = []; // nombre y repetición
       for (const [i, p] of list.entries()) {
+        if (gone.has(i)) continue;
         const a = euros(form.elements[`a${i}`].value), off = form.elements[`x${i}`].checked;
         if (!off && !(a >= 0)) return bad(`Revisa el importe de ${p.name}.`);
         const name = form.elements[`n${i}`]?.value.trim() || p.name, r = form.elements[`r${i}`]?.value;
@@ -9561,9 +9627,10 @@ function provForm(key = addMonths(now(), 1), mode = 'one') {
         news.push({ name, a, type: v('type'), monthly: v('rep') === 'mes' });
       }
       const gives = idle.map((w, i) => ({ w, a: euros(form.elements[`w${i}`].value) || 0 })).filter((x) => x.a > 0);
-      if (!edits.length && !news.length && !changes.length && !gives.length) return true;
+      if (!edits.length && !news.length && !changes.length && !gives.length && !gone.size) return true;
       const mark = (p) => (from ? { ...p.prov, from: p.prov?.from && p.prov.from < key ? p.prov.from : key } : { ...p.prov, m: { ...p.prov?.m, [key]: true } });
       const before = [], months0 = [], added = [];
+      const undos = [...gone].map((i) => removeBudgeted(list[i].scope, key, list[i], list[i].name));
       for (const [p, name, r, a, off] of changes) {
         before.push(p);
         const rec = { ...p, name, off: { ...p.off } };
@@ -9576,21 +9643,21 @@ function provForm(key = addMonths(now(), 1), mode = 'one') {
           else setAmount(rec, p, a, key, o.mode === 'from' ? 'from' : 'one');
         } else if (r === 'una') Object.assign(rec, { only: addMonths(key, -1), offFrom: key });
         else if (r === 'mes') { Object.assign(rec, { only: '', offFrom: '' }); if (!off) setAmount(rec, p, a, key, o.mode === 'from' ? 'from' : 'one'); }
-        if (off) { if (rec.rep === 'una') rec.off[key] = true; else rec.offFrom = key; }
+        if (off) rec.off[key] = true;
         store.put('plan', rec);
         for (let n = 0; n <= 12; n++) { // meses que ya estaban abiertos
           const k = addMonths(key, n), m = store.get(coll(p.scope), k); if (!m?.[p.type]) continue;
           const hit = (x) => !x.loose && !x.paid && samePlan(x, p), gone = !activeIn(rec, k);
           if (!m[p.type].some(hit)) continue;
           months0.push([p.scope, m]);
-          putMonth(p.scope, { ...m, [p.type]: m[p.type].flatMap((x) => (!hit(x) ? [x] : gone && !x.entries?.length ? [] : [{ ...x, name, ...(gone ? {} : { [p.type === 'variable' ? 'budget' : 'amount']: amt(rec, k) }) }])) });
+          putMonth(p.scope, { ...m, [p.type]: m[p.type].flatMap((x) => (!hit(x) ? [x] : gone && !x.entries?.length ? [] : [{ ...x, name, planId: p.id, ...(gone ? {} : { [p.type === 'variable' ? 'budget' : 'amount']: amt(rec, k) }) }])) });
         }
       }
       for (const [p, a, off] of edits) {
         before.push(p);
         const rec = { ...p, prov: mark(p), off: { ...p.off } };
-        if (from) { rec.offFrom = off ? key : ''; rec.off = Object.fromEntries(Object.entries(rec.off).filter(([k]) => k < key)); }
-        else if (off) rec.off[key] = true;
+        if (off) rec.off[key] = true;
+        else if (from) { rec.offFrom = ''; rec.off = Object.fromEntries(Object.entries(rec.off).filter(([k]) => k < key)); }
         else { delete rec.off[key]; if (rec.offFrom && key >= rec.offFrom) return bad(`${p.name} está quitado en adelante: elige «Desde ese mes».`); }
         if (!off) setAmount(rec, p, a, key, from ? 'from' : 'one');
         store.put('plan', rec);
@@ -9600,7 +9667,7 @@ function provForm(key = addMonths(now(), 1), mode = 'one') {
           const hit = (x) => !x.loose && !x.paid && samePlan(x, p);
           if (!m[p.type].some(hit)) continue;
           months0.push([p.scope, m]);
-          putMonth(p.scope, { ...m, [p.type]: off ? m[p.type].filter((x) => !hit(x) || x.entries?.length) : m[p.type].map((x) => (hit(x) ? { ...x, [p.type === 'variable' ? 'budget' : 'amount']: amt(rec, k) } : x)) });
+          putMonth(p.scope, { ...m, [p.type]: !activeIn(rec, k) ? m[p.type].flatMap((x) => (!hit(x) ? [x] : x.entries?.length ? [{ ...x, planId: p.id }] : [])) : m[p.type].map((x) => (hit(x) ? { ...x, [p.type === 'variable' ? 'budget' : 'amount']: amt(rec, k) } : x)) });
         }
       }
       for (const n of news) {
@@ -9613,7 +9680,7 @@ function provForm(key = addMonths(now(), 1), mode = 'one') {
           ...(from ? { rep: '', anchor: key, prov: { from: key } } : { rep: 'una', date: lastDay(key), prov: { m: { [key]: true } } }) };
         added.push(store.put('plan', rec) || rec);
       }
-      toast(`Guardado como provisional desde ${monthName(key)}.`, { emoji: '📝', undo: () => { before.forEach((p) => store.put('plan', p)); added.forEach((p) => store.put('plan', { ...p, state: 'dropped' })); months0.reverse().forEach(([sc, m]) => putMonth(sc, m)); } });
+      toast(gone.size && !edits.length && !news.length && !changes.length && !gives.length ? 'Quitado.' : `Guardado como provisional desde ${monthName(key)}.`, { emoji: '📝', undo: () => { before.forEach((p) => store.put('plan', p)); added.forEach((p) => store.put('plan', { ...p, state: 'dropped' })); months0.reverse().forEach(([sc, m]) => putMonth(sc, m)); undos.reverse().forEach((u) => u()); } });
       return true;
     },
   });
@@ -10167,9 +10234,57 @@ function purgeAfter(sc, key, pid, name) {
     putMonth(sc, c);
   }
 }
+// Quita un presupuesto del mes: lo ya gastado pasa a «Sin presupuesto» y no se pierde
+function detach(m, hit) {
+  const out = (m.variable || []).filter((v) => !v.loose && hit(v)); if (!out.length) return m;
+  let variable = m.variable.filter((v) => !out.includes(v));
+  const entries = out.flatMap((v) => v.entries || []), cover = r2(sum(out, (v) => Number(v.cover) || 0));
+  if (entries.length || cover) {
+    const l = variable.find((v) => v.loose) || { id: uid(), name: 'Gastos sueltos', loose: true, budget: 0, cat: '', entries: [] };
+    const next = { ...l, entries: [...(l.entries || []), ...entries], ...(cover ? { cover: r2((Number(l.cover) || 0) + cover) } : {}) };
+    variable = variable.includes(l) ? variable.map((v) => (v === l ? next : v)) : [...variable, next];
+  }
+  return { ...m, variable };
+}
+// La X: fuera desde ese mes (lo anterior y lo ya pagado se quedan). Devuelve cómo deshacerlo
+function removeBudgeted(sc, key, p, name) {
+  const before = p && store.get('plan', p.id), hit = (x) => (p && x.planId === p.id) || (!x.planId && norm(x.name) === norm(name)), snaps = [];
+  if (before) {
+    const all = before.rep === 'una' || born(before) >= key;
+    const rec = all ? { ...before, state: 'dropped' } : { ...before, offFrom: before.offFrom && before.offFrom < key ? before.offFrom : key, closed: true };
+    store.put('plan', rec);
+    if (all || key <= now()) syncEndTask({ ...rec, state: 'dropped' });
+  }
+  const months = new Set([key, ...store.all(coll(sc), (m) => m.id > key).map((m) => m.id)]);
+  for (const k of months) {
+    const m = store.get(coll(sc), k); if (!m) continue;
+    const c = detach(m, hit);
+    const next = { ...c, fixed: (c.fixed || []).filter((x) => x.paid || !hit(x)) };
+    if (k > key) for (const t of ['income', 'savings']) next[t] = (c[t] || []).filter((x) => !hit(x));
+    snaps.push([k, store.snapshot(coll(sc), k)]);
+    putMonth(sc, next);
+  }
+  return () => { snaps.forEach(([, snap]) => store.restore(coll(sc), snap)); if (before) { store.put('plan', before); syncEndTask(before); } };
+}
+function removeCard(b) {
+  const undo = removeBudgeted(b.sc, b.key, b.p, b.name);
+  toast(b.entries.length ? 'Quitado. Lo gastado queda en «Sin presupuesto».' : 'Quitado.', { emoji: '👌', undo });
+}
+// «Este mes no» en algo que solo existe en este mes (lo apuntado antes de que fuera un plan)
+function skipCard(b) {
+  const snap = store.snapshot(coll(b.sc), b.key);
+  putMonth(b.sc, detach(mrec(b.sc, b.key), (v) => v.id === b.id));
+  toast('Este mes no.', { emoji: '👌', undo: () => store.restore(coll(b.sc), snap) });
+}
 function skipMonth(p, key) {
+  // Se apaga en el plan y se limpia lo que ese mes ya tuviera guardado (antes se quedaba pegado)
+  const sc = p.scope, m = store.get(coll(sc), key), snap = m && store.snapshot(coll(sc), key);
   store.put('plan', { ...p, off: { ...(p.off || {}), [key]: true } });
-  toast('Este mes no. El que viene vuelve a salir.', { emoji: '👌', undo: () => store.put('plan', p) });
+  if (m) {
+    const hit = (x) => !x.loose && samePlan(x, p);
+    putMonth(sc, { ...m, variable: (m.variable || []).flatMap((v) => (!hit(v) ? [v] : v.entries?.length ? [{ ...v, planId: p.id }] : [])), fixed: (m.fixed || []).filter((x) => x.paid || !hit(x)) });
+  }
+  toast('Este mes no. El que viene vuelve a salir.', { emoji: '👌', undo: () => { store.put('plan', p); if (m) store.restore(coll(sc), snap); } });
 }
 const kindBtns = '<button type="button" class="btn ghost" data-act="er.month">Este mes no</button><button type="button" class="btn ghost" data-act="er.kind">Cambiar tipo</button>';
 function kindSheet(p) {
@@ -10345,7 +10460,7 @@ function budgetForm(b = null, pre = {}) {
       ${b && p ? fromWhen : ''}${!b || p ? field('¿Se repite?', chips('brep', [{ v: 'mes', l: 'Todos los meses' }, { v: 'una', l: 'No se repite' }], p && (p.rep === 'una' || p.only) ? 'una' : 'mes')) : ''}${grpChips(b ? b.g : 'art', ['sv', 'art', 'esc'])}
       ${list.length ? `<div class="field"><label>Gastos de ${monthName(key)}</label><div class="list">${list.map((e) => `<div class="row mini"><button type="button" class="row-main" data-act="mv.edit" data-id="${moveId([sc, key, 'entry', e.id])}"><span class="row-title">${esc(e.note || b.name)}</span><span class="row-meta">${e.date ? fmtShort(e.date) : ''}</span></button><span class="amount">${money(e.amount)}</span></div>`).join('')}</div></div>` : ''}
       ${more('Categoría y más detalles', `${b ? '' : scopeChips(sc)}${catField('cat', b?.cat || '', 'Sin categoría')}`, !b && sc === 'casa')}`,
-    footer: b ? `${quit('Quitar')}${p ? kindBtns : ''}` : '',
+    footer: b ? `${quit('Quitar')}${p ? kindBtns : '<button type="button" class="btn ghost" data-act="er.month">Este mes no</button>'}` : '',
     onOpen(form) {
       if (!b) wireGrp(form, 'art');
       const when = form.querySelector('[data-when]');
@@ -10353,13 +10468,11 @@ function budgetForm(b = null, pre = {}) {
     },
     onAction(act, el) {
       if (act === 'mv.edit') { closeSheet(); setTimeout(() => moveForm(el.dataset.id), 60); return true; }
-      if (act === 'er.month') { closeSheet(); skipMonth(p, key); return true; }
+      if (act === 'er.month') { closeSheet(); if (p) skipMonth(p, key); else skipCard(b); return true; }
       if (act === 'er.kind') { closeSheet(); setTimeout(() => kindSheet(p), 60); return true; }
       if (act !== 'er.quit') return false;
       closeSheet();
-      if (!p) purgeAfter(sc, key, null, b.name);
-      if (p) dropPlan(p, b.entries.length ? 'Quitado. Sus gastos de este mes siguen contando.' : 'Quitado.');
-      else { const m = mrec(sc, key), snap = store.snapshot(coll(sc), key); putMonth(sc, { ...m, variable: m.variable.flatMap((v) => (v.id !== b.id ? [v] : v.entries?.length ? [{ ...v, budget: 0 }] : [])) }); toast('Quitado.', { emoji: '👌', undo: () => store.restore(coll(sc), snap) }); }
+      if (b) { removeCard(b); return true; }
       return true;
     },
     onSubmit(o) {
@@ -10847,10 +10960,11 @@ function payLine(list) {
   return row(esc(title), meta.map(esc).join(' · '), money(mine), { act: `data-act="pay.edit" data-id="${esc(i.id)}"`, right });
 }
 const payLines = (items) => { const map = new Map(); for (const i of items) { const k = i.p ? i.p.id : i.from ? i.from.id : i.id; (map.get(k) || map.set(k, []).get(k)).push(i); } return [...map.values()].map(payLine).join(''); };
+const xBtn = (b, id) => (b.sc === 'personal' || b.sc === 'casa' ? `<button type="button" class="er-x" data-act="bd.gone" data-id="${id}" aria-label="Quitar ${esc(b.name)}">✕</button>` : '');
 function budgetCard(b) {
-  if (b.gone && b.key >= now()) return `<div class="er-budget"><button type="button" class="er-budget-top" data-act="bd.edit" data-id="${esc([b.sc, b.key, b.id].map(encodeURIComponent).join('~'))}"><strong>${esc(b.name)}</strong><span>${money(b.spent)}</span></button><p class="small muted">Ya gastado. Este mes no tiene presupuesto.</p></div>`;
+  if (b.gone && b.key >= now()) return `<div class="er-budget"><div class="er-rowhead"><button type="button" class="er-budget-top" data-act="bd.edit" data-id="${esc([b.sc, b.key, b.id].map(encodeURIComponent).join('~'))}"><strong>${esc(b.name)}</strong><span>${money(b.spent)}</span></button>${xBtn(b, esc([b.sc, b.key, b.id].map(encodeURIComponent).join('~')))}</div><p class="small muted">Ya gastado. Este mes no tiene presupuesto.</p></div>`;
   const id = esc([b.sc, b.key, b.id].map(encodeURIComponent).join('~')), over = b.left < 0, was = b.v.base != null && r2(b.v.base) !== b.budget;
-  return `<div class="er-budget"><button type="button" class="er-budget-top" data-act="bd.edit" data-id="${id}"><strong>${esc(b.name)}</strong><span>${money(b.spent)} de ${money(b.budget)}</span></button>
+  return `<div class="er-budget"><div class="er-rowhead"><button type="button" class="er-budget-top" data-act="bd.edit" data-id="${id}"><strong>${esc(b.name)}</strong><span>${money(b.spent)} de ${money(b.budget)}</span></button>${xBtn(b, id)}</div>
     ${meter(b.budget ? (b.spent / b.budget) * 100 : b.spent ? 100 : 0, over ? 'bad' : b.g, `${b.name}: gastado ${money(b.spent)} de ${money(b.budget)}`)}
     <p class="small muted">${over ? `Te has pasado ${money(-b.left)}. Pasa, no pasa nada.` : `Quedan ${money(b.left)}`}${was ? ` · ajustado este mes (antes ${money(b.v.base)})` : ''}${b.v.cover ? ` · ${money(b.v.cover)} cubiertos con ahorro` : ''}</p>
     ${over && b.key === now() ? `<div class="quick-row">${btn('bd.fuel', `data-id="${id}"`, `Cubrirlo con ${fuelName()}`, 'primary')}${btn('bd.recalc', `data-id="${id}"`, 'Recalcular el resto')}${wallets().some((w) => (w.cur || 'EUR') === 'EUR' && w.saved > 0) ? btn('bd.over', `data-id="${id}"`, T('Cubrirlo con una misión', 'Cubrirlo con mi ahorro'), 'ghost') : ''}</div>` : ''}</div>`;
@@ -11565,6 +11679,7 @@ reg({
     }));
   },
   'bd.edit'(el) { const b = budgetFrom(el.dataset.id); if (b) budgetForm(b); },
+  'bd.gone'(el) { const b = budgetFrom(el.dataset.id); if (b) removeCard(b); },
   'bd.recalc'(el) { const b = budgetFrom(el.dataset.id); if (!b) return; const snap = store.snapshot(coll(b.sc), b.key); if (recalc(b.sc, b.key, b.id)) toast('Reajustado entre los demás presupuestos.', { emoji: '⚖️', undo: () => store.restore(coll(b.sc), snap) }); else toast('No queda margen en los otros presupuestos.'); },
   'bd.fuel'(el) { const b = budgetFrom(el.dataset.id); if (b) { setBudgets(b.sc, b.key, [[b.id, b.spent]]); toast(`Cubierto con ${fuelName()}. Todo en orden ✨`); } },
   'bd.over'(el) { const b = budgetFrom(el.dataset.id); if (b) overSheet(b.sc, b.key, b.id); },

@@ -129,6 +129,7 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 
 ## Mi dinero (V2.50, `31_eris.js`)
 - No se presupuesta a más de 12 meses vista (`lastKey`).
+- La ✕ (tarjetas y «Preparar próximos meses», V2.64.1, `removeBudgeted`) quita desde ese mes; lo anterior y lo pagado se quedan, y lo gastado pasa a «Sin presupuesto». «Este mes no» solo apaga ese mes (`plans.off`) y limpia lo que el mes tuviera guardado.
 - Borrar (Ajustes del módulo): siempre enseña qué se borra y qué se queda, y pregunta antes; «Todos», dos veces. `affected()` decide a la vez lo que se enseña y lo que se borra: no separarlos. Todo se puede deshacer (`undoable`).
   - Un mes completo. Si es el actual, se quedan las aportaciones a misiones, las deudas y los gastos compartidos. En los demás se borra todo lo del mes, pero nunca cambian el saldo de misiones y deudas ni las cuentas con otras personas (`erisWiped`).
   - Presupuestos: lo previsto de un mes, o de este en adelante. Lo ya apuntado se queda. Una deuda solo pierde su cuota (`offFrom`); en Gravedad se puede volver a poner.
@@ -146,6 +147,11 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Leer tickets (V2.55, `23_v_food.js`): admite varias fotos o capturas del mismo ticket (`mergeTickets`: lo que se repite cuenta una vez). Se lee de dos formas, por renglones y por el sitio de cada palabra (`ticketRows`), y se queda la que cuadra con el total. Dia: «Total sin promociones» va antes de los productos, los nombres ocupan dos líneas y la lectura pierde la coma de los precios en gris («190 €»). Al terminar dice si cuadra. Para probarlo de verdad, el mismo motor está en npm (`tesseract.js` y `@tesseract.js-data/spa`).
 - «¿Sacar del Radar?» (V2.52): «Todavía no» lo deja a la vista; «Revisar mañana» lo quita solo por hoy (`restOn`). En los dos casos, al día siguiente pregunta otra vez.
 
+## Ejercicio (V2.64, `30_extra.js`)
+- Colección `sky`: un apunte por actividad. La primera del día es `ex-<fecha>` y las demás `ex-<fecha>-<algo>`. Los días se cuentan una vez (`exDays`).
+- En dibujos: manta y colcha (clásica), sandalias sobre la isla (griega), plantas (jardín), estrellas y planetas (espacial). Color = actividad (menos en la espacial), tamaño = tiempo.
+- Idea para más adelante: tarros de luciérnagas.
+
 ## Herramientas
 - `node tools/local.mjs`: la app como en internet, sin salir de este ordenador. GitHub en `http://localhost:8797/app-tdah/` (solo sirve lo que se subiría) y Cloudflare en `http://localhost:8798/`, con base de datos en memoria. `http://127.0.0.1:8798/` guarda los datos aparte: otra persona. Ayudas en `tools/prueba_compartir.js`.
 - `node tools/probar_datos.mjs` (mudanza, copias, cambios de versión) y `node tools/probar_worker.mjs` (el servidor; con `"servidor TDAH.txt"`, el paso desde el anterior). `publicar.mjs` pasa las dos.
@@ -158,5 +164,4 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Fotos en las notas: cuando haya un servidor mejor (GitHub guarda la app, no lo que escribe cada persona).
 - Ideas sin decidir: abrir la app sin internet, e instalarla con su icono (ahora hay archivos sueltos donde ponerlo).
 - Gamificación, cerrada por ahora.
-- Ejercicio: contar varias actividades el mismo día (ahora se guarda una por día, `ex-<fecha>`). Nota de la persona dueña que venía en el HTML original.
 - Sin probar: móvil de verdad, avisos reales y sincronización con el servidor real. La web y el servidor, comprobados en sus direcciones reales el 27-dic-2026 (solo mirando).

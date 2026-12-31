@@ -111,6 +111,8 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.64.1.0', 'Presupuesto: una ✕ que quita de verdad, también lo antiguo, y «Este mes no» en el presupuesto del mes'],
+  ['V2.64.0.0', 'Ejercicio en dibujos: manta de retales, sandalias sobre la isla y plantas'],
   ['V2.63.1.0', 'Los nombres normales se aplican a todos los menús'],
   ['V2.63.0.0', 'Eliges si el menú de abajo usa nombres de la temática o normales'],
   ['V2.62.0.1', 'El rincón sin efectos y sin el símbolo suelto'],

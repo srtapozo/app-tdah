@@ -421,14 +421,19 @@ function freeSpot(list) {
   }
   return { x: +best.x.toFixed(1), y: +best.y.toFixed(1) };
 }
-function openSky(date = today()) {
-  const ex = store.get('sky', `ex-${date}`);
+// Cada actividad es un apunte: la primera del día es ex-<fecha> (como siempre) y las demás llevan algo detrás.
+const exDay = (date) => store.all('sky', (b) => b.date === date);
+const exNewId = (date) => (store.get('sky', `ex-${date}`) ? `ex-${date}-${Date.now().toString(36)}` : `ex-${date}`);
+const exDays = (l) => new Set(l.map((b) => b.date)).size;
+const exCount = (l) => `${plural(exDays(l), 'día', 'días')}${l.length > exDays(l) ? ` · ${l.length} actividades` : ''}`;
+function openSky(date = today(), id = null) {
+  const ex = id ? store.get('sky', id) : null;
   const ym = monthKey(date);
-  const others = () => skyOf(ym).filter((b) => b.id !== `ex-${date}`);
+  const others = () => skyOf(ym).filter((b) => b.id !== ex?.id);
   const v = ex || { date, level: 'mod', kind: '🚶', min: 30, ...freeSpot(skyOf(ym)) };
   const mins = [10, 20, 30, 45, 60, 90, 120];
   openSheet({
-    title: ex ? 'Ejercicio de ese día' : '¡Ejercicio hecho! 🌟',
+    title: ex ? 'Ejercicio de ese día' : exDay(date).length ? 'Otra actividad' : '¡Ejercicio hecho! 🌟',
     body: `${field('Día', `<input type="date" name="date" required value="${esc(v.date)}">`)}
       ${field('¿Qué hiciste?', chips('kind', KINDS.map(([e, l]) => ({ v: e, l: `${e} ${l}` })), v.kind))}
       ${field('Intensidad', chips('level', globalThis.__space() ? [{ v: 'mod', l: '⭐ Moderado (estrella)' }, { v: 'int', l: '🪐 Intenso (planeta)' }] : [{ v: 'mod', l: 'Moderado' }, { v: 'int', l: 'Intenso' }], v.level))}
@@ -443,7 +448,7 @@ function openSky(date = today()) {
     onSubmit(o) {
       const date2 = o.date || today();
       const min = num(o.minCustom) || num(o.min) || 30;
-      const rec = { id: `ex-${date2}`, date: date2, level: o.level || 'mod', kind: o.kind || '✨', min, x: num(o.x) || 50, y: num(o.y) || 60 };
+      const rec = { id: ex && ex.date === date2 ? ex.id : exNewId(date2), date: date2, level: o.level || 'mod', kind: o.kind || '✨', min, x: num(o.x) || 50, y: num(o.y) || 60 };
       if (ex && ex.id !== rec.id) store.del('sky', ex.id);
       store.put('sky', rec);
       exui.ym = monthKey(date2);
@@ -478,12 +483,12 @@ reg({
     _hlog?.(el);
     if (!was) {
       const h = store.get('health', el.dataset.hid);
-      if (h && h.kind === 'ejercicio' && !store.get('sky', `ex-${d}`)) setTimeout(() => openSky(d), 350);
+      if (h && h.kind === 'ejercicio' && !exDay(d).length) setTimeout(() => openSky(d), 350);
     }
   },
   'ex.new'() { openSky(today()); },
   'ex.mode'(el) { store.setSettings({ exView: el.dataset.v }); },
-  'sky.open'(el) { const b = store.get('sky', el.dataset.id); if (b) openSky(b.date); },
+  'sky.open'(el) { const b = store.get('sky', el.dataset.id); if (b) openSky(b.date, b.id); },
   'ex.view'(el) { exui.view = el.dataset.v; store.emit({ ui: true }); },
   'ex.shift'(el) {
     const v = Number(el.dataset.v);
@@ -493,12 +498,12 @@ reg({
   'ex.month'(el) { exui.ym = el.dataset.ym; exui.view = 'mes'; store.emit({ ui: true }); },
 });
 function exStats(list) {
-  if (!globalThis.__space()) return list.length ? `<p class="small"><b>${plural(list.length, 'día', 'días')}</b> · ${fmtDur(list.reduce((a, b) => a + (Number(b.min) || 0), 0))}</p>` : '';
+  if (!globalThis.__space()) return list.length ? `<p class="small"><b>${exCount(list)}</b> · ${fmtDur(list.reduce((a, b) => a + (Number(b.min) || 0), 0))}</p>` : '';
   const st = list.filter((b) => b.level !== 'int').length, pl = list.length - st;
   return `<p class="small">⭐ <b>${st}</b> · 🪐 <b>${pl}</b>${list.length ? ` · ${fmtDur(list.reduce((a, b) => a + (Number(b.min) || 0), 0))}` : ''}</p>`;
 }
 { const m = store.settings.mods; if (m && 'ejercicio' in m) { const { ejercicio, ...rest } = m; store.setSettings({ mods: { ...rest, ...(ejercicio ? { salud: true } : {}) } }); } }
-globalThis.__exLine = () => { const l = skyOf(monthKey(today())); if (!globalThis.__space()) return l.length ? `${plural(l.length, 'día', 'días')} este mes` : 'Aún sin apuntes este mes'; return l.length ? `${l.filter((b) => b.level !== 'int').length} ⭐ · ${l.filter((b) => b.level === 'int').length} 🪐 este mes` : 'Tu cielo de estrellas y planetas'; };
+globalThis.__exLine = () => { const l = skyOf(monthKey(today())); if (!globalThis.__space()) return l.length ? `${exCount(l)} este mes` : 'Aún sin apuntes este mes'; return l.length ? `${l.filter((b) => b.level !== 'int').length} ⭐ · ${l.filter((b) => b.level === 'int').length} 🪐 este mes` : 'Tu cielo de estrellas y planetas'; };
 // Mi galaxia: todo el año en una sola imagen, con los meses en espiral
 function galaxySvg(y) {
   const r = rng(`gx-${y}`);
@@ -556,10 +561,53 @@ function exList(all) {
   return months.map((ym, n) => { const l = all.filter((b) => b.date.startsWith(ym)).sort((a, b) => b.date.localeCompare(a.date));
     return `<details class="card" ${n === 0 ? 'open' : ''}><summary><strong>${cap(fmtMonth(ym))}</strong></summary>${exStats(l)}<div class="list compact">${l.map((b) => `<button type="button" class="row mini ex-row" data-act="sky.open" data-id="${esc(b.id)}"><span class="row-main"><span class="row-title">${b.kind} ${KINDS.find((k) => k[0] === b.kind)?.[1] || 'Otro'}</span><span class="row-meta">${fmtShort(b.date)} · ${b.level === 'int' ? 'Intenso' : 'Moderado'} · ${fmtDur(Number(b.min) || 0)}</span></span></button>`).join('')}</div></details>`; }).join('') || '<p class="muted small center">No hay ejercicio registrado este año.</p>';
 }
-const exMode = () => (globalThis.__space() ? 'galaxia' : 'lista');
+// Fuera de la espacial: manta de retales (clásica), sandalias sobre la isla (griega) y plantas (jardín).
+// Color = actividad, tamaño = tiempo, y la intensidad cambia el dibujo.
+const KCOL = ['#c9705a', '#d99a3d', '#6d7fb3', '#8fa876', '#5b9aa8', '#b56f8c', '#e0806e', '#7a9a5a', '#9a7560', '#b8a15a'];
+const kindAt = (b) => { const i = KINDS.findIndex((k) => k[0] === b.kind); return i < 0 ? KINDS.length - 1 : i; };
+const exTime = (b) => (Number(b.min) >= 60 ? 3 : Number(b.min) >= 30 ? 2 : 1);
+const exTap = (b, on) => (on ? `data-act="sky.open" data-id="${esc(b.id)}" role="button" tabindex="0" aria-label="${esc(`${fmtShort(b.date)}: ${KINDS[kindAt(b)][1]}, ${fmtDur(Number(b.min) || 30)}${b.level === 'int' ? ', intenso' : ''}`)}"` : '');
+const byDate = (l) => [...l].sort((a, b) => a.date.localeCompare(b.date));
+function quilt(list, on) {
+  return `<div class="ex-quilt ${on ? '' : 'mini'}">${byDate(list).map((b) => `<${on ? 'button type="button"' : 'span'} class="ex-patch t${exTime(b)} ${b.level === 'int' ? 'int' : ''}" style="--c:${KCOL[kindAt(b)]}" ${exTap(b, on)}>${on ? `<i>${b.kind}</i>` : ''}</${on ? 'button' : 'span'}>`).join('')}</div>`;
+}
+function island(list, on) {
+  const shoes = byDate(list).map((b, n) => {
+    const k = [0.7, 1, 1.35][exTime(b) - 1], x = Math.max(10, Math.min(90, Number(b.x) || 50)), y = 10 + (Number(b.y) || 60) * 0.55;
+    return `<g transform="translate(${x} ${y}) scale(${k})" ${exTap(b, on)} ${on ? 'style="cursor:pointer"' : ''}><circle r="8" fill="transparent"/><g class="ex-fly" style="animation-delay:-${n % 5 * 0.4}s">
+      <path d="M-6 2q5 3 11 1t5 1q-2 3-9 3t-7-5z" fill="${KCOL[kindAt(b)]}" stroke="#5c3b1c" stroke-width=".5"/><path d="M-2 4q2-6 6 0" fill="none" stroke="#5c3b1c" stroke-width=".8"/>
+      <path class="ex-wing ${b.level === 'int' ? 'fast' : ''}" d="M-2 1q-3-8-11-8q2 2 2 3l-2 1q3 1 4 2l-2 1q4 3 9 1z" fill="#fff" stroke="${KCOL[kindAt(b)]}" stroke-width=".7"/></g></g>`;
+  }).join('');
+  return `<svg viewBox="0 0 100 120" class="ex-scene" ${on ? '' : 'aria-hidden="true"'}><rect width="100" height="120" fill="#cfe6ed"/><circle cx="82" cy="14" r="7" fill="#ffe3a0"/><rect y="86" width="100" height="34" fill="#4f93ad"/><path d="M0 96q12-4 25 0t25 0t25 0t25 0M0 108q12-4 25 0t25 0t25 0t25 0" fill="none" stroke="#bfe0e6" stroke-width=".8"/>
+    <path d="M10 98q14-24 34-18q14-12 28 0q14 2 20 18q-42 8-82 0z" fill="#b9a57a"/><path d="M22 92q10-14 24-9q16-6 34 9q-28 5-58 0z" fill="#8a9a5b"/><path d="M50 82v-9M55 82v-9M60 82v-9M65 82v-9M47 82h21M47 73h21l-10.500-7z" fill="#f6efdc" stroke="#d8c9a0" stroke-width="1.4"/>
+    <path d="M28 88v-8" stroke="#6b4a32" stroke-width="1.5"/><circle cx="28" cy="78" r="4.500" fill="#6f8a4c"/>${shoes}</svg>`;
+}
+function plot(list, on) {
+  const l = byDate(list), rows = Math.max(3, Math.ceil(l.length / 5)), H = 14 + rows * 34;
+  const beds = Array.from({ length: rows }, (_, r) => `<ellipse cx="50" cy="${44 + r * 34}" rx="47" ry="6" fill="#9a7250"/>`).join('');
+  const plants = l.map((b, n) => {
+    const x = 14 + (n % 5) * 18, y = 43 + Math.floor(n / 5) * 34, h = [10, 17, 25][exTime(b) - 1], c = KCOL[kindAt(b)], form = kindAt(b) % 3, top = y - h;
+    const leaves = `<path d="M${x} ${y}v-${h}" stroke="#4f7a44" stroke-width="1.6"/><path d="M${x} ${y - h * 0.35}q-8 0-8-6q8 0 8 6M${x} ${y - h * 0.55}q8 0 8-6q-8 0-8 6" fill="#77a85c"/>`;
+    const bloom = b.level !== 'int' ? `<circle cx="${x}" cy="${top}" r="3.500" fill="${c}"/>`
+      : form === 0 ? [0, 60, 120].map((a) => `<ellipse cx="${x}" cy="${top}" rx="2.400" ry="7" fill="${c}" transform="rotate(${a} ${x} ${top})"/>`).join('') + `<circle cx="${x}" cy="${top}" r="2.400" fill="#f6b91f"/>`
+        : form === 1 ? `<path d="M${x - 6} ${top - 6}l3 3 3-5 3 5 3-3q1 11-6 11t-6-11z" fill="${c}"/>`
+          : [[0, -5], [5, -1], [3, 5], [-3, 5], [-5, -1]].map(([dx, dy]) => `<circle cx="${x + dx}" cy="${top + dy}" r="3.200" fill="${c}"/>`).join('') + `<circle cx="${x}" cy="${top}" r="2.400" fill="#f6b91f"/>`;
+    return `<g ${exTap(b, on)} ${on ? 'style="cursor:pointer"' : ''}><rect x="${x - 9}" y="${y - 30}" width="18" height="32" fill="transparent"/>${leaves}${bloom}</g>`;
+  }).join('');
+  return `<svg viewBox="0 0 100 ${H}" class="ex-scene" ${on ? '' : 'aria-hidden="true"'}><rect width="100" height="${H}" fill="#e6f0d8"/>${beds}${plants}</svg>`;
+}
+const exArt = () => (globalThis.__greek() ? { draw: island, hint: 'Cada sandalia es una actividad: más grande cuanto más rato, y aletea más deprisa si fue intenso.', year: 'Tus islas del año' }
+  : globalThis.__garden() ? { draw: plot, hint: 'Cada planta es una actividad: más alta cuanto más rato, y en plena flor si fue intenso.', year: 'Tus bancales del año' }
+    : { draw: quilt, hint: 'Cada retal es una actividad: más grande cuanto más rato, y acolchado si fue intenso.', year: 'La colcha del año' });
+const exLegend = (l) => `<div class="sky-legend">${[...new Set(l.map(kindAt))].sort((a, b) => a - b).map((i) => `<span><i style="background:${KCOL[i]}"></i>${KINDS[i][1]}</span>`).join('')}</div>`;
+function exYear(y) {
+  const art = exArt();
+  return `<p class="small muted center">${art.year}. Toca un mes para verlo.</p><div class="ex-year">${Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, '0')}`).map((ym) => `<button type="button" class="ex-month" data-act="ex.month" data-ym="${ym}">${art.draw(skyOf(ym), false)}<small>${cap(fmtMonth(ym).split(' ')[0])}</small></button>`).join('')}</div>`;
+}
+const exMode = () => (globalThis.__space() ? 'galaxia' : globalThis.__isBasic?.() ? 'lista' : 'escena');
 const exName = () => (globalThis.__space() ? 'Entrenamiento de astronauta' : 'Ejercicio');
 const exSettings = () => '';
-globalThis.__ejercicioSet = () => globalThis.__setSec('Temática', '<p class="small muted">Clásica: lista. Espacial: Entrenamiento de astronauta. Se elige en Configuración › Apariencia.</p>');
+globalThis.__ejercicioSet = () => globalThis.__setSec('Temática', '<p class="small muted">Clásica: manta de retales. Griega: sandalias sobre la isla. Jardín: plantas. Espacial: Entrenamiento de astronauta. Se elige en Configuración › Apariencia.</p>');
 const Exercise = {
   get title() { return exName(); },
   render() {
@@ -571,6 +619,13 @@ const Exercise = {
       ${basic || !space ? '' : tabs([{ id: 'mes', label: 'Mes' }, { id: 'anio', label: 'Año' }], exui.view, 'ex.view')}`;
     const nav = (label) => `<div class="week-nav"><button class="icon-btn" data-act="ex.shift" data-v="-1" aria-label="Anterior">‹</button><strong>${label}</strong><button class="icon-btn" data-act="ex.shift" data-v="1" aria-label="Siguiente">›</button></div>`;
     const legend = `<div class="sky-legend">${MINCOL.map((c) => `<span><i style="background:${c[1]}"></i>${c[2]}</span>`).join('')}</div>`;
+    if (!space && !basic) {
+      const year = exui.view === 'anio', list = year ? store.all('sky', (b) => b.date.startsWith(String(exui.y))) : skyOf(exui.ym), art = exArt();
+      return `${head}${tabs([{ id: 'mes', label: 'Mes' }, { id: 'anio', label: 'Año' }], exui.view, 'ex.view')}${nav(year ? String(exui.y) : fmtMonth(exui.ym))}
+        ${year ? exYear(exui.y) : `${art.draw(list, true)}<p class="small muted">${art.hint}</p>`}${exStats(list)}${exLegend(list)}
+        ${year || list.length ? '' : '<p class="muted small center">Aún no hay nada este mes. Cuando te muevas, añade el primero.</p>'}
+        <button class="btn soft wide" data-act="ex.new">+ Añadir actividad</button>${exSettings()}`;
+    }
     if (!space) {
       return `${head.slice(0, head.indexOf('</header>') + 9)}${nav(String(exui.y))}${exList(store.all('sky', (b) => b.date.startsWith(String(exui.y))))}${exSettings()}`;
     }
@@ -578,7 +633,7 @@ const Exercise = {
       const list = skyOf(exui.ym);
       return `${head}${nav(fmtMonth(exui.ym))}<div class="sky-wrap">${skySvg(list, exui.ym, { interactive: true })}</div>${exStats(list)}${legend}
         ${list.length ? '' : '<p class="muted small center">Aún no hay luces este mes. Cuando te muevas, añade la primera.</p>'}
-        <button class="btn soft wide" data-act="ex.new">+ Añadir ejercicio de un día</button>${basic ? '' : exSettings()}`;
+        <button class="btn soft wide" data-act="ex.new">+ Añadir actividad</button>${basic ? '' : exSettings()}`;
     }
     const all = store.all('sky', (b) => b.date.startsWith(String(exui.y)));
     return `${head}${nav(String(exui.y))}${exStats(all)}
