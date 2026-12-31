@@ -152,6 +152,10 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - En dibujos: manta y colcha (clásica), sandalias sobre la isla (griega), plantas (jardín), estrellas y planetas (espacial). Color = actividad (menos en la espacial), tamaño = tiempo.
 - Idea para más adelante: tarros de luciérnagas.
 
+## Próxima versión de Ejercicio (pedido el 31-dic-2026, esperar a las URL de las convocatorias)
+- Año en dibujos: una sola imagen con todo mezclado (no doce cuadros por mes). Al tocar un elemento: mes, ejercicio y tiempo.
+- Moderado e intenso con colores distintos: sandalias (griega), semillas y plantas (jardín) y retales (clásica). Falta decidir cómo se ve entonces la actividad (hoy es el color).
+
 ## Herramientas
 - `node tools/local.mjs`: la app como en internet, sin salir de este ordenador. GitHub en `http://localhost:8797/app-tdah/` (solo sirve lo que se subiría) y Cloudflare en `http://localhost:8798/`, con base de datos en memoria. `http://127.0.0.1:8798/` guarda los datos aparte: otra persona. Ayudas en `tools/prueba_compartir.js`.
 - `node tools/probar_datos.mjs` (mudanza, copias, cambios de versión) y `node tools/probar_worker.mjs` (el servidor; con `"servidor TDAH.txt"`, el paso desde el anterior). `publicar.mjs` pasa las dos.
