@@ -81,7 +81,7 @@ async function web(req, url, env) {
   // La copia de /subir solo sale si aun no se ha publicado nada en GitHub, o si se sube una mientras no contesta.
   if (env.DB) { await init(env.DB); if (!(await getRow(env.DB, 'web'))) return null; }
   live = false;
-  return page('<h1>Un momento</h1><p class="m">Ahora mismo no puedo abrir la app. Prueba otra vez en un minuto: tus cosas siguen guardadas en este m\u00f3vil.</p><p><a href="/">Volver a probar</a></p>', 503, 'App TDAH');
+  return page('<h1>Un momento</h1><p class="m">Ahora mismo no puedo abrir la app. Prueba otra vez en un minuto: tus cosas siguen guardadas en este m\u00f3vil.</p><p><a href="/">Volver a probar</a></p>', 503, 'BrainHouse');
 }
 
 // ---------- Pagina de actualizacion (/subir) ----------
@@ -144,7 +144,7 @@ async function subir(req, env) {
     if (!file || typeof file === 'string') return page('<p class="m e">Elige un archivo.</p><p><a href="/subir">Volver</a></p>', 400);
     const text = await file.text();
     if (text.length > 1900000) return page('<p class="m e">El archivo es demasiado grande (m\u00e1ximo unos 1,9 MB).</p><p><a href="/subir">Volver</a></p>', 400);
-    if (!/<html/i.test(text) || text.indexOf('<title>App TDAH') < 0) return page('<p class="m e">Ese archivo no parece la app (no encuentro su t\u00edtulo).</p><p><a href="/subir">Volver</a></p>', 400);
+    if (!/<html/i.test(text) || !/<title>(BrainHouse|App TDAH)/.test(text)) return page('<p class="m e">Ese archivo no parece la app (no encuentro su t\u00edtulo).</p><p><a href="/subir">Volver</a></p>', 400);
     const stmts = [putRow(db, 'index', text), db.prepare("DELETE FROM app WHERE name = 'web'")];
     if (cur) stmts.push(putRow(db, 'prev', cur.body));
     await db.batch(stmts);
@@ -261,7 +261,7 @@ async function watch(req) {
   let r;
   try {
     for (let hop = 0; ; hop++) {
-      r = await fetch(u.href, { redirect: 'manual', signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; AppTDAH/1.0; aviso de novedades)', 'Accept-Language': 'es-ES,es', Accept: 'text/html' } });
+      r = await fetch(u.href, { redirect: 'manual', signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; BrainHouse/1.0; aviso de novedades)', 'Accept-Language': 'es-ES,es', Accept: 'text/html' } });
       if (r.status < 300 || r.status > 399) break;
       u = new URL(r.headers.get('Location') || '', u);
       if (hop > 4 || !watchable(u)) return json({ error: 'La página redirige a un sitio que no puedo vigilar' }, 502);
@@ -280,7 +280,7 @@ async function watch(req) {
 const SW = `self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',(e)=>e.waitUntil(self.clients.claim()));
 self.addEventListener('push',(e)=>e.waitUntil((async()=>{let items=[];try{const s=await self.registration.pushManager.getSubscription();const r=await fetch('/api/push/pull',{method:'POST',body:JSON.stringify({endpoint:s.endpoint})});items=(await r.json()).items||[];}catch(x){}
-if(!items.length)items=[{key:'aviso',title:'App TDAH',body:'Tienes un aviso',url:'#/hoy'}];
+if(!items.length)items=[{key:'aviso',title:'BrainHouse',body:'Tienes un aviso',url:'#/hoy'}];
 for(const i of items)await self.registration.showNotification(i.title,{body:i.body,tag:i.key,data:{url:i.url},vibrate:[120,60,120],actions:/^(t|sp|h):/.test(i.key)?[{action:'done',title:'Hecho'}]:[]});})()));
 self.addEventListener('notificationclick',(e)=>{e.notification.close();const done=e.action==='done'?e.notification.tag:'';let u='/'+((e.notification.data||{}).url||'#/hoy');if(done)u='/#/hoy?done='+encodeURIComponent(done);e.waitUntil(self.clients.matchAll({type:'window'}).then((l)=>{if(!l[0])return self.clients.openWindow(u);return l[0].focus().then((c)=>{if(done){c.postMessage({done});return c;}return c.navigate(u);});}));});`;
 const PUSH_HOSTS = /(\.googleapis\.com|\.push\.services\.mozilla\.com|\.push\.apple\.com|\.notify\.windows\.com)$/;
@@ -357,7 +357,7 @@ export default {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     try {
-      if (url.pathname === '/api/health') { let ver = null; if (env.DB) { await init(env.DB); const r = await getRow(env.DB, 'index'); ver = r ? r.updated : null; } return json({ ok: true, version: 'cf-2.3', db: !!env.DB, appUploaded: ver, web: env.WEB || WEB }); }
+      if (url.pathname === '/api/health') { let ver = null; if (env.DB) { await init(env.DB); const r = await getRow(env.DB, 'index'); ver = r ? r.updated : null; } return json({ ok: true, version: 'cf-2.4', db: !!env.DB, appUploaded: ver, web: env.WEB || WEB }); }
       if (url.pathname === '/api/sync' && req.method === 'POST') return await sync(req, env);
       if (url.pathname === '/sw.js') return new Response(SW, { headers: { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-cache' } });
       if (url.pathname === '/api/watch' && req.method === 'POST') return await watch(req);

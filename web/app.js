@@ -430,7 +430,7 @@ class Store {
 
   // ---------- Copia de seguridad ----------
   exportJSON() {
-    return { app: 'BrainHouse', version: 1, appVersion: 'V2.77.0.0', exportedAt: new Date().toISOString(), data: this.data };
+    return { app: 'BrainHouse', version: 1, appVersion: 'V3.0.0.0', exportedAt: new Date().toISOString(), data: this.data };
   }
   importJSON(obj) {
     if (!obj?.data) throw new Error('Archivo no válido');
@@ -1852,8 +1852,8 @@ function computeSchedule(from = Date.now() - 60000, to = Date.now() + 7 * 864000
   // Recordatorios de iniciar y terminar el día (se activan y se eligen las horas en Ajustes)
   for (let k = 0; k < 7; k++) {
     const d = addDays(today(), k), dk = store.get('days', d);
-    if (s.remStartOn !== false && !(k === 0 && dk?.started)) { const t = at(d, s.remStartAt || '08:30'); if (t >= from && t <= to) out.push({ key: `ds:${d}`, at: t, title: '☀️ Inicio del día', body: 'Un momento para contar cómo empiezas hoy.', url: '#/hoy' }); }
-    if (s.remEndOn !== false && !(k === 0 && dk?.end)) { const t = at(d, s.remEndAt || '21:30'); if (t >= from && t <= to) out.push({ key: `de:${d}`, at: t, title: '🌙 Terminar el día', body: 'Cuando quieras, cuéntame cómo ha ido el día. Sin prisa.', url: '#/hoy' }); }
+    if (s.remStartOn !== false && !(k === 0 && dk?.started)) { const t = at(d, s.remStartAt || '08:30'); if (t >= from && t <= to) out.push({ key: `ds:${d}`, at: t, title: '☀️ Inicio del día', body: 'Un momento para contar cómo empiezas hoy.', url: '#/hoy?dia=iniciar' }); }
+    if (s.remEndOn !== false && !(k === 0 && dk?.end)) { const t = at(d, s.remEndAt || '21:30'); if (t >= from && t <= to) out.push({ key: `de:${d}`, at: t, title: '🌙 Terminar el día', body: 'Cuando quieras, cuéntame cómo ha ido el día. Sin prisa.', url: '#/hoy?dia=terminar' }); }
   }
   return out.sort((a, b) => a.at - b.at);
 }
@@ -8496,7 +8496,7 @@ const __default = {
         <button class="btn ghost sm" data-act="welcome.sample">Cargar datos de ejemplo</button>
         <button class="btn ghost sm danger-text" data-act="data.reset">Borrar todos mis datos</button></div>`)}`)}
 
-      <footer class="bh-foot">${m_logo.full()}<p class="center small muted">BrainHouse · V2.77.0.0 · Hecha con cariño, sin culpa 💛</p></footer>`;
+      <footer class="bh-foot">${m_logo.full()}<p class="center small muted">BrainHouse · V3.0.0.0 · Hecha con cariño, sin culpa 💛</p></footer>`;
   },
 };
 
@@ -8777,6 +8777,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V3.0.0.0', 'BrainHouse 3: el widget te deja iniciar el día por la mañana y terminarlo por la noche, con sus preguntas. En Vidrieras, el unicornio en Mi espacio. Y adiós al último «App TDAH»'],
   ['V2.77.0.0', 'Dos widgets para la pantalla de inicio en la app de Android, con tu temática: «Ahora toca» y uno pequeño para apuntar o ir a Rescate'],
   ['V2.76.0.0', 'Con el fondo Vidrieras, cada ejercicio es un trozo de vidrio: el mes llena de color una ventana gótica y el año, un rosetón con un pétalo por mes'],
   ['V2.75.1.0', 'Clásica: la cabecera de Hoy lleva lo mismo que en las demás temáticas, también con Vidrieras: saludo arriba y, bajo el dibujo, la hora y lo que queda de día. La luz avanza sola con la pantalla abierta'],
@@ -17444,7 +17445,7 @@ const ART = {
 };
 const SHIP = { 'wi-espacial_noche': [0.5, 0.4], 'wi-espacial_alba': [0.44, 0.26], 'wi-espacial_dia': [0.33, 0.46], 'wi-espacial_ocaso': [0.56, 0.3] }; // dónde va tu nave en cada cielo
 const style = (cls) => { const e = document.createElement('i'); e.className = cls; e.style.cssText = 'position:absolute;width:0;height:0'; document.body.append(e); const u = getComputedStyle(e).backgroundImage.match(/^url\(["']?(.*?)["']?\)$/)?.[1] || ''; e.remove(); return u; };
-const stamp = (u) => (u.match(/\?v=(\w+)/)?.[1] || 'V2.77.0.0'.replace(/\W/g, '')).slice(0, 12);
+const stamp = (u) => (u.match(/\?v=(\w+)/)?.[1] || 'V3.0.0.0'.replace(/\W/g, '')).slice(0, 12);
 const ship = () => { const c = globalThis.__hangar?.() || {}; return [c.hull, c.fins, c.trail].join('').replace(/\W/g, ''); };
 const nameOf = (cls) => `${cls}-${stamp(style(cls))}${SHIP[cls] ? `-${ship()}` : ''}`;
 function look(skin) {
@@ -17465,6 +17466,12 @@ async function picture(cls) {
   return c.toDataURL('image/webp', 0.86).split(',')[1];
 }
 
+// Desde qué hora pregunta por iniciar y por terminar el día: las de sus recordatorios (Ajustes › Avisos). Apagado el recordatorio, tampoco sale aquí
+function dayAsk() {
+  const s = store.settings, a = toMin(s.remStartAt || '08:30'), b = toMin(s.remEndAt || '21:30');
+  return { abre: s.remStartOn === false ? -1 : Math.min(a, toMin(s.dayStart || '08:00')) / 60, cierra: s.remEndOn === false ? -1 : (b < 15 * 60 ? 23 * 60 : b) / 60 };
+}
+
 // ---------- Al móvil ----------
 let sent = '', going = false, again = false;
 async function send(force) {
@@ -17474,7 +17481,7 @@ async function send(force) {
     const cls = new Map(Object.values(aspectos).flatMap((a) => a.horas.map((x) => [x.i, x.cls]))), need = JSON.parse(MOVIL.widgetFaltan(JSON.stringify([...cls.keys()])) || '[]');
     for (const i of need) try { MOVIL.widgetImagen(i, await picture(cls.get(i))); } catch {}
     Object.values(aspectos).forEach((a) => a.horas.forEach((x) => delete x.cls));
-    const json = JSON.stringify({ dias, ultimo: dias[today()], aspectos, cosas: things(), ini: toMin(store.settings.dayStart || '08:00') / 60, fin: toMin(store.settings.dayEnd || '23:00') / 60, acabado: day()?.end ? today() : '' }); if (force === true || need.length || json !== sent) { if (MOVIL.widget(json)) sent = json; }
+    const json = JSON.stringify({ dias, ultimo: dias[today()], aspectos, cosas: things(), ini: toMin(store.settings.dayStart || '08:00') / 60, fin: toMin(store.settings.dayEnd || '23:00') / 60, acabado: day()?.end ? today() : '', empezado: day()?.started ? today() : '', ...dayAsk() }); if (force === true || need.length || json !== sent) { if (MOVIL.widget(json)) sent = json; }
   } catch (e) { console.warn('widget', e); } finally { going = false; if (again) { again = false; soon(); } }
 }
 const soon = debounce(send, 1200);
@@ -17494,7 +17501,7 @@ function start() {
 }
 m_ui.reg({ 'widget.add'(el) { if (!MOVIL.widgetPoner(el.dataset.v === '1')) m_ui.toast('Tu móvil no deja ponerlo desde aquí: mantén pulsada la pantalla de inicio y elige Widgets.', { ms: 7000 }); } });
 // En Ajustes › Avisos, solo dentro de la app de Android
-const settings = () => (!MOVIL ? '' : !on() ? '<p class="small muted">Para tenerlo, instala la última versión de la app de Android.</p>' : `<p class="small muted">Van con tu temática y cambian con la hora. <strong>Ahora toca</strong> enseña una sola cosa y la puedes marcar desde ahí. El pequeño tiene dos botones: apuntar y Rescate.</p>
+const settings = () => (!MOVIL ? '' : !on() ? '<p class="small muted">Para tenerlo, instala la última versión de la app de Android.</p>' : `<p class="small muted">Van con tu temática y cambian con la hora. <strong>Ahora toca</strong> enseña una sola cosa y la puedes marcar desde ahí; por la mañana te deja iniciar el día y por la noche, terminarlo. El pequeño tiene dos botones: apuntar y Rescate.</p>
   <div class="quick-row"><button type="button" class="btn soft sm" data-act="widget.add" data-v="1">Poner «Ahora toca»</button><button type="button" class="btn soft sm" data-act="widget.add" data-v="0">Poner el pequeño</button></div>
   <label class="toggle"><input type="checkbox" data-change="set.bool" data-k="widgetSalud" ${store.settings.widgetSalud ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Enseñar los nombres de salud<small>Si no, pone «Toma de las 14:00», sin decir qué es</small></span></label>`);
 return { start, settings, on };
@@ -17876,6 +17883,12 @@ function notifDone(key, { day = today(), quiet = false } = {}) {
 function doneFromUrl() {
   const [path, query] = location.hash.split('?');
   const key = new URLSearchParams(query || '').get('done');
+  // «Iniciar día» y «Terminar día» (widget y avisos): directo a las preguntas. Si ya está hecho, no se vuelve a preguntar
+  const ask = new URLSearchParams(query || '').get('dia');
+  if (ask) {
+    try { history.replaceState(null, '', path); } catch {}
+    setTimeout(() => { const dd = m_core.day() || {}, end = ask === 'terminar'; if (end ? dd.end : dd.started) toast(end ? 'El día ya está terminado. A descansar.' : 'El día ya está iniciado.', { emoji: end ? '🌙' : '☀️' }); else actions[end ? 'day.end' : 'day.start'](); }, 120); return;
+  }
   // El «+» del widget: directo a escribir
   if (new URLSearchParams(query || '').has('apuntar')) { try { history.replaceState(null, '', path); } catch {} setTimeout(() => { m_editors.openQuickCapture(); MOVIL?.teclado?.(); }, 120); return; }
   if (!key) return;

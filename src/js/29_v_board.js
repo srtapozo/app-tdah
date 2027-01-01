@@ -137,6 +137,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V3.0.0.0', 'BrainHouse 3: el widget te deja iniciar el día por la mañana y terminarlo por la noche, con sus preguntas. En Vidrieras, el unicornio en Mi espacio. Y adiós al último «App TDAH»'],
   ['V2.77.0.0', 'Dos widgets para la pantalla de inicio en la app de Android, con tu temática: «Ahora toca» y uno pequeño para apuntar o ir a Rescate'],
   ['V2.76.0.0', 'Con el fondo Vidrieras, cada ejercicio es un trozo de vidrio: el mes llena de color una ventana gótica y el año, un rosetón con un pétalo por mes'],
   ['V2.75.1.0', 'Clásica: la cabecera de Hoy lleva lo mismo que en las demás temáticas, también con Vidrieras: saludo arriba y, bajo el dibujo, la hora y lo que queda de día. La luz avanza sola con la pantalla abierta'],

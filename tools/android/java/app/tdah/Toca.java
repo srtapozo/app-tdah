@@ -21,6 +21,8 @@ final class Toca {
 
   private static double hora(long t) { String[] p = new SimpleDateFormat("HH:mm", Locale.ROOT).format(new Date(t)).split(":"); return Integer.parseInt(p[0]) + Integer.parseInt(p[1]) / 60.0; }
 
+  private static String conHora(JSONObject x) { String h = x.optString("h"), t = x.optString("t"); return t.contains(h) ? t : h + " " + t; }
+
   static boolean hecha(JSONArray hechos, String k) {
     for (int i = 0; i < hechos.length(); i++) { JSONObject x = hechos.optJSONObject(i); if (x != null && k.equals(x.optString("k"))) return true; }
     return false;
@@ -75,6 +77,19 @@ final class Toca {
     for (double b : new double[] { ini, fin }) if (b > h) r.mira(ahora, ahora + (long) ((b - h) * 60 * MIN));
     boolean calma = cerrado || fuera;
     if (calma) { sin = null; paso = null; if (cerrado || h >= fin) viene = null; }
+    // Por la mañana, iniciar el día; por la noche, terminarlo. Solo una toma a su hora va por delante. La app dice desde qué hora (-1: no se quiere)
+    double abre = datos.optDouble("abre", -1), cierra = datos.optDouble("cierra", -1);
+    for (double b : new double[] { abre, abre < 0 ? -1 : abre + 5, cierra }) if (b > h && b < 24) r.mira(ahora, ahora + (long) ((b - h) * 60 * MIN));
+    boolean termina = sabe && !cerrado && cierra >= 0 && h >= cierra, empieza = sabe && !cerrado && !termina && abre >= 0 && h >= abre && h < abre + 5 && !hoy.equals(datos.optString("empezado"));
+    if (salud == null && (empieza || termina)) {
+      r.cabeza = empieza ? "BUENOS DÍAS" : "BUENAS NOCHES";
+      r.titulo = empieza ? "¿Empezamos el día?" : "¿Qué tal ha ido el día?";
+      r.boton = empieza ? "Iniciar día" : "Terminar día";
+      r.ir = empieza ? "#/hoy?dia=iniciar" : "#/hoy?dia=terminar";
+      JSONObject y = ya != null ? ya : viene;
+      r.luego = y != null ? (ya != null ? "Ahora · " : "Después · ") + conHora(y) : empieza ? "" : "Y luego, a descansar.";
+      return r;
+    }
     JSONObject x = salud != null ? salud : ya;
     if (x != null) r.cabeza = "AHORA TOCA · " + x.optString("h");
     else if (sin != null) { x = sin; r.cabeza = "AHORA TOCA"; }
@@ -89,7 +104,7 @@ final class Toca {
     r.cosa = x; r.titulo = x.optString("t"); r.clave = x.optString("k"); r.boton = r.clave.isEmpty() ? "Ver" : x.optString("b", "Hecho"); r.ir = x.optString("u", "#/hoy");
     JSONObject sig = null;
     for (JSONObject y : l) if (y != x && y.optLong("at") > ahora && (sig == null || y.optLong("at") < sig.optLong("at"))) sig = y;
-    if (sig != null) r.luego = "Después · " + (sig.optString("t").contains(sig.optString("h")) ? "" : sig.optString("h") + " ") + sig.optString("t");
+    if (sig != null) r.luego = "Después · " + conHora(sig);
     return r;
   }
 

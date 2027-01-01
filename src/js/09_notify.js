@@ -91,8 +91,8 @@ function computeSchedule(from = Date.now() - 60000, to = Date.now() + 7 * 864000
   // Recordatorios de iniciar y terminar el día (se activan y se eligen las horas en Ajustes)
   for (let k = 0; k < 7; k++) {
     const d = addDays(today(), k), dk = store.get('days', d);
-    if (s.remStartOn !== false && !(k === 0 && dk?.started)) { const t = at(d, s.remStartAt || '08:30'); if (t >= from && t <= to) out.push({ key: `ds:${d}`, at: t, title: '☀️ Inicio del día', body: 'Un momento para contar cómo empiezas hoy.', url: '#/hoy' }); }
-    if (s.remEndOn !== false && !(k === 0 && dk?.end)) { const t = at(d, s.remEndAt || '21:30'); if (t >= from && t <= to) out.push({ key: `de:${d}`, at: t, title: '🌙 Terminar el día', body: 'Cuando quieras, cuéntame cómo ha ido el día. Sin prisa.', url: '#/hoy' }); }
+    if (s.remStartOn !== false && !(k === 0 && dk?.started)) { const t = at(d, s.remStartAt || '08:30'); if (t >= from && t <= to) out.push({ key: `ds:${d}`, at: t, title: '☀️ Inicio del día', body: 'Un momento para contar cómo empiezas hoy.', url: '#/hoy?dia=iniciar' }); }
+    if (s.remEndOn !== false && !(k === 0 && dk?.end)) { const t = at(d, s.remEndAt || '21:30'); if (t >= from && t <= to) out.push({ key: `de:${d}`, at: t, title: '🌙 Terminar el día', body: 'Cuando quieras, cuéntame cómo ha ido el día. Sin prisa.', url: '#/hoy?dia=terminar' }); }
   }
   return out.sort((a, b) => a.at - b.at);
 }

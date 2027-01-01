@@ -10,5 +10,5 @@ if not os.path.exists('w3.npz'):
     for i, (f, p) in enumerate(SET): np.savez(f'w{i}.npz', **render(build(f, p, 6), 5+i*20))
 import scene, fondo
 for k, n in zip(('7', '9', '11', '14', '16', '19', '21', '23'), 'abcdefgh'): Image.fromarray(cv2.resize(tone(scene.scene(k)*1.25), (900, 905), interpolation=cv2.INTER_AREA)).save(A+f'vidriera_{n}.webp', quality=70, method=6)
-for i, n in enumerate(('unicornio', 'dragon', 'fenix', 'grifo')):
+for i, n in enumerate(('unicornio', 'dragon', 'fenix')):
     for d in (0, 1): Image.fromarray(cv2.resize(fondo.fondo(i, d), (720, 1558), interpolation=cv2.INTER_AREA)).save(A+f"vid_{n}{'_noche' if d else ''}.webp", quality=58, method=6)

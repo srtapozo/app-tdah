@@ -375,6 +375,12 @@ function notifDone(key, { day = today(), quiet = false } = {}) {
 function doneFromUrl() {
   const [path, query] = location.hash.split('?');
   const key = new URLSearchParams(query || '').get('done');
+  // «Iniciar día» y «Terminar día» (widget y avisos): directo a las preguntas. Si ya está hecho, no se vuelve a preguntar
+  const ask = new URLSearchParams(query || '').get('dia');
+  if (ask) {
+    try { history.replaceState(null, '', path); } catch {}
+    setTimeout(() => { const dd = m_core.day() || {}, end = ask === 'terminar'; if (end ? dd.end : dd.started) toast(end ? 'El día ya está terminado. A descansar.' : 'El día ya está iniciado.', { emoji: end ? '🌙' : '☀️' }); else actions[end ? 'day.end' : 'day.start'](); }, 120); return;
+  }
   // El «+» del widget: directo a escribir
   if (new URLSearchParams(query || '').has('apuntar')) { try { history.replaceState(null, '', path); } catch {} setTimeout(() => { m_editors.openQuickCapture(); MOVIL?.teclado?.(); }, 120); return; }
   if (!key) return;

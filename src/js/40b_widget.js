@@ -63,6 +63,12 @@ async function picture(cls) {
   return c.toDataURL('image/webp', 0.86).split(',')[1];
 }
 
+// Desde qué hora pregunta por iniciar y por terminar el día: las de sus recordatorios (Ajustes › Avisos). Apagado el recordatorio, tampoco sale aquí
+function dayAsk() {
+  const s = store.settings, a = toMin(s.remStartAt || '08:30'), b = toMin(s.remEndAt || '21:30');
+  return { abre: s.remStartOn === false ? -1 : Math.min(a, toMin(s.dayStart || '08:00')) / 60, cierra: s.remEndOn === false ? -1 : (b < 15 * 60 ? 23 * 60 : b) / 60 };
+}
+
 // ---------- Al móvil ----------
 let sent = '', going = false, again = false;
 async function send(force) {
@@ -72,7 +78,7 @@ async function send(force) {
     const cls = new Map(Object.values(aspectos).flatMap((a) => a.horas.map((x) => [x.i, x.cls]))), need = JSON.parse(MOVIL.widgetFaltan(JSON.stringify([...cls.keys()])) || '[]');
     for (const i of need) try { MOVIL.widgetImagen(i, await picture(cls.get(i))); } catch {}
     Object.values(aspectos).forEach((a) => a.horas.forEach((x) => delete x.cls));
-    const json = JSON.stringify({ dias, ultimo: dias[today()], aspectos, cosas: things(), ini: toMin(store.settings.dayStart || '08:00') / 60, fin: toMin(store.settings.dayEnd || '23:00') / 60, acabado: day()?.end ? today() : '' }); if (force === true || need.length || json !== sent) { if (MOVIL.widget(json)) sent = json; }
+    const json = JSON.stringify({ dias, ultimo: dias[today()], aspectos, cosas: things(), ini: toMin(store.settings.dayStart || '08:00') / 60, fin: toMin(store.settings.dayEnd || '23:00') / 60, acabado: day()?.end ? today() : '', empezado: day()?.started ? today() : '', ...dayAsk() }); if (force === true || need.length || json !== sent) { if (MOVIL.widget(json)) sent = json; }
   } catch (e) { console.warn('widget', e); } finally { going = false; if (again) { again = false; soon(); } }
 }
 const soon = debounce(send, 1200);
@@ -92,7 +98,7 @@ function start() {
 }
 m_ui.reg({ 'widget.add'(el) { if (!MOVIL.widgetPoner(el.dataset.v === '1')) m_ui.toast('Tu móvil no deja ponerlo desde aquí: mantén pulsada la pantalla de inicio y elige Widgets.', { ms: 7000 }); } });
 // En Ajustes › Avisos, solo dentro de la app de Android
-const settings = () => (!MOVIL ? '' : !on() ? '<p class="small muted">Para tenerlo, instala la última versión de la app de Android.</p>' : `<p class="small muted">Van con tu temática y cambian con la hora. <strong>Ahora toca</strong> enseña una sola cosa y la puedes marcar desde ahí. El pequeño tiene dos botones: apuntar y Rescate.</p>
+const settings = () => (!MOVIL ? '' : !on() ? '<p class="small muted">Para tenerlo, instala la última versión de la app de Android.</p>' : `<p class="small muted">Van con tu temática y cambian con la hora. <strong>Ahora toca</strong> enseña una sola cosa y la puedes marcar desde ahí; por la mañana te deja iniciar el día y por la noche, terminarlo. El pequeño tiene dos botones: apuntar y Rescate.</p>
   <div class="quick-row"><button type="button" class="btn soft sm" data-act="widget.add" data-v="1">Poner «Ahora toca»</button><button type="button" class="btn soft sm" data-act="widget.add" data-v="0">Poner el pequeño</button></div>
   <label class="toggle"><input type="checkbox" data-change="set.bool" data-k="widgetSalud" ${store.settings.widgetSalud ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Enseñar los nombres de salud<small>Si no, pone «Toma de las 14:00», sin decir qué es</small></span></label>`);
 return { start, settings, on };

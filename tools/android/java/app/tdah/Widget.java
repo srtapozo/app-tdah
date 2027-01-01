@@ -131,7 +131,7 @@ final class Widget {
     v.setViewVisibility(R.id.ok, hay ? View.VISIBLE : View.INVISIBLE);
     v.setTextViewText(R.id.ok_t, r != null ? "Deshacer" : t.clave.isEmpty() ? t.boton : "✓ " + t.boton); v.setTextColor(R.id.ok_t, r != null ? col[1] : col[4]); v.setInt(R.id.ok_f, "setColorFilter", r != null ? col[5] : col[3]);
     v.setOnClickPendingIntent(R.id.ok, r != null ? orden(c, DESHACER, r.optString("k")) : t.clave.isEmpty() ? abrir(c, t.ir) : orden(c, HECHO, t.clave));
-    v.setOnClickPendingIntent(R.id.fondo, abrir(c, t.ir));
+    v.setOnClickPendingIntent(R.id.fondo, abrir(c, t.ir.contains("?") ? "#/hoy" : t.ir)); // las preguntas, solo con el botón
     mas(c, v, a, col);
     return v;
   }

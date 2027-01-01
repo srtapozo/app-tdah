@@ -36,7 +36,7 @@
 - **La web**: GitHub Pages desde `main` (raíz), `https://srtapozo.github.io/app-tdah/`. Solo sirve archivos: no guarda datos ni manda avisos.
 - **El servidor**: Worker de Cloudflare `agenda-tdah`, `https://agenda-tdah.pozocomunicacion.workers.dev`, con una base de datos D1 (`DB`) y dos secretos (`SETUP_CODE`, `VAPID_JWK`). Sincroniza (`/api/sync`), comparte (`/api/share`), avisa (`/api/push/*`) y lee las páginas vigiladas (`/api/watch`).
 - Desde GitHub y desde un archivo suelto, la app llama a ese servidor (`HOME` en `08_sync.js`). En cualquier otra dirección, al de la propia dirección.
-- `servidor/worker.txt` (`cf-2.3`): además, la dirección de siempre enseña lo que haya en GitHub, para que los móviles que ya la usan no pierdan datos ni avisos (los datos del navegador van por dirección). Si GitHub no contesta, lo dice; no enseña una versión antigua. Puesto en Cloudflare el 27-dic-2026. Se pega a mano, con la cuenta de Cloudflare: si cambia, avisar.
+- `servidor/worker.txt` (`cf-2.4`): además, la dirección de siempre enseña lo que haya en GitHub, para que los móviles que ya la usan no pierdan datos ni avisos (los datos del navegador van por dirección). Si GitHub no contesta, lo dice; no enseña una versión antigua. Puesto en Cloudflare el 1-ene-2027. Se cambia solo el contenido (con el conector de Cloudflare, si la persona lo pide, o pegándolo a mano): la base de datos y los secretos no se tocan.
 - Los móviles guardan cada pieza con su huella (`?v=`). GitHub hace guardar todo 10 minutos: una versión nueva puede tardar eso en verse.
 - Nunca probar contra el servidor real: solo leer (`/api/health`).
 - GitHub admite archivos de hasta 100 MB y una web de hasta 1 GB. Lo que escribe cada persona no va ahí: va al servidor, con piezas de hasta 2 MB.
@@ -50,6 +50,7 @@
 - Los datos del móvil van aparte de los de Chrome: se juntan con el código de sincronización.
 - **Widgets** (V2.77): «Ahora toca» (`Grande`) y uno pequeño con «+» y Rescate (`Pequeno`). La app manda lo de siete días y el aspecto de cada hora (`40b_widget.js`, `m_widget`); el móvil elige qué toca (`Toca.java`, sin nada de Android: se prueba con Java en un ordenador) y lo pinta (`Widget.java`), con la app cerrada.
   - Una sola cosa y, en pequeño, la siguiente. Nunca una lista ni nada de dinero. Una toma a su hora va por delante de todo. De noche o con el día terminado, «A descansar»: solo sale lo que tiene hora.
+  - Iniciar y terminar el día (V3): por la mañana, hasta iniciarlo (cinco horas como mucho), y por la noche, desde la hora de su recordatorio. Abren la app en las preguntas (`#/hoy?dia=iniciar` y `terminar`, `doneFromUrl`), igual que esos dos avisos. Con el recordatorio apagado en Ajustes, tampoco salen ahí.
   - De salud no se ve el nombre salvo que se pida (`widgetSalud`, en Ajustes › Avisos).
   - Lo que se marca espera en una lista (`hechos`), con nueve segundos para deshacer; sus avisos se callan al momento y la app lo apunta al abrirse, con el día en que se marcó (`collect`, `notifDone`).
   - Dibujos y colores: `node tools/widget/pintar.mjs` los saca de la app (`wi_*.webp`, `40a_widget.js`). Repetirlo si cambian la cabecera de Hoy o los colores. La nave es la del Hangar.
@@ -57,7 +58,7 @@
 ## Temáticas
 - `settings.skin`: `clasica`, `griega`, `espacial` o `jardin` (`m_theme`, `07_theme.js`). `__space()`, `__garden()` y `__greek()` dicen cuál está activa; preguntar siempre a `__skin()`, nunca a `settings.skin` (con el sorteo no es la misma). `settings.eris` se mantiene a la vez por compatibilidad.
 - Paletas (solo clásica): Bosque, Lavanda y Noche; sin elegir, sigue el modo oscuro del dispositivo. Fondos: Liso, Vidrieras, Hojas, Acuarela y Mi imagen.
-- Vidrieras (V2.71, `13_vidrieras.css`, `vidOn` en `07_theme.js`): un animal por pantalla (Hoy, dragón; Agenda, unicornio; Avisos, fénix; lo demás, grifo) y, en Hoy, una capilla con ocho momentos de luz que se funden (`vidScene`, `41_app_arranque.js`). Ponen sus colores, no los de la paleta; de noche de nueve a siete, con el modo oscuro o con la paleta Noche. Todo texto suelto lleva placa. Dibujos: `tools/vitral/pintar.py`; las criaturas comparten geometría (miembros, hojas y el mismo abanico de alas): si se añade una, que salga de ahí.
+- Vidrieras (V2.71, `13_vidrieras.css`, `vidOn` en `07_theme.js`): un animal por pantalla (Hoy, dragón; Avisos, fénix; Mi espacio, Agenda y todo lo demás, unicornio; el grifo se quitó en la V3: parecía un pollo) y, en Hoy, una capilla con ocho momentos de luz que se funden (`vidScene`, `41_app_arranque.js`). Ponen sus colores, no los de la paleta; de noche de nueve a siete, con el modo oscuro o con la paleta Noche. Todo texto suelto lleva placa. Dibujos: `tools/vitral/pintar.py`; las criaturas comparten geometría (miembros, hojas y el mismo abanico de alas): si se añade una, que salga de ahí.
 - Nombres de cada módulo por temática: `m_names` (`07_theme.js`). Ilustraciones y escena del Jardín: `13b_jardin.js`; estilos: `04_jardin.css`. Lo común a todas: `03_comun.css`.
 - Griega (V2.57): medallones de cerámica e iconos en `13c_griega.js` (`m_griega`), estilos en `11_griega.css`, El ánfora (la bandeja) en `15c_anforas.js`. El fondo, la costa de Ítaca, sale de `node tools/griega.mjs` (escribe `10_griega_fondo.css`, no se edita a mano): dibujos dentro del CSS, sin archivos aparte. Títulos bien oscuros, que se lean sobre el mar. De noche, constelaciones: de nueve a siete o con el dispositivo en oscuro (`greekLight`); fondo liso en `greekBg`.
 - En la Griega, cada nombre lleva debajo el de siempre (`m_names.plain`). Lo que no tiene sitio para los dos (pestañas, botones) lleva el de siempre.
@@ -84,7 +85,7 @@
 - La gamificación no se toca por ahora (tendrá otro nombre).
 - Botón «+»: cuadrado redondeado en la espacial, redondo en las otras.
 - Nombre y logo (V2.75): «Brain» del color del texto y «House» en ámbar, más oscuro sobre fondo claro (`--casa`). El dibujo está una sola vez, en `tools/logo/partes.json` (el original pasado a vectores); `node tools/logo/pintar.mjs` lo reparte: `03b_logo.js`, icono de la pestaña, app de Android y SVG. Dos tamaños: el completo (bienvenida y pie de Ajustes) y uno con menos detalle para lo pequeño (barra de arriba, pestaña y avisos). Siempre sobre su azul noche.
-- Siguen llamándose como antes, a propósito: el repositorio y su dirección (`app-tdah`: cambiarla dejaría a cada móvil sin sus datos), `App-TDAH.html` (solo al construir) y lo que dice `servidor/worker.txt` (se cambiará cuando haya que ponerlo en Cloudflare por otra cosa; su `/subir` busca «<title>App TDAH»).
+- Siguen llamándose como antes, a propósito: el repositorio y su dirección (`app-tdah`: cambiarla dejaría a cada móvil sin sus datos), `App-TDAH.html` (solo al construir) y el nombre del servidor (`agenda-tdah`).
 - Rescate (V2.74): arriba, pegado al nombre de la app y no entre los botones de la derecha. Salvavidas naranja con un borde de luz que late despacio (`buoy`, `03_icons.js`; `.rescue-btn`, `05_sistema.css`), igual en todas las temáticas; quieto en su pantalla y con «Reducir animaciones».
 - En el Jardín nada se marchita: lo pendiente es un brote y lo hecho, una flor. El fondo tiene que hacer sentir la primavera al abrir. Corcho (Avisos) y libreta (Cuaderno y Compra), solo ahí.
 - Espacial: «Mi espacio» es «Puente de mando» y «Hoy» es «Órbita».
@@ -185,7 +186,7 @@
 
 ## Páginas vigiladas (V2.65, Estudio, `21b_vigia.js`)
 - Colección `vigias` (nombre, dirección, lo ya visto). Las direcciones las pega cada persona: no van en el código.
-- El servidor (`/api/watch`, `cf-2.3`) lee la página y devuelve documentos y novedades; no guarda nada. Solo https y dominios oficiales (`WATCH_HOSTS`).
+- El servidor (`/api/watch`) lee la página y devuelve documentos y novedades; no guarda nada. Solo https y dominios oficiales (`WATCH_HOSTS`).
 - Se mira una vez al día al abrir la app (o con «Revisar ahora»). La primera vez solo toma nota.
 - Algo nuevo: tarea «OPOS · nombre» esencial, importante y urgente, en Radar (`opos`). No se va a la Bandeja: sigue en Hoy hasta marcarla.
 
