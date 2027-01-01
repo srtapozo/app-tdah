@@ -220,8 +220,9 @@ function renderTop(name) {
   top.hidden = hide;
   document.body.classList.toggle('no-top', hide);
   if (hide) return;
-  top.innerHTML = `<a class="brand" href="#/hoy"><span class="brand-dot"></span><span class="brand-name">App TDAH</span></a>
-    <div class="top-actions">${globalThis.__energyChip ? globalThis.__energyChip() : ''}<a class="icon-btn rescue-btn ${name === 'rescate' ? 'on' : ''}" href="#/rescate" aria-label="Rescate" title="Rescate">${icon('rescate')}</a>      <a class="avatar-btn ${name === 'perfil' ? 'on' : ''}" href="#/perfil" aria-label="Perfil" title="Perfil">${avatarHTML()}</a>
+  // El latido sigue por donde iba aunque la barra se vuelva a pintar (--t)
+  top.innerHTML = `<div class="top-left"><a class="brand" href="#/hoy"><span class="brand-dot"></span><span class="brand-name">App TDAH</span></a><a class="rescue-btn ${name === 'rescate' ? 'on' : ''}" style="--t:-${Date.now() % 3200}ms" href="#/rescate" aria-label="Rescate" title="Rescate">${icon('rescate')}</a></div>
+    <div class="top-actions">${globalThis.__energyChip ? globalThis.__energyChip() : ''}<a class="avatar-btn ${name === 'perfil' ? 'on' : ''}" href="#/perfil" aria-label="Perfil" title="Perfil">${avatarHTML()}</a>
     </div>`;
 }
 

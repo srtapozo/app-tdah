@@ -430,7 +430,7 @@ class Store {
 
   // ---------- Copia de seguridad ----------
   exportJSON() {
-    return { app: 'App TDAH', version: 1, appVersion: 'V2.73.0.0', exportedAt: new Date().toISOString(), data: this.data };
+    return { app: 'App TDAH', version: 1, appVersion: 'V2.74.0.0', exportedAt: new Date().toISOString(), data: this.data };
   }
   importJSON(obj) {
     if (!obj?.data) throw new Error('Archivo no válido');
@@ -560,11 +560,17 @@ const DEFAULT_EMOJI = EMOJI;
 function icon(name, { force, cls = '' } = {}) {
   const s = store.settings;
   const style = force || s.iconStyle;
+  if (name === 'rescate' && !s.moduleEmoji?.rescate) return buoy(cls);
   if (style !== 'line' && (EMOJI[name] || s.moduleEmoji?.[name])) {
     return `<span class="ico ico-emoji ${cls}" aria-hidden="true">${s.moduleEmoji?.[name] || EMOJI[name]}</span>`;
   }
   return svg(name, cls);
 }
+// El salvavidas de Rescate: el único icono con color propio, para encontrarlo de un vistazo. Igual en todas las temáticas
+const buoy = (cls = '') => `<svg class="ico ico-buoy ${cls}" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+  <circle cx="16" cy="16" r="10.9" stroke="#a8430f" stroke-width="9"/><circle cx="16" cy="16" r="10.9" stroke="#ff8423" stroke-width="7"/>
+  <circle cx="16" cy="16" r="10.9" stroke="#fffaf2" stroke-width="7" stroke-dasharray="5.4 11.722" stroke-dashoffset="-5.861"/>
+  <path d="M10.2 4.9A12.5 12.5 0 0 1 21.8 4.9" stroke="#fff" stroke-opacity=".55" stroke-width="1.5" stroke-linecap="round"/></svg>`;
 function svg(name, cls = '') {
   const p = P[name] || P.sparkle;
   return `<svg class="ico ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -8482,7 +8488,7 @@ const __default = {
         <button class="btn ghost sm" data-act="welcome.sample">Cargar datos de ejemplo</button>
         <button class="btn ghost sm danger-text" data-act="data.reset">Borrar todos mis datos</button></div>`)}`)}
 
-      <p class="center small muted">App TDAH · V2.73.0.0 · Hecha con cariño, sin culpa 💛</p>`;
+      <p class="center small muted">App TDAH · V2.74.0.0 · Hecha con cariño, sin culpa 💛</p>`;
   },
 };
 
@@ -8763,6 +8769,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.74.0.0', 'Rescate: salvavidas nuevo, naranja y con un borde de luz que late, arriba al lado del nombre de la app'],
   ['V2.73.0.0', 'Lista para la app de Android: los avisos los da el propio móvil, aunque esté cerrada y sin internet'],
   ['V2.72.0.0', 'Espacial, nuevo por completo: tu nave en 3D en toda la app, la órbita de Hoy con amanecer, atardecer y aurora, un mundo distinto para cada módulo, y radar, cinturón, agujero negro y Estación con luz de verdad'],
   ['V2.71.0.0', 'Clásica: fondo «Vidrieras», con un animal fantástico en cada pantalla y una capilla en Hoy donde la luz se mueve con la hora. En Ajustes › Apariencia › Fondo'],
@@ -17420,8 +17427,9 @@ function renderTop(name) {
   top.hidden = hide;
   document.body.classList.toggle('no-top', hide);
   if (hide) return;
-  top.innerHTML = `<a class="brand" href="#/hoy"><span class="brand-dot"></span><span class="brand-name">App TDAH</span></a>
-    <div class="top-actions">${globalThis.__energyChip ? globalThis.__energyChip() : ''}<a class="icon-btn rescue-btn ${name === 'rescate' ? 'on' : ''}" href="#/rescate" aria-label="Rescate" title="Rescate">${icon('rescate')}</a>      <a class="avatar-btn ${name === 'perfil' ? 'on' : ''}" href="#/perfil" aria-label="Perfil" title="Perfil">${avatarHTML()}</a>
+  // El latido sigue por donde iba aunque la barra se vuelva a pintar (--t)
+  top.innerHTML = `<div class="top-left"><a class="brand" href="#/hoy"><span class="brand-dot"></span><span class="brand-name">App TDAH</span></a><a class="rescue-btn ${name === 'rescate' ? 'on' : ''}" style="--t:-${Date.now() % 3200}ms" href="#/rescate" aria-label="Rescate" title="Rescate">${icon('rescate')}</a></div>
+    <div class="top-actions">${globalThis.__energyChip ? globalThis.__energyChip() : ''}<a class="avatar-btn ${name === 'perfil' ? 'on' : ''}" href="#/perfil" aria-label="Perfil" title="Perfil">${avatarHTML()}</a>
     </div>`;
 }
 

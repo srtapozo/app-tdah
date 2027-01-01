@@ -104,11 +104,17 @@ const DEFAULT_EMOJI = EMOJI;
 function icon(name, { force, cls = '' } = {}) {
   const s = store.settings;
   const style = force || s.iconStyle;
+  if (name === 'rescate' && !s.moduleEmoji?.rescate) return buoy(cls);
   if (style !== 'line' && (EMOJI[name] || s.moduleEmoji?.[name])) {
     return `<span class="ico ico-emoji ${cls}" aria-hidden="true">${s.moduleEmoji?.[name] || EMOJI[name]}</span>`;
   }
   return svg(name, cls);
 }
+// El salvavidas de Rescate: el único icono con color propio, para encontrarlo de un vistazo. Igual en todas las temáticas
+const buoy = (cls = '') => `<svg class="ico ico-buoy ${cls}" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+  <circle cx="16" cy="16" r="10.9" stroke="#a8430f" stroke-width="9"/><circle cx="16" cy="16" r="10.9" stroke="#ff8423" stroke-width="7"/>
+  <circle cx="16" cy="16" r="10.9" stroke="#fffaf2" stroke-width="7" stroke-dasharray="5.4 11.722" stroke-dashoffset="-5.861"/>
+  <path d="M10.2 4.9A12.5 12.5 0 0 1 21.8 4.9" stroke="#fff" stroke-opacity=".55" stroke-width="1.5" stroke-linecap="round"/></svg>`;
 function svg(name, cls = '') {
   const p = P[name] || P.sparkle;
   return `<svg class="ico ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;

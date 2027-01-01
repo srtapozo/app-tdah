@@ -77,6 +77,7 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - El desplegable de categoría de cada aviso se queda (si no, se olvida). Houston se queda en la clásica.
 - La gamificación no se toca por ahora (tendrá otro nombre).
 - Botón «+»: cuadrado redondeado en la espacial, redondo en las otras.
+- Rescate (V2.74): arriba, pegado al nombre de la app y no entre los botones de la derecha. Salvavidas naranja con un borde de luz que late despacio (`buoy`, `03_icons.js`; `.rescue-btn`, `05_sistema.css`), igual en todas las temáticas; quieto en su pantalla y con «Reducir animaciones».
 - En el Jardín nada se marchita: lo pendiente es un brote y lo hecho, una flor. El fondo tiene que hacer sentir la primavera al abrir. Corcho (Avisos) y libreta (Cuaderno y Compra), solo ahí.
 - Espacial: «Mi espacio» es «Puente de mando» y «Hoy» es «Órbita».
 - Avisos de una tarea: un solo interruptor (`task.avisos`) para la tarea y sus pasos; suena si tiene fecha y hora. Las tareas anteriores sin ese campo siguen como antes.

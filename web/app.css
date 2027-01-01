@@ -1470,6 +1470,19 @@ summary { min-height:44px; align-content:center; }
 .avatar-btn { width:44px; height:44px; }
 .energy-chip { min-height:44px; padding:6px 14px; font-size:var(--t2); }
 .brand { min-height:44px; display:flex; align-items:center; }
+/* Rescate: al lado del nombre, con un borde de luz que late despacio. Se anima solo la opacidad */
+.top-left { display:flex; align-items:center; gap:4px; min-width:0; }
+.rescue-btn { position:relative; isolation:isolate; flex:none; width:44px; height:44px; display:grid; place-items:center; border-radius:50%; }
+.rescue-btn .ico { width:28px; height:28px; }
+.rescue-btn::before, .rescue-btn::after { content:""; position:absolute; z-index:-1; inset:5px; border-radius:50%; border:1.5px solid #ff8a2b; }
+.rescue-btn::before { opacity:.45; }
+.rescue-btn::after { box-shadow:0 0 9px 2px rgba(255,138,43,.75), inset 0 0 6px rgba(255,138,43,.55); animation:late 3.2s ease-in-out var(--t,0ms) infinite; }
+.rescue-btn.on::after { animation:none; }
+.rescue-btn:active { transform:scale(.94); }
+@keyframes late { 0%,100% { opacity:.12; } 50% { opacity:1; } }
+@media (prefers-reduced-motion:reduce) { .rescue-btn::after { animation:none; opacity:.6; } }
+.reduce-motion .rescue-btn::after { opacity:.6; }
+.page-head h1 .ico-buoy { width:32px; height:32px; }
 
 /* Tarjetas y filas */
 .card, .module-card, .rescue-card, .settings-sec, .now-card, .hint-card, .space-list, .menu-day, .subj-card, .day-card { border-radius:var(--r-card); }
