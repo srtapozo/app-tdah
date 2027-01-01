@@ -137,6 +137,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V3.1.0.0', 'Tus libros, con portada: busca por el título y se rellenan solos el autor, el año y las páginas. Y «Configuración» pasa a llamarse «Personalización» y está en Hoy, junto a la Bandeja y el Cuaderno'],
   ['V3.0.0.0', 'BrainHouse 3: el widget te deja iniciar el día por la mañana y terminarlo por la noche, con sus preguntas. En Vidrieras, el unicornio en Mi espacio. Y adiós al último «App TDAH»'],
   ['V2.77.0.0', 'Dos widgets para la pantalla de inicio en la app de Android, con tu temática: «Ahora toca» y uno pequeño para apuntar o ir a Rescate'],
   ['V2.76.0.0', 'Con el fondo Vidrieras, cada ejercicio es un trozo de vidrio: el mes llena de color una ventana gótica y el año, un rosetón con un pétalo por mes'],
@@ -428,7 +429,7 @@ const Perfil = {
   render() {
     const s = store.settings;
     return `
-      <header class="page-head"><div><h1>Perfil</h1></div><a class="icon-btn" href="#/ajustes" aria-label="Configuración" title="Configuración">${svg('ajustes')}</a></header>
+      <header class="page-head"><div><h1>Perfil</h1></div></header>
       <section class="card profile-card">
         <div class="profile-avatar">${avatarHTML('xl')}</div>
         <div class="field"><label for="prof-name">¿Cómo te llamo?</label>
@@ -441,8 +442,7 @@ const Perfil = {
         </div>
         <p class="muted small">La foto se queda solo en este dispositivo.</p>
       </section>
-      ${m_views_health.aboutCard()}
-      <div class="stack"><a class="btn" href="#/ajustes">${svg('ajustes')} Ir a Configuración</a></div>`;
+      ${m_views_health.aboutCard()}`;
   },
 };
 

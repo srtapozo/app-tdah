@@ -12,7 +12,7 @@ const { endSummary } = m_views_today;
 
 const isBasic = () => !!day().battery;
 const ld = () => globalThis.__bday?.() || today();
-// Módulos activables (Configuración): por defecto solo Agenda y Gamificación
+// Módulos activables (Personalización): por defecto solo Agenda y Gamificación
 const MODS_LIST = [['agenda', '🗓️ Agenda'], ['estudio', '📚 Estudio'], ['hogar', '🏠 Hogar'], ['cocina', '🛒 La nevera'], Object.defineProperty(['gastos', ''], 1, { get: () => `💶 ${globalThis.__eris.name()}` }), Object.defineProperty(['salud', ''], 1, { get: () => `💚 ${globalThis.__space() ? 'Enfermería' : 'Salud'}` }), ['gente', '💛 Mi gente'], ['donde', '🔎 ¿Dónde puse…?'], ['proyectos', '🗂️ Proyectos'], ['ocio', '🎬 Ocio'], ['objetivos', '🎯 Objetivos del año'], ['crono', '⏱️ Cronómetro'], ['archivo', '🗃️ Archivo'], ['gamify', '🎮 Gamificación']];
 globalThis.__MODS_LIST = MODS_LIST;
 const OFF = ['donde']; // los módulos que llegan después vienen apagados: nadie se los encuentra puestos

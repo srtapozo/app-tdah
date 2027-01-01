@@ -35,3 +35,10 @@
 .bg-vidrieras .view .sky-legend { width:fit-content; padding:6px 12px; border-radius:12px; background:color-mix(in srgb,var(--surface) 88%,transparent); color:var(--text); }
 /* Las etiquetas, en línea con las tarjetas */
 .bg-vidrieras .view :is(.section-title,.section-head > .section-title) { margin-left:0 !important; }
+/* En pantalla ancha la cabecera ocupa media tarjeta: los botones, a la altura de la fecha, y el saludo debajo */
+@media (min-width:700px) {
+  .win.vid .page-head { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; align-content:start; gap:2px 12px; }
+  .win.vid .page-head > div:not(.head-stack) { display:contents; }
+  .win.vid .head-stack { grid-area:1 / 2; align-self:center; } .win.vid .page-head .eyebrow { grid-area:1 / 1; margin:0; } .win.vid .page-head h1 { grid-column:1 / -1; }
+  .win.vid .icon-btn.perso-btn { display:grid; width:44px; padding:0; border-radius:50%; } .win.vid .perso-t { display:none; }
+}

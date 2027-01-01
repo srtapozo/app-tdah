@@ -76,7 +76,8 @@
 ## Decisiones tomadas
 - Hoy: botones de iniciar/terminar día, la hora, «Ahora toca» y debajo todo lo del día, sin ocultar nada; los carteles, al final.
 - En Hoy cada cosa sale **una sola vez** (V2.55): la gente, solo en su tarjeta (corta: lo de hoy, una propuesta y lo siguiente); un aviso por el que ya se pregunta arriba no se repite en la lista (`__noticeHide`). Antes de añadir algo a Hoy, mirar que no esté ya.
-- Cabecera de Hoy (V2.75.1): lleva lo mismo en todas las temáticas y fondos: fecha, saludo, Bandeja y Cuaderno arriba; el dibujo; y debajo la hora (`#clock`) y lo que queda (`#dayleft`), que se actualizan solos. Una cabecera nueva, también. En Vidrieras, una sola placa con el nombre de la luz (`VID_TXT`); `__winTick` hace avanzar la luz sin repintar.
+- Cabecera de Hoy (V2.75.1): lleva lo mismo en todas las temáticas y fondos: fecha, saludo, Bandeja, Cuaderno y Personalización arriba (en el móvil, los botones a la altura de la fecha y el saludo debajo, en una línea); el dibujo; y debajo la hora (`#clock`) y lo que queda (`#dayleft`), que se actualizan solos. Una cabecera nueva, también. En Vidrieras, una sola placa con el nombre de la luz (`VID_TXT`); `__winTick` hace avanzar la luz sin repintar.
+- «Configuración» se llama «Personalización» (V3.1; la ruta sigue siendo `#/ajustes`). Se entra desde Hoy, no desde Perfil: el botón va en el color de la temática y, en pantalla ancha, con su nombre. Los ajustes de cada módulo siguen siendo «Ajustes». Donde estas notas dicen Ajustes › Avisos, Apariencia o Módulos, es esa pantalla.
 - El día anterior (V2.55, `pastView`, `14_v_today.js`, `#/hoy/<fecha>`): «Ver ayer» en Hoy, hasta una semana atrás. Lo que se marca ahí cuenta para ese día (`completeTask` con `day`, `health.log` con `data-date`, rutinas, agua) y se puede terminar ese día.
 - Cabecera de Hoy en la clásica (V2.56, `14b_odisea.js`): la travesía del día. El barco va del puerto (inicio del día) a Ítaca (fin); cada isla es algo con hora (las tomas y hábitos diarios, no) y dice qué es al tocarla. Sin nombres a la vista, para no repetir lo de la lista. El cielo cambia con la hora («Canto III · El mediodía»); el mar, con la paleta. No lleva sol a propósito: ya lo tiene el Jardín.
 - Terminar el día: con «Otra» se escribe la emoción con palabras propias; se guarda en `end.emo` tal cual.
@@ -127,6 +128,12 @@
 - Numerar las citas (V2.55): apagado de serie, en Ajustes de Pareja, y cada persona elige (`citasNum`). Por cuál van es de los dos (`hitos/cuenta`). Las hechas guardan su número (`plans.num`); las que tienen día siguen la cuenta por orden (`numbers`). En la 25, 50, 75, 100 y luego cada 50 propone ideas especiales (las de `IDEAS` con un 1 al final, que no salen en ningún otro sitio).
 - Hitos (V2.55, colección `hitos`, `#/gente/pareja/hitos`): «Hitos», «Hitos de la misión» y «Hitos en flor». Los ven los dos. El nombre de una idea o un hito de la app nunca supone el género de nadie.
 - Pasos de una cita (V2.51, `plans.steps`): día, hora y `who` (`o` = quien creó el espacio, `g` = la otra persona, vacío = los dos). Los ven los dos en Pareja; en Hoy, Agenda y avisos solo salen a quien se encarga (`__pairSteps`, `__pairSchedule`).
+
+## Ocio: portadas y datos (V3.1, `25b_fichas.js`)
+- Libros: Open Library, sin clave y desde el propio dispositivo (`search`): sale solo el texto buscado, al tocar el botón, nunca al escribir. Prefiere la edición en español. Crédito al pie de Personalización.
+- `media.cover` es «origen:número» (`ol:123`), nunca una dirección; `isCover` lo comprueba también en lo compartido. La portada se enlaza, no se guarda: sin internet queda el dibujo.
+- Lo ya escrito no se toca: solo se rellena lo vacío. En algo ya apuntado, tampoco el título.
+- Google Books, descartado: sus condiciones no encajan. Series y películas, pendientes: su base de datos pide clave, que irá como secreto en el servidor, nunca aquí.
 
 ## Mi gente (V2.52, `35_gente.js`)
 - Cada ficha tiene notas (`people.notas`: le gusta, no le gusta, regalo, otra) y aniversario (`anniv`). Salen donde los cumpleaños. No se comparten nunca.

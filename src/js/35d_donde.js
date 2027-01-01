@@ -614,7 +614,7 @@ reg({
         if (tabNow() === old || store.getLocal('dpTab') === old) goTab(n); return true; } });
   },
   'dp.on'() { const cur = {}; globalThis.__MODS_LIST.forEach(([id]) => { if (id !== 'gamify') cur[id] = globalThis.__modOn(id); }); store.setSettings({ mods: { ...cur, donde: true }, donde: { ...cfg(), visto: true } }); toast('Activado. Lo tienes en Hoy y en Mi espacio.', { emoji: '🔎' }); },
-  'dp.off'() { setCfg({ visto: true }); toast('Vale. Si lo quieres más adelante, está en Configuración › Módulos.'); },
+  'dp.off'() { setCfg({ visto: true }); toast('Vale. Si lo quieres más adelante, está en Personalización › Módulos.'); },
 });
 
 // ---------- Avisos: sin decir qué es ni dónde está, por si alguien ve la pantalla ----------

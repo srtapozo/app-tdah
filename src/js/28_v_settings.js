@@ -63,7 +63,7 @@ function pushState() {
 }
 
 const __default = {
-  title: 'Configuración',
+  title: 'Personalización',
   render() {
     const s = store.settings;
     const sc = cfg();
@@ -74,7 +74,7 @@ const __default = {
     const srv = ui.server;
 
     return `
-      <header class="page-head"><div><p class="eyebrow">Hazla tuya</p><h1>${icon('ajustes')} Configuración</h1></div></header>
+      <header class="page-head"><div><p class="eyebrow">Hazla tuya</p><h1>${icon('ajustes')} Personalización</h1></div></header>
 
       ${group('look', 'sparkle', 'Apariencia', 'Temática, colores y tamaño del texto', `
       ${section('', `
@@ -193,7 +193,7 @@ const __default = {
         <button class="btn ghost sm" data-act="welcome.sample">Cargar datos de ejemplo</button>
         <button class="btn ghost sm danger-text" data-act="data.reset">Borrar todos mis datos</button></div>`)}`)}
 
-      <footer class="bh-foot">${m_logo.full()}<p class="center small muted">BrainHouse · V__VERSION__ · Hecha con cariño, sin culpa 💛</p></footer>`;
+      <footer class="bh-foot">${m_logo.full()}<p class="center small muted">BrainHouse · V__VERSION__ · Hecha con cariño, sin culpa 💛</p><p class="center small muted">Portadas y datos de los libros: <a href="https://openlibrary.org" target="_blank" rel="noopener noreferrer">Open Library</a></p></footer>`;
   },
 };
 

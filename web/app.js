@@ -430,7 +430,7 @@ class Store {
 
   // ---------- Copia de seguridad ----------
   exportJSON() {
-    return { app: 'BrainHouse', version: 1, appVersion: 'V3.0.0.0', exportedAt: new Date().toISOString(), data: this.data };
+    return { app: 'BrainHouse', version: 1, appVersion: 'V3.1.0.0', exportedAt: new Date().toISOString(), data: this.data };
   }
   importJSON(obj) {
     if (!obj?.data) throw new Error('Archivo no válido');
@@ -1055,7 +1055,7 @@ const inboxTasks = () => store.all('tasks', (t) => isOpen(t) && !t.date && !t.pr
   .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 const doneOn = (d) => store.all('tasks', (t) => t.status === 'done' && t.doneDate === d);
 
-// Día «lógico»: antes de la hora de inicio del día (Configuración) todavía cuenta el día anterior para el modo ahorro
+// Día «lógico»: antes de la hora de inicio del día (Personalización) todavía cuenta el día anterior para el modo ahorro
 const bday = () => {
   const n = new Date(), st = String(store.settings.dayStart || '08:00').split(':');
   return n.getHours() * 60 + n.getMinutes() < Number(st[0]) * 60 + Number(st[1] || 0) - 60 ? m_utils.addDays(today(), -1) : today();
@@ -1630,7 +1630,7 @@ const N = {
   hogar: ['Hogar', 'Hábitat', 'La casita', 'El fuego de Hestia'], cocina: ['La nevera', 'Bodega de víveres', 'La cocina', 'La mesa de Deméter'], gastos: ['Mi dinero', 'Misión ERIS', 'El huerto', 'El vellocino de oro'], salud: ['Salud', 'Enfermería', 'El manantial', 'El templo de Asclepio'],
   estudio: ['Estudio', 'Academia espacial', 'La academia botánica', 'La academia de Atenea'], proyectos: ['Proyectos', 'Expediciones', 'Semilleros', 'Los trabajos de Heracles'], objetivos: ['Objetivos del año', 'Destinos', 'Árboles', 'Las manzanas de oro'],
   gente: ['Mi gente', 'Tripulación', 'Mi enredadera', 'El ágora'], ocio: ['Ocio', 'Cubierta de recreo', 'El porche', 'El Parnaso'], ejercicio: ['Ejercicio', 'Entrenamiento', 'El sendero', 'Olimpia'],
-  rescate: ['Rescate', 'Cápsula de rescate', 'El refugio', 'El hilo de Ariadna'], ajustes: ['Configuración', 'Sala de máquinas', 'El cobertizo', 'La fragua de Hefesto'], perfil: ['Perfil', 'Ficha de tripulante', 'Perfil', 'Conócete'],
+  rescate: ['Rescate', 'Cápsula de rescate', 'El refugio', 'El hilo de Ariadna'], ajustes: ['Personalización', 'Sala de máquinas', 'El cobertizo', 'La fragua de Hefesto'], perfil: ['Perfil', 'Ficha de tripulante', 'Perfil', 'Conócete'],
   compartido: ['Compartido', 'Canal abierto', 'Compartido', 'El puente de Iris'],
   pareja: ['Pareja', 'Pareja', 'Pareja', 'La isla de Afrodita'], houston: ['Houston, tengo un problema', 'Houston, tengo un problema', 'Houston, tengo un problema', 'Que decida la Pitia'],
   mensajitos: ['Mensajitos', 'Frecuencia Corazón', 'Flores prensadas', 'Flechas de Eros'],
@@ -1640,7 +1640,7 @@ const N = {
   circulos: ['Círculos', 'Constelaciones', 'Ramos', 'Las polis'], circulo: ['Círculo', 'Constelación', 'Ramo', 'Polis'],
 };
 // Nombre de siempre, en pequeño, bajo el nombre de la temática
-const P = { hoy: 'Hoy', amigos: 'Planes con amigos', hitos: 'Hitos', circulos: 'Grupos de gente', mensajitos: 'Mensajitos', pareja: 'Pareja', donde: '¿Dónde puse…?', bandeja: 'Bandeja', cuaderno: 'Cuadernos', crono: 'Cronómetro', hogar: 'Hogar', cocina: 'Cocina', gastos: 'Dinero', salud: 'Salud', estudio: 'Estudio', proyectos: 'Proyectos', objetivos: 'Objetivos', gente: 'Mi gente', ocio: 'Ocio', ejercicio: 'Ejercicio', rescate: 'Rescate', ajustes: 'Configuración', perfil: 'Perfil', agenda: 'Agenda', avisos: 'Avisos', inicio: 'Mi espacio', archivo: 'Archivo', compartido: 'Compartido' };
+const P = { hoy: 'Hoy', amigos: 'Planes con amigos', hitos: 'Hitos', circulos: 'Grupos de gente', mensajitos: 'Mensajitos', pareja: 'Pareja', donde: '¿Dónde puse…?', bandeja: 'Bandeja', cuaderno: 'Cuadernos', crono: 'Cronómetro', hogar: 'Hogar', cocina: 'Cocina', gastos: 'Dinero', salud: 'Salud', estudio: 'Estudio', proyectos: 'Proyectos', objetivos: 'Objetivos', gente: 'Mi gente', ocio: 'Ocio', ejercicio: 'Ejercicio', rescate: 'Rescate', ajustes: 'Personalización', perfil: 'Perfil', agenda: 'Agenda', avisos: 'Avisos', inicio: 'Mi espacio', archivo: 'Archivo', compartido: 'Compartido' };
 const at = { clasica: 0, espacial: 1, jardin: 2, griega: 3 };
 const name = (id) => N[id]?.[at[globalThis.__skin()]] || N[id]?.[0] || '';
 const plain = (id) => { const n = name(id); return globalThis.__skin() === 'clasica' || !P[id] || n.toLowerCase().includes(P[id].toLowerCase()) ? '' : P[id]; };
@@ -3059,7 +3059,7 @@ const __default = {
           <h1>${space ? 'Órbita de hoy' : `${greeting()}${s.name ? `, ${esc(s.name)}` : ''}`}</h1>
           ${space ? `<p class="muted pm-hi">${greeting()}${s.name ? `, ${esc(s.name)}` : ''}</p>` : ''}
         </div>
-        <div class="head-stack"><a class="icon-btn badge-btn" href="#/bandeja" aria-label="Bandeja: ${inbox.length} pendientes">${icon('bandeja')}${inbox.length ? `<span class="badge">${inbox.length}</span>` : ''}</a><a class="icon-btn badge-btn" href="#/bandeja/cuaderno" aria-label="Cuaderno" title="Cuaderno">${icon('cuaderno')}</a></div>
+        <div class="head-stack"><a class="icon-btn badge-btn" href="#/bandeja" aria-label="Bandeja: ${inbox.length} pendientes">${icon('bandeja')}${inbox.length ? `<span class="badge">${inbox.length}</span>` : ''}</a><a class="icon-btn badge-btn" href="#/bandeja/cuaderno" aria-label="Cuaderno" title="Cuaderno">${icon('cuaderno')}</a><a class="icon-btn perso-btn" href="#/ajustes" aria-label="Personalización" title="Personalización">${icon('ajustes')}<span class="perso-t">Personalización</span></a></div>
       </header>`;
     const dayCtl = `<section class="day-block" aria-label="Inicio y final del día">
         <div class="day-ctl">
@@ -3281,7 +3281,7 @@ function openDayPast(d) {
   });
 }
 reg({
-  'notif.no'() { store.setLocal('notifNo', true); toast('Vale. Se activan cuando quieras en Configuración › Avisos.'); store.emit({ ui: true }); },
+  'notif.no'() { store.setLocal('notifNo', true); toast('Vale. Se activan cuando quieras en Personalización › Avisos.'); store.emit({ ui: true }); },
   'past.end'(el) { openDayPast(el.dataset.d); },
   'past.task'(el) { m_core.completeTask(el.dataset.id, { day: el.dataset.d }); },
   'past.water'(el) { const { d, v } = el.dataset, n = Math.max(0, (Number(store.get('days', d)?.water) || 0) + Number(v)); patchDay(d, { water: n }); },
@@ -5146,7 +5146,7 @@ const __default = {
       ${groups.map(([g, ids]) => `<section class="space-group"><h3 class="section-title">${g}</h3><div class="${box}">${ids.map(row).join('')}</div></section>`).join('')}
       <section class="space-group"><h3 class="section-title">Con otras personas</h3><div class="${box}">${row('compartido')}</div></section>
       ${globalThis.__find.offer()}
-      ${!groups.length ? '<p class="muted">Aún no tienes módulos activos. Puedes activarlos en Configuración.</p>' : ''}
+      ${!groups.length ? '<p class="muted">Aún no tienes módulos activos. Puedes activarlos en Personalización.</p>' : ''}
     `;
   },
 };
@@ -7842,6 +7842,83 @@ reg({
 return { aboutCard, default: __default, healthOn, plural };
 })();
 
+// ===== js/fichas.js · Portada y datos de los libros (V3.1) =====
+// Busca en Open Library (sin clave). Solo sale el texto que se busca; la portada se enlaza, no se guarda.
+// `cover` es siempre «origen:número», nunca una dirección: así un dato compartido o importado no puede cargar cualquier cosa.
+const m_fichas = (() => {
+const { esc } = m_utils;
+const { svg } = m_icons;
+const OL = 'https://openlibrary.org';
+const EMO = { serie: '📺', libro: '📖', peli: '🎬' };
+const isCover = (c) => /^ol:\d{1,12}$/.test(c || '');
+const coverUrl = (c) => (isCover(c) ? `https://covers.openlibrary.org/b/id/${c.slice(3)}-M.jpg?default=false` : '');
+// Sin portada, o sin internet, queda el dibujo de siempre
+const cover = (m, cls = '') => `<span class="cov ${cls}" aria-hidden="true">${EMO[m.type] || '📖'}${isCover(m.cover) ? `<img src="${coverUrl(m.cover)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>`;
+const byline = (m) => [m.author, m.year].filter(Boolean).map((x) => esc(x)).join(' · ');
+
+async function get(path) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 15000);
+  try {
+    const r = await fetch(OL + path, { signal: c.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
+    if (!r.ok) throw new Error(String(r.status));
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+const txt = (v, n) => String(v ?? '').replace(/[<>"`]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
+const int = (v) => (Number(v) > 0 && Number(v) < 1e12 ? Math.round(Number(v)) : 0);
+// De cada libro se prefiere la edición en español, si la hay
+function toFicha(d) {
+  const e = d.editions?.docs?.[0], es = !!e?.language?.includes('spa'), pic = int((es && e.cover_i) || d.cover_i || e?.cover_i);
+  return { title: txt((es && e.title) || d.title, 160), author: txt((d.author_name || []).slice(0, 2).join(', '), 120), year: int(d.first_publish_year) || '', pages: int(d.number_of_pages_median) || '', cover: pic ? `ol:${pic}` : '', es, ed: es && /^\/books\/OL\d+M$/.test(e.key || '') ? e.key : '' };
+}
+async function search(text) {
+  const q = new URLSearchParams({ q: text, lang: 'es', limit: '8', fields: 'key,title,author_name,first_publish_year,number_of_pages_median,cover_i,editions,editions.key,editions.title,editions.language,editions.cover_i' });
+  return ((await get(`/search.json?${q}`)).docs || []).map(toFicha).filter((f) => f.title);
+}
+// Las páginas de esa edición; si no las dice, las habituales del libro
+async function pagesOf(f) {
+  if (!f.ed) return f.pages;
+  try { return int((await get(`${f.ed}.json`)).number_of_pages) || f.pages; } catch { return f.pages; }
+}
+
+// Dentro del editor de Ocio. Lo que ya estaba escrito no se toca nunca: solo se rellena lo vacío (o lo que puso una búsqueda anterior)
+function mount(form, m) {
+  const box = form.querySelector('[data-fichas]'), by = (n) => form.querySelector(`[name=${n}]`);
+  let cur = { cover: isCover(m?.cover) ? m.cover : '', year: m?.year || '' }, list = null, state = '', turn = 0;
+  const auto = {};
+  const fill = (name, v) => { const el = by(name); if (!el || !v || (el.value.trim() && el.value !== auto[name])) return; el.value = auto[name] = String(v); };
+  const paint = () => {
+    box.innerHTML = `${cur.cover && !list ? `<div class="fi-now">${cover({ type: 'libro', cover: cur.cover }, 'big')}<div class="fi-side"><strong>${esc(by('title').value)}</strong><span class="small muted">${byline({ author: by('author').value, year: cur.year })}</span>
+        <div class="quick-row"><button type="button" class="btn soft sm" data-fi="go">Buscar otra</button><button type="button" class="btn ghost sm" data-fi="off">Quitar portada</button></div></div></div>`
+      : `<button type="button" class="btn soft fi-go" data-fi="go" ${state === 'busy' ? 'disabled' : ''}>${svg('lupa')} ${state === 'busy' ? 'Buscando…' : 'Buscar portada y datos'}</button>`}
+      <div role="status">${state === 'none' ? '<p class="small muted">No lo he encontrado. Prueba a añadir el autor o sigue a mano, como siempre.</p>' : state === 'fail' ? '<p class="small muted">Ahora mismo no puedo buscar. Puedes seguir a mano y probar en otro momento.</p>' : state === 'empty' ? '<p class="small muted">Escribe antes el título y te enseño los que encuentre.</p>' : ''}</div>
+      ${list?.length ? `<div class="fi-list">${list.map((f, i) => `<button type="button" class="fi-opt" data-fi="pick" data-i="${i}">${cover({ type: 'libro', cover: f.cover })}<span class="fi-side"><strong>${esc(f.title)}</strong><span class="small muted">${[byline(f), f.pages && `${f.pages} págs`, f.es && 'en español'].filter(Boolean).join(' · ')}</span></span></button>`).join('')}</div>
+        <button type="button" class="btn ghost sm" data-fi="close">Ninguno de estos</button>` : ''}`;
+  };
+  box.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-fi]'); if (!b) return;
+    const what = b.dataset.fi, me = ++turn;
+    if (what === 'off') { cur = { cover: '', year: '' }; state = ''; paint(); return; }
+    if (what === 'close') { list = null; state = ''; paint(); return; }
+    if (what === 'pick') {
+      const f = list[+b.dataset.i];
+      cur = { cover: f.cover, year: f.year }; list = null; state = '';
+      if (!m) by('title').value = f.title; // en uno ya apuntado, el título es el suyo
+      fill('author', f.author); fill('totalP', f.pages); paint(); box.scrollIntoView({ block: 'nearest' });
+      const n = await pagesOf(f); if (me === turn && form.isConnected) fill('totalP', n);
+      return;
+    }
+    const q = [by('title').value, auto.author === by('author').value ? '' : by('author').value].map((x) => x.trim()).filter(Boolean).join(' ');
+    if (!by('title').value.trim()) { state = 'empty'; list = null; paint(); by('title').focus(); return; }
+    state = 'busy'; list = []; paint();
+    try { const r = await search(q); if (me !== turn || !form.isConnected) return; list = r.length ? r : null; state = r.length ? '' : 'none'; } catch { if (me !== turn || !form.isConnected) return; list = null; state = 'fail'; }
+    paint();
+  });
+  paint();
+  return { data: () => ({ cover: cur.cover, year: cur.year }) };
+}
+return { cover, byline, isCover, mount, toFicha };
+})();
 // ===== js/views/personal.js =====
 const m_views_personal = (() => {
 const { store } = m_store;
@@ -7942,6 +8019,7 @@ const PLATFORMS = ['Netflix', 'Prime Video', 'Disney+', 'Max', 'Filmin'];
 const WHERE = { cine: '🍿 Cine', casa: '🛋️ Casa' };
 const platformsNow = () => [...new Set([...PLATFORMS, ...store.all('media').map((m) => m.platform).filter(Boolean)])];
 const ui = { mtype: 'todos' };
+let ficha = null; // la portada elegida en el editor abierto
 
 // ---- Ocio V2.1: fechas, avance y previsión de fin ----
 const { diffDays: _dd, addDays: _ad, fmtDur: _fd } = m_utils;
@@ -7993,10 +8071,11 @@ function mediaEditor(m = null) {
     title: m ? 'Editar' : 'Añadir a mi lista',
     body: `${field('Tipo', chips('type', Object.entries(MTYPE).map(([k, l]) => ({ v: k, l })), v.type))}
       ${field('Título', `<input name="title" required value="${esc(v.title)}" ${m ? '' : 'autofocus'}>`)}
+      <div class="ocio-ficha" data-fichas></div>
       ${field('Estado', chips('status', Object.entries(MSTATUS).map(([k, l]) => ({ v: k, l })), v.status))}
       <div class="grid2">${field('Fecha de inicio', `<input type="date" name="startDate" value="${esc(v.startDate || '')}">`)}${field('Fecha final (prevista o real)', `<input type="date" name="endDate" value="${esc(v.endDate || '')}">`)}</div>
       <div class="grid2 ocio-video">${field('Minutos totales', `<input name="totalH" inputmode="numeric" value="${v.type !== 'libro' && v.total ? Math.round(num(v.total) * 60) : ''}" placeholder="Ej.: 120">`)}${field('Minutos ya vistos', `<input name="usedH" inputmode="numeric" value="${v.type !== 'libro' && v.used ? Math.round(num(v.used) * 60) : ''}" placeholder="Ej.: 45">`)}</div>
-      <div class="ocio-libro"><div class="grid2">${field('Páginas totales', `<input name="totalP" inputmode="numeric" value="${v.type === 'libro' ? esc(v.total || '') : ''}" placeholder="Ej.: 320">`)}${field('Páginas leídas', `<input name="usedP" inputmode="numeric" value="${v.type === 'libro' ? esc(v.used || '') : ''}" placeholder="Ej.: 80">`)}</div>
+      <div class="ocio-libro">${field('Autor', `<input name="author" maxlength="120" value="${esc(v.author || '')}" placeholder="Opcional">`)}<div class="grid2">${field('Páginas totales', `<input name="totalP" inputmode="numeric" value="${v.type === 'libro' ? esc(v.total || '') : ''}" placeholder="Ej.: 320">`)}${field('Páginas leídas', `<input name="usedP" inputmode="numeric" value="${v.type === 'libro' ? esc(v.used || '') : ''}" placeholder="Ej.: 80">`)}</div>
       ${field('Minutos que tardo en leer 10 páginas', `<input name="min10" inputmode="decimal" value="${esc(rm)}" placeholder="Ej.: 15">`, 'Se guarda para todos tus libros.')}</div>
       <div class="ocio-where">${field('¿Dónde?', chips('where', Object.entries(WHERE).map(([k, l]) => ({ v: k, l })), v.where || ''))}
       <div class="ocio-platform">${field('Plataforma', chips('platform', platformsNow().map((x) => ({ v: x, l: esc(x) })), v.platform || '') + '<input name="platformOther" maxlength="30" placeholder="Otra plataforma" autocomplete="off">')}</div></div>
@@ -8009,11 +8088,13 @@ function mediaEditor(m = null) {
       const sync = () => {
         const book = form.querySelector('[name=type]:checked')?.value === 'libro';
         form.querySelector('.ocio-libro').hidden = !book;
+        form.querySelector('.ocio-ficha').hidden = !book;
         form.querySelector('.ocio-video').hidden = book;
         form.querySelector('.ocio-where').hidden = book;
         form.querySelector('.ocio-platform').hidden = form.querySelector('[name=where]:checked')?.value === 'cine';
       };
       form.addEventListener('change', sync);
+      ficha = m_fichas.mount(form, m);
       sync();
     },
     onSubmit(o) {
@@ -8027,6 +8108,7 @@ function mediaEditor(m = null) {
       store.put('media', {
         ...(m || {}), type: o.type || 'serie', title: o.title, status: o.status || 'pendiente', rating: Number(o.rating) || 0, notes: o.notes,
         where: where || (platform ? 'casa' : ''), platform,
+        ...(book ? { author: String(o.author || '').trim(), ...ficha.data() } : m ? { author: '', year: '', cover: '' } : {}),
         startDate: o.startDate || null, endDate: o.endDate || (justDone ? today() : null),
         total: book ? num(o.totalP) || '' : num(o.totalH) / 60 || '', used: book ? num(o.usedP) || '' : num(o.usedH) / 60 || '',
       });
@@ -8132,9 +8214,9 @@ const Leisure = {
         ${Object.entries(MSTATUS).map(([k, l]) => {
           const list = all.filter((m) => m.status === k);
           return `<h3 class="section-title">${l} <span class="muted small">(${list.length})</span></h3>
-          ${list.length ? `<div class="list">${list.map((m) => `<div class="row">
-            <button class="row-main" ${m.sp ? (m.can ? `data-act="sh.item2" ${X.at(m, 'media')}` : 'disabled') : `data-act="media.edit" data-id="${m.id}"`}><span class="row-title">${MTYPE[m.type].split(' ')[0]} ${esc(m.title)}</span>
-            <span class="row-meta">${m.sp ? `${X.tag(m)} · ` : ''}${MTYPE[m.type].split(' ')[1]}${m.rating ? ` · ${'★'.repeat(m.rating)}` : ''}${m.notes ? ` · ${esc(m.notes)}` : ''}</span></button>
+          ${list.length ? `<div class="list">${list.map((m) => `<div class="row media-row">${m_fichas.cover(m)}
+            <button class="row-main" ${m.sp ? (m.can ? `data-act="sh.item2" ${X.at(m, 'media')}` : 'disabled') : `data-act="media.edit" data-id="${m.id}"`}><span class="row-title">${esc(m.title)}</span>
+            <span class="row-meta">${m.sp ? `${X.tag(m)} · ` : ''}${m_fichas.byline(m) || MTYPE[m.type].split(' ')[1]}${m.rating ? ` · ${'★'.repeat(m.rating)}` : ''}${m.notes ? ` · ${esc(m.notes)}` : ''}</span></button>
             ${k !== 'visto' && (!m.sp || m.can) ? `<button class="btn ghost sm" ${m.sp ? `data-act="sh.mnext" ${X.at(m)}` : `data-act="media.next" data-id="${m.id}"`}>${k === 'pendiente' ? '▶ Empezar' : '✓ Terminar'}</button>` : ''}</div>`).join('')}</div>` : ''}`;
         }).join('')}`;
     }
@@ -8366,7 +8448,7 @@ function pushState() {
 }
 
 const __default = {
-  title: 'Configuración',
+  title: 'Personalización',
   render() {
     const s = store.settings;
     const sc = cfg();
@@ -8377,7 +8459,7 @@ const __default = {
     const srv = ui.server;
 
     return `
-      <header class="page-head"><div><p class="eyebrow">Hazla tuya</p><h1>${icon('ajustes')} Configuración</h1></div></header>
+      <header class="page-head"><div><p class="eyebrow">Hazla tuya</p><h1>${icon('ajustes')} Personalización</h1></div></header>
 
       ${group('look', 'sparkle', 'Apariencia', 'Temática, colores y tamaño del texto', `
       ${section('', `
@@ -8496,7 +8578,7 @@ const __default = {
         <button class="btn ghost sm" data-act="welcome.sample">Cargar datos de ejemplo</button>
         <button class="btn ghost sm danger-text" data-act="data.reset">Borrar todos mis datos</button></div>`)}`)}
 
-      <footer class="bh-foot">${m_logo.full()}<p class="center small muted">BrainHouse · V3.0.0.0 · Hecha con cariño, sin culpa 💛</p></footer>`;
+      <footer class="bh-foot">${m_logo.full()}<p class="center small muted">BrainHouse · V3.1.0.0 · Hecha con cariño, sin culpa 💛</p><p class="center small muted">Portadas y datos de los libros: <a href="https://openlibrary.org" target="_blank" rel="noopener noreferrer">Open Library</a></p></footer>`;
   },
 };
 
@@ -8777,6 +8859,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V3.1.0.0', 'Tus libros, con portada: busca por el título y se rellenan solos el autor, el año y las páginas. Y «Configuración» pasa a llamarse «Personalización» y está en Hoy, junto a la Bandeja y el Cuaderno'],
   ['V3.0.0.0', 'BrainHouse 3: el widget te deja iniciar el día por la mañana y terminarlo por la noche, con sus preguntas. En Vidrieras, el unicornio en Mi espacio. Y adiós al último «App TDAH»'],
   ['V2.77.0.0', 'Dos widgets para la pantalla de inicio en la app de Android, con tu temática: «Ahora toca» y uno pequeño para apuntar o ir a Rescate'],
   ['V2.76.0.0', 'Con el fondo Vidrieras, cada ejercicio es un trozo de vidrio: el mes llena de color una ventana gótica y el año, un rosetón con un pétalo por mes'],
@@ -9068,7 +9151,7 @@ const Perfil = {
   render() {
     const s = store.settings;
     return `
-      <header class="page-head"><div><h1>Perfil</h1></div><a class="icon-btn" href="#/ajustes" aria-label="Configuración" title="Configuración">${svg('ajustes')}</a></header>
+      <header class="page-head"><div><h1>Perfil</h1></div></header>
       <section class="card profile-card">
         <div class="profile-avatar">${avatarHTML('xl')}</div>
         <div class="field"><label for="prof-name">¿Cómo te llamo?</label>
@@ -9081,8 +9164,7 @@ const Perfil = {
         </div>
         <p class="muted small">La foto se queda solo en este dispositivo.</p>
       </section>
-      ${m_views_health.aboutCard()}
-      <div class="stack"><a class="btn" href="#/ajustes">${svg('ajustes')} Ir a Configuración</a></div>`;
+      ${m_views_health.aboutCard()}`;
   },
 };
 
@@ -9270,7 +9352,7 @@ store.on((info) => { if (info.data || info.remote) checkBig(); });
 
 // Regalos de bienvenida, primeras tareas y cumpleaños
 let busyS = false;
-const STARTER = ['Terminar una tarea', 'Revisa en la Configuración si quieres seguir con la Gamificación', 'Ve a Configuración y activa un módulo'];
+const STARTER = ['Terminar una tarea', 'Revisa en Personalización si quieres seguir con la Gamificación', 'Ve a Personalización y activa un módulo'];
 function checkStarter() {
   if (!gOn() || busyS) return;
   busyS = true;
@@ -9419,10 +9501,7 @@ function gameCard() {
     h = h.includes(a1) ? h.replace(a1, (m) => m + modeChips) : h + modeChips;
     const a2 = 'placeholder="Tu nombre"></div>';
     h = h.includes(a2) ? h.replace(a2, (m) => m + bio) : h + bio;
-    const a3 = '<div class="stack"><a class="btn" href="#/ajustes">';
-    const extra = profileSummary() + gameCard();
-    h = h.includes(a3) ? h.replace(a3, (m) => extra + m) : h + extra;
-    return h;
+    return h + profileSummary() + gameCard();
   };
 }
 {
@@ -9779,7 +9858,7 @@ reg({
 const exMode = () => (globalThis.__space() ? 'galaxia' : globalThis.__isBasic?.() ? 'lista' : 'escena');
 const exName = () => (globalThis.__space() ? 'Entrenamiento de astronauta' : 'Ejercicio');
 const exSettings = () => '';
-globalThis.__ejercicioSet = () => globalThis.__setSec('Temática', '<p class="small muted">Clásica: manta de retales o, con el fondo Vidrieras, una ventana que se va llenando de color y un rosetón con el año. Griega: sandalias sobre la isla. Jardín: plantas. Espacial: Entrenamiento de astronauta. Se elige en Configuración › Apariencia.</p>');
+globalThis.__ejercicioSet = () => globalThis.__setSec('Temática', '<p class="small muted">Clásica: manta de retales o, con el fondo Vidrieras, una ventana que se va llenando de color y un rosetón con el año. Griega: sandalias sobre la isla. Jardín: plantas. Espacial: Entrenamiento de astronauta. Se elige en Personalización › Apariencia.</p>');
 const Exercise = {
   get title() { return exName(); },
   mount() { m_vidriera.mount(); },
@@ -13016,7 +13095,7 @@ globalThis.__gastosSet = () => {
   const days = (cur) => optList(Array.from({ length: 31 }, (_, i) => [i + 1, `Día ${i + 1}`]), cur);
   const range = (sc) => `Ahora: ${monthName(periodOf(today(), sc))}, del ${fmtShort(startOf(periodOf(today(), sc), sc))} al ${fmtShort(lastDay(periodOf(today(), sc), sc))}.`;
   return sec('Cuándo empieza tu mes', field('Tu mes', `<select data-change="er.start">${days(startDayOf('personal'))}</select>`, range('personal')) + field(`El mes de ${T('la Estación', 'casa')}`, `<select data-change="er.startcasa">${days(startDayOf('casa'))}</select>`, range('casa')) + '<small class="hint">Lo que ya tenías apuntado se queda en el mes donde está.</small>')
-  + sec('Tema', `<p class="small muted">La temática (clásica o espacial) se elige en Configuración › Apariencia.</p>` + setToggle('eris.radar', radarOn(), T('En ruta (próximos pagos)', 'Próximos pagos'), 'Su pestaña, y el impacto de cada pago'))
+  + sec('Tema', `<p class="small muted">La temática (clásica o espacial) se elige en Personalización › Apariencia.</p>` + setToggle('eris.radar', radarOn(), T('En ruta (próximos pagos)', 'Próximos pagos'), 'Su pestaña, y el impacto de cada pago'))
     + sec('Recordatorio de los pagos de cada mes', `<div class="ag-modes gx-tabs gx-two">${tabs([{ id: 'dia', label: 'El día del cargo' }, { id: 'semana', label: 'Semanal' }, { id: 'quincena', label: 'Quincenal' }, { id: 'mes', label: 'Mensual' }], get('moneyFreq', 'dia'), 'er.freq')}</div><small class="hint">Cuándo salen en Avisos. Los pagos sueltos, semanales y quincenales salen siempre en su día, y los diarios se quedan fijos.</small>`)
     + sec(`Lo de casa en mi ${fuelName()}`, `<select data-change="eris.home" aria-label="Qué se descuenta de lo de casa">${optList(HOME_MODE, homeMode())}</select>`)
     + sec(`Facturas de ${T('la Estación', 'casa')}`, `<select data-change="eris.bills" aria-label="Cómo se pagan las facturas">${optList([['joint', 'Salen de la cuenta conjunta'], ['who', 'Cada factura dice quién la paga']], store.settings.billsMode || 'joint')}</select>${store.settings.billsMode === 'who' ? setToggle('eris.owe', !!store.settings.billsOwe, 'Calcular cómo igualarlo', 'A partes iguales, solo como orientación') : ''}`)
@@ -13113,7 +13192,7 @@ const { endSummary } = m_views_today;
 
 const isBasic = () => !!day().battery;
 const ld = () => globalThis.__bday?.() || today();
-// Módulos activables (Configuración): por defecto solo Agenda y Gamificación
+// Módulos activables (Personalización): por defecto solo Agenda y Gamificación
 const MODS_LIST = [['agenda', '🗓️ Agenda'], ['estudio', '📚 Estudio'], ['hogar', '🏠 Hogar'], ['cocina', '🛒 La nevera'], Object.defineProperty(['gastos', ''], 1, { get: () => `💶 ${globalThis.__eris.name()}` }), Object.defineProperty(['salud', ''], 1, { get: () => `💚 ${globalThis.__space() ? 'Enfermería' : 'Salud'}` }), ['gente', '💛 Mi gente'], ['donde', '🔎 ¿Dónde puse…?'], ['proyectos', '🗂️ Proyectos'], ['ocio', '🎬 Ocio'], ['objetivos', '🎯 Objetivos del año'], ['crono', '⏱️ Cronómetro'], ['archivo', '🗃️ Archivo'], ['gamify', '🎮 Gamificación']];
 globalThis.__MODS_LIST = MODS_LIST;
 const OFF = ['donde']; // los módulos que llegan después vienen apagados: nadie se los encuentra puestos
@@ -13781,7 +13860,7 @@ const SHAPE = {
   events: (r) => ({ ...by(r), title: str(r.title), date: date(r.date), endDate: date(r.endDate), time: time(r.time), duration: int(r.duration), important: !!r.important, location: str(r.location, 120), notes: long(r.notes, 4000) }),
   menus: (r) => ({ days: menuDays(r.days) }),
   recipes: (r) => ({ name: str(r.name, 120), servings: int(r.servings) || 2, minutes: int(r.minutes) || 0, ingText: long(r.ingText, 5000), notes: long(r.notes, 5000) }),
-  media: (r) => ({ where: r.where === 'cine' || r.where === 'casa' ? r.where : '', platform: str(r.platform, 30), type: word(r.type), title: str(r.title), status: word(r.status), rating: Math.min(5, int(r.rating) || 0), notes: long(r.notes, 2000), startDate: date(r.startDate), endDate: date(r.endDate), total: str(r.total, 12), used: str(r.used, 12) }),
+  media: (r) => ({ where: r.where === 'cine' || r.where === 'casa' ? r.where : '', platform: str(r.platform, 30), type: word(r.type), title: str(r.title), ...(r.author ? { author: str(r.author, 120) } : {}), ...(int(r.year) ? { year: int(r.year) } : {}), ...(m_fichas.isCover(r.cover) ? { cover: r.cover } : {}), status: word(r.status), rating: Math.min(5, int(r.rating) || 0), notes: long(r.notes, 2000), startDate: date(r.startDate), endDate: date(r.endDate), total: str(r.total, 12), used: str(r.used, 12) }),
   plans: (r) => ({ title: str(r.title), date: date(r.date), time: time(r.time), notes: long(r.notes, 2000), done: !!r.done, ...(r.pair ? { pair: true, idea: word(r.idea), by: str(r.by, 30), ...(int(r.num) ? { num: Math.min(99999, int(r.num)) } : {}), ...(face(r.rate?.o) || face(r.rate?.g) ? { rate: { ...(face(r.rate.o) ? { o: face(r.rate.o) } : {}), ...(face(r.rate.g) ? { g: face(r.rate.g) } : {}) } } : {}), ...(Array.isArray(r.steps) ? { steps: r.steps.slice(0, 30).map((x) => ({ id: word(x?.id), text: str(x?.text, 120), day: date(x?.day) || '', time: time(x?.time) || '', who: ['o', 'g'].includes(x?.who) ? x.who : '', done: !!x?.done })) } : {}) } : {}) }),
   meta: (r) => ({ name: str(r.name, 40), ...(Array.isArray(r.on) ? { on: r.on.slice(0, 20).map(word) } : {}) }),
   bills: (r) => ({ ...(r.who ? { who: str(r.who, 30) } : {}), name: str(r.name, 60), amount: eurNum(r.amount), month: ym(r.month) }),
@@ -16445,7 +16524,7 @@ reg({
         if (tabNow() === old || store.getLocal('dpTab') === old) goTab(n); return true; } });
   },
   'dp.on'() { const cur = {}; globalThis.__MODS_LIST.forEach(([id]) => { if (id !== 'gamify') cur[id] = globalThis.__modOn(id); }); store.setSettings({ mods: { ...cur, donde: true }, donde: { ...cfg(), visto: true } }); toast('Activado. Lo tienes en Hoy y en Mi espacio.', { emoji: '🔎' }); },
-  'dp.off'() { setCfg({ visto: true }); toast('Vale. Si lo quieres más adelante, está en Configuración › Módulos.'); },
+  'dp.off'() { setCfg({ visto: true }); toast('Vale. Si lo quieres más adelante, está en Personalización › Módulos.'); },
 });
 
 // ---------- Avisos: sin decir qué es ni dónde está, por si alguien ve la pantalla ----------
@@ -16883,9 +16962,9 @@ function openWelcome() {
   const card = (v, ico, t, s, on) => `<button type="button" class="energy-opt ${on ? 'on' : ''}" data-act="rt.start" data-v="${v}"><span class="eo-e">${svg(ico)}</span><span><strong>${t}</strong><small>${s}</small></span></button>`;
   openSheet({
     title: 'Empecemos a tu ritmo',
-    body: `<div class="bh-hello">${m_logo.full()}</div>${m_store.noSave ? `<p class="hint-card">${m_store.noSave}</p>` : ''}<p class="muted">Aquí no hay prisa ni culpa. Puedes cambiarlo cuando quieras en Configuración.</p>
+    body: `<div class="bh-hello">${m_logo.full()}</div>${m_store.noSave ? `<p class="hint-card">${m_store.noSave}</p>` : ''}<p class="muted">Aquí no hay prisa ni culpa. Puedes cambiarlo cuando quieras en Personalización.</p>
       <p class="label">¿Qué aspecto te gusta más?</p>${globalThis.__skinCards(globalThis.__skin())}
-<div class="navq" ${globalThis.__skin() === 'clasica' ? 'hidden' : ''}><p class="label">¿Qué nombres quieres en los menús?</p><div class="chips">${[['', 'Con nombres de la temática'], ['1', 'Con nombres normales']].map(([v, l]) => `<button type="button" class="chip-btn ${!!store.settings.navPlain === !!v ? 'on' : ''}" aria-pressed="${!!store.settings.navPlain === !!v}" data-act="nav.names" data-v="${v}">${l}</button>`).join('')}</div><p class="muted small">Los iconos son los de la temática en los dos casos. Puedes cambiarlo en Configuración.</p></div>
+<div class="navq" ${globalThis.__skin() === 'clasica' ? 'hidden' : ''}><p class="label">¿Qué nombres quieres en los menús?</p><div class="chips">${[['', 'Con nombres de la temática'], ['1', 'Con nombres normales']].map(([v, l]) => `<button type="button" class="chip-btn ${!!store.settings.navPlain === !!v ? 'on' : ''}" aria-pressed="${!!store.settings.navPlain === !!v}" data-act="nav.names" data-v="${v}">${l}</button>`).join('')}</div><p class="muted small">Los iconos son los de la temática en los dos casos. Puedes cambiarlo en Personalización.</p></div>
       <p class="label">¿Con cuánto empezamos?</p>
       ${card('minimo', 'heart', 'Lo mínimo', 'Con una rutina pequeña')}
       ${card('ritmo', 'plus', 'A mi ritmo', 'Voy sumando cosas poco a poco (sugerido)', true)}
@@ -16897,7 +16976,7 @@ function openWelcome() {
 function openBring() {
   openSheet({
     title: 'Traer mis cosas',
-    body: `<p>En el sitio donde ya la usas, entra en <strong>Configuración › Datos y ayuda › Sincronizar</strong> y pon un código. Escribe aquí el mismo y aparecerá todo, con tus ajustes.</p>
+    body: `<p>En el sitio donde ya la usas, entra en <strong>Personalización › Datos y ayuda › Sincronizar</strong> y pon un código. Escribe aquí el mismo y aparecerá todo, con tus ajustes.</p>
       <div class="stack"><button type="button" class="btn primary" data-act="sync.setup" data-have="1">Tengo mi código</button>
       <label class="btn soft file-btn">${svg('upload')} Tengo una copia guardada<input type="file" accept="application/json,.json" data-change="backup.import" hidden></label></div>`,
   });
@@ -16921,7 +17000,7 @@ reg({
   },
   'rt.start'(el) {
     const v = el.dataset.v; closeSheet();
-    if (v === 'todo') { setMods(true); setRt({ mode: 'todo', start: today(), a: rt()?.a || {} }); toast('Todo activado. Las rutinas pequeñas las tienes en Configuración.', { emoji: '🌱' }); return; }
+    if (v === 'todo') { setMods(true); setRt({ mode: 'todo', start: today(), a: rt()?.a || {} }); toast('Todo activado. Las rutinas pequeñas las tienes en Personalización.', { emoji: '🌱' }); return; }
     setMods(true); setRt({ mode: v, start: today(), a: { ...(rt()?.a || {}), ...startAreas(['manana']) } });
     toast('Listo. Empezamos con una rutina pequeña.', { emoji: '🌱' }); location.hash = '#/hoy';
   },
@@ -17445,7 +17524,7 @@ const ART = {
 };
 const SHIP = { 'wi-espacial_noche': [0.5, 0.4], 'wi-espacial_alba': [0.44, 0.26], 'wi-espacial_dia': [0.33, 0.46], 'wi-espacial_ocaso': [0.56, 0.3] }; // dónde va tu nave en cada cielo
 const style = (cls) => { const e = document.createElement('i'); e.className = cls; e.style.cssText = 'position:absolute;width:0;height:0'; document.body.append(e); const u = getComputedStyle(e).backgroundImage.match(/^url\(["']?(.*?)["']?\)$/)?.[1] || ''; e.remove(); return u; };
-const stamp = (u) => (u.match(/\?v=(\w+)/)?.[1] || 'V3.0.0.0'.replace(/\W/g, '')).slice(0, 12);
+const stamp = (u) => (u.match(/\?v=(\w+)/)?.[1] || 'V3.1.0.0'.replace(/\W/g, '')).slice(0, 12);
 const ship = () => { const c = globalThis.__hangar?.() || {}; return [c.hull, c.fins, c.trail].join('').replace(/\W/g, ''); };
 const nameOf = (cls) => `${cls}-${stamp(style(cls))}${SHIP[cls] ? `-${ship()}` : ''}`;
 function look(skin) {
@@ -17640,7 +17719,7 @@ function unifyHead(root, r) {
 }
 function render(fresh = false) {
   const r = parseRoute();
-  if (!globalThis.__modOn(r.name)) { toast('Ese módulo está desactivado. Puedes activarlo en Configuración.', { emoji: '⚙️' }); location.hash = '#/ajustes'; return; }
+  if (!globalThis.__modOn(r.name)) { toast('Ese módulo está desactivado. Puedes activarlo en Personalización.', { emoji: '⚙️' }); location.hash = '#/ajustes'; return; }
   if (globalThis.__isBasic?.() && !globalThis.__basicAllowed(r)) { globalThis.__basicBlocked?.(); location.hash = '#/hoy'; return; }
   const view = ROUTES[r.name];
   const root = document.getElementById('view');
@@ -17707,7 +17786,7 @@ function vidNow() {
   return { k: a ? a[1] : 'h', over: mix > .02 ? `<i class="vid-${b[1]}" style="opacity:${mix.toFixed(2)}"></i>` : '' };
 }
 const winNow = () => { const h = new Date().getHours(); return h >= 21 || h < 7 ? 'noche' : h >= 18 ? 'tarde' : 'dia'; };
-// La cabecera de Hoy lleva lo mismo en todas las temáticas: fecha, saludo, Bandeja y Cuaderno; el dibujo; y la hora con lo que queda de día
+// La cabecera de Hoy lleva lo mismo en todas las temáticas: fecha, saludo, Bandeja, Cuaderno y Personalización; el dibujo; y la hora con lo que queda de día
 function winScene({ head, clock = '', txt = '' }) {
   const vid = m_theme.vidOn(), v = vid && vidNow();
   return `<div class="win ${vid ? 'vid' : ''}">${head}${vid ? `<div class="vid-img vid-${v.k}" role="img" aria-label="Una capilla con tres vidrieras: un unicornio, un dragón y un fénix">${v.over}</div>` : `<div class="win-img win-${winNow()}" role="img" aria-label="Tu rincón de lectura, con el gato dormido"></div>`}
@@ -17729,7 +17808,7 @@ function renderNav(active) {
     <span class="nav-ico">${sp ? m_espacio.navIcon(id) : globalThis.__garden() ? m_garden.navIcon(id) : globalThis.__greek() ? m_griega.navIcon(id) : icon(id)}${id === 'avisos' && alert ? '<i class="nav-dot" title="Hay avisos nuevos"></i>' : ''}${id === 'hoy' && love ? `<i class="nav-love" role="img" aria-label="Tienes un mensajito" title="Tienes un mensajito">${svg('heart')}</i>` : ''}</span><span class="nav-label">${m_store.store.settings.navPlain ? Object.fromEntries(NAV)[id] : m_names.short(id)}</span></a>`).join('');
 }
 
-// Cabecera fija: Ajustes y Perfil (con tu icono o foto) siempre a mano arriba a la derecha
+// Cabecera fija: Energía y Perfil (con tu icono o foto) siempre a mano arriba a la derecha
 function renderTop(name) {
   const top = document.getElementById('top');
   const hide = name === 'enfoque';

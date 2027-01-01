@@ -100,7 +100,7 @@ const N = {
   hogar: ['Hogar', 'Hábitat', 'La casita', 'El fuego de Hestia'], cocina: ['La nevera', 'Bodega de víveres', 'La cocina', 'La mesa de Deméter'], gastos: ['Mi dinero', 'Misión ERIS', 'El huerto', 'El vellocino de oro'], salud: ['Salud', 'Enfermería', 'El manantial', 'El templo de Asclepio'],
   estudio: ['Estudio', 'Academia espacial', 'La academia botánica', 'La academia de Atenea'], proyectos: ['Proyectos', 'Expediciones', 'Semilleros', 'Los trabajos de Heracles'], objetivos: ['Objetivos del año', 'Destinos', 'Árboles', 'Las manzanas de oro'],
   gente: ['Mi gente', 'Tripulación', 'Mi enredadera', 'El ágora'], ocio: ['Ocio', 'Cubierta de recreo', 'El porche', 'El Parnaso'], ejercicio: ['Ejercicio', 'Entrenamiento', 'El sendero', 'Olimpia'],
-  rescate: ['Rescate', 'Cápsula de rescate', 'El refugio', 'El hilo de Ariadna'], ajustes: ['Configuración', 'Sala de máquinas', 'El cobertizo', 'La fragua de Hefesto'], perfil: ['Perfil', 'Ficha de tripulante', 'Perfil', 'Conócete'],
+  rescate: ['Rescate', 'Cápsula de rescate', 'El refugio', 'El hilo de Ariadna'], ajustes: ['Personalización', 'Sala de máquinas', 'El cobertizo', 'La fragua de Hefesto'], perfil: ['Perfil', 'Ficha de tripulante', 'Perfil', 'Conócete'],
   compartido: ['Compartido', 'Canal abierto', 'Compartido', 'El puente de Iris'],
   pareja: ['Pareja', 'Pareja', 'Pareja', 'La isla de Afrodita'], houston: ['Houston, tengo un problema', 'Houston, tengo un problema', 'Houston, tengo un problema', 'Que decida la Pitia'],
   mensajitos: ['Mensajitos', 'Frecuencia Corazón', 'Flores prensadas', 'Flechas de Eros'],
@@ -110,7 +110,7 @@ const N = {
   circulos: ['Círculos', 'Constelaciones', 'Ramos', 'Las polis'], circulo: ['Círculo', 'Constelación', 'Ramo', 'Polis'],
 };
 // Nombre de siempre, en pequeño, bajo el nombre de la temática
-const P = { hoy: 'Hoy', amigos: 'Planes con amigos', hitos: 'Hitos', circulos: 'Grupos de gente', mensajitos: 'Mensajitos', pareja: 'Pareja', donde: '¿Dónde puse…?', bandeja: 'Bandeja', cuaderno: 'Cuadernos', crono: 'Cronómetro', hogar: 'Hogar', cocina: 'Cocina', gastos: 'Dinero', salud: 'Salud', estudio: 'Estudio', proyectos: 'Proyectos', objetivos: 'Objetivos', gente: 'Mi gente', ocio: 'Ocio', ejercicio: 'Ejercicio', rescate: 'Rescate', ajustes: 'Configuración', perfil: 'Perfil', agenda: 'Agenda', avisos: 'Avisos', inicio: 'Mi espacio', archivo: 'Archivo', compartido: 'Compartido' };
+const P = { hoy: 'Hoy', amigos: 'Planes con amigos', hitos: 'Hitos', circulos: 'Grupos de gente', mensajitos: 'Mensajitos', pareja: 'Pareja', donde: '¿Dónde puse…?', bandeja: 'Bandeja', cuaderno: 'Cuadernos', crono: 'Cronómetro', hogar: 'Hogar', cocina: 'Cocina', gastos: 'Dinero', salud: 'Salud', estudio: 'Estudio', proyectos: 'Proyectos', objetivos: 'Objetivos', gente: 'Mi gente', ocio: 'Ocio', ejercicio: 'Ejercicio', rescate: 'Rescate', ajustes: 'Personalización', perfil: 'Perfil', agenda: 'Agenda', avisos: 'Avisos', inicio: 'Mi espacio', archivo: 'Archivo', compartido: 'Compartido' };
 const at = { clasica: 0, espacial: 1, jardin: 2, griega: 3 };
 const name = (id) => N[id]?.[at[globalThis.__skin()]] || N[id]?.[0] || '';
 const plain = (id) => { const n = name(id); return globalThis.__skin() === 'clasica' || !P[id] || n.toLowerCase().includes(P[id].toLowerCase()) ? '' : P[id]; };

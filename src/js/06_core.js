@@ -18,7 +18,7 @@ const inboxTasks = () => store.all('tasks', (t) => isOpen(t) && !t.date && !t.pr
   .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 const doneOn = (d) => store.all('tasks', (t) => t.status === 'done' && t.doneDate === d);
 
-// Día «lógico»: antes de la hora de inicio del día (Configuración) todavía cuenta el día anterior para el modo ahorro
+// Día «lógico»: antes de la hora de inicio del día (Personalización) todavía cuenta el día anterior para el modo ahorro
 const bday = () => {
   const n = new Date(), st = String(store.settings.dayStart || '08:00').split(':');
   return n.getHours() * 60 + n.getMinutes() < Number(st[0]) * 60 + Number(st[1] || 0) - 60 ? m_utils.addDays(today(), -1) : today();

@@ -113,9 +113,9 @@ function openWelcome() {
   const card = (v, ico, t, s, on) => `<button type="button" class="energy-opt ${on ? 'on' : ''}" data-act="rt.start" data-v="${v}"><span class="eo-e">${svg(ico)}</span><span><strong>${t}</strong><small>${s}</small></span></button>`;
   openSheet({
     title: 'Empecemos a tu ritmo',
-    body: `<div class="bh-hello">${m_logo.full()}</div>${m_store.noSave ? `<p class="hint-card">${m_store.noSave}</p>` : ''}<p class="muted">Aquí no hay prisa ni culpa. Puedes cambiarlo cuando quieras en Configuración.</p>
+    body: `<div class="bh-hello">${m_logo.full()}</div>${m_store.noSave ? `<p class="hint-card">${m_store.noSave}</p>` : ''}<p class="muted">Aquí no hay prisa ni culpa. Puedes cambiarlo cuando quieras en Personalización.</p>
       <p class="label">¿Qué aspecto te gusta más?</p>${globalThis.__skinCards(globalThis.__skin())}
-<div class="navq" ${globalThis.__skin() === 'clasica' ? 'hidden' : ''}><p class="label">¿Qué nombres quieres en los menús?</p><div class="chips">${[['', 'Con nombres de la temática'], ['1', 'Con nombres normales']].map(([v, l]) => `<button type="button" class="chip-btn ${!!store.settings.navPlain === !!v ? 'on' : ''}" aria-pressed="${!!store.settings.navPlain === !!v}" data-act="nav.names" data-v="${v}">${l}</button>`).join('')}</div><p class="muted small">Los iconos son los de la temática en los dos casos. Puedes cambiarlo en Configuración.</p></div>
+<div class="navq" ${globalThis.__skin() === 'clasica' ? 'hidden' : ''}><p class="label">¿Qué nombres quieres en los menús?</p><div class="chips">${[['', 'Con nombres de la temática'], ['1', 'Con nombres normales']].map(([v, l]) => `<button type="button" class="chip-btn ${!!store.settings.navPlain === !!v ? 'on' : ''}" aria-pressed="${!!store.settings.navPlain === !!v}" data-act="nav.names" data-v="${v}">${l}</button>`).join('')}</div><p class="muted small">Los iconos son los de la temática en los dos casos. Puedes cambiarlo en Personalización.</p></div>
       <p class="label">¿Con cuánto empezamos?</p>
       ${card('minimo', 'heart', 'Lo mínimo', 'Con una rutina pequeña')}
       ${card('ritmo', 'plus', 'A mi ritmo', 'Voy sumando cosas poco a poco (sugerido)', true)}
@@ -127,7 +127,7 @@ function openWelcome() {
 function openBring() {
   openSheet({
     title: 'Traer mis cosas',
-    body: `<p>En el sitio donde ya la usas, entra en <strong>Configuración › Datos y ayuda › Sincronizar</strong> y pon un código. Escribe aquí el mismo y aparecerá todo, con tus ajustes.</p>
+    body: `<p>En el sitio donde ya la usas, entra en <strong>Personalización › Datos y ayuda › Sincronizar</strong> y pon un código. Escribe aquí el mismo y aparecerá todo, con tus ajustes.</p>
       <div class="stack"><button type="button" class="btn primary" data-act="sync.setup" data-have="1">Tengo mi código</button>
       <label class="btn soft file-btn">${svg('upload')} Tengo una copia guardada<input type="file" accept="application/json,.json" data-change="backup.import" hidden></label></div>`,
   });
@@ -151,7 +151,7 @@ reg({
   },
   'rt.start'(el) {
     const v = el.dataset.v; closeSheet();
-    if (v === 'todo') { setMods(true); setRt({ mode: 'todo', start: today(), a: rt()?.a || {} }); toast('Todo activado. Las rutinas pequeñas las tienes en Configuración.', { emoji: '🌱' }); return; }
+    if (v === 'todo') { setMods(true); setRt({ mode: 'todo', start: today(), a: rt()?.a || {} }); toast('Todo activado. Las rutinas pequeñas las tienes en Personalización.', { emoji: '🌱' }); return; }
     setMods(true); setRt({ mode: v, start: today(), a: { ...(rt()?.a || {}), ...startAreas(['manana']) } });
     toast('Listo. Empezamos con una rutina pequeña.', { emoji: '🌱' }); location.hash = '#/hoy';
   },

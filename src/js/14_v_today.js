@@ -159,7 +159,7 @@ const __default = {
           <h1>${space ? 'Órbita de hoy' : `${greeting()}${s.name ? `, ${esc(s.name)}` : ''}`}</h1>
           ${space ? `<p class="muted pm-hi">${greeting()}${s.name ? `, ${esc(s.name)}` : ''}</p>` : ''}
         </div>
-        <div class="head-stack"><a class="icon-btn badge-btn" href="#/bandeja" aria-label="Bandeja: ${inbox.length} pendientes">${icon('bandeja')}${inbox.length ? `<span class="badge">${inbox.length}</span>` : ''}</a><a class="icon-btn badge-btn" href="#/bandeja/cuaderno" aria-label="Cuaderno" title="Cuaderno">${icon('cuaderno')}</a></div>
+        <div class="head-stack"><a class="icon-btn badge-btn" href="#/bandeja" aria-label="Bandeja: ${inbox.length} pendientes">${icon('bandeja')}${inbox.length ? `<span class="badge">${inbox.length}</span>` : ''}</a><a class="icon-btn badge-btn" href="#/bandeja/cuaderno" aria-label="Cuaderno" title="Cuaderno">${icon('cuaderno')}</a><a class="icon-btn perso-btn" href="#/ajustes" aria-label="Personalización" title="Personalización">${icon('ajustes')}<span class="perso-t">Personalización</span></a></div>
       </header>`;
     const dayCtl = `<section class="day-block" aria-label="Inicio y final del día">
         <div class="day-ctl">
@@ -381,7 +381,7 @@ function openDayPast(d) {
   });
 }
 reg({
-  'notif.no'() { store.setLocal('notifNo', true); toast('Vale. Se activan cuando quieras en Configuración › Avisos.'); store.emit({ ui: true }); },
+  'notif.no'() { store.setLocal('notifNo', true); toast('Vale. Se activan cuando quieras en Personalización › Avisos.'); store.emit({ ui: true }); },
   'past.end'(el) { openDayPast(el.dataset.d); },
   'past.task'(el) { m_core.completeTask(el.dataset.id, { day: el.dataset.d }); },
   'past.water'(el) { const { d, v } = el.dataset, n = Math.max(0, (Number(store.get('days', d)?.water) || 0) + Number(v)); patchDay(d, { water: n }); },

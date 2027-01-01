@@ -98,6 +98,7 @@ const PLATFORMS = ['Netflix', 'Prime Video', 'Disney+', 'Max', 'Filmin'];
 const WHERE = { cine: '🍿 Cine', casa: '🛋️ Casa' };
 const platformsNow = () => [...new Set([...PLATFORMS, ...store.all('media').map((m) => m.platform).filter(Boolean)])];
 const ui = { mtype: 'todos' };
+let ficha = null; // la portada elegida en el editor abierto
 
 // ---- Ocio V2.1: fechas, avance y previsión de fin ----
 const { diffDays: _dd, addDays: _ad, fmtDur: _fd } = m_utils;
@@ -149,10 +150,11 @@ function mediaEditor(m = null) {
     title: m ? 'Editar' : 'Añadir a mi lista',
     body: `${field('Tipo', chips('type', Object.entries(MTYPE).map(([k, l]) => ({ v: k, l })), v.type))}
       ${field('Título', `<input name="title" required value="${esc(v.title)}" ${m ? '' : 'autofocus'}>`)}
+      <div class="ocio-ficha" data-fichas></div>
       ${field('Estado', chips('status', Object.entries(MSTATUS).map(([k, l]) => ({ v: k, l })), v.status))}
       <div class="grid2">${field('Fecha de inicio', `<input type="date" name="startDate" value="${esc(v.startDate || '')}">`)}${field('Fecha final (prevista o real)', `<input type="date" name="endDate" value="${esc(v.endDate || '')}">`)}</div>
       <div class="grid2 ocio-video">${field('Minutos totales', `<input name="totalH" inputmode="numeric" value="${v.type !== 'libro' && v.total ? Math.round(num(v.total) * 60) : ''}" placeholder="Ej.: 120">`)}${field('Minutos ya vistos', `<input name="usedH" inputmode="numeric" value="${v.type !== 'libro' && v.used ? Math.round(num(v.used) * 60) : ''}" placeholder="Ej.: 45">`)}</div>
-      <div class="ocio-libro"><div class="grid2">${field('Páginas totales', `<input name="totalP" inputmode="numeric" value="${v.type === 'libro' ? esc(v.total || '') : ''}" placeholder="Ej.: 320">`)}${field('Páginas leídas', `<input name="usedP" inputmode="numeric" value="${v.type === 'libro' ? esc(v.used || '') : ''}" placeholder="Ej.: 80">`)}</div>
+      <div class="ocio-libro">${field('Autor', `<input name="author" maxlength="120" value="${esc(v.author || '')}" placeholder="Opcional">`)}<div class="grid2">${field('Páginas totales', `<input name="totalP" inputmode="numeric" value="${v.type === 'libro' ? esc(v.total || '') : ''}" placeholder="Ej.: 320">`)}${field('Páginas leídas', `<input name="usedP" inputmode="numeric" value="${v.type === 'libro' ? esc(v.used || '') : ''}" placeholder="Ej.: 80">`)}</div>
       ${field('Minutos que tardo en leer 10 páginas', `<input name="min10" inputmode="decimal" value="${esc(rm)}" placeholder="Ej.: 15">`, 'Se guarda para todos tus libros.')}</div>
       <div class="ocio-where">${field('¿Dónde?', chips('where', Object.entries(WHERE).map(([k, l]) => ({ v: k, l })), v.where || ''))}
       <div class="ocio-platform">${field('Plataforma', chips('platform', platformsNow().map((x) => ({ v: x, l: esc(x) })), v.platform || '') + '<input name="platformOther" maxlength="30" placeholder="Otra plataforma" autocomplete="off">')}</div></div>
@@ -165,11 +167,13 @@ function mediaEditor(m = null) {
       const sync = () => {
         const book = form.querySelector('[name=type]:checked')?.value === 'libro';
         form.querySelector('.ocio-libro').hidden = !book;
+        form.querySelector('.ocio-ficha').hidden = !book;
         form.querySelector('.ocio-video').hidden = book;
         form.querySelector('.ocio-where').hidden = book;
         form.querySelector('.ocio-platform').hidden = form.querySelector('[name=where]:checked')?.value === 'cine';
       };
       form.addEventListener('change', sync);
+      ficha = m_fichas.mount(form, m);
       sync();
     },
     onSubmit(o) {
@@ -183,6 +187,7 @@ function mediaEditor(m = null) {
       store.put('media', {
         ...(m || {}), type: o.type || 'serie', title: o.title, status: o.status || 'pendiente', rating: Number(o.rating) || 0, notes: o.notes,
         where: where || (platform ? 'casa' : ''), platform,
+        ...(book ? { author: String(o.author || '').trim(), ...ficha.data() } : m ? { author: '', year: '', cover: '' } : {}),
         startDate: o.startDate || null, endDate: o.endDate || (justDone ? today() : null),
         total: book ? num(o.totalP) || '' : num(o.totalH) / 60 || '', used: book ? num(o.usedP) || '' : num(o.usedH) / 60 || '',
       });
@@ -288,9 +293,9 @@ const Leisure = {
         ${Object.entries(MSTATUS).map(([k, l]) => {
           const list = all.filter((m) => m.status === k);
           return `<h3 class="section-title">${l} <span class="muted small">(${list.length})</span></h3>
-          ${list.length ? `<div class="list">${list.map((m) => `<div class="row">
-            <button class="row-main" ${m.sp ? (m.can ? `data-act="sh.item2" ${X.at(m, 'media')}` : 'disabled') : `data-act="media.edit" data-id="${m.id}"`}><span class="row-title">${MTYPE[m.type].split(' ')[0]} ${esc(m.title)}</span>
-            <span class="row-meta">${m.sp ? `${X.tag(m)} · ` : ''}${MTYPE[m.type].split(' ')[1]}${m.rating ? ` · ${'★'.repeat(m.rating)}` : ''}${m.notes ? ` · ${esc(m.notes)}` : ''}</span></button>
+          ${list.length ? `<div class="list">${list.map((m) => `<div class="row media-row">${m_fichas.cover(m)}
+            <button class="row-main" ${m.sp ? (m.can ? `data-act="sh.item2" ${X.at(m, 'media')}` : 'disabled') : `data-act="media.edit" data-id="${m.id}"`}><span class="row-title">${esc(m.title)}</span>
+            <span class="row-meta">${m.sp ? `${X.tag(m)} · ` : ''}${m_fichas.byline(m) || MTYPE[m.type].split(' ')[1]}${m.rating ? ` · ${'★'.repeat(m.rating)}` : ''}${m.notes ? ` · ${esc(m.notes)}` : ''}</span></button>
             ${k !== 'visto' && (!m.sp || m.can) ? `<button class="btn ghost sm" ${m.sp ? `data-act="sh.mnext" ${X.at(m)}` : `data-act="media.next" data-id="${m.id}"`}>${k === 'pendiente' ? '▶ Empezar' : '✓ Terminar'}</button>` : ''}</div>`).join('')}</div>` : ''}`;
         }).join('')}`;
     }

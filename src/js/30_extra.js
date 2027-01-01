@@ -123,7 +123,7 @@ store.on((info) => { if (info.data || info.remote) checkBig(); });
 
 // Regalos de bienvenida, primeras tareas y cumpleaños
 let busyS = false;
-const STARTER = ['Terminar una tarea', 'Revisa en la Configuración si quieres seguir con la Gamificación', 'Ve a Configuración y activa un módulo'];
+const STARTER = ['Terminar una tarea', 'Revisa en Personalización si quieres seguir con la Gamificación', 'Ve a Personalización y activa un módulo'];
 function checkStarter() {
   if (!gOn() || busyS) return;
   busyS = true;
@@ -272,10 +272,7 @@ function gameCard() {
     h = h.includes(a1) ? h.replace(a1, (m) => m + modeChips) : h + modeChips;
     const a2 = 'placeholder="Tu nombre"></div>';
     h = h.includes(a2) ? h.replace(a2, (m) => m + bio) : h + bio;
-    const a3 = '<div class="stack"><a class="btn" href="#/ajustes">';
-    const extra = profileSummary() + gameCard();
-    h = h.includes(a3) ? h.replace(a3, (m) => extra + m) : h + extra;
-    return h;
+    return h + profileSummary() + gameCard();
   };
 }
 {
@@ -632,7 +629,7 @@ reg({
 const exMode = () => (globalThis.__space() ? 'galaxia' : globalThis.__isBasic?.() ? 'lista' : 'escena');
 const exName = () => (globalThis.__space() ? 'Entrenamiento de astronauta' : 'Ejercicio');
 const exSettings = () => '';
-globalThis.__ejercicioSet = () => globalThis.__setSec('Temática', '<p class="small muted">Clásica: manta de retales o, con el fondo Vidrieras, una ventana que se va llenando de color y un rosetón con el año. Griega: sandalias sobre la isla. Jardín: plantas. Espacial: Entrenamiento de astronauta. Se elige en Configuración › Apariencia.</p>');
+globalThis.__ejercicioSet = () => globalThis.__setSec('Temática', '<p class="small muted">Clásica: manta de retales o, con el fondo Vidrieras, una ventana que se va llenando de color y un rosetón con el año. Griega: sandalias sobre la isla. Jardín: plantas. Espacial: Entrenamiento de astronauta. Se elige en Personalización › Apariencia.</p>');
 const Exercise = {
   get title() { return exName(); },
   mount() { m_vidriera.mount(); },

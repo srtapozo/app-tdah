@@ -126,3 +126,30 @@ body.eris-space .badge { background:#ffc24d; color:#1b1030; }
 .sheet .add-more :is(input[type=checkbox],input[type=radio]) { width:auto; }
 .av-field > .hint { display:block; margin:-4px 0 8px; }
 .av-body > .field { margin:0; }
+
+/* ---------- Portadas (V3.1) ---------- */
+.cov { position:relative; flex:none; display:grid; place-items:center; width:42px; height:62px; border-radius:7px; overflow:hidden; background:var(--surface-2); border:1px solid color-mix(in srgb,var(--border) 70%,transparent); font-size:20px; line-height:1; }
+.cov img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.cov.big { width:96px; height:142px; border-radius:10px; font-size:34px; }
+.fi-go { width:100%; }
+.ocio-ficha { margin:0 0 16px; }
+.fi-now, .fi-opt { display:flex; align-items:center; gap:12px; text-align:left; }
+.fi-side { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; overflow-wrap:anywhere; }
+.fi-list { display:grid; gap:8px; margin:10px 0 6px; }
+.fi-opt { width:100%; padding:8px; border-radius:var(--r-item); border:1px solid var(--border); background:var(--surface); color:var(--text); font:inherit; cursor:pointer; }
+.fi-opt:active { background:var(--surface-2); }
+
+/* ---------- Personalización, en la cabecera de Hoy (V3.1) ---------- */
+.perso-btn { background:var(--primary-soft) !important; border-color:color-mix(in srgb,var(--primary) 45%,transparent) !important; color:color-mix(in srgb,var(--primary) 78%,var(--text)) !important; }
+@media (max-width:340px) { .tools > .tool { padding-left:4px; padding-right:4px; } }
+.perso-t { display:none; }
+@media (min-width:700px) { .icon-btn.perso-btn { display:inline-flex; align-items:center; gap:8px; width:auto; padding:0 16px; border-radius:999px; } .perso-t { display:inline; font-weight:600; font-size:var(--t2); } }
+/* En el móvil, los botones van a la altura de la fecha y el saludo, debajo, a todo lo ancho: en una sola línea */
+@media (max-width:699px) {
+  .page-head:has(> .head-stack) { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:2px 12px; }
+  .page-head:has(> .head-stack) > div:not(.head-stack) { display:contents; }
+  .page-head > .head-stack { grid-area:1 / 2; align-self:center; }
+  .page-head:has(> .head-stack) .eyebrow { grid-area:1 / 1; margin:0; }
+  .page-head:has(> .head-stack) :is(h1,.pm-hi) { grid-column:1 / -1; }
+}
+.skin-espacial .perso-btn { color:#d9ccff !important; border-color:#8f7bff99 !important; }

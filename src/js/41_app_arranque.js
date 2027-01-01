@@ -132,7 +132,7 @@ function unifyHead(root, r) {
 }
 function render(fresh = false) {
   const r = parseRoute();
-  if (!globalThis.__modOn(r.name)) { toast('Ese módulo está desactivado. Puedes activarlo en Configuración.', { emoji: '⚙️' }); location.hash = '#/ajustes'; return; }
+  if (!globalThis.__modOn(r.name)) { toast('Ese módulo está desactivado. Puedes activarlo en Personalización.', { emoji: '⚙️' }); location.hash = '#/ajustes'; return; }
   if (globalThis.__isBasic?.() && !globalThis.__basicAllowed(r)) { globalThis.__basicBlocked?.(); location.hash = '#/hoy'; return; }
   const view = ROUTES[r.name];
   const root = document.getElementById('view');
@@ -199,7 +199,7 @@ function vidNow() {
   return { k: a ? a[1] : 'h', over: mix > .02 ? `<i class="vid-${b[1]}" style="opacity:${mix.toFixed(2)}"></i>` : '' };
 }
 const winNow = () => { const h = new Date().getHours(); return h >= 21 || h < 7 ? 'noche' : h >= 18 ? 'tarde' : 'dia'; };
-// La cabecera de Hoy lleva lo mismo en todas las temáticas: fecha, saludo, Bandeja y Cuaderno; el dibujo; y la hora con lo que queda de día
+// La cabecera de Hoy lleva lo mismo en todas las temáticas: fecha, saludo, Bandeja, Cuaderno y Personalización; el dibujo; y la hora con lo que queda de día
 function winScene({ head, clock = '', txt = '' }) {
   const vid = m_theme.vidOn(), v = vid && vidNow();
   return `<div class="win ${vid ? 'vid' : ''}">${head}${vid ? `<div class="vid-img vid-${v.k}" role="img" aria-label="Una capilla con tres vidrieras: un unicornio, un dragón y un fénix">${v.over}</div>` : `<div class="win-img win-${winNow()}" role="img" aria-label="Tu rincón de lectura, con el gato dormido"></div>`}
@@ -221,7 +221,7 @@ function renderNav(active) {
     <span class="nav-ico">${sp ? m_espacio.navIcon(id) : globalThis.__garden() ? m_garden.navIcon(id) : globalThis.__greek() ? m_griega.navIcon(id) : icon(id)}${id === 'avisos' && alert ? '<i class="nav-dot" title="Hay avisos nuevos"></i>' : ''}${id === 'hoy' && love ? `<i class="nav-love" role="img" aria-label="Tienes un mensajito" title="Tienes un mensajito">${svg('heart')}</i>` : ''}</span><span class="nav-label">${m_store.store.settings.navPlain ? Object.fromEntries(NAV)[id] : m_names.short(id)}</span></a>`).join('');
 }
 
-// Cabecera fija: Ajustes y Perfil (con tu icono o foto) siempre a mano arriba a la derecha
+// Cabecera fija: Energía y Perfil (con tu icono o foto) siempre a mano arriba a la derecha
 function renderTop(name) {
   const top = document.getElementById('top');
   const hide = name === 'enfoque';

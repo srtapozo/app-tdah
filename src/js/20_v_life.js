@@ -63,7 +63,7 @@ const __default = {
       ${groups.map(([g, ids]) => `<section class="space-group"><h3 class="section-title">${g}</h3><div class="${box}">${ids.map(row).join('')}</div></section>`).join('')}
       <section class="space-group"><h3 class="section-title">Con otras personas</h3><div class="${box}">${row('compartido')}</div></section>
       ${globalThis.__find.offer()}
-      ${!groups.length ? '<p class="muted">Aún no tienes módulos activos. Puedes activarlos en Configuración.</p>' : ''}
+      ${!groups.length ? '<p class="muted">Aún no tienes módulos activos. Puedes activarlos en Personalización.</p>' : ''}
     `;
   },
 };
