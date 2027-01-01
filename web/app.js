@@ -161,6 +161,25 @@ const SW = (() => { try { return navigator.serviceWorker || null; } catch { retu
 return { linkOf, ONE_FILE, SW, uid, esc, pad, clamp, pick, sum, debounce, norm, dateStr, today, parseDate, addDays, addMonths, diffDays, weekday, weekStart, monthKey, dayOfMonth, daysInMonth, DAYS_SHORT, DAYS_LETTER, DAYS_LONG, WEEK_ORDER, fmtDate, fmtShort, fmtMonth, relDay, cap, toMin, fromMin, nowMin, nowHHMM, at, fmtDur, fmtClock, fmtUntil, fmtOffset, fmtMoney, num, greeting, plural };
 })();
 
+// ===== js/movil.js =====
+// Dentro de la app de Android (tools/android): lo que un navegador hace solo, aquí se le pide al móvil. En la web, MOVIL es null y nada cambia
+const MOVIL = globalThis.__movil || null;
+const m_movil = (() => {
+const b64 = (blob) => new Promise((ok, mal) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = mal; r.readAsDataURL(blob); });
+// A la carpeta Descargas
+const save = async (name, blob) => { try { return MOVIL.guardar(name, blob.type || 'application/octet-stream', await b64(blob)); } catch { return false; } };
+let waiting = [];
+globalThis.__movilPermiso = (p) => { waiting.forEach((f) => f(p)); waiting = []; };
+const ask = () => new Promise((ok) => { waiting.push(ok); MOVIL.pedirPermiso(); });
+const read = (t, alt) => { try { return JSON.parse(t); } catch { return alt; } };
+if (MOVIL) {
+  const put = (k, value) => { try { Object.defineProperty(navigator, k, { value, configurable: true }); } catch {} };
+  put('clipboard', { writeText: async (t) => MOVIL.copiar(String(t)) });
+  put('canShare', (d) => d?.files?.length === 1);
+  put('share', async (d) => { const f = d.files[0]; if (!MOVIL.compartir(f.name, f.type, await b64(f))) throw new Error('No se pudo'); });
+}
+return { save, ask, got: () => read(MOVIL.entregados(), { at: 0, keys: {} }), shown: () => read(MOVIL.aLaVista(), []) };
+})();
 // ===== js/store.js =====
 const m_store = (() => {
 const { uid, debounce } = m_utils;
@@ -411,7 +430,7 @@ class Store {
 
   // ---------- Copia de seguridad ----------
   exportJSON() {
-    return { app: 'App TDAH', version: 1, appVersion: 'V2.72.0.0', exportedAt: new Date().toISOString(), data: this.data };
+    return { app: 'App TDAH', version: 1, appVersion: 'V2.73.0.0', exportedAt: new Date().toISOString(), data: this.data };
   }
   importJSON(obj) {
     if (!obj?.data) throw new Error('Archivo no válido');
@@ -905,6 +924,7 @@ function compressImage(file, maxSide = 1400, quality = 0.8) {
 }
 
 function download(filename, text, type = 'application/json') {
+  if (MOVIL) { m_movil.save(filename, new Blob([text], { type })).then((ok) => toast(ok ? 'Guardado en Descargas.' : 'No se ha podido guardar.')); return; }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type }));
   a.download = filename;
@@ -1574,7 +1594,7 @@ function applyAppearance() {
   const img = bg === 'imagen' ? bgImage() : null;
   document.documentElement.style.setProperty('--bg-image', img ? `url("${img}")` : 'none');
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = BAR[sk === 'espacial' ? 'espacial' : vidOn() ? (vidNight() ? 'vid-noche' : 'vid') : theme];
+  if (meta) { meta.content = BAR[sk === 'espacial' ? 'espacial' : vidOn() ? (vidNight() ? 'vid-noche' : 'vid') : theme]; MOVIL?.color(meta.content); }
 }
 // Al cambiar de día o al hacerse de noche: true si hay que volver a pintar
 function refresh() { const sk = skin(), was = shown; if (was.startsWith(`${sk} `) && !(sk === 'griega' && was.endsWith('noche') !== greekNight()) && !(was.endsWith(' vid') && was.includes('noche') !== vidNight())) return false; applyAppearance(); return true; }
@@ -1740,8 +1760,9 @@ const { toast } = m_ui;
 
 
 
-const supported = () => 'Notification' in window;
-const permission = () => (supported() ? Notification.permission : 'unsupported');
+const supported = () => !!MOVIL || 'Notification' in window;
+const permission = () => (MOVIL ? MOVIL.permiso() : supported() ? Notification.permission : 'unsupported');
+const DONE = /^(t|sp|h|p):/; // estos llevan el botón «Hecho»
 
 function inTxt(off) {
   if (off === 0) return 'Ahora';
@@ -1825,8 +1846,9 @@ function computeSchedule(from = Date.now() - 60000, to = Date.now() + 7 * 864000
 
 async function showNow(title, body, url = '#/hoy', tag) {
   if (permission() !== 'granted') { toast(`${title} — ${body}`, { ms: 6000 }); return; }
+  if (MOVIL) { MOVIL.avisar(JSON.stringify({ key: tag || 'aviso', title, body, url })); return; }
   const opts = { body, tag, data: { url }, vibrate: [120, 60, 120] };
-  if (/^(t|sp|h|p):/.test(tag || '')) opts.actions = [{ action: 'done', title: 'Hecho' }];
+  if (DONE.test(tag || '')) opts.actions = [{ action: 'done', title: 'Hecho' }];
   if (!ONE_FILE) Object.assign(opts, { icon: 'icons/icon-192.png', badge: 'icons/badge-96.png' });
   try {
     const reg = await SW?.getRegistration();
@@ -1843,13 +1865,14 @@ async function showNow(title, body, url = '#/hoy', tag) {
 // Mensajitos, pasos de citas y «¿Dónde puse…?»: a su hora o, si la app estaba cerrada, al abrirla. Sin permiso de notificaciones, salen dentro de la app
 function loveTick() {
   if (document.hidden && permission() !== 'granted') return;
-  const now = Date.now(), fired = store.getLocal('fired', {}), l = (m_core.day()?.battery ? [] : [...(globalThis.__loveSchedule?.(0) || []), ...(globalThis.__pairSchedule?.(0) || []), ...(globalThis.__findSchedule?.() || [])]).filter((x) => x.at <= now + 1000 && !fired[x.key]);
+  const now = Date.now(), fired = { ...store.getLocal('fired', {}), ...(MOVIL && m_movil.got().keys) }, l = (m_core.day()?.battery ? [] : [...(globalThis.__loveSchedule?.(0) || []), ...(globalThis.__pairSchedule?.(0) || []), ...(globalThis.__findSchedule?.() || [])]).filter((x) => x.at <= now + 1000 && !fired[x.key]);
   if (!l.length) return;
   store.setLocal('fired', { ...fired, ...Object.fromEntries(l.map((x) => [x.key, now])) }, { silent: true });
   l.forEach((x) => showNow(x.title, x.body, x.url, x.key));
 }
 // Lo que ya ha enseñado el receptor con la app cerrada (lo apunta sw.js). null: ese receptor no lo apunta
 async function delivered() {
+  if (MOVIL) return m_movil.got();
   try { return (await (await (await caches.open('avisos')).match('entregados'))?.json()) || null; } catch { return null; }
 }
 // Al volver a abrir la app: lo que tocó mientras estaba cerrada y nadie enseñó. Uno, tal cual; varios, en un solo aviso
@@ -1861,6 +1884,13 @@ async function catchUp(from, now, keep) {
   store.setLocal('fired', { ...fired, ...Object.fromEntries(l.map((x) => [x.key, now])) }, { silent: true });
   if (l.length === 1) showNow(l[0].title, 'Tocaba mientras la app estaba cerrada.', l[0].url, l[0].key);
   else showNow(`Mientras no estabas: ${l.length} avisos`, l.slice(0, 4).map((x) => x.title).join(' · ') + (l.length > 4 ? '…' : ''), '#/hoy', 'perdidos');
+}
+// Modo básico: solo suenan los avisos de salud, eventos y tareas esenciales
+function basicKeep(it) {
+  const [kind, id] = String(it.key).split(':');
+  if (kind === 'e' || kind === 'h' || kind === 'de') return true; // «Terminar el día» sigue activo; «Inicio del día» (ds) no
+  if (kind === 't') { const tk = store.get('tasks', id); return !!tk && (!!tk.basic || (m_core.day().keep || []).includes(tk.id)); }
+  return false;
 }
 // Comprueba cada 30 s si toca algún aviso (cuando la app está abierta o en segundo plano reciente)
 function tick() {
@@ -1874,16 +1904,10 @@ function tick() {
     delivered().then((g) => { if (g?.at && g.at !== store.getLocal('pushGot')) store.setLocal('pushGot', g.at, { silent: true }); });
   }
   const fired = store.getLocal('fired', {});
-  // Modo básico: solo suenan los avisos de salud, eventos y tareas esenciales
   const dayNow = m_core.day();
-  const basicKeep = (it) => {
-    const [kind, id] = String(it.key).split(':');
-    if (kind === 'e' || kind === 'h' || kind === 'de') return true; // «Terminar el día» sigue activo; «Inicio del día» (ds) no
-    if (kind === 't') { const tk = store.get('tasks', id); return !!tk && (!!tk.basic || (dayNow.keep || []).includes(tk.id)); }
-    return false;
-  };
+  if (MOVIL) Object.assign(fired, m_movil.got().keys); // el móvil ya los ha enseñado a su hora
   if (last && now - last > 11 * 60000) catchUp(last, now, (x) => !dayNow?.battery || basicKeep(x));
-  for (const it of computeSchedule(now - 10 * 60000, now + 1000)) {
+  for (const it of computeSchedule(now - 10 * 60000, now + (MOVIL ? -5000 : 1000))) { // en Android los enseña el móvil a su hora; esto es por si alguno se escapa
     if (dayNow?.battery && !basicKeep(it)) continue;
     if (fired[it.key]) continue;
     fired[it.key] = now;
@@ -1895,7 +1919,7 @@ function tick() {
 
 async function requestPermission() {
   if (!supported()) { toast(ONE_FILE ? (location.protocol === 'https:' ? 'Este navegador no admite notificaciones.' : 'Desde un archivo no puede haber avisos. En la web sí: srtapozo.github.io/app-tdah') : 'Este navegador no admite notificaciones. En iPad/iPhone, instala la app en la pantalla de inicio primero.', { ms: 7000 }); return false; }
-  const p = await Notification.requestPermission();
+  const p = MOVIL ? await m_movil.ask() : await Notification.requestPermission();
   if (p === 'granted') {
     store.setLocal('notifOn', true);
     await showNow('¡Avisos activados! 🔔', 'Así te recordaré las cosas, con cariño.', '#/hoy', 'welcome');
@@ -1903,7 +1927,7 @@ async function requestPermission() {
     store.emit({ local: 'notif' });
     return true;
   }
-  toast('Sin permiso para avisos. Puedes activarlo en los ajustes del navegador.', { ms: 6000 });
+  toast(`Sin permiso para avisos. Puedes activarlo en los ajustes ${MOVIL ? 'del móvil' : 'del navegador'}.`, { ms: 6000 });
   return false;
 }
 
@@ -1917,6 +1941,10 @@ const b64ToU8 = (b64) => {
 async function subscribePush(force = false) {
   const fail = (m) => { store.setLocal('push', false, { silent: true }); store.setLocal('pushErr', m, { silent: true }); return false; };
   let step = 'preparar';
+  if (MOVIL) { // en la app de Android no hace falta servidor: el móvil guarda la lista
+    if (permission() !== 'granted' && (await m_movil.ask()) !== 'granted') return fail('Falta el permiso de notificaciones en los ajustes del móvil.');
+    store.setLocal('push', true, { silent: true }); store.setLocal('pushErr', '', { silent: true }); await sendSchedule(true); return true;
+  }
   try {
     if (ONE_FILE && location.protocol !== 'https:') return fail('Los avisos con la app cerrada solo funcionan desde la web: srtapozo.github.io/app-tdah');
     if (!supported() || !SW) return fail('Este navegador no admite avisos. Usa Chrome.');
@@ -1948,6 +1976,10 @@ async function sendSchedule(force = false) {
   const now = Date.now(), note = (o) => store.setLocal('pushSent', { ...(store.getLocal('pushSent') || {}), at: now, ...o }, { silent: true });
   try {
     const items = computeSchedule(now, now + 7 * 86400000), sig = sign(items), old = store.getLocal('pushSent');
+    if (MOVIL) {
+      const keep = m_core.day()?.battery ? items.filter((x) => m_utils.dateStr(new Date(x.at)) !== today() || basicKeep(x)) : items;
+      note({ ok: MOVIL.programar(JSON.stringify(keep)), status: 0 }); return;
+    }
     if (force !== true && old?.ok && old.sig === sig && old.space === spaceId() && now - old.at < 6 * 3600000) return;
     const body = JSON.stringify({ space: spaceId(), items });
     const r = await fetch(`${apiBase()}/api/push/schedule`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: new Blob([body]).size < 60000, body });
@@ -1960,9 +1992,11 @@ async function doseDone(hid, d, time) {
   const h = store.get('health', hid), own = `h:${hid}:${d}:`;
   if (!store.get('hlog', hlogId(hid, d, time))) { uploadSchedule(); return; }
   sendSchedule();
+  const gone = (tag) => { const t = tag.slice(own.length).split('|')[0]; return tag.startsWith(own) && (h ? !doseOpen(h, d, t) : t === time); };
+  if (MOVIL) { m_movil.shown().filter(gone).forEach((k) => MOVIL.cerrar(k)); return; }
   try {
     const sw = await SW?.getRegistration();
-    for (const n of (await sw?.getNotifications()) || []) if ((n.tag || '').startsWith(own)) { const t = n.tag.slice(own.length).split('|')[0]; if (h ? !doseOpen(h, d, t) : t === time) n.close(); }
+    for (const n of (await sw?.getNotifications()) || []) if (gone(n.tag || '')) n.close();
   } catch {}
 }
 globalThis.__dose = doseDone;
@@ -2902,7 +2936,7 @@ function welcome() {
       <button class="btn soft" data-act="quick.capture">📥 Empezar apuntando algo</button>
       <button class="btn ghost" data-act="welcome.notif">🔔 Activar avisos</button>
     </div>
-    ${ONE_FILE ? `<p class="small muted">${noSave || '🔒 Lo que apuntes se guarda en este navegador.'}</p>` : ''}
+    ${ONE_FILE ? `<p class="small muted">${noSave || `🔒 Lo que apuntes se guarda en ${MOVIL ? 'este móvil' : 'este navegador'}.`}</p>` : ''}
   </section>`;
 }
 
@@ -6643,6 +6677,7 @@ function showTicket(list) {
       body: `<img class="tk-img" src="${url}" alt="Lista para comprar hoy">`,
       footer: `<button type="button" class="btn ${canShare ? 'ghost' : 'primary'}" data-act="tk.save">⬇️ Guardar</button>${canShare ? '<button type="button" class="btn primary" data-act="tk.share">📤 Compartir</button>' : ''}`,
       onAction(act) {
+        if (act === 'tk.save' && MOVIL) { m_movil.save(file.name, blob).then((ok) => toast(ok ? 'Guardado en Descargas.' : 'No se ha podido guardar.')); return true; }
         if (act === 'tk.save') { const a = document.createElement('a'); a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); return true; }
         if (act === 'tk.share') { navigator.share({ files: [file], title: 'Comprar hoy' }).catch((e) => { if (e?.name !== 'AbortError') toast('No se pudo compartir. Usa «Guardar».'); }); return true; }
         return false;
@@ -8303,11 +8338,13 @@ const open = new Set();
 document.addEventListener('toggle', (e) => { const k = e.target.dataset?.setg; if (k) open[e.target.open ? 'add' : 'delete'](k); }, true);
 const group = (id, ico, title, sub, body) => `<details class="set-group" data-setg="${id}" ${open.has(id) ? 'open' : ''}><summary><span class="set-ico">${svg(ico)}</span><span class="set-t"><strong>${title}</strong><small>${sub}</small></span>${svg('right')}</summary><div class="set-body">${body}</div></details>`;
 const section = (title, body) => `<section class="set-part">${title ? `<h3>${title}</h3>` : ''}${body}</section>`;
-const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isStandalone = () => !!MOVIL || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
 // ¿Están llegando los avisos con la app cerrada? Cuándo se mandó la lista, cuándo llegó el último y qué mirar en el móvil
 function pushState() {
   if (permission() !== 'granted') return '';
+  if (MOVIL) return `<p class="small muted push-line">El móvil los enseña a su hora, aunque la app esté cerrada y sin internet. Ábrela al menos una vez a la semana, para que apunte los siguientes.</p>
+        <details class="howto"><summary class="small">¿No te llegan?</summary><ol class="small"><li>Toca <strong>Probar un aviso</strong>. Si no lo ves, mira si está puesto <strong>No molestar</strong> o el <strong>ahorro de batería</strong>.</li><li>En los ajustes del móvil: Aplicaciones › esta app › Notificaciones, permitidas. Y en Batería, <strong>Sin restricciones</strong>.</li><li>Si te llegan dos veces, es que también los tienes puestos en la web: quítale el permiso en Chrome.</li></ol></details>`;
   const f = (t) => new Date(t).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), sent = store.getLocal('pushSent'), got = store.getLocal('pushGot'), err = store.getLocal('pushErr');
   const l = !store.getLocal('push') ? [err && `⚠️ ${esc(err)}`] : [sent && (sent.ok ? `Lista enviada al servidor: ${f(sent.at)}` : `⚠️ El servidor no ha aceptado la lista (${sent.status || 'sin conexión'}). Lo intento otra vez yo solo.`), got ? `Último aviso con la app cerrada: ${f(got)}` : 'Con la app cerrada aún no ha llegado ninguno.'];
   return `${l.filter(Boolean).map((x) => `<p class="small muted push-line">${x}</p>`).join('')}
@@ -8425,7 +8462,7 @@ const __default = {
           <button class="btn soft sm" data-act="sync.setup">Configurar sincronización</button>`}
       `) : ''}
       ${ONE_FILE ? section('Dónde se guardan', `
-        <p class="small">${noSave || 'Lo que apuntes se guarda <strong>en este navegador</strong> y puedes cerrarla y volver cuando quieras. Solo sale de aquí lo que tú decidas: si sincronizas tus dispositivos, si compartes algo con alguien o si activas los avisos con la app cerrada.'}</p>`) : `
+        <p class="small">${noSave || `Lo que apuntes se guarda <strong>en este ${MOVIL ? 'móvil' : 'navegador'}</strong> y puedes cerrarla y volver cuando quieras. Solo sale de aquí lo que tú decidas: si sincronizas tus dispositivos${MOVIL ? ' o si compartes algo con alguien' : ', si compartes algo con alguien o si activas los avisos con la app cerrada'}.`}</p>`) : `
       ${section('Sincronizar entre dispositivos', `
         <p class="small">Servidor: <strong>${srv === 'checking' ? 'comprobando…' : srv ? `✅ disponible${srv.version ? ` (v${esc(srv.version)})` : ''}` : '❌ no disponible'}</strong>${isConfigured() ? ` · Código: <strong>${esc(sc.code)}</strong>` : ''}</p>
         ${isConfigured() ? `<p class="small muted">Última sincronización: ${sc.lastSync ? new Date(sc.lastSync).toLocaleString('es-ES') : 'nunca'}${sc.status && sc.status !== 'ok' ? ` · ⚠️ ${esc(sc.status)}` : ''}</p>
@@ -8445,7 +8482,7 @@ const __default = {
         <button class="btn ghost sm" data-act="welcome.sample">Cargar datos de ejemplo</button>
         <button class="btn ghost sm danger-text" data-act="data.reset">Borrar todos mis datos</button></div>`)}`)}
 
-      <p class="center small muted">App TDAH · V2.72.0.0 · Hecha con cariño, sin culpa 💛</p>`;
+      <p class="center small muted">App TDAH · V2.73.0.0 · Hecha con cariño, sin culpa 💛</p>`;
   },
 };
 
@@ -8726,6 +8763,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.73.0.0', 'Lista para la app de Android: los avisos los da el propio móvil, aunque esté cerrada y sin internet'],
   ['V2.72.0.0', 'Espacial, nuevo por completo: tu nave en 3D en toda la app, la órbita de Hoy con amanecer, atardecer y aurora, un mundo distinto para cada módulo, y radar, cinturón, agujero negro y Estación con luz de verdad'],
   ['V2.71.0.0', 'Clásica: fondo «Vidrieras», con un animal fantástico en cada pantalla y una capilla en Hoy donde la luz se mueve con la hora. En Ajustes › Apariencia › Fondo'],
   ['V2.70.0.0', 'Presupuestos: se pueden repetir cada año en el mismo mes y elegir dónde cuenta cada cosa. Palabra clave también en la bandeja griega y espacial'],

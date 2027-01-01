@@ -41,6 +41,14 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Nunca probar contra el servidor real: solo leer (`/api/health`).
 - GitHub admite archivos de hasta 100 MB y una web de hasta 1 GB. Lo que escribe cada persona no va ahí: va al servidor, con piezas de hasta 2 MB.
 
+## La app de Android (V2.73, `tools/android`)
+- `bash tools/android/construir.sh` deja la apk en `para probar/`. Sin Gradle ni librerías: solo herramientas de Ubuntu (las dice el propio archivo). Android 10 o más. El nombre que se ve sale de `nombre.txt`; el identificador (`io.github.srtapozo.app`) no se cambia nunca, o sería otra app.
+- Es la misma web, en su misma dirección, dentro de una app. Lleva una copia dentro: se abre sin internet. `Web.java` mira si hay versión nueva, comprueba la huella de cada pieza y la usa la próxima vez: **publicar en `main` ya la pone al día**; una apk nueva solo hace falta si cambia `tools/android`.
+- Los avisos los da el móvil, sin servidor (`Avisos.java`): la app le deja la lista de siete días y hay una sola alarma, la del siguiente. `entregados` tiene el mismo formato que en `sw.js`.
+- La app habla con el móvil por `MOVIL` (`01b_movil.js`; en la web es `null`): avisos, Descargas, compartir, copiar y color de las barras. Algo nuevo que el navegador haga solo (descargas, permisos…) hay que mirarlo también ahí.
+- Firma: sin `CLAVE` es de prueba. La definitiva la guarda la persona, **nunca en el repositorio**. Una apk con otra firma no se instala encima: hay que quitar la anterior, y sus datos se van con ella salvo lo sincronizado.
+- Los datos del móvil van aparte de los de Chrome: se juntan con el código de sincronización.
+
 ## Temáticas
 - `settings.skin`: `clasica`, `griega`, `espacial` o `jardin` (`m_theme`, `07_theme.js`). `__space()`, `__garden()` y `__greek()` dicen cuál está activa; preguntar siempre a `__skin()`, nunca a `settings.skin` (con el sorteo no es la misma). `settings.eris` se mantiene a la vez por compatibilidad.
 - Paletas (solo clásica): Bosque, Lavanda y Noche; sin elegir, sigue el modo oscuro del dispositivo. Fondos: Liso, Vidrieras, Hojas, Acuarela y Mi imagen.
@@ -78,7 +86,7 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - El menú de abajo es siempre el general, en todas las pantallas. Los apartados de un módulo van arriba, bajo el título (también en Misión ERIS desde la V2.50).
 - «Carta» solo en el menú de abajo; dentro, «Carta de navegación» (`SHORT`, `07_theme.js`).
 - Deslizar en la Agenda cambia de mes, en Lista, Horas y Semana. Las flechas del teclado, de día o de semana.
-- Notificaciones, mientras no haya apk ni otro servidor: con la web abierta o al abrirla. No se cambia el servidor para esto.
+- Notificaciones en la web: con la web abierta o al abrirla. Con la app de Android, siempre. No se cambia el servidor para esto.
 - Avisos (V2.55, `09_notify.js`): al volver a abrir la app, `catchUp` enseña en un solo aviso lo que tocó mientras estaba cerrada (hasta 12 horas) y nadie enseñó. `sw.js` apunta lo que va enseñando (caché `avisos`) para no repetirlo. La lista se manda al servidor solo si ha cambiado o cada seis horas (`pushSent`): mandarla con cada toque gastaba el tope diario de Cloudflare. En Ajustes › Avisos se ve cuándo se mandó, cuándo llegó el último y qué mirar en el móvil.
 
 ## Sistema visual (V2.47, `05_sistema.css`)

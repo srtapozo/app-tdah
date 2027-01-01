@@ -289,6 +289,7 @@ function showTicket(list) {
       body: `<img class="tk-img" src="${url}" alt="Lista para comprar hoy">`,
       footer: `<button type="button" class="btn ${canShare ? 'ghost' : 'primary'}" data-act="tk.save">⬇️ Guardar</button>${canShare ? '<button type="button" class="btn primary" data-act="tk.share">📤 Compartir</button>' : ''}`,
       onAction(act) {
+        if (act === 'tk.save' && MOVIL) { m_movil.save(file.name, blob).then((ok) => toast(ok ? 'Guardado en Descargas.' : 'No se ha podido guardar.')); return true; }
         if (act === 'tk.save') { const a = document.createElement('a'); a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); return true; }
         if (act === 'tk.share') { navigator.share({ files: [file], title: 'Comprar hoy' }).catch((e) => { if (e?.name !== 'AbortError') toast('No se pudo compartir. Usa «Guardar».'); }); return true; }
         return false;

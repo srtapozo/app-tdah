@@ -350,6 +350,7 @@ function compressImage(file, maxSide = 1400, quality = 0.8) {
 }
 
 function download(filename, text, type = 'application/json') {
+  if (MOVIL) { m_movil.save(filename, new Blob([text], { type })).then((ok) => toast(ok ? 'Guardado en Descargas.' : 'No se ha podido guardar.')); return; }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type }));
   a.download = filename;

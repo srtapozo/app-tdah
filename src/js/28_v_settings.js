@@ -49,11 +49,13 @@ const open = new Set();
 document.addEventListener('toggle', (e) => { const k = e.target.dataset?.setg; if (k) open[e.target.open ? 'add' : 'delete'](k); }, true);
 const group = (id, ico, title, sub, body) => `<details class="set-group" data-setg="${id}" ${open.has(id) ? 'open' : ''}><summary><span class="set-ico">${svg(ico)}</span><span class="set-t"><strong>${title}</strong><small>${sub}</small></span>${svg('right')}</summary><div class="set-body">${body}</div></details>`;
 const section = (title, body) => `<section class="set-part">${title ? `<h3>${title}</h3>` : ''}${body}</section>`;
-const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isStandalone = () => !!MOVIL || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
 // ¿Están llegando los avisos con la app cerrada? Cuándo se mandó la lista, cuándo llegó el último y qué mirar en el móvil
 function pushState() {
   if (permission() !== 'granted') return '';
+  if (MOVIL) return `<p class="small muted push-line">El móvil los enseña a su hora, aunque la app esté cerrada y sin internet. Ábrela al menos una vez a la semana, para que apunte los siguientes.</p>
+        <details class="howto"><summary class="small">¿No te llegan?</summary><ol class="small"><li>Toca <strong>Probar un aviso</strong>. Si no lo ves, mira si está puesto <strong>No molestar</strong> o el <strong>ahorro de batería</strong>.</li><li>En los ajustes del móvil: Aplicaciones › esta app › Notificaciones, permitidas. Y en Batería, <strong>Sin restricciones</strong>.</li><li>Si te llegan dos veces, es que también los tienes puestos en la web: quítale el permiso en Chrome.</li></ol></details>`;
   const f = (t) => new Date(t).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), sent = store.getLocal('pushSent'), got = store.getLocal('pushGot'), err = store.getLocal('pushErr');
   const l = !store.getLocal('push') ? [err && `⚠️ ${esc(err)}`] : [sent && (sent.ok ? `Lista enviada al servidor: ${f(sent.at)}` : `⚠️ El servidor no ha aceptado la lista (${sent.status || 'sin conexión'}). Lo intento otra vez yo solo.`), got ? `Último aviso con la app cerrada: ${f(got)}` : 'Con la app cerrada aún no ha llegado ninguno.'];
   return `${l.filter(Boolean).map((x) => `<p class="small muted push-line">${x}</p>`).join('')}
@@ -171,7 +173,7 @@ const __default = {
           <button class="btn soft sm" data-act="sync.setup">Configurar sincronización</button>`}
       `) : ''}
       ${ONE_FILE ? section('Dónde se guardan', `
-        <p class="small">${noSave || 'Lo que apuntes se guarda <strong>en este navegador</strong> y puedes cerrarla y volver cuando quieras. Solo sale de aquí lo que tú decidas: si sincronizas tus dispositivos, si compartes algo con alguien o si activas los avisos con la app cerrada.'}</p>`) : `
+        <p class="small">${noSave || `Lo que apuntes se guarda <strong>en este ${MOVIL ? 'móvil' : 'navegador'}</strong> y puedes cerrarla y volver cuando quieras. Solo sale de aquí lo que tú decidas: si sincronizas tus dispositivos${MOVIL ? ' o si compartes algo con alguien' : ', si compartes algo con alguien o si activas los avisos con la app cerrada'}.`}</p>`) : `
       ${section('Sincronizar entre dispositivos', `
         <p class="small">Servidor: <strong>${srv === 'checking' ? 'comprobando…' : srv ? `✅ disponible${srv.version ? ` (v${esc(srv.version)})` : ''}` : '❌ no disponible'}</strong>${isConfigured() ? ` · Código: <strong>${esc(sc.code)}</strong>` : ''}</p>
         ${isConfigured() ? `<p class="small muted">Última sincronización: ${sc.lastSync ? new Date(sc.lastSync).toLocaleString('es-ES') : 'nunca'}${sc.status && sc.status !== 'ok' ? ` · ⚠️ ${esc(sc.status)}` : ''}</p>

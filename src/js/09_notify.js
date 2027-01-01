@@ -13,8 +13,9 @@ const { toast } = m_ui;
 
 
 
-const supported = () => 'Notification' in window;
-const permission = () => (supported() ? Notification.permission : 'unsupported');
+const supported = () => !!MOVIL || 'Notification' in window;
+const permission = () => (MOVIL ? MOVIL.permiso() : supported() ? Notification.permission : 'unsupported');
+const DONE = /^(t|sp|h|p):/; // estos llevan el botón «Hecho»
 
 function inTxt(off) {
   if (off === 0) return 'Ahora';
@@ -98,8 +99,9 @@ function computeSchedule(from = Date.now() - 60000, to = Date.now() + 7 * 864000
 
 async function showNow(title, body, url = '#/hoy', tag) {
   if (permission() !== 'granted') { toast(`${title} — ${body}`, { ms: 6000 }); return; }
+  if (MOVIL) { MOVIL.avisar(JSON.stringify({ key: tag || 'aviso', title, body, url })); return; }
   const opts = { body, tag, data: { url }, vibrate: [120, 60, 120] };
-  if (/^(t|sp|h|p):/.test(tag || '')) opts.actions = [{ action: 'done', title: 'Hecho' }];
+  if (DONE.test(tag || '')) opts.actions = [{ action: 'done', title: 'Hecho' }];
   if (!ONE_FILE) Object.assign(opts, { icon: 'icons/icon-192.png', badge: 'icons/badge-96.png' });
   try {
     const reg = await SW?.getRegistration();
@@ -116,13 +118,14 @@ async function showNow(title, body, url = '#/hoy', tag) {
 // Mensajitos, pasos de citas y «¿Dónde puse…?»: a su hora o, si la app estaba cerrada, al abrirla. Sin permiso de notificaciones, salen dentro de la app
 function loveTick() {
   if (document.hidden && permission() !== 'granted') return;
-  const now = Date.now(), fired = store.getLocal('fired', {}), l = (m_core.day()?.battery ? [] : [...(globalThis.__loveSchedule?.(0) || []), ...(globalThis.__pairSchedule?.(0) || []), ...(globalThis.__findSchedule?.() || [])]).filter((x) => x.at <= now + 1000 && !fired[x.key]);
+  const now = Date.now(), fired = { ...store.getLocal('fired', {}), ...(MOVIL && m_movil.got().keys) }, l = (m_core.day()?.battery ? [] : [...(globalThis.__loveSchedule?.(0) || []), ...(globalThis.__pairSchedule?.(0) || []), ...(globalThis.__findSchedule?.() || [])]).filter((x) => x.at <= now + 1000 && !fired[x.key]);
   if (!l.length) return;
   store.setLocal('fired', { ...fired, ...Object.fromEntries(l.map((x) => [x.key, now])) }, { silent: true });
   l.forEach((x) => showNow(x.title, x.body, x.url, x.key));
 }
 // Lo que ya ha enseñado el receptor con la app cerrada (lo apunta sw.js). null: ese receptor no lo apunta
 async function delivered() {
+  if (MOVIL) return m_movil.got();
   try { return (await (await (await caches.open('avisos')).match('entregados'))?.json()) || null; } catch { return null; }
 }
 // Al volver a abrir la app: lo que tocó mientras estaba cerrada y nadie enseñó. Uno, tal cual; varios, en un solo aviso
@@ -134,6 +137,13 @@ async function catchUp(from, now, keep) {
   store.setLocal('fired', { ...fired, ...Object.fromEntries(l.map((x) => [x.key, now])) }, { silent: true });
   if (l.length === 1) showNow(l[0].title, 'Tocaba mientras la app estaba cerrada.', l[0].url, l[0].key);
   else showNow(`Mientras no estabas: ${l.length} avisos`, l.slice(0, 4).map((x) => x.title).join(' · ') + (l.length > 4 ? '…' : ''), '#/hoy', 'perdidos');
+}
+// Modo básico: solo suenan los avisos de salud, eventos y tareas esenciales
+function basicKeep(it) {
+  const [kind, id] = String(it.key).split(':');
+  if (kind === 'e' || kind === 'h' || kind === 'de') return true; // «Terminar el día» sigue activo; «Inicio del día» (ds) no
+  if (kind === 't') { const tk = store.get('tasks', id); return !!tk && (!!tk.basic || (m_core.day().keep || []).includes(tk.id)); }
+  return false;
 }
 // Comprueba cada 30 s si toca algún aviso (cuando la app está abierta o en segundo plano reciente)
 function tick() {
@@ -147,16 +157,10 @@ function tick() {
     delivered().then((g) => { if (g?.at && g.at !== store.getLocal('pushGot')) store.setLocal('pushGot', g.at, { silent: true }); });
   }
   const fired = store.getLocal('fired', {});
-  // Modo básico: solo suenan los avisos de salud, eventos y tareas esenciales
   const dayNow = m_core.day();
-  const basicKeep = (it) => {
-    const [kind, id] = String(it.key).split(':');
-    if (kind === 'e' || kind === 'h' || kind === 'de') return true; // «Terminar el día» sigue activo; «Inicio del día» (ds) no
-    if (kind === 't') { const tk = store.get('tasks', id); return !!tk && (!!tk.basic || (dayNow.keep || []).includes(tk.id)); }
-    return false;
-  };
+  if (MOVIL) Object.assign(fired, m_movil.got().keys); // el móvil ya los ha enseñado a su hora
   if (last && now - last > 11 * 60000) catchUp(last, now, (x) => !dayNow?.battery || basicKeep(x));
-  for (const it of computeSchedule(now - 10 * 60000, now + 1000)) {
+  for (const it of computeSchedule(now - 10 * 60000, now + (MOVIL ? -5000 : 1000))) { // en Android los enseña el móvil a su hora; esto es por si alguno se escapa
     if (dayNow?.battery && !basicKeep(it)) continue;
     if (fired[it.key]) continue;
     fired[it.key] = now;
@@ -168,7 +172,7 @@ function tick() {
 
 async function requestPermission() {
   if (!supported()) { toast(ONE_FILE ? (location.protocol === 'https:' ? 'Este navegador no admite notificaciones.' : 'Desde un archivo no puede haber avisos. En la web sí: __WEB__') : 'Este navegador no admite notificaciones. En iPad/iPhone, instala la app en la pantalla de inicio primero.', { ms: 7000 }); return false; }
-  const p = await Notification.requestPermission();
+  const p = MOVIL ? await m_movil.ask() : await Notification.requestPermission();
   if (p === 'granted') {
     store.setLocal('notifOn', true);
     await showNow('¡Avisos activados! 🔔', 'Así te recordaré las cosas, con cariño.', '#/hoy', 'welcome');
@@ -176,7 +180,7 @@ async function requestPermission() {
     store.emit({ local: 'notif' });
     return true;
   }
-  toast('Sin permiso para avisos. Puedes activarlo en los ajustes del navegador.', { ms: 6000 });
+  toast(`Sin permiso para avisos. Puedes activarlo en los ajustes ${MOVIL ? 'del móvil' : 'del navegador'}.`, { ms: 6000 });
   return false;
 }
 
@@ -190,6 +194,10 @@ const b64ToU8 = (b64) => {
 async function subscribePush(force = false) {
   const fail = (m) => { store.setLocal('push', false, { silent: true }); store.setLocal('pushErr', m, { silent: true }); return false; };
   let step = 'preparar';
+  if (MOVIL) { // en la app de Android no hace falta servidor: el móvil guarda la lista
+    if (permission() !== 'granted' && (await m_movil.ask()) !== 'granted') return fail('Falta el permiso de notificaciones en los ajustes del móvil.');
+    store.setLocal('push', true, { silent: true }); store.setLocal('pushErr', '', { silent: true }); await sendSchedule(true); return true;
+  }
   try {
     if (ONE_FILE && location.protocol !== 'https:') return fail('Los avisos con la app cerrada solo funcionan desde la web: __WEB__');
     if (!supported() || !SW) return fail('Este navegador no admite avisos. Usa Chrome.');
@@ -221,6 +229,10 @@ async function sendSchedule(force = false) {
   const now = Date.now(), note = (o) => store.setLocal('pushSent', { ...(store.getLocal('pushSent') || {}), at: now, ...o }, { silent: true });
   try {
     const items = computeSchedule(now, now + 7 * 86400000), sig = sign(items), old = store.getLocal('pushSent');
+    if (MOVIL) {
+      const keep = m_core.day()?.battery ? items.filter((x) => m_utils.dateStr(new Date(x.at)) !== today() || basicKeep(x)) : items;
+      note({ ok: MOVIL.programar(JSON.stringify(keep)), status: 0 }); return;
+    }
     if (force !== true && old?.ok && old.sig === sig && old.space === spaceId() && now - old.at < 6 * 3600000) return;
     const body = JSON.stringify({ space: spaceId(), items });
     const r = await fetch(`${apiBase()}/api/push/schedule`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: new Blob([body]).size < 60000, body });
@@ -233,9 +245,11 @@ async function doseDone(hid, d, time) {
   const h = store.get('health', hid), own = `h:${hid}:${d}:`;
   if (!store.get('hlog', hlogId(hid, d, time))) { uploadSchedule(); return; }
   sendSchedule();
+  const gone = (tag) => { const t = tag.slice(own.length).split('|')[0]; return tag.startsWith(own) && (h ? !doseOpen(h, d, t) : t === time); };
+  if (MOVIL) { m_movil.shown().filter(gone).forEach((k) => MOVIL.cerrar(k)); return; }
   try {
     const sw = await SW?.getRegistration();
-    for (const n of (await sw?.getNotifications()) || []) if ((n.tag || '').startsWith(own)) { const t = n.tag.slice(own.length).split('|')[0]; if (h ? !doseOpen(h, d, t) : t === time) n.close(); }
+    for (const n of (await sw?.getNotifications()) || []) if (gone(n.tag || '')) n.close();
   } catch {}
 }
 globalThis.__dose = doseDone;

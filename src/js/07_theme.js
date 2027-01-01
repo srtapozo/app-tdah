@@ -78,7 +78,7 @@ function applyAppearance() {
   const img = bg === 'imagen' ? bgImage() : null;
   document.documentElement.style.setProperty('--bg-image', img ? `url("${img}")` : 'none');
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = BAR[sk === 'espacial' ? 'espacial' : vidOn() ? (vidNight() ? 'vid-noche' : 'vid') : theme];
+  if (meta) { meta.content = BAR[sk === 'espacial' ? 'espacial' : vidOn() ? (vidNight() ? 'vid-noche' : 'vid') : theme]; MOVIL?.color(meta.content); }
 }
 // Al cambiar de día o al hacerse de noche: true si hay que volver a pintar
 function refresh() { const sk = skin(), was = shown; if (was.startsWith(`${sk} `) && !(sk === 'griega' && was.endsWith('noche') !== greekNight()) && !(was.endsWith(' vid') && was.includes('noche') !== vidNight())) return false; applyAppearance(); return true; }

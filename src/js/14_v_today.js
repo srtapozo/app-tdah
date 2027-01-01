@@ -50,7 +50,7 @@ function welcome() {
       <button class="btn soft" data-act="quick.capture">📥 Empezar apuntando algo</button>
       <button class="btn ghost" data-act="welcome.notif">🔔 Activar avisos</button>
     </div>
-    ${ONE_FILE ? `<p class="small muted">${noSave || '🔒 Lo que apuntes se guarda en este navegador.'}</p>` : ''}
+    ${ONE_FILE ? `<p class="small muted">${noSave || `🔒 Lo que apuntes se guarda en ${MOVIL ? 'este móvil' : 'este navegador'}.`}</p>` : ''}
   </section>`;
 }
 
