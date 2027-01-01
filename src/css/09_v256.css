@@ -81,3 +81,4 @@
 .theme-jardin-noche .sm-top { filter:brightness(.62) saturate(.9); } .theme-jardin-noche .sm-glass { border-color:#a39a80; background:linear-gradient(100deg,transparent 0 22%,rgba(255,255,255,.07) 22% 27%,transparent 27%),repeating-linear-gradient(90deg,transparent 0 calc(25% - 4px),rgba(163,154,128,.9) calc(25% - 4px) 25%),radial-gradient(60% 50% at 50% 100%,rgba(255,214,140,.32),transparent),linear-gradient(180deg,#1d2b4a,#42587a); }
 .theme-jardin-noche .sm-pot { filter:brightness(.86) saturate(.95); } .theme-jardin-noche .sm-shelf::after { filter:brightness(.62); } .theme-jardin-noche .sm-plant small { background:#e9e0cb; }
 @media (min-width:700px) { .sm-shelf { --n:4; } }
+.sm-plant small { width:calc(100% - 2px); padding-left:1px; padding-right:1px; letter-spacing:-.01em; }

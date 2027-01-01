@@ -67,7 +67,7 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Avisos de una tarea: un solo interruptor (`task.avisos`) para la tarea y sus pasos; suena si tiene fecha y hora. Las tareas anteriores sin ese campo siguen como antes.
 - Lo que no se comenta de una lista, se da por bueno.
 - Avisos en la clásica (V2.56, `29b_olimpo.js`): cada categoría es un libro con su dios. Manda el nombre de siempre; el dios acompaña. Los libros son los mismos botones (`cork.f`, `rd.two`) que en el Jardín son píldoras. Una categoría nueva necesita su dios en `DIOS`.
-- Cesta de semillas (V2.56, `15b_semillero.js`): cada idea crece sola con los días (0, 1, 4 y 10) y siempre es la misma planta. Lo más viejo es lo más bonito: nunca se marchita. Ocho macetas como mucho; todas, en la lista. Dibujos: `semillero.webp` (`pintarTodo(['semillero'])`).
+- Cesta de semillas (V2.56, `15b_semillero.js`): cada idea crece sola con los días (0, 1, 4 y 10) y siempre es la misma planta. Lo más viejo es lo más bonito: nunca se marchita. Ocho macetas como mucho; todas, en la lista. En la maceta va una palabra clave (`task.kw` o la que sale del título, `word`; V2.69.2), que se cambia al tocarla. Dibujos: `semillero.webp` (`pintarTodo(['semillero'])`).
 - El menú de abajo es siempre el general, en todas las pantallas. Los apartados de un módulo van arriba, bajo el título (también en Misión ERIS desde la V2.50).
 - «Carta» solo en el menú de abajo; dentro, «Carta de navegación» (`SHORT`, `07_theme.js`).
 - Deslizar en la Agenda cambia de mes, en Lista, Horas y Semana. Las flechas del teclado, de día o de semana.
