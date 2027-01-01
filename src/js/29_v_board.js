@@ -137,6 +137,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.70.0.0', 'Presupuestos: se pueden repetir cada año en el mismo mes y elegir dónde cuenta cada cosa. Palabra clave también en la bandeja griega y espacial'],
   ['V2.69.2.0', 'Jardín: cada maceta de la Cesta de semillas lleva una palabra clave, que se puede cambiar'],
   ['V2.69.1.0', 'Mi semana, a semana vista: de hoy al mismo día de la que viene'],
   ['V2.69.0.0', 'Estudio: «Mi semana». Pon tus huecos y se llenan solos con lo que toca de cada tema, según tus pasos. Repasos y simulacros, comunes a todas las oposiciones'],

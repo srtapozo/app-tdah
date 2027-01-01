@@ -166,6 +166,12 @@ const STEP = { dia: 1, semana: 7, quincena: 14 };
 const REPS = [['una', 'No se repite'], ['dia', 'Diaria'], ['semana', 'Semanal'], ['quincena', 'Quincenal'], ['1', 'Mensual'], ['3', 'Trimestral'], ['6', 'Semestral'], ['12', 'Anual']];
 const repVal = (p) => p.rep || String(Number(p.every) || 1);
 const repName = (p) => REPS.find(([v]) => v === repVal(p))?.[1] || `Cada ${p.every} meses`;
+// Cada año en el mismo mes. Si antes salía todos los meses, lo anterior a «yr» se queda como estaba
+const yearly = (p, key) => ({ rep: '', every: 12, yr: key, date: '', only: '', offFrom: '', ...(!p || p.rep === 'una' ? { anchor: key, start: '' } : {}) });
+// De una vez al año a todos los meses: los meses que no tocaba siguen sin salir
+const monthly = (p, key) => { const off = { ...p.off }; if (p.yr) for (let k = p.yr; k < key; k = addMonths(k, 1)) if (!activeIn(p, k)) off[k] = true; return { rep: '', every: 1, yr: '', off }; };
+const was12 = (p) => !p.rep && Number(p.every) === 12;
+const repKind = (p) => (p.rep === 'una' || p.only ? 'una' : !p.rep && Number(p.every) === 12 ? 'anual' : 'mes');
 const allPlans = () => store.all('plan', (p) => p.state !== 'dropped');
 // Un plan no cuenta antes de existir: así, al darlo de alta no te pide confirmar el mes pasado
 const born = (p) => periodOf(p.start, p.scope) || p.anchor || (p.createdAt ? periodOf(dateStr(new Date(p.createdAt)), p.scope) : '');
@@ -175,8 +181,8 @@ function activeIn(p, key) {
   if (key < born(p)) return !!p.done?.[key];
   if (p.end && key > periodOf(p.end, p.scope)) return false;
   if (STEP[p.rep]) return true;
-  const n = Number(p.every) || 1;
-  if (n > 1 && (((monthNum(key) - monthNum(p.anchor || p.start || key)) % n) + n) % n) return false;
+  const n = p.yr && key < p.yr ? 1 : Number(p.every) || 1;
+  if (n > 1 && (((monthNum(key) - monthNum(p.yr || p.anchor || p.start || key)) % n) + n) % n) return false;
   if (p.done?.[key]) return true;
   if (p.debt) return debtLeft(p, key) > 0;
   return !(p.type === 'savings' && p.walletId && store.get('wallets', p.walletId)?.doneAt);
@@ -344,11 +350,13 @@ function provForm(key = addMonths(now(), 1), mode = 'one') {
   const kind = { income: 'Ingreso', fixed: 'Pago', variable: 'Presupuesto', savings: T('Misión', 'Ahorro') };
   const idle = idleMissions(list.filter((p) => p.type === 'savings').map((p) => walletTarget(p)?.id));
   const months = Array.from({ length: 12 }, (_, i) => { const k = addMonths(now(), i + (key === now() ? 0 : 1)); return [k, fmtMonth(k)]; });
-  const repSel = (attr, monthly, none) => `<label><span>¿Se repite?</span><select ${attr}><option value="una" ${monthly ? '' : 'selected'}>${none}</option><option value="mes" ${monthly ? 'selected' : ''}>Cada mes</option></select></label>`;
+  const repSel = (attr, cur, none) => `<label><span>¿Se repite?</span><select ${attr}>${optList([['una', none], ['mes', 'Cada mes'], ['anual', 'Anualmente, en este mismo mes']], cur)}</select></label>`;
+  const grpSel = (attr, cur) => `<label data-grp><span>Dónde cuenta</span><select ${attr}>${optList(['sv', 'art', 'esc'].map((k) => [k, GRP()[k][0]]), cur)}</select></label>`;
+  const hasGrp = (p) => (p.type === 'fixed' || p.type === 'variable') && !p.debt, grpDef = (t) => (t === 'variable' ? 'art' : 'sv');
   const title = (p) => `${kind[p.type]}${p.scope === 'casa' ? ' · casa' : ''}${isProv(p, key) ? ' · 📝 provisional' : ''}`;
   const gone = new Set();
-  const row = (p, i) => `<div class="card" data-row="${i}"><div class="er-rowhead"><b>${esc(p.name)} <small class="muted">${title(p)}</small></b><button type="button" class="er-x" data-x="${i}" aria-label="Quitar ${esc(p.name)}">✕</button></div><p class="small muted" data-goneline hidden>Se quitará al guardar. <button type="button" class="btn ghost sm" data-unx="${i}">Deshacer</button></p><div data-fields>${isSim(p) ? `<label><span>Concepto</span><input name="n${i}" value="${esc(p.name)}"></label>` : ''}<label><span>Importe</span><input name="a${i}" inputmode="decimal" value="${num(baseAmt(p, key))}" data-t="${p.type}" data-n="${Number(p.times) || 1}"></label>${isSim(p) ? repSel(`name="r${i}"`, p.rep !== 'una', 'Solo ese mes') : p.type === 'variable' && p.rep !== 'una' ? repSel(`name="r${i}"`, !p.only, 'No se repite (quitar desde este mes)') : ''}<label class="check-line"><input type="checkbox" name="x${i}" ${isOff(p, key) ? 'checked' : ''}> <span>Este mes no</span></label></div></div>`;
-  const extra = () => `<div class="card" data-new><input data-f="name" placeholder="Nuevo concepto (ej.: paga extra)" aria-label="Concepto nuevo"><div class="grid2"><select data-f="type" aria-label="Tipo"><option value="income">Ingreso</option><option value="fixed">Pago</option><option value="variable">Presupuesto</option></select><input data-f="amt" inputmode="decimal" placeholder="Importe €" aria-label="Importe"></div>${repSel('data-f="rep"', false, 'Solo ese mes')}</div>`;
+  const row = (p, i) => `<div class="card" data-row="${i}"><div class="er-rowhead"><b>${esc(p.name)} <small class="muted">${title(p)}</small></b><button type="button" class="er-x" data-x="${i}" aria-label="Quitar ${esc(p.name)}">✕</button></div><p class="small muted" data-goneline hidden>Se quitará al guardar. <button type="button" class="btn ghost sm" data-unx="${i}">Deshacer</button></p><div data-fields>${isSim(p) ? `<label><span>Concepto</span><input name="n${i}" value="${esc(p.name)}"></label>` : ''}<label><span>Importe</span><input name="a${i}" inputmode="decimal" value="${num(baseAmt(p, key))}" data-t="${p.type}" data-n="${Number(p.times) || 1}"></label>${isSim(p) ? repSel(`name="r${i}"`, repKind(p), 'Solo ese mes') : p.type === 'variable' && p.rep !== 'una' ? repSel(`name="r${i}"`, repKind(p), 'No se repite (quitar desde este mes)') : ''}${hasGrp(p) ? grpSel(`name="g${i}"`, planGrp(p) === 'deu' ? 'sv' : planGrp(p)) : ''}<label class="check-line"><input type="checkbox" name="x${i}" ${isOff(p, key) ? 'checked' : ''}> <span>Este mes no</span></label></div></div>`;
+  const extra = () => `<div class="card" data-new><input data-f="name" placeholder="Nuevo concepto (ej.: paga extra)" aria-label="Concepto nuevo"><div class="grid2"><select data-f="type" aria-label="Tipo"><option value="income">Ingreso</option><option value="fixed">Pago</option><option value="variable">Presupuesto</option></select><input data-f="amt" inputmode="decimal" placeholder="Importe €" aria-label="Importe"></div>${repSel('data-f="rep"', 'una', 'Solo ese mes')}${grpSel('data-f="grp"', 'sv').replace('data-grp', 'data-grp hidden')}</div>`;
   openSheet({
     title: key === now() ? `Presupuesto de ${monthName(key)}` : 'Preparar próximos meses', submit: key === now() ? 'Guardar cambios' : 'Guardar como provisional',
     body: `<p class="small muted">${key === now() ? 'Ajusta lo que haga falta y después confírmalo.' : 'Este mes no se toca. Puedes volver a modificarlo cuando quieras.'}</p>${field('Mes', `<select name="month">${optList(months, key)}</select>`)}
@@ -364,7 +372,11 @@ function provForm(key = addMonths(now(), 1), mode = 'one') {
         form.querySelector('[data-tot]').innerHTML = `Ingresos <b>${money(inc)}</b> · Gastos <b>${money(out)}</b><br>Diferencia <b>${money(inc - out)}</b>`;
       };
       form.addEventListener('input', tot);
-      form.addEventListener('change', (e) => { if (e.target.name === 'month') { const m = picked(form, 'mode') || mode, k = e.target.value; closeSheet(); setTimeout(() => provForm(k, m), 60); } else tot(); });
+      form.addEventListener('change', (e) => { if (e.target.name === 'month') { const m = picked(form, 'mode') || mode, k = e.target.value; closeSheet(); setTimeout(() => provForm(k, m), 60); return; }
+        const n = e.target.closest('[data-new]');
+        if (n && e.target.dataset.f === 'grp') e.target.dataset.mine = '1';
+        if (n && e.target.dataset.f === 'type') { const g = n.querySelector('[data-f=grp]'); n.querySelector('[data-grp]').hidden = e.target.value === 'income'; if (!g.dataset.mine) g.value = grpDef(e.target.value); }
+        tot(); });
       form.addEventListener('click', (e) => {
         const b = e.target.closest('[data-x], [data-unx]'); if (!b) return;
         const i = Number(b.dataset.x ?? b.dataset.unx), off = 'x' in b.dataset, card = form.querySelector(`[data-row="${i}"]`);
@@ -377,13 +389,14 @@ function provForm(key = addMonths(now(), 1), mode = 'one') {
     },
     onSubmit(o, form) {
       const from = o.mode === 'from', edits = [], news = [];
-      const changes = []; // nombre y repetición
+      const changes = [], grps = []; // nombre y repetición; dónde cuenta
       for (const [i, p] of list.entries()) {
         if (gone.has(i)) continue;
         const a = euros(form.elements[`a${i}`].value), off = form.elements[`x${i}`].checked;
         if (!off && !(a >= 0)) return bad(`Revisa el importe de ${p.name}.`);
         const name = form.elements[`n${i}`]?.value.trim() || p.name, r = form.elements[`r${i}`]?.value;
-        const was = p.rep === 'una' || p.only ? 'una' : 'mes', repCh = !!r && r !== was;
+        const was = repKind(p), repCh = !!r && r !== was, g = form.elements[`g${i}`]?.value;
+        if (g && g !== planGrp({ ...p, name })) grps.push([name, g, p.cat || '', grpDef(p.type)]);
         if (name !== p.name || repCh) changes.push([p, name, repCh ? r : '', a, off]);
         else if (off !== isOff(p, key) || (!off && a !== r2(baseAmt(p, key)))) edits.push([p, a, off]);
       }
@@ -391,12 +404,14 @@ function provForm(key = addMonths(now(), 1), mode = 'one') {
         const v = (f) => n.querySelector(`[data-f=${f}]`).value.trim(), name = v('name'), a = euros(v('amt'));
         if (!name && !v('amt')) continue;
         if (!name || !(a > 0)) return bad('A lo nuevo le falta el concepto o el importe.');
-        news.push({ name, a, type: v('type'), monthly: v('rep') === 'mes' });
+        news.push({ name, a, type: v('type'), rep: v('rep') });
+        if (v('type') !== 'income') grps.push([name, v('grp'), '', grpDef(v('type'))]);
       }
       const gives = idle.map((w, i) => ({ w, a: euros(form.elements[`w${i}`].value) || 0 })).filter((x) => x.a > 0);
-      if (!edits.length && !news.length && !changes.length && !gives.length && !gone.size) return true;
+      if (!edits.length && !news.length && !changes.length && !gives.length && !gone.size && !grps.length) return true;
       const mark = (p) => (from ? { ...p.prov, from: p.prov?.from && p.prov.from < key ? p.prov.from : key } : { ...p.prov, m: { ...p.prov?.m, [key]: true } });
-      const before = [], months0 = [], added = [];
+      const before = [], months0 = [], added = [], grp0 = store.settings.erisGrp || {};
+      grps.forEach((g) => setGrp(...g));
       const undos = [...gone].map((i) => removeBudgeted(list[i].scope, key, list[i], list[i].name));
       for (const [p, name, r, a, off] of changes) {
         before.push(p);
@@ -404,12 +419,15 @@ function provForm(key = addMonths(now(), 1), mode = 'one') {
         if (!off) delete rec.off[key];
         if (isSim(p)) {
           rec.sim = true;
-          if (r === 'mes') Object.assign(rec, { rep: '', every: 1, anchor: key, start: '', date: '', only: '', prov: { from: key }, offFrom: '', amount: a, ov: {}, steps: {} });
-          else if (r === 'una' && (p.anchor || key) >= key) Object.assign(rec, { rep: 'una', date: lastDay(key, p.scope), prov: { m: { [key]: true } }, offFrom: '', amount: a, ov: {}, steps: {} });
+          if (r === 'mes' && was12(p)) { Object.assign(rec, monthly(p, key), { prov: { from: key } }); if (!off) { delete rec.off[key]; setAmount(rec, p, a, key, 'from'); } }
+          else if (r === 'mes') Object.assign(rec, { rep: '', every: 1, yr: '', anchor: key, start: '', date: '', only: '', prov: { from: key }, offFrom: '', amount: a, ov: {}, steps: {} });
+          else if (r === 'anual') { Object.assign(rec, yearly(p, key), { prov: { ...p.prov, m: { ...p.prov?.m, [key]: true } } }); if (!off) setAmount(rec, p, a, key, 'from'); }
+          else if (r === 'una' && (p.anchor || key) >= key) Object.assign(rec, { rep: 'una', every: 1, yr: '', date: lastDay(key, p.scope), prov: { m: { [key]: true } }, offFrom: '', amount: a, ov: {}, steps: {} });
           else if (r === 'una') Object.assign(rec, { only: addMonths(key, -1), offFrom: key }); // ya venía de antes: deja de salir desde este mes
           else setAmount(rec, p, a, key, o.mode === 'from' ? 'from' : 'one');
         } else if (r === 'una') Object.assign(rec, { only: addMonths(key, -1), offFrom: key });
-        else if (r === 'mes') { Object.assign(rec, { only: '', offFrom: '' }); if (!off) setAmount(rec, p, a, key, o.mode === 'from' ? 'from' : 'one'); }
+        else if (r === 'anual') { Object.assign(rec, yearly(p, key)); if (!off) setAmount(rec, p, a, key, 'from'); }
+        else if (r === 'mes') { Object.assign(rec, was12(p) ? monthly(p, key) : {}, { only: '', offFrom: '' }); if (!off) delete rec.off[key]; if (!off) setAmount(rec, p, a, key, o.mode === 'from' ? 'from' : 'one'); }
         if (off) rec.off[key] = true;
         store.put('plan', rec);
         for (let n = 0; n <= 12; n++) { // meses que ya estaban abiertos
@@ -439,7 +457,7 @@ function provForm(key = addMonths(now(), 1), mode = 'one') {
       }
       for (const n of news) {
         const rec = { id: uid(), type: n.type, name: n.name, amount: n.a, scope: 'personal', state: 'active', cat: '', sim: true, done: {}, ov: {}, start: '', with: [], times: 1, every: 1, reminders: [], varDate: true, day: null,
-          ...(n.monthly ? { rep: '', anchor: key, prov: { from: key } } : { rep: 'una', date: lastDay(key), prov: { m: { [key]: true } } }) };
+          ...(n.rep === 'mes' ? { rep: '', anchor: key, prov: { from: key } } : n.rep === 'anual' ? { ...yearly(null, key), prov: { m: { [key]: true } } } : { rep: 'una', date: lastDay(key), prov: { m: { [key]: true } } }) };
         added.push(store.put('plan', rec) || rec);
       }
       for (const { w, a } of gives) {
@@ -447,7 +465,7 @@ function provForm(key = addMonths(now(), 1), mode = 'one') {
           ...(from ? { rep: '', anchor: key, prov: { from: key } } : { rep: 'una', date: lastDay(key), prov: { m: { [key]: true } } }) };
         added.push(store.put('plan', rec) || rec);
       }
-      toast(gone.size && !edits.length && !news.length && !changes.length && !gives.length ? 'Quitado.' : `Guardado como provisional desde ${monthName(key)}.`, { emoji: '📝', undo: () => { before.forEach((p) => store.put('plan', p)); added.forEach((p) => store.put('plan', { ...p, state: 'dropped' })); months0.reverse().forEach(([sc, m]) => putMonth(sc, m)); undos.reverse().forEach((u) => u()); } });
+      toast(grps.length && !gone.size && !edits.length && !news.length && !changes.length && !gives.length ? 'Cambios guardados.' : gone.size && !edits.length && !news.length && !changes.length && !gives.length ? 'Quitado.' : `Guardado como provisional desde ${monthName(key)}.`, { emoji: '📝', undo: () => { if (grps.length) store.setSettings({ erisGrp: grp0 }); before.forEach((p) => store.put('plan', p)); added.forEach((p) => store.put('plan', { ...p, state: 'dropped' })); months0.reverse().forEach(([sc, m]) => putMonth(sc, m)); undos.reverse().forEach((u) => u()); } });
       return true;
     },
   });
@@ -959,6 +977,7 @@ function setRep(rec, old, v, date, shown) {
   rec.every = own ? 1 : Number(v) || 1;
   rec.varDate = false;
   if (same) return;
+  rec.yr = '';
   rec.day = Number(date.slice(8, 10));
   if (own) { rec.date = date; rec.start = STEP[v] ? date : ''; return; }
   if (!old || old.rep || rec.every > 1 || !old.anchor) rec.anchor = periodOf(date, rec.scope);
@@ -1051,7 +1070,7 @@ function skipMonth(p, key) {
     const hit = (x) => !x.loose && samePlan(x, p);
     putMonth(sc, { ...m, variable: (m.variable || []).flatMap((v) => (!hit(v) ? [v] : v.entries?.length ? [{ ...v, planId: p.id }] : [])), fixed: (m.fixed || []).filter((x) => x.paid || !hit(x)) });
   }
-  toast('Este mes no. El que viene vuelve a salir.', { emoji: '👌', undo: () => { store.put('plan', p); if (m) store.restore(coll(sc), snap); } });
+  toast(was12(p) ? 'Este año no. El que viene vuelve a salir.' : 'Este mes no. El que viene vuelve a salir.', { emoji: '👌', undo: () => { store.put('plan', p); if (m) store.restore(coll(sc), snap); } });
 }
 const kindBtns = '<button type="button" class="btn ghost" data-act="er.month">Este mes no</button><button type="button" class="btn ghost" data-act="er.kind">Cambiar tipo</button>';
 function kindSheet(p) {
@@ -1064,7 +1083,7 @@ function kindSheet(p) {
         const y = to === 'variable' ? { id: x.id, planId: p.id, name: x.name, budget: amount, cat: x.cat || '', entries: [] } : { id: x.id, planId: p.id, name: x.name, amount, date: x.date || '', cat: x.cat || '', ...(to === 'fixed' ? { paid: true } : {}) };
         putMonth(p.scope, { ...m, [p.type]: m[p.type].filter((z) => z.id !== x.id), [to]: [...(m[to] || []), y] });
       }
-      store.put('plan', { ...p, type: to, only: '', ...(to === 'variable' ? { rep: '', every: 1 } : { rep: p.rep || '1' }), ...(to === 'savings' ? { walletId: '' } : {}) });
+      store.put('plan', { ...p, type: to, only: '', ...(to === 'variable' ? (was12(p) ? {} : { rep: '', every: 1 }) : { rep: p.rep || (was12(p) ? '' : '1') }), ...(to === 'savings' ? { walletId: '' } : {}) });
       toast('Tipo cambiado.');
       return true;
     } });
@@ -1204,7 +1223,7 @@ function prevForm(p = null, pre = {}) {
       const sh = readShare(form, a); if (!sh) return false;
       const once = (o.rep || 'una') === 'una', old = p && store.get('plan', p.id);
       const rec = { ...(old || { id: uid(), type: 'fixed', state: 'active', done: {}, ov: {}, start: '' }), name: o.name, scope: o.scope || 'personal', cat: o.cat || '', method: o.method || '', with: sh.with, split: sh.split, vals: sh.vals, shareId: sh.with.length ? sidFor(sh.with) : '',
-        rep: once ? 'una' : '', every: once ? 1 : Number(o.rep) || 1, varDate: true, day: null, times: sh.with.length ? 1 : Math.max(1, Math.min(31, Number(o.times) || 1)), reminders: [] };
+        rep: once ? 'una' : '', every: once ? 1 : Number(o.rep) || 1, yr: o.rep === '12' ? old?.yr || '' : '', varDate: true, day: null, times: sh.with.length ? 1 : Math.max(1, Math.min(31, Number(o.times) || 1)), reminders: [] };
       if (once) rec.date = lastDay(old?.rep === 'una' && old.date ? periodOf(old.date, rec.scope) : key, rec.scope); else if (!old || old.rep) rec.anchor = key;
       setAmount(rec, old, a, key, o.scopeAmt);
       setGrp(o.name, o.grp, rec.cat, 'sv');
@@ -1224,7 +1243,7 @@ function budgetForm(b = null, pre = {}) {
     body: `${b ? '' : '<p class="small muted">Un máximo al mes para algo que varía: comida, ocio… Si es cosa de una vez, marca «No se repite».</p>'}
       ${field('Nombre', inp('name', b?.name || pre.name, `required placeholder="Ej.: supermercado" ${b ? '' : 'autofocus'}`))}
       ${eurField('Máximo al mes (€)', 'amount', b ? b.budget : pre.amount, 'required')}
-      ${b && p ? fromWhen : ''}${!b || p ? field('¿Se repite?', chips('brep', [{ v: 'mes', l: 'Todos los meses' }, { v: 'una', l: 'No se repite' }], p && (p.rep === 'una' || p.only) ? 'una' : 'mes')) : ''}${grpChips(b ? b.g : 'art', ['sv', 'art', 'esc'])}
+      ${b && p ? fromWhen : ''}${!b || p ? field('¿Se repite?', chips('brep', [{ v: 'mes', l: 'Todos los meses' }, { v: 'anual', l: 'Anualmente, en este mismo mes' }, { v: 'una', l: 'No se repite' }], p ? repKind(p) : 'mes')) : ''}${grpChips(b ? b.g : 'art', ['sv', 'art', 'esc'])}
       ${list.length ? `<div class="field"><label>Gastos de ${monthName(key)}</label><div class="list">${list.map((e) => `<div class="row mini"><button type="button" class="row-main" data-act="mv.edit" data-id="${moveId([sc, key, 'entry', e.id])}"><span class="row-title">${esc(e.note || b.name)}</span><span class="row-meta">${e.date ? fmtShort(e.date) : ''}</span></button><span class="amount">${money(e.amount)}</span></div>`).join('')}</div></div>` : ''}
       ${more('Categoría y más detalles', `${b ? '' : scopeChips(sc)}${catField('cat', b?.cat || '', 'Sin categoría')}`, !b && sc === 'casa')}`,
     footer: b ? `${quit('Quitar')}${p ? kindBtns : '<button type="button" class="btn ghost" data-act="er.month">Este mes no</button>'}` : '',
@@ -1245,7 +1264,7 @@ function budgetForm(b = null, pre = {}) {
     onSubmit(o) {
       const a = euros(o.amount); if (!o.name || !(a > 0)) return bad('Falta el nombre o el máximo.');
       setGrp(o.name, o.grp, o.cat || '', 'art');
-      const was = p && (p.rep === 'una' || p.only) ? 'una' : 'mes', brep = o.brep || was;
+      const was = p ? repKind(p) : 'mes', brep = o.brep || was;
       if (b && (!p || (brep === was && (o.scopeAmt === 'one' || key < now())))) {
         const m = mrec(sc, key);
         putMonth(sc, { ...m, variable: m.variable.map((v) => (v.id === b.id ? { ...v, name: o.name, cat: o.cat || '', ...(a !== b.budget ? { base: v.base ?? v.budget, budget: a } : {}) } : v)) });
@@ -1257,11 +1276,13 @@ function budgetForm(b = null, pre = {}) {
       if (brep === 'una') {
         if (!p) Object.assign(rec, { rep: 'una', date: lastDay(periodOf(today(), rec.scope), rec.scope), anchor: now() });
         else if (p.rep !== 'una') Object.assign(rec, { only: key, offFrom: addMonths(key, 1) });
-      } else if (p && was === 'una') Object.assign(rec, { rep: '', every: 1, anchor: key, start: '', date: '', only: '', offFrom: '', prov: rec.prov ? { from: key } : undefined });
+      } else if (brep === 'anual') { if (!p || was !== 'anual') Object.assign(rec, yearly(p, p ? key : periodOf(today(), rec.scope)), p && rec.prov ? { prov: { m: { [key]: true } } } : {}); }
+      else if (p && was === 'anual') Object.assign(rec, monthly(p, key), rec.prov ? { prov: { from: key } } : {});
+      else if (p && was === 'una') Object.assign(rec, { yr: '', rep: '', every: 1, anchor: key, start: '', date: '', only: '', offFrom: '', prov: rec.prov ? { from: key } : undefined });
       // Si este mes estaba ajustado, el importe nuevo manda desde ahora
       if (p && a === b.budget) savePlan({ ...rec, ov: { ...(rec.ov || {}), [key]: a } }, p, key);
       else { setAmount(rec, p, a, key, o.scopeAmt); savePlan(rec, p, key); }
-      toast(p ? 'Cambios guardados.' : brep === 'una' ? 'Presupuesto guardado solo para este mes.' : 'Presupuesto guardado. Estará todos los meses.', { emoji: '👛' });
+      toast(p ? 'Cambios guardados.' : brep === 'una' ? 'Presupuesto guardado solo para este mes.' : brep === 'anual' ? 'Presupuesto guardado. Volverá cada año, en este mismo mes.' : 'Presupuesto guardado. Estará todos los meses.', { emoji: '👛' });
       return true;
     },
   });

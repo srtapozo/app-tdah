@@ -67,7 +67,7 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Avisos de una tarea: un solo interruptor (`task.avisos`) para la tarea y sus pasos; suena si tiene fecha y hora. Las tareas anteriores sin ese campo siguen como antes.
 - Lo que no se comenta de una lista, se da por bueno.
 - Avisos en la clásica (V2.56, `29b_olimpo.js`): cada categoría es un libro con su dios. Manda el nombre de siempre; el dios acompaña. Los libros son los mismos botones (`cork.f`, `rd.two`) que en el Jardín son píldoras. Una categoría nueva necesita su dios en `DIOS`.
-- Cesta de semillas (V2.56, `15b_semillero.js`): cada idea crece sola con los días (0, 1, 4 y 10) y siempre es la misma planta. Lo más viejo es lo más bonito: nunca se marchita. Ocho macetas como mucho; todas, en la lista. En la maceta va una palabra clave (`task.kw` o la que sale del título, `word`; V2.69.2), que se cambia al tocarla. Dibujos: `semillero.webp` (`pintarTodo(['semillero'])`).
+- Cesta de semillas (V2.56, `15b_semillero.js`): cada idea crece sola con los días (0, 1, 4 y 10) y siempre es la misma planta. Lo más viejo es lo más bonito: nunca se marchita. Ocho macetas como mucho; todas, en la lista. En la maceta va una palabra clave (`task.kw` o la que sale del título, `word`; V2.69.2), que se cambia al tocarla; la misma en las ánforas y en el cinturón (V2.70). Dibujos: `semillero.webp` (`pintarTodo(['semillero'])`).
 - El menú de abajo es siempre el general, en todas las pantallas. Los apartados de un módulo van arriba, bajo el título (también en Misión ERIS desde la V2.50).
 - «Carta» solo en el menú de abajo; dentro, «Carta de navegación» (`SHORT`, `07_theme.js`).
 - Deslizar en la Agenda cambia de mes, en Lista, Horas y Semana. Las flechas del teclado, de día o de semana.
@@ -133,6 +133,8 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Borrar (Ajustes del módulo): siempre enseña qué se borra y qué se queda, y pregunta antes; «Todos», dos veces. `affected()` decide a la vez lo que se enseña y lo que se borra: no separarlos. Todo se puede deshacer (`undoable`).
   - Un mes completo. Si es el actual, se quedan las aportaciones a misiones, las deudas y los gastos compartidos. En los demás se borra todo lo del mes, pero nunca cambian el saldo de misiones y deudas ni las cuentas con otras personas (`erisWiped`).
   - Presupuestos: lo previsto de un mes, o de este en adelante. Lo ya apuntado se queda. Una deuda solo pierde su cuota (`offFrom`); en Gravedad se puede volver a poner.
+- Cada año en el mismo mes (V2.70): `every: 12` y `yr`, el mes desde el que es anual; lo de antes de `yr` sigue saliendo todos los meses (`yearly`, `monthly`, `repKind`).
+- «Dónde cuenta» (V2.70) se elige también en «Preparar próximos meses»; se recuerda por nombre (`erisGrp`).
 - Mes en negativo (`shortCard`): lo primero es decir si tirando de misiones se llega a todo el mes. Solo las propias y en euros; nunca las compartidas. Lo sacado entra como ingreso con `pull`: si se borra, vuelve a su misión.
 - Sobrante (`leftInfo`): se pregunta los primeros 15 días del mes siguiente, en Mi dinero y en Avisos. La respuesta se guarda en `erisLeft`.
 
@@ -161,10 +163,6 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - El servidor (`/api/watch`, `cf-2.3`) lee la página y devuelve documentos y novedades; no guarda nada. Solo https y dominios oficiales (`WATCH_HOSTS`).
 - Se mira una vez al día al abrir la app (o con «Revisar ahora»). La primera vez solo toma nota.
 - Algo nuevo: tarea «OPOS · nombre» esencial, importante y urgente, en Radar (`opos`). No se va a la Bandeja: sigue en Hoy hasta marcarla.
-
-## Apuntado el 31-dic-2026, sin programar (confirmar antes)
-- Presupuestos: en «¿Se repite?», añadir «Anualmente en este mismo mes».
-- Presupuestos: poder poner la categoría de cada cosa (soporte vital, actividades del programa Artemisa, etc.).
 
 ## Estudio: reglados y oposiciones (V2.66, `21c_opos.js`)
 - `settings.study` = `{reg, opo}` (se pueden los dos; Ajustes › Módulos). Sin elegir: reglados, y oposiciones si ya hay páginas vigiladas.

@@ -40,7 +40,7 @@ reg({ 'pantry.edit'(el) {
 
 // Bandeja espacial: el cinturón va arriba en la página de la Bandeja. Las 8 primeras ideas giran; todas salen además en la lista
 globalThis.__belt = (l) => {
-  const rocks = l.slice(0, 8).map((t, i, a) => { const g = (i / a.length) * 2 * Math.PI, full = t.kw || t.title, name = full.length > 14 ? `${full.slice(0, 13)}…` : full;
+  const rocks = l.slice(0, 8).map((t, i, a) => { const g = (i / a.length) * 2 * Math.PI, full = m_semillero.word(t), name = full.length > 14 ? `${full.slice(0, 13)}…` : full;
     return `<button type="button" class="sp-ast" style="left:${50 + 35 * Math.cos(g)}%;top:${50 + 37 * Math.sin(g)}%" data-act="ibx.pick" data-id="${t.id}" aria-label="${esc(t.title)}"><span class="sp-up"><i class="sp-rock"></i><small>${esc(name)}</small></span></button>`; }).join('');
   const dust = Array.from({ length: 36 }, (_, i) => { const g = i * 0.698, d = 31 + ((i * 7) % 15); return `<i class="sp-dust" style="left:${50 + d * Math.cos(g)}%;top:${50 + d * Math.sin(g)}%"></i>`; }).join('');
   return `<section class="sp-belt" aria-label="Tus ideas, en el cinturón de asteroides"><div class="sp-radar"><div class="sp-spin">${dust}${rocks}</div><span class="sp-ship" aria-hidden="true">🚀</span></div><div class="sp-pick" aria-live="polite"><p class="small">${l.length ? 'Toca un asteroide' : 'Cinturón despejado'}</p></div></section>`;
@@ -50,7 +50,7 @@ reg({
     const box = el.closest('.sp-belt'), t = store.get('tasks', el.dataset.id); if (!t) return;
     box.querySelectorAll('.sp-ast').forEach((x) => x.classList.toggle('on', x === el));
     box.querySelector('.sp-radar').classList.add('paused');
-    box.querySelector('.sp-pick').innerHTML = `<p><b>${esc(t.title)}</b></p><button type="button" class="btn primary sm" data-act="ibx.today" data-id="${t.id}">Traer a órbita</button> <button type="button" class="btn ghost sm" data-act="task.edit" data-id="${t.id}">Editar</button> <button type="button" class="btn ghost sm" data-act="inbox.more" data-id="${t.id}">Más</button><div class="sp-kw"><input name="kwedit" maxlength="14" value="${esc(t.kw || '')}" placeholder="Palabra clave" aria-label="Palabra clave de esta idea"><button type="button" class="btn soft sm" data-act="ibx.kw" data-id="${t.id}">Guardar</button></div>`;
+    box.querySelector('.sp-pick').innerHTML = `<p><b>${esc(t.title)}</b></p><button type="button" class="btn primary sm" data-act="ibx.today" data-id="${t.id}">Traer a órbita</button> <button type="button" class="btn ghost sm" data-act="task.edit" data-id="${t.id}">Editar</button> <button type="button" class="btn ghost sm" data-act="inbox.more" data-id="${t.id}">Más</button><div class="sp-kw"><input name="kwedit" maxlength="14" value="${esc(m_semillero.word(t))}" placeholder="Palabra clave" aria-label="Palabra clave de esta idea"><button type="button" class="btn soft sm" data-act="ibx.kw" data-id="${t.id}">Guardar</button></div>`;
   },
   'ibx.kw'(el) { store.patch('tasks', el.dataset.id, { kw: el.closest('.sp-kw').querySelector('input').value.trim() }); },
   // El asteroide viaja hasta la nave y la idea pasa a hoy

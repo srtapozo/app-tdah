@@ -22,12 +22,12 @@ function jar(t) {
 }
 const days = (t) => Math.max(0, Math.floor((Date.now() - (t.createdAt || Date.now())) / 864e5));
 let on = '';
-const pick = (t) => { const d = days(t); return `<p><b>${esc(t.title)}</b><small class="muted">${d ? `En el muelle desde hace ${plural(d, 'día', 'días')}. Sin prisa` : 'Recién llegada'}</small></p><div class="quick-row"><button type="button" class="btn primary sm" data-act="anf.go" data-id="${t.id}">Embarcar para hoy</button><button type="button" class="btn ghost sm" data-act="task.edit" data-id="${t.id}">Editar</button><button type="button" class="btn ghost sm" data-act="inbox.more" data-id="${t.id}">Más</button></div>`; };
+const pick = (t) => { const d = days(t); return `<p><b>${esc(t.title)}</b><small class="muted">${d ? `En el muelle desde hace ${plural(d, 'día', 'días')}. Sin prisa` : 'Recién llegada'}</small></p><div class="quick-row"><button type="button" class="btn primary sm" data-act="anf.go" data-id="${t.id}">Embarcar para hoy</button><button type="button" class="btn ghost sm" data-act="task.edit" data-id="${t.id}">Editar</button><button type="button" class="btn ghost sm" data-act="inbox.more" data-id="${t.id}">Más</button></div><label class="rd-kw">Palabra clave <input data-change="sm.kw" data-id="${t.id}" value="${esc(m_semillero.word(t))}" maxlength="14"></label>`; };
 function view(l) {
   if (!l.length) return '';
   const show = l.slice(0, MAX), sel = show.find((t) => t.id === on), per = Math.min(4, show.length), rows = [];
   for (let i = 0; i < show.length; i += per) rows.push(show.slice(i, i + per));
-  return `<section class="anf" aria-label="Tus ánforas"><div class="anf-top" aria-hidden="true"></div><div class="anf-quay">${rows.map((r) => `<div class="anf-row" style="--n:${Math.max(3, per)}">${r.map((t) => `<button type="button" class="anf-one ${t.id === on ? 'on' : ''}" data-act="anf.pick" data-id="${t.id}" aria-pressed="${t.id === on}" aria-label="${esc(t.title)}">${jar(t)}<small>${esc(t.kw || t.title)}</small></button>`).join('')}</div>`).join('')}</div>
+  return `<section class="anf" aria-label="Tus ánforas"><div class="anf-top" aria-hidden="true"></div><div class="anf-quay">${rows.map((r) => `<div class="anf-row" style="--n:${Math.max(3, per)}">${r.map((t) => `<button type="button" class="anf-one ${t.id === on ? 'on' : ''}" data-act="anf.pick" data-id="${t.id}" aria-pressed="${t.id === on}" aria-label="${esc(t.title)}">${jar(t)}<small>${esc(m_semillero.word(t))}</small></button>`).join('')}</div>`).join('')}</div>
     <div class="anf-pick" aria-live="polite">${sel ? pick(sel) : `<p class="small">Toca un ánfora. Ahí se guardan bien${l.length > MAX ? `; las otras ${l.length - MAX} están en la lista` : ''}.</p>`}</div></section>`;
 }
 reg({
