@@ -43,11 +43,13 @@ final class Avisos {
     long ahora = System.currentTimeMillis(), siguiente = Long.MAX_VALUE;
     JSONArray l = lista(c);
     JSONObject d = dados(c);
+    JSONArray hechos = Widget.hechos(c);
     for (int i = 0; i < l.length(); i++) {
       JSONObject x = l.optJSONObject(i);
       if (x == null) continue;
       long t = x.optLong("at");
       String k = x.optString("key");
+      if (Toca.callado(hechos, k)) continue; // ya se marcó en el widget
       if (t > ahora + 500) { siguiente = Math.min(siguiente, t); continue; }
       // Con el móvil apagado: lo de las últimas 12 horas, salvo lo que solo tiene sentido en su momento
       if (d.has(k) || ahora - t > 12 * HORA || (ahora - t > 10 * 60000L && k.matches("^(ds|de|me|nq|love):.*"))) continue;
@@ -109,6 +111,11 @@ final class Avisos {
     JSONArray l = new JSONArray();
     for (StatusBarNotification n : gestor(c).getActiveNotifications()) if (n.getTag() != null) l.put(n.getTag());
     return l.toString();
+  }
+  // Quita de la vista los de algo que se acaba de marcar en el widget, y no avisa más de ello
+  static synchronized void retirar(Context c, JSONArray hechos) {
+    for (StatusBarNotification n : gestor(c).getActiveNotifications()) if (n.getTag() != null && Toca.callado(hechos, n.getTag())) cerrar(c, n.getTag());
+    repasar(c);
   }
   static void cerrar(Context c, String k) { gestor(c).cancel(k, 1); }
 }

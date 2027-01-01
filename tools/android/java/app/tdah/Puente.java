@@ -35,6 +35,17 @@ public final class Puente {
     return true;
   }
 
+  // Al abrir para apuntar algo, el teclado sale solo
+  @JavascriptInterface public void teclado() { a.runOnUiThread(new Runnable() { @Override public void run() { a.teclado(); } }); }
+
+  // ---- Widget ----
+  @JavascriptInterface public boolean widget(String json) { try { Widget.guardar(a, json); return true; } catch (Exception e) { return false; } }
+  @JavascriptInterface public String widgetFaltan(String json) { try { return Widget.faltan(a, json); } catch (Exception e) { return "[]"; } }
+  @JavascriptInterface public boolean widgetImagen(String nombre, String b64) { try { return Widget.imagen(a, nombre, b64); } catch (Exception e) { return false; } }
+  @JavascriptInterface public String widgetHechos() { return Widget.hechos(a).toString(); }
+  @JavascriptInterface public void widgetApuntados(String json) { try { Widget.apuntados(a, json); } catch (Exception e) { android.util.Log.w("Puente", e); } }
+  @JavascriptInterface public boolean widgetPoner(boolean grande) { return Widget.poner(a, grande); }
+
   // A la carpeta Descargas
   private Uri descarga(String nombre, String tipo, String b64) {
     Uri u = null;

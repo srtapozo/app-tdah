@@ -2,4 +2,6 @@
 <resources>
   <style name="Base" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar"><item name="android:windowBackground">@color/fondo</item></style>
   <color name="fondo">#eef4ee</color>
+  <string name="w_grande">Ahora toca</string>
+  <string name="w_pequeno">Apuntar y Rescate</string>
 </resources>

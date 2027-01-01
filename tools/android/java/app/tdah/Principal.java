@@ -82,6 +82,8 @@ public class Principal extends Activity {
   @Override protected void onStart() {
     super.onStart();
     Avisos.repasar(this);
+    Widget.pintar(this);
+    if (lista) w.evaluateJavascript("globalThis.__movilVuelve && __movilVuelve()", null); // lo marcado en el widget
     // Tras un rato fuera, si ha llegado una versión nueva se pone sin molestar
     if (fuera > 0 && SystemClock.elapsedRealtime() - fuera > 10 * 60000L && web.hayNueva()) { web.elegir(); String u = w.getUrl(); int h = u == null ? -1 : u.indexOf('#'); lista = false; w.loadUrl(Web.BASE + "?n=" + System.currentTimeMillis() + (h < 0 ? "#/hoy" : u.substring(h))); }
     new Thread(new Runnable() { @Override public void run() { web.mirar(); } }).start();
@@ -103,6 +105,10 @@ public class Principal extends Activity {
   }
   @Override public void onRequestPermissionsResult(int n, String[] p, int[] r) { if (n == PERMISO) contestar(); }
   private void contestar() { if (w != null) w.evaluateJavascript("globalThis.__movilPermiso && __movilPermiso(" + JSONObject.quote(permiso()) + ")", null); }
+
+  void teclado() {
+    w.postDelayed(new Runnable() { @Override public void run() { if (w == null) return; w.requestFocus(); ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(w, 0); } }, 250);
+  }
 
   // ---- Barras del móvil, del color de la temática ----
   void color(String hex) {

@@ -85,5 +85,5 @@ document.addEventListener('click', (e) => {
   const r = b.getBoundingClientRect(), f = document.createElement('i'); f.className = 'flash'; f.style.cssText = `left:${r.left + Math.min(r.width / 2, 60)}px;top:${r.top + r.height / 2}px`;
   document.body.append(f); setTimeout(() => f.remove(), 800);
 }, true);
-return { nave, sync, badge, planet, orbit, navIcon };
+return { nave, sync, paint, badge, planet, orbit, navIcon };
 })();

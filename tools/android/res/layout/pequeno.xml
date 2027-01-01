@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
+  <ImageView android:id="@+id/fondo" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:contentDescription="Abrir BrainHouse"/>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="58"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="42" android:orientation="horizontal" android:gravity="center">
+      <FrameLayout android:id="@+id/mas" android:layout_width="46dp" android:layout_height="46dp" android:layout_marginRight="18dp" android:contentDescription="Apuntar algo"><ImageView android:id="@+id/mas_f" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/circulo"/><ImageView android:id="@+id/mas_s" android:layout_width="26dp" android:layout_height="26dp" android:layout_gravity="center" android:src="@drawable/signo_mas"/></FrameLayout>
+      <ImageView android:id="@+id/sos" android:layout_width="52dp" android:layout_height="52dp" android:src="@drawable/salvavidas" android:contentDescription="Rescate"/>
+    </LinearLayout>
+  </LinearLayout>
+</FrameLayout>

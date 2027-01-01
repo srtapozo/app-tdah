@@ -48,6 +48,11 @@
 - La app habla con el móvil por `MOVIL` (`01b_movil.js`; en la web es `null`): avisos, Descargas, compartir, copiar y color de las barras. Algo nuevo que el navegador haga solo (descargas, permisos…) hay que mirarlo también ahí.
 - Firma: la definitiva existe desde la V2.75 y la guarda la persona, **nunca en el repositorio**: pedírsela antes de hacer otra apk (`CLAVE=<archivo> CLAVE_PASE=<contraseña>`). Sin `CLAVE` sale una de prueba, que no se instala encima. Una apk con otra firma no se instala encima: hay que quitar la anterior, y sus datos se van con ella salvo lo sincronizado.
 - Los datos del móvil van aparte de los de Chrome: se juntan con el código de sincronización.
+- **Widgets** (V2.77): «Ahora toca» (`Grande`) y uno pequeño con «+» y Rescate (`Pequeno`). La app manda lo de siete días y el aspecto de cada hora (`40b_widget.js`, `m_widget`); el móvil elige qué toca (`Toca.java`, sin nada de Android: se prueba con Java en un ordenador) y lo pinta (`Widget.java`), con la app cerrada.
+  - Una sola cosa y, en pequeño, la siguiente. Nunca una lista ni nada de dinero. Una toma a su hora va por delante de todo. De noche o con el día terminado, «A descansar»: solo sale lo que tiene hora.
+  - De salud no se ve el nombre salvo que se pida (`widgetSalud`, en Ajustes › Avisos).
+  - Lo que se marca espera en una lista (`hechos`), con nueve segundos para deshacer; sus avisos se callan al momento y la app lo apunta al abrirse, con el día en que se marcó (`collect`, `notifDone`).
+  - Dibujos y colores: `node tools/widget/pintar.mjs` los saca de la app (`wi_*.webp`, `40a_widget.js`). Repetirlo si cambian la cabecera de Hoy o los colores. La nave es la del Hangar.
 
 ## Temáticas
 - `settings.skin`: `clasica`, `griega`, `espacial` o `jardin` (`m_theme`, `07_theme.js`). `__space()`, `__garden()` y `__greek()` dicen cuál está activa; preguntar siempre a `__skin()`, nunca a `settings.skin` (con el sorteo no es la misma). `settings.eris` se mantiene a la vez por compatibilidad.

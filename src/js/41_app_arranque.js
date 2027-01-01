@@ -361,18 +361,22 @@ if (!ONE_FILE && 'serviceWorker' in navigator) {
 }
 
 // ---------- «Hecho» desde una notificación ----------
-function notifDone(key) {
+// `day`: el día en que se marcó (desde el widget puede haber sido ayer). Devuelve si ha cambiado algo
+function notifDone(key, { day = today(), quiet = false } = {}) {
   const [kind, id, a, ...rest] = String(key || '').split('|')[0].split(':');
   let ok = false, asks = false;
-  if (kind === 't') { const t = store.get('tasks', id); if (t && t.status !== 'done') { m_core.completeTask(id); ok = true; } }
+  if (kind === 't') { const t = store.get('tasks', id); if (t && t.status !== 'done') { m_core.completeTask(id, { day, silent: quiet }); ok = true; } }
   else if (kind === 'sp') { const t = store.get('tasks', id); if (t?.steps?.some((x) => x.id === a && !x.done)) { store.patch('tasks', id, { steps: t.steps.map((x) => (x.id === a ? { ...x, done: true } : x)) }); ok = true; } }
   else if (kind === 'h') { const time = rest.join(':'), hid = m_core.hlogId(id, a, time), h = store.get('health', id); if (h ? m_core.doseOpen(h, a, time) : !store.get('hlog', hid)) { store.put('hlog', { id: hid, done: true }); ok = true; if (h?.kind === 'medicacion' && h.one == null && m_core.doseTimes(h).length > 1 && (asks = true)) setTimeout(() => globalThis.__askDose?.(h, a, time), 60); } globalThis.__dose?.(id, a, time); }
   else if (kind === 'p') { globalThis.__eris.payDone(String(key).split('|')[0]); return; }
-  if (ok) { if (!asks) toast('Marcado como hecho.', { emoji: '✅' }); render(true); }
+  if (ok) { if (!asks && !quiet) toast('Marcado como hecho.', { emoji: '✅' }); render(true); }
+  return ok;
 }
 function doneFromUrl() {
   const [path, query] = location.hash.split('?');
   const key = new URLSearchParams(query || '').get('done');
+  // El «+» del widget: directo a escribir
+  if (new URLSearchParams(query || '').has('apuntar')) { try { history.replaceState(null, '', path); } catch {} setTimeout(() => { m_editors.openQuickCapture(); MOVIL?.teclado?.(); }, 120); return; }
   if (!key) return;
   try { history.replaceState(null, '', path); } catch {}
   notifDone(key);
@@ -387,6 +391,7 @@ ensureGenerated();
 if (!location.hash) { try { history.replaceState(null, '', '#/hoy'); } catch { location.hash = '#/hoy'; } }
 render(true);
 doneFromUrl();
+m_widget.start();
 notify.tick();
 if (ONE_FILE && globalThis.__TDAH_SYNC) sync.startAutoSync();
 if (ONE_FILE && location.protocol === 'https:' && notify.permission() === 'granted') notify.subscribePush();

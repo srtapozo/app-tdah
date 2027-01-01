@@ -4,7 +4,13 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
-// Suena la alarma, se enciende el móvil o cambia la hora: se enseña lo que toca y se pone la alarma siguiente
+// Suena una alarma, se enciende el móvil, cambia la hora o se toca un botón del widget
 public class Receptor extends BroadcastReceiver {
-  @Override public void onReceive(Context c, Intent i) { Avisos.repasar(c); }
+  @Override public void onReceive(Context c, Intent i) {
+    String a = String.valueOf(i.getAction());
+    if (a.equals(Widget.HECHO)) { Widget.marcar(c, i.getStringExtra("k")); return; }
+    if (a.equals(Widget.DESHACER)) { Widget.deshacer(c, i.getStringExtra("k")); return; }
+    if (!a.equals(Widget.MIRAR)) Avisos.repasar(c);
+    Widget.pintar(c);
+  }
 }

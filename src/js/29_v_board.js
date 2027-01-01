@@ -137,6 +137,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.77.0.0', 'Dos widgets para la pantalla de inicio en la app de Android, con tu temática: «Ahora toca» y uno pequeño para apuntar o ir a Rescate'],
   ['V2.76.0.0', 'Con el fondo Vidrieras, cada ejercicio es un trozo de vidrio: el mes llena de color una ventana gótica y el año, un rosetón con un pétalo por mes'],
   ['V2.75.1.0', 'Clásica: la cabecera de Hoy lleva lo mismo que en las demás temáticas, también con Vidrieras: saludo arriba y, bajo el dibujo, la hora y lo que queda de día. La luz avanza sola con la pantalla abierta'],
   ['V2.75.0.0', 'La app ya tiene nombre: BrainHouse, el faro para tu cabeza. Logo nuevo arriba, en la pestaña, en la bienvenida y en la app de Android'],

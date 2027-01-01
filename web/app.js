@@ -430,7 +430,7 @@ class Store {
 
   // ---------- Copia de seguridad ----------
   exportJSON() {
-    return { app: 'BrainHouse', version: 1, appVersion: 'V2.76.0.0', exportedAt: new Date().toISOString(), data: this.data };
+    return { app: 'BrainHouse', version: 1, appVersion: 'V2.77.0.0', exportedAt: new Date().toISOString(), data: this.data };
   }
   importJSON(obj) {
     if (!obj?.data) throw new Error('Archivo no válido');
@@ -2896,7 +2896,7 @@ document.addEventListener('click', (e) => {
   const r = b.getBoundingClientRect(), f = document.createElement('i'); f.className = 'flash'; f.style.cssText = `left:${r.left + Math.min(r.width / 2, 60)}px;top:${r.top + r.height / 2}px`;
   document.body.append(f); setTimeout(() => f.remove(), 800);
 }, true);
-return { nave, sync, badge, planet, orbit, navIcon };
+return { nave, sync, paint, badge, planet, orbit, navIcon };
 })();
 // ===== js/views/today.js =====
 const m_views_today = (() => {
@@ -8459,7 +8459,7 @@ const __default = {
         </div>
         ${nextNotifs.length ? `<details><summary class="small">Próximos avisos (48 h)</summary><ul class="small">${nextNotifs.map((n) => `<li>${new Date(n.at).toLocaleString('es-ES', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} — ${esc(n.title)}</li>`).join('')}</ul></details>` : ''}
         <p class="small muted">Cada tarea, evento, sesión, recordatorio de salud o pago admite hasta 5 avisos. ${ONE_FILE ? (store.getLocal('push') ? '' : 'Para que lleguen también con la app cerrada, activa los avisos en este móvil.') : srv ? '' : 'Sin el servidor de Node, los avisos llegan mientras la app está abierta o en segundo plano reciente.'}</p>
-      `)}`)}
+      `)}${MOVIL ? section('Widget en la pantalla de inicio', m_widget.settings()) : ''}`)}
       ${group('mods', 'grid', 'Módulos', 'Qué partes de la app quieres ver', `
       ${section('Estudio', globalThis.__opo.modeToggles())}
       ${section('', `<p class="small muted">Activa solo lo que vayas a usar. Lo que quites se oculta, pero tus datos se guardan.</p><label class="toggle"><input type="checkbox" data-change="set.modall" ${(globalThis.__MODS_LIST || []).every(([id]) => globalThis.__modOn(id)) ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Todos activos<small>Enciende o apaga todos los módulos a la vez (Agenda siempre se queda)</small></span></label>${(globalThis.__MODS_LIST || []).map(([id, l]) => `<label class=\"toggle\"><input type=\"checkbox\" data-change=\"set.mod\" data-k=\"${id}\" ${globalThis.__modOn(id) ? 'checked' : ''}><span class=\"switch\"></span><span class=\"toggle-text\">${l}</span></label>`).join('')}`)}`)}
@@ -8496,7 +8496,7 @@ const __default = {
         <button class="btn ghost sm" data-act="welcome.sample">Cargar datos de ejemplo</button>
         <button class="btn ghost sm danger-text" data-act="data.reset">Borrar todos mis datos</button></div>`)}`)}
 
-      <footer class="bh-foot">${m_logo.full()}<p class="center small muted">BrainHouse · V2.76.0.0 · Hecha con cariño, sin culpa 💛</p></footer>`;
+      <footer class="bh-foot">${m_logo.full()}<p class="center small muted">BrainHouse · V2.77.0.0 · Hecha con cariño, sin culpa 💛</p></footer>`;
   },
 };
 
@@ -8777,6 +8777,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.77.0.0', 'Dos widgets para la pantalla de inicio en la app de Android, con tu temática: «Ahora toca» y uno pequeño para apuntar o ir a Rescate'],
   ['V2.76.0.0', 'Con el fondo Vidrieras, cada ejercicio es un trozo de vidrio: el mes llena de color una ventana gótica y el año, un rosetón con un pétalo por mes'],
   ['V2.75.1.0', 'Clásica: la cabecera de Hoy lleva lo mismo que en las demás temáticas, también con Vidrieras: saludo arriba y, bajo el dibujo, la hora y lo que queda de día. La luz avanza sola con la pantalla abierta'],
   ['V2.75.0.0', 'La app ya tiene nombre: BrainHouse, el faro para tu cabeza. Logo nuevo arriba, en la pestaña, en la bienvenida y en la app de Android'],
@@ -17386,6 +17387,118 @@ player();
 return {};
 })();
 
+// Lo escribe tools/widget/pintar.mjs: no se edita a mano. Colores del widget por aspecto: panel, texto, suave, botón, su texto, botón suave, «+» y su signo
+const WIDGET_COL = {
+ "bosque": ["#ffffff", "#1e2b22", "#54645a", "#3f7a55", "#ffffff", "#dcecdf", "#b5522f", "#ffffff"],
+ "lavanda": ["#ffffff", "#2a2238", "#625879", "#7655b8", "#ffffff", "#eae2f8", "#a8476f", "#ffffff"],
+ "noche": ["#1f2633", "#e8edf6", "#9aa6bb", "#7fa7ff", "#0e1420", "#2a3754", "#f2b07a", "#1f1712"],
+ "vid": ["#fffbf3", "#2b2018", "#665748", "#1f3f9a", "#ffffff", "#e0e6f6", "#b5522f", "#ffffff"],
+ "vid-noche": ["#1a1b2c", "#f1ebde", "#b9b4c4", "#9db7ff", "#0e1420", "#2b3460", "#f2b07a", "#1f1712"],
+ "griega": ["#fffdf8", "#1a2d38", "#475a64", "#1f5f86", "#ffffff", "#dbe9ef", "#b5522f", "#ffffff"],
+ "griega-noche": ["#1b2547", "#eef1fb", "#b3bfdf", "#9ac8ee", "#0d1734", "#2b3e6b", "#ea9a6c", "#2b150b"],
+ "espacial": ["#161a38", "#eef1ff", "#aab4de", "#a794ff", "#0f0c28", "#272b5c", "#f2b07a", "#1f1712"],
+ "jardin": ["#fffefa", "#33402f", "#55654f", "#3c6e47", "#fffefa", "#e1edd3", "#b84468", "#ffffff"],
+ "jardin-noche": ["#243034", "#f1ead3", "#b5c2a9", "#a9c9a0", "#1b2620", "#38503f", "#f0a3b6", "#2b151c"]
+};
+// ===== js/widget.js =====
+// Los widgets de la app de Android (V2.77, tools/android). Aquí se prepara lo que enseñan: las cosas de siete días y el aspecto de cada hora.
+// El móvil elige qué toca (Toca.java) y lo pinta (Widget.java), también con la app cerrada. Con la apk anterior o en la web no hace nada.
+const m_widget = (() => {
+const { store } = m_store, { today, addDays, at, dateStr, debounce, toMin } = m_utils, { itemsForDate, todayPlan, healthKind, day } = m_core;
+const on = () => !!MOVIL && typeof MOVIL.widget === 'function';
+
+// ---------- Qué hay cada día ----------
+// Sin dinero, sin preguntas y sin lo que ya sale en su propio sitio. De salud, el nombre de la medicación no se ve si no se pide (`widgetSalud`)
+const KINDS = ['task', 'step', 'event', 'cal', 'study', 'exam', 'review', 'plan', 'pstep', 'chore', 'health'];
+const PAGE = { event: '#/agenda', cal: '#/agenda', plan: '#/agenda', pstep: '#/agenda', study: '#/estudio', exam: '#/estudio', review: '#/estudio', health: '#/salud' };
+function item(i, d) {
+  const t = i.time || '', start = t ? at(d, t) : 0, o = { d, at: start, fin: start && i.duration ? start + i.duration * 60000 : 0, h: t, t: i.title, u: PAGE[i.kind] || '#/hoy' };
+  if (i.kind === 'task' && !i.shared) Object.assign(o, { k: `t:${i.ref.id}:${d}:${t}|0`, m: [`t:${i.ref.id}:`, `sp:${i.ref.id}:`], b: 'Hecha' });
+  else if (i.kind === 'step') Object.assign(o, { k: `sp:${i.ref.id}:${i.step.id}:${d}:${t}|0`, m: [`sp:${i.ref.id}:${i.step.id}:`], b: 'Hecho' });
+  else if (i.kind === 'health') {
+    const k = healthKind(i.ref), h = i.ref, hide = !store.settings.widgetSalud && ['medicacion', 'compra', 'cita'].includes(k);
+    Object.assign(o, { s: 1, k: `h:${h.id}:${d}:${t}|0`, m: [h.one === true ? `h:${h.id}:${d}:` : `h:${h.id}:${d}:${t}|`], b: k === 'medicacion' ? 'Tomada' : 'Hecho', ...(hide && { t: k === 'medicacion' ? `Toma de las ${t}` : k === 'compra' ? 'Recado de la farmacia' : 'Cita de salud' }) });
+  }
+  return o;
+}
+function things() {
+  const out = [], plan = todayPlan(), order = [plan.now, ...plan.rest].filter(Boolean).map((t) => t.id), saving = !!day()?.battery;
+  for (let n = 0; n < 7; n++) {
+    const d = addDays(today(), n), rank = (i) => { const q = i.kind === 'task' ? order.indexOf(i.ref.id) : -1; return q < 0 ? 999 : q; };
+    let l = itemsForDate(d).filter((i) => !i.done && !i.shared && KINDS.includes(i.kind) && i.title);
+    if (!n && saving) l = l.filter((i) => i.kind === 'health' || i.kind === 'event' || (i.kind === 'task' && (i.ref.basic || (day().keep || []).includes(i.ref.id)))); // en ahorro, solo lo esencial
+    if (!n) l = l.map((i, k) => [i, k]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map((x) => x[0]);
+    out.push(...l.slice(0, 40).map((i) => item(i, d)));
+  }
+  return out;
+}
+
+// ---------- Con qué aspecto, según la temática y la hora ----------
+// [desde qué hora, clase del CSS con el dibujo, por dónde se recorta]
+const ART = {
+  rincon: [[0, 'win-noche', 0.25, 0.7], [7, 'win-dia', 0.25, 0.7], [18, 'win-tarde', 0.25, 0.7], [21, 'win-noche', 0.25, 0.7]],
+  vid: [[0, 'vid-h'], [7, 'vid-a'], [9, 'vid-b'], [11.5, 'vid-c'], [14, 'vid-d'], [16.5, 'vid-e'], [19, 'vid-f'], [21, 'vid-g'], [22.5, 'vid-h']],
+  griega: [[0, 'wi-griega_noche', 0.74], [6, 'wi-griega_alba', 0.2], [9, 'wi-griega_dia', 0.34], [16, 'wi-griega_tarde', 0.53], [18.5, 'wi-griega_ocaso', 0.67], [21.5, 'wi-griega_noche', 0.74]],
+  jardin: [[0, 'wi-jardin_noche', 0.24], [6, 'wi-jardin_alba', 0.24], [9, 'wi-jardin_dia', 0.24], [18, 'wi-jardin_tarde', 0.24], [21, 'wi-jardin_noche', 0.24]],
+  espacial: [[0, 'wi-espacial_noche', 0.62, 0.38], [6.5, 'wi-espacial_alba', 0.34, 0.42], [11.2, 'wi-espacial_dia', 0.44, 0.38], [17.5, 'wi-espacial_ocaso', 0.66, 0.42], [21, 'wi-espacial_noche', 0.62, 0.38]],
+};
+const SHIP = { 'wi-espacial_noche': [0.5, 0.4], 'wi-espacial_alba': [0.44, 0.26], 'wi-espacial_dia': [0.33, 0.46], 'wi-espacial_ocaso': [0.56, 0.3] }; // dónde va tu nave en cada cielo
+const style = (cls) => { const e = document.createElement('i'); e.className = cls; e.style.cssText = 'position:absolute;width:0;height:0'; document.body.append(e); const u = getComputedStyle(e).backgroundImage.match(/^url\(["']?(.*?)["']?\)$/)?.[1] || ''; e.remove(); return u; };
+const stamp = (u) => (u.match(/\?v=(\w+)/)?.[1] || 'V2.77.0.0'.replace(/\W/g, '')).slice(0, 12);
+const ship = () => { const c = globalThis.__hangar?.() || {}; return [c.hull, c.fins, c.trail].join('').replace(/\W/g, ''); };
+const nameOf = (cls) => `${cls}-${stamp(style(cls))}${SHIP[cls] ? `-${ship()}` : ''}`;
+function look(skin) {
+  const s = store.settings, vid = skin === 'clasica' && m_theme.back() === 'vidrieras', pal = m_theme.palette(), dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  // De noche: siempre, nunca o de nueve a siete, igual que en la app
+  const night = vid ? (pal === 'noche' ? true : null) : skin === 'griega' ? (s.greekLight === 'dia' ? false : s.greekLight === 'noche' || dark ? true : null) : skin === 'jardin' ? s.gardenLight === 'noche' || (s.gardenLight !== 'dia' && dark) : false;
+  const art = ART[vid ? 'vid' : skin === 'clasica' ? 'rincon' : skin], base = vid ? 'vid' : skin === 'clasica' ? pal : skin, last = (l, h) => l.filter((x) => x[0] <= h).at(-1);
+  const hours = [...new Set([...art.map((x) => x[0]), ...(night === null ? [7, 21] : [])])].sort((a, b) => a - b);
+  return { horas: hours.map((h) => { const [, cls, x = 0.5, y = 0.5] = last(art, h), n = night === null ? h < 7 || h >= 21 : night; return { h, i: nameOf(cls), cls, x, y, c: WIDGET_COL[n && WIDGET_COL[`${base}-noche`] ? `${base}-noche` : base], ...((skin === 'griega' || skin === 'jardin') && { serif: 1 }), ...(skin === 'espacial' && { cuadro: 1 }), ...(skin === 'griega' && { arriba: 1 }) }; }) };
+}
+const load = (u) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = u; });
+async function picture(cls) {
+  const im = await load(style(cls)), k = Math.min(1, 720 / im.width), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height);
+  if (SHIP[cls]) try { // tu nave, la del Hangar, con su estela
+    const h = globalThis.__hangar(), nave = await load(await m_espacio.paint(h)), fire = await load(style('wi-estelas')), w = c.width * 0.15, tall = w * 450 / 264, n = Math.max(0, ['fuego', 'arco', 'polvo', 'galaxia'].indexOf(h.trail)), [x, y] = SHIP[cls];
+    g.translate(c.width * x, c.height * y); g.rotate(1.2); g.drawImage(fire, (n * fire.width) / 4, 0, fire.width / 4, fire.height, -w / 2 + w * 0.158, -tall / 2 + tall * 0.906, w * 0.684, tall * 0.871); g.drawImage(nave, -w / 2, -tall / 2, w, tall);
+  } catch {}
+  return c.toDataURL('image/webp', 0.86).split(',')[1];
+}
+
+// ---------- Al móvil ----------
+let sent = '', going = false, again = false;
+async function send(force) {
+  if (!on()) return; if (going) { again = true; return; } going = true;
+  try {
+    const dias = {}, aspectos = {}; for (let n = 0; n < 7; n++) { const d = addDays(today(), n), sk = m_theme.daily() && n ? m_theme.drawn(d) : m_theme.skin(); dias[d] = sk; aspectos[sk] ||= look(sk); }
+    const cls = new Map(Object.values(aspectos).flatMap((a) => a.horas.map((x) => [x.i, x.cls]))), need = JSON.parse(MOVIL.widgetFaltan(JSON.stringify([...cls.keys()])) || '[]');
+    for (const i of need) try { MOVIL.widgetImagen(i, await picture(cls.get(i))); } catch {}
+    Object.values(aspectos).forEach((a) => a.horas.forEach((x) => delete x.cls));
+    const json = JSON.stringify({ dias, ultimo: dias[today()], aspectos, cosas: things(), ini: toMin(store.settings.dayStart || '08:00') / 60, fin: toMin(store.settings.dayEnd || '23:00') / 60, acabado: day()?.end ? today() : '' }); if (force === true || need.length || json !== sent) { if (MOVIL.widget(json)) sent = json; }
+  } catch (e) { console.warn('widget', e); } finally { going = false; if (again) { again = false; soon(); } }
+}
+const soon = debounce(send, 1200);
+// Lo que se marcó en el widget con la app cerrada, con el día en que se marcó
+async function collect() {
+  if (!on()) return; let l = []; try { l = JSON.parse(MOVIL.widgetHechos() || '[]'); } catch {}
+  if (!l.length) return;
+  let n = 0; for (const x of l) try { if (globalThis.__notifDone(x.k, { day: dateStr(new Date(x.at)), quiet: true })) n++; } catch (e) { console.warn('widget', e); }
+  await send(true); MOVIL.widgetApuntados(JSON.stringify(l.map((x) => x.k)));
+  if (n) m_ui.toast(n === 1 ? 'Apuntado lo que marcaste en el widget.' : `Apuntadas las ${n} cosas que marcaste en el widget.`, { emoji: '✅' });
+}
+function start() {
+  if (!on()) return;
+  collect(); setTimeout(send, 1500); store.on(() => soon());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) send(); });
+  globalThis.__movilVuelve = () => { collect(); soon(); };
+}
+m_ui.reg({ 'widget.add'(el) { if (!MOVIL.widgetPoner(el.dataset.v === '1')) m_ui.toast('Tu móvil no deja ponerlo desde aquí: mantén pulsada la pantalla de inicio y elige Widgets.', { ms: 7000 }); } });
+// En Ajustes › Avisos, solo dentro de la app de Android
+const settings = () => (!MOVIL ? '' : !on() ? '<p class="small muted">Para tenerlo, instala la última versión de la app de Android.</p>' : `<p class="small muted">Van con tu temática y cambian con la hora. <strong>Ahora toca</strong> enseña una sola cosa y la puedes marcar desde ahí. El pequeño tiene dos botones: apuntar y Rescate.</p>
+  <div class="quick-row"><button type="button" class="btn soft sm" data-act="widget.add" data-v="1">Poner «Ahora toca»</button><button type="button" class="btn soft sm" data-act="widget.add" data-v="0">Poner el pequeño</button></div>
+  <label class="toggle"><input type="checkbox" data-change="set.bool" data-k="widgetSalud" ${store.settings.widgetSalud ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Enseñar los nombres de salud<small>Si no, pone «Toma de las 14:00», sin decir qué es</small></span></label>`);
+return { start, settings, on };
+})();
 const m_app = (() => {
 const { store } = m_store;
 const { actions, changes, submits, sheetHandles, closeSheet, isSheetOpen, formData, toast } = m_ui;
@@ -17749,18 +17862,22 @@ if (!ONE_FILE && 'serviceWorker' in navigator) {
 }
 
 // ---------- «Hecho» desde una notificación ----------
-function notifDone(key) {
+// `day`: el día en que se marcó (desde el widget puede haber sido ayer). Devuelve si ha cambiado algo
+function notifDone(key, { day = today(), quiet = false } = {}) {
   const [kind, id, a, ...rest] = String(key || '').split('|')[0].split(':');
   let ok = false, asks = false;
-  if (kind === 't') { const t = store.get('tasks', id); if (t && t.status !== 'done') { m_core.completeTask(id); ok = true; } }
+  if (kind === 't') { const t = store.get('tasks', id); if (t && t.status !== 'done') { m_core.completeTask(id, { day, silent: quiet }); ok = true; } }
   else if (kind === 'sp') { const t = store.get('tasks', id); if (t?.steps?.some((x) => x.id === a && !x.done)) { store.patch('tasks', id, { steps: t.steps.map((x) => (x.id === a ? { ...x, done: true } : x)) }); ok = true; } }
   else if (kind === 'h') { const time = rest.join(':'), hid = m_core.hlogId(id, a, time), h = store.get('health', id); if (h ? m_core.doseOpen(h, a, time) : !store.get('hlog', hid)) { store.put('hlog', { id: hid, done: true }); ok = true; if (h?.kind === 'medicacion' && h.one == null && m_core.doseTimes(h).length > 1 && (asks = true)) setTimeout(() => globalThis.__askDose?.(h, a, time), 60); } globalThis.__dose?.(id, a, time); }
   else if (kind === 'p') { globalThis.__eris.payDone(String(key).split('|')[0]); return; }
-  if (ok) { if (!asks) toast('Marcado como hecho.', { emoji: '✅' }); render(true); }
+  if (ok) { if (!asks && !quiet) toast('Marcado como hecho.', { emoji: '✅' }); render(true); }
+  return ok;
 }
 function doneFromUrl() {
   const [path, query] = location.hash.split('?');
   const key = new URLSearchParams(query || '').get('done');
+  // El «+» del widget: directo a escribir
+  if (new URLSearchParams(query || '').has('apuntar')) { try { history.replaceState(null, '', path); } catch {} setTimeout(() => { m_editors.openQuickCapture(); MOVIL?.teclado?.(); }, 120); return; }
   if (!key) return;
   try { history.replaceState(null, '', path); } catch {}
   notifDone(key);
@@ -17775,6 +17892,7 @@ ensureGenerated();
 if (!location.hash) { try { history.replaceState(null, '', '#/hoy'); } catch { location.hash = '#/hoy'; } }
 render(true);
 doneFromUrl();
+m_widget.start();
 notify.tick();
 if (ONE_FILE && globalThis.__TDAH_SYNC) sync.startAutoSync();
 if (ONE_FILE && location.protocol === 'https:' && notify.permission() === 'granted') notify.subscribePush();
