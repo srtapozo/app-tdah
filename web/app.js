@@ -411,7 +411,7 @@ class Store {
 
   // ---------- Copia de seguridad ----------
   exportJSON() {
-    return { app: 'App TDAH', version: 1, appVersion: 'V2.70.0.0', exportedAt: new Date().toISOString(), data: this.data };
+    return { app: 'App TDAH', version: 1, appVersion: 'V2.71.0.0', exportedAt: new Date().toISOString(), data: this.data };
   }
   importJSON(obj) {
     if (!obj?.data) throw new Error('Archivo no válido');
@@ -1501,8 +1501,8 @@ const { store } = m_store;
 
 const SKINS = ['clasica', 'espacial', 'jardin', 'griega'];
 const PALETTES = ['bosque', 'lavanda', 'noche'];
-const BACKS = ['liso', 'hojas', 'acuarela', 'imagen'];
-const BAR = { bosque: '#eef4ee', lavanda: '#f3effa', noche: '#151a24', espacial: '#100e2a', jardin: '#fdf8ee', 'jardin-noche': '#1b2438', griega: '#fffdf8', 'griega-noche': '#151e3c' };
+const BACKS = ['liso', 'vidrieras', 'hojas', 'acuarela', 'imagen'];
+const BAR = { bosque: '#eef4ee', lavanda: '#f3effa', noche: '#151a24', espacial: '#100e2a', jardin: '#fdf8ee', 'jardin-noche': '#1b2438', griega: '#fffdf8', 'griega-noche': '#151e3c', vid: '#efe6d6', 'vid-noche': '#15131f' };
 const dark = matchMedia('(prefers-color-scheme: dark)');
 
 // Instalación nueva: empieza en clásica hasta que se elija. Quien ya usaba la app conserva la que tenía.
@@ -1542,6 +1542,9 @@ function palette() {
 const back = () => (BACKS.includes(store.settings.bg) ? store.settings.bg : 'liso');
 // Griega: de noche sola (de nueve a siete) o si el dispositivo está en oscuro, salvo que se elija
 const greekNight = () => { const v = store.settings.greekLight, h = new Date().getHours(); return v === 'noche' || (v !== 'dia' && (dark.matches || h >= 21 || h < 7)); };
+// Vidrieras (fondo de la Clásica): ponen sus propios colores; de nueve a siete, con el modo oscuro o con la paleta Noche, de noche
+const vidNight = () => { const h = new Date().getHours(); return palette() === 'noche' || h >= 21 || h < 7; };
+const vidOn = () => skin() === 'clasica' && back() === 'vidrieras';
 const gardenNight = () => store.settings.gardenLight === 'noche' || (store.settings.gardenLight !== 'dia' && dark.matches);
 
 const bgImage = () => { try { return localStorage.getItem('tdah.bgimage'); } catch { return null; } };
@@ -1556,12 +1559,13 @@ function petals() {
 }
 function applyAppearance() {
   const s = store.settings, b = document.body, sk = skin();
-  const theme = sk === 'jardin' ? (gardenNight() ? 'jardin-noche' : 'jardin') : sk === 'griega' ? (greekNight() ? 'griega-noche' : 'griega') : sk === 'espacial' ? 'noche' : palette();
+  const theme = sk === 'jardin' ? (gardenNight() ? 'jardin-noche' : 'jardin') : sk === 'griega' ? (greekNight() ? 'griega-noche' : 'griega') : sk === 'espacial' ? 'noche' : vidOn() ? (vidNight() ? 'noche' : 'bosque') : palette();
   const bg = sk === 'clasica' ? back() : 'liso';
-  b.className = b.className.split(' ').filter((c) => !/^(theme-|bg-|skin-|garden-|greek-|reduce-motion)/.test(c)).join(' ');
+  b.className = b.className.split(' ').filter((c) => !/^(theme-|bg-|skin-|garden-|greek-|vid-|reduce-motion)/.test(c)).join(' ');
   b.classList.add(`skin-${sk}`, `theme-${theme}`, `bg-${bg}`);
   if (sk === 'griega') { b.classList.add('theme-griega'); if (s.greekBg === 'liso') b.classList.add('greek-liso'); }
-  shown = `${sk} ${theme}`;
+  if (vidOn()) b.classList.add(vidNight() ? 'vid-noche' : 'vid-dia');
+  shown = `${sk} ${theme}${vidOn() ? ' vid' : ''}`;
   if (sk === 'jardin') { b.classList.add('theme-jardin'); if (s.gardenBg === 'liso') b.classList.add('garden-liso'); }
   if (sk === 'jardin' && last !== 'jardin') petals();
   last = sk;
@@ -1570,16 +1574,16 @@ function applyAppearance() {
   const img = bg === 'imagen' ? bgImage() : null;
   document.documentElement.style.setProperty('--bg-image', img ? `url("${img}")` : 'none');
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = BAR[sk === 'espacial' ? 'espacial' : theme];
+  if (meta) meta.content = BAR[sk === 'espacial' ? 'espacial' : vidOn() ? (vidNight() ? 'vid-noche' : 'vid') : theme];
 }
 // Al cambiar de día o al hacerse de noche: true si hay que volver a pintar
-function refresh() { const sk = skin(), was = shown; if (was.startsWith(`${sk} `) && !(sk === 'griega' && was.endsWith('noche') !== greekNight())) return false; applyAppearance(); return true; }
+function refresh() { const sk = skin(), was = shown; if (was.startsWith(`${sk} `) && !(sk === 'griega' && was.endsWith('noche') !== greekNight()) && !(was.endsWith(' vid') && was.includes('noche') !== vidNight())) return false; applyAppearance(); return true; }
 dark.addEventListener?.('change', () => { applyAppearance(); store.emit({ ui: true }); });
 globalThis.__skin = skin;
 globalThis.__space = () => skin() === 'espacial';
 globalThis.__garden = () => skin() === 'jardin';
 globalThis.__greek = () => skin() === 'griega';
-return { applyAppearance, refresh, daily, pool, drawn, SKINS, greekNight, skin, palette, autoPalette, back, gardenNight };
+return { applyAppearance, refresh, vidOn, daily, pool, drawn, SKINS, greekNight, skin, palette, autoPalette, back, gardenNight };
 })();
 
 // ===== js/nombres.js =====
@@ -8199,7 +8203,7 @@ const THEMES = [
   { id: 'lavanda', l: 'Lavanda', c: ['#f3effa', '#7655b8'] },
   { id: 'noche', l: 'Noche', c: ['#151a24', '#7fa7ff'] },
 ];
-const BGS = [{ id: 'liso', l: 'Liso' }, { id: 'hojas', l: 'Hojas' }, { id: 'acuarela', l: 'Acuarela' }, { id: 'imagen', l: 'Mi imagen' }];
+const BGS = [{ id: 'liso', l: 'Liso' }, { id: 'vidrieras', l: 'Vidrieras' }, { id: 'hojas', l: 'Hojas' }, { id: 'acuarela', l: 'Acuarela' }, { id: 'imagen', l: 'Mi imagen' }];
 // Miniaturas de las temáticas (también en la bienvenida)
 const SKIN_ART = {
   clasica: '<rect width="96" height="60" fill="#eef4ee"/><rect x="10" y="10" width="44" height="6" rx="3" fill="#1e2b22"/><rect x="10" y="23" width="76" height="12" rx="5" fill="#fff" stroke="#d5e3d7"/><rect x="10" y="40" width="54" height="12" rx="5" fill="#fff" stroke="#d5e3d7"/><circle cx="78" cy="46" r="7" fill="#b5522f"/>',
@@ -8258,6 +8262,7 @@ const __default = {
         <p class="small muted">${m_theme.autoPalette() ? 'Ahora sigue a tu dispositivo: Noche cuando está en modo oscuro y Bosque el resto del tiempo.' : '<button type="button" class="link" data-act="set.theme" data-v="auto">Seguir el modo oscuro de mi dispositivo</button>'}</p>
         <p class="label">Fondo</p>
         <div class="chips">${BGS.map((b) => `<button class="chip-btn ${m_theme.back() === b.id ? 'on' : ''}" data-act="set.bg" data-v="${b.id}">${b.l}</button>`).join('')}</div>
+        ${m_theme.vidOn() ? '<p class="small muted">Con las vidrieras, los colores los ponen ellas. En Hoy, la luz cambia con la hora; de nueve a siete, y con la paleta Noche, es de noche.</p>' : ''}
         ${s.bg === 'imagen' ? `<label class="btn soft sm file-btn">${svg('upload')} Elegir imagen<input type="file" accept="image/*" data-change="set.bgImage" hidden></label>
           <p class="small muted">La imagen se guarda solo en este dispositivo.</p>` : ''}` : ''}
         ${m_theme.skin() === 'griega' ? `<p class="label">Luz</p>
@@ -8364,7 +8369,7 @@ const __default = {
         <button class="btn ghost sm" data-act="welcome.sample">Cargar datos de ejemplo</button>
         <button class="btn ghost sm danger-text" data-act="data.reset">Borrar todos mis datos</button></div>`)}`)}
 
-      <p class="center small muted">App TDAH · V2.70.0.0 · Hecha con cariño, sin culpa 💛</p>`;
+      <p class="center small muted">App TDAH · V2.71.0.0 · Hecha con cariño, sin culpa 💛</p>`;
   },
 };
 
@@ -8645,6 +8650,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.71.0.0', 'Clásica: fondo «Vidrieras», con un animal fantástico en cada pantalla y una capilla en Hoy donde la luz se mueve con la hora. En Ajustes › Apariencia › Fondo'],
   ['V2.70.0.0', 'Presupuestos: se pueden repetir cada año en el mismo mes y elegir dónde cuenta cada cosa. Palabra clave también en la bandeja griega y espacial'],
   ['V2.69.2.0', 'Jardín: cada maceta de la Cesta de semillas lleva una palabra clave, que se puede cambiar'],
   ['V2.69.1.0', 'Mi semana, a semana vista: de hoy al mismo día de la que viene'],
@@ -17286,7 +17292,15 @@ function stripEmojis(root) {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
 }
 try { if (!store.getLocal('lineMig')) { store.setLocal('lineMig', 1, { silent: true }); if (store.settings.iconStyle !== 'line') store.setSettings({ iconStyle: 'line' }); } } catch {}
+// Vidrieras: ocho momentos de luz calculados (tools/vitral). Entre uno y otro se funden, así la luz avanza todo el día
+const VID = [[6, 'h'], [7, 'a'], [9, 'b'], [11.5, 'c'], [14, 'd'], [16.5, 'e'], [19, 'f'], [21, 'g'], [22.5, 'h']];
+function vidScene({ head, txt }) {
+  const n = new Date(), t = n.getHours() + n.getMinutes() / 60, i = VID.findLastIndex(([h]) => t >= h), a = VID[i], b = VID[i + 1];
+  const mix = a && b ? (t - a[0]) / (b[0] - a[0]) : 0;
+  return `<div class="win vid"><div class="vid-img vid-${a ? a[1] : 'h'}" role="img" aria-label="Una capilla con tres vidrieras: un unicornio, un dragón y un fénix">${mix > .02 ? `<i class="vid-${b[1]}" style="opacity:${mix.toFixed(2)}"></i>` : ''}</div><div class="vid-box">${head}<p class="small muted">${txt}</p></div></div>`;
+}
 function winScene({ head, txt = '' }) {
+  if (m_theme.vidOn()) return vidScene({ head, txt });
   const h = new Date().getHours(), k = h >= 21 || h < 7 ? 'noche' : h >= 18 ? 'tarde' : 'dia';
   return `<div class="win">${head}<div class="win-img win-${k}" role="img" aria-label="Tu rincón de lectura, con el gato dormido"></div><p class="small muted">${txt}</p></div>`;
 }

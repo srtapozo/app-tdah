@@ -5,8 +5,8 @@ const { store } = m_store;
 
 const SKINS = ['clasica', 'espacial', 'jardin', 'griega'];
 const PALETTES = ['bosque', 'lavanda', 'noche'];
-const BACKS = ['liso', 'hojas', 'acuarela', 'imagen'];
-const BAR = { bosque: '#eef4ee', lavanda: '#f3effa', noche: '#151a24', espacial: '#100e2a', jardin: '#fdf8ee', 'jardin-noche': '#1b2438', griega: '#fffdf8', 'griega-noche': '#151e3c' };
+const BACKS = ['liso', 'vidrieras', 'hojas', 'acuarela', 'imagen'];
+const BAR = { bosque: '#eef4ee', lavanda: '#f3effa', noche: '#151a24', espacial: '#100e2a', jardin: '#fdf8ee', 'jardin-noche': '#1b2438', griega: '#fffdf8', 'griega-noche': '#151e3c', vid: '#efe6d6', 'vid-noche': '#15131f' };
 const dark = matchMedia('(prefers-color-scheme: dark)');
 
 // Instalación nueva: empieza en clásica hasta que se elija. Quien ya usaba la app conserva la que tenía.
@@ -46,6 +46,9 @@ function palette() {
 const back = () => (BACKS.includes(store.settings.bg) ? store.settings.bg : 'liso');
 // Griega: de noche sola (de nueve a siete) o si el dispositivo está en oscuro, salvo que se elija
 const greekNight = () => { const v = store.settings.greekLight, h = new Date().getHours(); return v === 'noche' || (v !== 'dia' && (dark.matches || h >= 21 || h < 7)); };
+// Vidrieras (fondo de la Clásica): ponen sus propios colores; de nueve a siete, con el modo oscuro o con la paleta Noche, de noche
+const vidNight = () => { const h = new Date().getHours(); return palette() === 'noche' || h >= 21 || h < 7; };
+const vidOn = () => skin() === 'clasica' && back() === 'vidrieras';
 const gardenNight = () => store.settings.gardenLight === 'noche' || (store.settings.gardenLight !== 'dia' && dark.matches);
 
 const bgImage = () => { try { return localStorage.getItem('tdah.bgimage'); } catch { return null; } };
@@ -60,12 +63,13 @@ function petals() {
 }
 function applyAppearance() {
   const s = store.settings, b = document.body, sk = skin();
-  const theme = sk === 'jardin' ? (gardenNight() ? 'jardin-noche' : 'jardin') : sk === 'griega' ? (greekNight() ? 'griega-noche' : 'griega') : sk === 'espacial' ? 'noche' : palette();
+  const theme = sk === 'jardin' ? (gardenNight() ? 'jardin-noche' : 'jardin') : sk === 'griega' ? (greekNight() ? 'griega-noche' : 'griega') : sk === 'espacial' ? 'noche' : vidOn() ? (vidNight() ? 'noche' : 'bosque') : palette();
   const bg = sk === 'clasica' ? back() : 'liso';
-  b.className = b.className.split(' ').filter((c) => !/^(theme-|bg-|skin-|garden-|greek-|reduce-motion)/.test(c)).join(' ');
+  b.className = b.className.split(' ').filter((c) => !/^(theme-|bg-|skin-|garden-|greek-|vid-|reduce-motion)/.test(c)).join(' ');
   b.classList.add(`skin-${sk}`, `theme-${theme}`, `bg-${bg}`);
   if (sk === 'griega') { b.classList.add('theme-griega'); if (s.greekBg === 'liso') b.classList.add('greek-liso'); }
-  shown = `${sk} ${theme}`;
+  if (vidOn()) b.classList.add(vidNight() ? 'vid-noche' : 'vid-dia');
+  shown = `${sk} ${theme}${vidOn() ? ' vid' : ''}`;
   if (sk === 'jardin') { b.classList.add('theme-jardin'); if (s.gardenBg === 'liso') b.classList.add('garden-liso'); }
   if (sk === 'jardin' && last !== 'jardin') petals();
   last = sk;
@@ -74,16 +78,16 @@ function applyAppearance() {
   const img = bg === 'imagen' ? bgImage() : null;
   document.documentElement.style.setProperty('--bg-image', img ? `url("${img}")` : 'none');
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = BAR[sk === 'espacial' ? 'espacial' : theme];
+  if (meta) meta.content = BAR[sk === 'espacial' ? 'espacial' : vidOn() ? (vidNight() ? 'vid-noche' : 'vid') : theme];
 }
 // Al cambiar de día o al hacerse de noche: true si hay que volver a pintar
-function refresh() { const sk = skin(), was = shown; if (was.startsWith(`${sk} `) && !(sk === 'griega' && was.endsWith('noche') !== greekNight())) return false; applyAppearance(); return true; }
+function refresh() { const sk = skin(), was = shown; if (was.startsWith(`${sk} `) && !(sk === 'griega' && was.endsWith('noche') !== greekNight()) && !(was.endsWith(' vid') && was.includes('noche') !== vidNight())) return false; applyAppearance(); return true; }
 dark.addEventListener?.('change', () => { applyAppearance(); store.emit({ ui: true }); });
 globalThis.__skin = skin;
 globalThis.__space = () => skin() === 'espacial';
 globalThis.__garden = () => skin() === 'jardin';
 globalThis.__greek = () => skin() === 'griega';
-return { applyAppearance, refresh, daily, pool, drawn, SKINS, greekNight, skin, palette, autoPalette, back, gardenNight };
+return { applyAppearance, refresh, vidOn, daily, pool, drawn, SKINS, greekNight, skin, palette, autoPalette, back, gardenNight };
 })();
 
 // ===== js/nombres.js =====

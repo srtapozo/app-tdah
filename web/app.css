@@ -2105,3 +2105,24 @@ body.eris-space .dp-all { border-color:rgba(180,165,255,.3); background:rgba(255
 @keyframes exfly{50%{transform:translateY(-2.5px)}}
 @keyframes exwing{50%{transform:rotate(28deg) scaleY(.75)}}
 @media(prefers-reduced-motion:reduce){.ex-fly,.ex-wing{animation:none}}
+/* Fondo «Vidrieras» de la Clásica (V2.71). Dibujos: tools/vitral */
+.bg-vidrieras.vid-dia { --bg:#efe6d6; --bg2:#e4d8c3; --surface:#fffbf3; --surface-2:#f7efe0; --text:#2b2018; --muted:#665748; --primary:#1f3f9a; --primary-ink:#fff; --primary-soft:#e0e6f6; --accent:#b0342f; --border:#d9c9ad; --dot:transparent; --shadow:0 6px 18px rgba(60,40,20,.16); }
+.bg-vidrieras.vid-noche { --bg:#15131f; --bg2:#1b1a2b; --surface:#1a1b2c; --surface-2:#242640; --text:#f1ebde; --muted:#b9b4c4; --primary:#9db7ff; --primary-ink:#0e1420; --primary-soft:#2b3460; --border:#3d3d5c; --dot:transparent; }
+.bg-vidrieras::before { content:""; position:fixed; z-index:-1; left:0; right:0; top:0; height:100vh; height:100lvh; pointer-events:none; background:var(--vid) center/cover no-repeat; }
+.vid-dia { --vid:url(img/vid_grifo.webp?v=46366bb7ab); } .vid-dia[data-pg=hoy], .vid-dia[data-pg=""] { --vid:url(img/vid_dragon.webp?v=7ffbf2bd09); } .vid-dia[data-pg=agenda] { --vid:url(img/vid_unicornio.webp?v=dc93452a5f); } .vid-dia[data-pg=avisos] { --vid:url(img/vid_fenix.webp?v=f886525a2b); }
+.vid-noche { --vid:url(img/vid_grifo_noche.webp?v=749e21010e); } .vid-noche[data-pg=hoy], .vid-noche[data-pg=""] { --vid:url(img/vid_dragon_noche.webp?v=1a313f1719); } .vid-noche[data-pg=agenda] { --vid:url(img/vid_unicornio_noche.webp?v=936fe7a889); } .vid-noche[data-pg=avisos] { --vid:url(img/vid_fenix_noche.webp?v=c17f8419fa); }
+/* En ancho, una fila de ventanales */
+@media (min-width:700px) { .bg-vidrieras::before { background-size:auto 100%; background-repeat:repeat-x; } }
+.vid-img { position:relative; aspect-ratio:900/905; max-width:520px; margin:0 auto 10px; border-radius:18px; overflow:hidden; background-size:cover; box-shadow:0 8px 22px rgba(0,0,0,.35); }
+.vid-img i { position:absolute; inset:0; background-size:cover; }
+.vid-a{background-image:url(img/vidriera_a.webp?v=ccad56a36a)}.vid-b{background-image:url(img/vidriera_b.webp?v=c90e4eaf20)}.vid-c{background-image:url(img/vidriera_c.webp?v=fa9fc479d5)}.vid-d{background-image:url(img/vidriera_d.webp?v=fc105d49d9)}.vid-e{background-image:url(img/vidriera_e.webp?v=f342c457c0)}.vid-f{background-image:url(img/vidriera_f.webp?v=1a1750d922)}.vid-g{background-image:url(img/vidriera_g.webp?v=155bbc1b07)}.vid-h{background-image:url(img/vidriera_h.webp?v=4ef8453461)}
+/* Nada de texto suelto encima del vidrio: cada cosa lleva su placa */
+.bg-vidrieras .vid-box, .bg-vidrieras .view > .page-head, .bg-vidrieras .er-top, .bg-vidrieras .focus-top { background:var(--surface); border:1px solid var(--border); border-radius:18px; padding:12px 14px; box-shadow:var(--shadow); }
+.bg-vidrieras .vid-box .page-head, .bg-vidrieras .vid-box > p { margin:0; }
+.bg-vidrieras .view .seg { background:var(--surface-2); border:1px solid var(--border); } .bg-vidrieras .view .seg > .on, .bg-vidrieras .view .seg > [aria-pressed=true] { background:var(--surface); }
+.bg-vidrieras .view :is(h2,h3,h4,p,.day-prev,.er-legend,.ex-sum,.ex-leg,.mo-head,.er-about):not(:is(.card,.row,.empty,.vid-box,.now-card,.daybar,.hint-card,.ck,.tool,.space-list,.page-head,.er-top,.focus-top,button,a,summary,.sheet,.meal,.menu-day,.nbk,.note-card,.er-station > .block) *, .section-title, .muted.center, .now-card *) { background:color-mix(in srgb,var(--surface) 88%,transparent); box-shadow:0 0 0 5px color-mix(in srgb,var(--surface) 88%,transparent); border-radius:5px; }
+.bg-vidrieras .view :is(h2,h3,h4,.day-prev):not(:is(.card,.row) *) { width:fit-content; }
+.bg-vidrieras .mo-head { margin:4px 0 9px; }
+/* El corcho es claro también de noche */
+.skin-clasica.theme-noche .ck { --surface:#fffaf0; --surface-2:#f6ead6; --text:#4a3426; --muted:#6b5340; --primary:#7a3f1c; --primary-ink:#fff; --primary-soft:#f1dfc6; --border:#d9bf9b; color-scheme:light; }
+.skin-clasica.theme-noche .ck select { background:#fffaf0; color:#4a3426; }

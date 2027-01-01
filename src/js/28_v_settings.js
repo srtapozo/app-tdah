@@ -25,7 +25,7 @@ const THEMES = [
   { id: 'lavanda', l: 'Lavanda', c: ['#f3effa', '#7655b8'] },
   { id: 'noche', l: 'Noche', c: ['#151a24', '#7fa7ff'] },
 ];
-const BGS = [{ id: 'liso', l: 'Liso' }, { id: 'hojas', l: 'Hojas' }, { id: 'acuarela', l: 'Acuarela' }, { id: 'imagen', l: 'Mi imagen' }];
+const BGS = [{ id: 'liso', l: 'Liso' }, { id: 'vidrieras', l: 'Vidrieras' }, { id: 'hojas', l: 'Hojas' }, { id: 'acuarela', l: 'Acuarela' }, { id: 'imagen', l: 'Mi imagen' }];
 // Miniaturas de las temáticas (también en la bienvenida)
 const SKIN_ART = {
   clasica: '<rect width="96" height="60" fill="#eef4ee"/><rect x="10" y="10" width="44" height="6" rx="3" fill="#1e2b22"/><rect x="10" y="23" width="76" height="12" rx="5" fill="#fff" stroke="#d5e3d7"/><rect x="10" y="40" width="54" height="12" rx="5" fill="#fff" stroke="#d5e3d7"/><circle cx="78" cy="46" r="7" fill="#b5522f"/>',
@@ -84,6 +84,7 @@ const __default = {
         <p class="small muted">${m_theme.autoPalette() ? 'Ahora sigue a tu dispositivo: Noche cuando está en modo oscuro y Bosque el resto del tiempo.' : '<button type="button" class="link" data-act="set.theme" data-v="auto">Seguir el modo oscuro de mi dispositivo</button>'}</p>
         <p class="label">Fondo</p>
         <div class="chips">${BGS.map((b) => `<button class="chip-btn ${m_theme.back() === b.id ? 'on' : ''}" data-act="set.bg" data-v="${b.id}">${b.l}</button>`).join('')}</div>
+        ${m_theme.vidOn() ? '<p class="small muted">Con las vidrieras, los colores los ponen ellas. En Hoy, la luz cambia con la hora; de nueve a siete, y con la paleta Noche, es de noche.</p>' : ''}
         ${s.bg === 'imagen' ? `<label class="btn soft sm file-btn">${svg('upload')} Elegir imagen<input type="file" accept="image/*" data-change="set.bgImage" hidden></label>
           <p class="small muted">La imagen se guarda solo en este dispositivo.</p>` : ''}` : ''}
         ${m_theme.skin() === 'griega' ? `<p class="label">Luz</p>

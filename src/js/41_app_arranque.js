@@ -191,7 +191,15 @@ function stripEmojis(root) {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
 }
 try { if (!store.getLocal('lineMig')) { store.setLocal('lineMig', 1, { silent: true }); if (store.settings.iconStyle !== 'line') store.setSettings({ iconStyle: 'line' }); } } catch {}
+// Vidrieras: ocho momentos de luz calculados (tools/vitral). Entre uno y otro se funden, así la luz avanza todo el día
+const VID = [[6, 'h'], [7, 'a'], [9, 'b'], [11.5, 'c'], [14, 'd'], [16.5, 'e'], [19, 'f'], [21, 'g'], [22.5, 'h']];
+function vidScene({ head, txt }) {
+  const n = new Date(), t = n.getHours() + n.getMinutes() / 60, i = VID.findLastIndex(([h]) => t >= h), a = VID[i], b = VID[i + 1];
+  const mix = a && b ? (t - a[0]) / (b[0] - a[0]) : 0;
+  return `<div class="win vid"><div class="vid-img vid-${a ? a[1] : 'h'}" role="img" aria-label="Una capilla con tres vidrieras: un unicornio, un dragón y un fénix">${mix > .02 ? `<i class="vid-${b[1]}" style="opacity:${mix.toFixed(2)}"></i>` : ''}</div><div class="vid-box">${head}<p class="small muted">${txt}</p></div></div>`;
+}
 function winScene({ head, txt = '' }) {
+  if (m_theme.vidOn()) return vidScene({ head, txt });
   const h = new Date().getHours(), k = h >= 21 || h < 7 ? 'noche' : h >= 18 ? 'tarde' : 'dia';
   return `<div class="win">${head}<div class="win-img win-${k}" role="img" aria-label="Tu rincón de lectura, con el gato dormido"></div><p class="small muted">${txt}</p></div>`;
 }
