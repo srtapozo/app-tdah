@@ -23,7 +23,6 @@
 .skin-griega .view :is(.eyebrow,.h-plain,.space-sum) { color:var(--title); opacity:1; } .skin-griega .eyebrow { text-transform:none; letter-spacing:0; font-size:var(--t2); font-weight:600; }
 .skin-griega .section-title { color:var(--title); opacity:1; text-transform:none; letter-spacing:0; font-family:"Iowan Old Style","Palatino Linotype",Palatino,"Noto Serif",Georgia,serif; font-size:var(--t4); font-weight:800; }
 .skin-griega .view > :is(p,.small,.muted), .skin-griega .view .block > :is(p,.small,.muted):not(.card):not(.hint-card) { color:var(--title); }
-.skin-griega .brand-dot { border-radius:50%; background:#25140e; box-shadow:inset 0 0 0 3px #cf7145; } .skin-griega .brand-dot::after { inset:7px; background:#f4c453; }
 .skin-griega .topbar, .skin-griega .nav { background:color-mix(in srgb,var(--surface) 95%,transparent); }
 .skin-griega .nav-item.on { color:var(--primary); }
 .gk-coin { display:block; width:100%; height:100%; }

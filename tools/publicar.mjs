@@ -7,7 +7,7 @@ const git = (...a) => execFileSync('git', a, { cwd: root, stdio: ['ignore', 'pip
 const stop = (m) => { console.log(`PARADO: ${m}`); process.exit(1); };
 const [, owner, repo] = tryGit('config', '--get', 'remote.origin.url').match(/github\.com[/:]([^/]+)\/(.+?)(?:\.git)?$/) || stop('esta carpeta aún no está enlazada con GitHub');
 const WEB = `https://${owner.toLowerCase()}.github.io/${repo}/`, SERVER = read('src/servidor.txt').trim();
-const mark = (html) => html.match(/web\/app\.js\?v=(\w+)/)?.[1], shown = (html) => (html.match(/App TDAH · V([\d.]+) · Hecha/) || html.match(/<title>App TDAH · V([\d.]+)/))?.[1] || '¿?';
+const mark = (html) => html.match(/web\/app\.js\?v=(\w+)/)?.[1], shown = (html) => html.match(/(?:BrainHouse|App TDAH) · V([\d.]+)/)?.[1] || '¿?';
 const get = async (u) => { try { const r = await fetch(`${u}${u.includes('?') ? '&' : '?'}t=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(15000) }); return { status: r.status, body: Buffer.from(await r.arrayBuffer()) }; } catch { return { status: 0, body: Buffer.alloc(0) }; } };
 
 // ---------- ¿Está todo al día? ----------

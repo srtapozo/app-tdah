@@ -1,5 +1,5 @@
 /* =========================================================
-   App TDAH — estilos. Calma visual, objetivos táctiles grandes,
+   BrainHouse — estilos. Calma visual, objetivos táctiles grandes,
    nada de rojo para "fallos". Temas con variables CSS.
    ========================================================= */
 
@@ -518,8 +518,6 @@ body.no-top { --top-h: 0px; }
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--border); }
 .brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 700; color: var(--text); letter-spacing: -.01em; }
-.brand-dot { width: 22px; height: 22px; border-radius: 7px; background: linear-gradient(135deg, var(--primary), var(--accent)); position: relative; }
-.brand-dot::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: #fff; opacity: .92; }
 .top-actions { display: flex; align-items: center; gap: 6px; }
 .top-actions .icon-btn.on, .avatar-btn.on { background: var(--primary-soft); }
 .avatar-btn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; border: 2px solid var(--border); background: var(--surface-2); padding: 0; }
@@ -670,7 +668,7 @@ body.basic-mode .top-actions .rescue-btn, body.basic-mode .top-actions .energy-c
 .top-actions .icon-btn .ico { width: 20px; height: 20px; }
 .wallet-chip { padding: 5px 9px; font-size: var(--t1); font-weight: 600; background: transparent; }
 .avatar-btn { width: 36px; height: 36px; border-width: 1px; }
-@media (max-width: 520px) { .brand-name { display: none; } .energy-chip { padding: 6px 10px; font-size: var(--t1); } }
+@media (max-width: 520px) { .energy-chip { padding: 6px 10px; font-size: var(--t1); } }
 @media (max-width: 380px) { .wallet-chip { display: none; } }
 h1 { font-size: var(--t5); font-weight: 600; letter-spacing: -.025em; line-height: 1.1; }
 h2 { font-weight: 600; }
@@ -1199,7 +1197,6 @@ body.eris-space[data-pg=estudio] .study-summary{border:1px solid var(--sc);borde
 .head-stack { flex-direction:row; align-self:flex-start; }
 
 /* ---------- Barra superior e inferior ---------- */
-@media (max-width:520px) { .brand-name { display:inline; } }
 .nav { grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); }
 .nav-item { font-size:var(--t1); }
 .nav-label { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -1344,8 +1341,6 @@ body:not(.skin-jardin) .g-petals, .reduce-motion .g-petals, .basic-mode .g-petal
 .skin-jardin h1 .ico { color:var(--primary); }
 .skin-jardin .eyebrow { text-transform:none; letter-spacing:0; font-size:var(--t2); font-weight:500; opacity:1; }
 .skin-jardin .section-title { text-transform:none; letter-spacing:0; font-family:"Iowan Old Style","Palatino Linotype",Palatino,"Noto Serif",Georgia,serif; font-size:var(--t3); font-weight:700; color:var(--text); }
-.skin-jardin .brand-dot { border-radius:50% 50% 50% 8px; background:var(--primary); transform:rotate(-8deg); }
-.skin-jardin .brand-dot::after { inset:7px; background:#f0c25a; }
 .skin-jardin .topbar, .skin-jardin .nav { background:color-mix(in srgb,var(--surface) 94%,transparent); }
 .skin-jardin .nav-item.on { color:var(--primary); }
 
@@ -1469,7 +1464,18 @@ body:not(.skin-jardin) .g-petals, .reduce-motion .g-petals, .basic-mode .g-petal
 summary { min-height:44px; align-content:center; }
 .avatar-btn { width:44px; height:44px; }
 .energy-chip { min-height:44px; padding:6px 14px; font-size:var(--t2); }
-.brand { min-height:44px; display:flex; align-items:center; }
+.brand { min-height:44px; display:flex; align-items:center; gap:8px; }
+/* Logo (tools/logo): sobre fondo claro, el ámbar de «House» va más oscuro para que se lea */
+body { --casa:#a35f00; }
+body:is(.theme-noche,.theme-contraste,.eris-space,.theme-griega-noche,.theme-jardin-noche,.vid-noche) { --casa:#ffb201; }
+.bh-mark { width:30px; height:30px; flex:none; border-radius:8px; background:#080d20; }
+body:is(.theme-noche,.theme-contraste,.eris-space,.theme-griega-noche,.theme-jardin-noche,.vid-noche) .bh-mark { box-shadow:0 0 0 1px rgba(255,255,255,.16); }
+.top-actions { flex:none; } .brand { min-width:0; }
+.bh-word { flex:0 1 98px; width:98px; min-width:0; height:13px; } .bh-word .b { fill:var(--text); stroke:var(--text); stroke-width:3; } .bh-word .h { fill:var(--casa); stroke:var(--casa); stroke-width:3; }
+@media (max-width:359px) { .bh-word { display:none; } }
+.bh-full { display:block; width:132px; height:auto; padding:10px 0; border-radius:24px; background:#080d20; }
+.bh-foot { display:grid; justify-items:center; gap:var(--e3); margin-top:var(--e5); } .bh-foot p { margin:0; }
+.bh-hello { display:grid; justify-items:center; margin:0 0 var(--e3); } .bh-hello .bh-full { width:92px; padding:7px 0; border-radius:18px; }
 /* Rescate: al lado del nombre, con un borde de luz que late despacio. Se anima solo la opacidad */
 .top-left { display:flex; align-items:center; gap:4px; min-width:0; }
 .rescue-btn { position:relative; isolation:isolate; flex:none; width:44px; height:44px; display:grid; place-items:center; border-radius:50%; }
@@ -2034,7 +2040,6 @@ body.eris-space .dp-all { border-color:rgba(180,165,255,.3); background:rgba(255
 .skin-griega .view :is(.eyebrow,.h-plain,.space-sum) { color:var(--title); opacity:1; } .skin-griega .eyebrow { text-transform:none; letter-spacing:0; font-size:var(--t2); font-weight:600; }
 .skin-griega .section-title { color:var(--title); opacity:1; text-transform:none; letter-spacing:0; font-family:"Iowan Old Style","Palatino Linotype",Palatino,"Noto Serif",Georgia,serif; font-size:var(--t4); font-weight:800; }
 .skin-griega .view > :is(p,.small,.muted), .skin-griega .view .block > :is(p,.small,.muted):not(.card):not(.hint-card) { color:var(--title); }
-.skin-griega .brand-dot { border-radius:50%; background:#25140e; box-shadow:inset 0 0 0 3px #cf7145; } .skin-griega .brand-dot::after { inset:7px; background:#f4c453; }
 .skin-griega .topbar, .skin-griega .nav { background:color-mix(in srgb,var(--surface) 95%,transparent); }
 .skin-griega .nav-item.on { color:var(--primary); }
 .gk-coin { display:block; width:100%; height:100%; }

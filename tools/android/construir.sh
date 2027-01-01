@@ -24,6 +24,6 @@ dalvik-exchange --dex --min-sdk-version=26 --output="$T/classes.dex" "$T/clases"
 zipalign -p -f 4 "$T/a.apk" "$T/b.apk"
 if [ -z "${CLAVE:-}" ]; then CLAVE=$HOME/.android/prueba.keystore; CLAVE_PASE=android; mkdir -p "$(dirname "$CLAVE")"; [ -f "$CLAVE" ] || keytool -genkeypair -keystore "$CLAVE" -storepass android -keypass android -alias app -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Prueba" 2> /dev/null; echo "Firma de prueba"; fi
 mkdir -p "para probar"; S="para probar/$(echo "$N" | sed 's/ /-/g')-V$V.apk"
-CLAVE_PASE=$CLAVE_PASE apksigner sign --ks "$CLAVE" --ks-pass env:CLAVE_PASE --min-sdk-version 29 --out "$S" "$T/b.apk"
+CLAVE_PASE=$CLAVE_PASE apksigner sign --ks "$CLAVE" --ks-pass env:CLAVE_PASE --min-sdk-version 29 --v2-signing-enabled true --v3-signing-enabled true --out "$S" "$T/b.apk"
 rm -f "$S.idsig"; apksigner verify --min-sdk-version 29 "$S"; zipalign -c -p 4 "$S"
 echo "$S · $(du -h "$S" | cut -f1)"

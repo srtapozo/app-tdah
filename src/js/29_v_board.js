@@ -137,6 +137,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.75.0.0', 'La app ya tiene nombre: BrainHouse, el faro para tu cabeza. Logo nuevo arriba, en la pestaña, en la bienvenida y en la app de Android'],
   ['V2.74.0.0', 'Rescate: salvavidas nuevo, naranja y con un borde de luz que late, arriba al lado del nombre de la app'],
   ['V2.73.0.0', 'Lista para la app de Android: los avisos los da el propio móvil, aunque esté cerrada y sin internet'],
   ['V2.72.0.0', 'Espacial, nuevo por completo: tu nave en 3D en toda la app, la órbita de Hoy con amanecer, atardecer y aurora, un mundo distinto para cada módulo, y radar, cinturón, agujero negro y Estación con luz de verdad'],

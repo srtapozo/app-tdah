@@ -1,4 +1,4 @@
-# App TDAH
+# BrainHouse
 
 Un segundo cerebro para el día a día, pensado sobre todo para personas con TDAH: claro, directo y siempre en positivo. Tareas, agenda, avisos, casa, comida, dinero, estudio, notas en cuadernos y cosas compartidas con tu gente, con cuatro aspectos para elegir (clásico, griego, espacial y jardín).
 
@@ -9,7 +9,7 @@ Lo que apunta cada persona se guarda en su dispositivo. Solo sale de ahí si dec
 ## Pasársela a alguien para que la pruebe
 
 - **En el móvil, el enlace de arriba.** Es lo único que funciona en un iPhone, y siempre tiene la última versión.
-- **En un solo archivo:** `node tools/archivo.mjs` deja la app entera en `para probar/App-TDAH-V….html`. Se abre con doble clic en un ordenador o con Chrome en un Android.
+- **En un solo archivo:** `node tools/archivo.mjs` deja la app entera en `para probar/BrainHouse-V….html`. Se abre con doble clic en un ordenador o con Chrome en un Android.
 - **Lo que hay en este repositorio** es la misma app en piezas: `index.html` no funciona sin la carpeta `web/` a su lado. Para abrirla en un ordenador sin nada más: Code › Download ZIP, descomprimir y abrir `index.html`.
 
 ## Cómo está organizado

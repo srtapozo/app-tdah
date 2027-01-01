@@ -113,7 +113,7 @@ function openWelcome() {
   const card = (v, ico, t, s, on) => `<button type="button" class="energy-opt ${on ? 'on' : ''}" data-act="rt.start" data-v="${v}"><span class="eo-e">${svg(ico)}</span><span><strong>${t}</strong><small>${s}</small></span></button>`;
   openSheet({
     title: 'Empecemos a tu ritmo',
-    body: `${m_store.noSave ? `<p class="hint-card">${m_store.noSave}</p>` : ''}<p class="muted">Aquí no hay prisa ni culpa. Puedes cambiarlo cuando quieras en Configuración.</p>
+    body: `<div class="bh-hello">${m_logo.full()}</div>${m_store.noSave ? `<p class="hint-card">${m_store.noSave}</p>` : ''}<p class="muted">Aquí no hay prisa ni culpa. Puedes cambiarlo cuando quieras en Configuración.</p>
       <p class="label">¿Qué aspecto te gusta más?</p>${globalThis.__skinCards(globalThis.__skin())}
 <div class="navq" ${globalThis.__skin() === 'clasica' ? 'hidden' : ''}><p class="label">¿Qué nombres quieres en los menús?</p><div class="chips">${[['', 'Con nombres de la temática'], ['1', 'Con nombres normales']].map(([v, l]) => `<button type="button" class="chip-btn ${!!store.settings.navPlain === !!v ? 'on' : ''}" aria-pressed="${!!store.settings.navPlain === !!v}" data-act="nav.names" data-v="${v}">${l}</button>`).join('')}</div><p class="muted small">Los iconos son los de la temática en los dos casos. Puedes cambiarlo en Configuración.</p></div>
       <p class="label">¿Con cuánto empezamos?</p>

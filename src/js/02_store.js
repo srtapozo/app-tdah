@@ -248,7 +248,7 @@ class Store {
 
   // ---------- Copia de seguridad ----------
   exportJSON() {
-    return { app: 'App TDAH', version: 1, appVersion: 'V__VERSION__', exportedAt: new Date().toISOString(), data: this.data };
+    return { app: 'BrainHouse', version: 1, appVersion: 'V__VERSION__', exportedAt: new Date().toISOString(), data: this.data };
   }
   importJSON(obj) {
     if (!obj?.data) throw new Error('Archivo no válido');

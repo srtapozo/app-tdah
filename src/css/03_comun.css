@@ -17,7 +17,6 @@
 .head-stack { flex-direction:row; align-self:flex-start; }
 
 /* ---------- Barra superior e inferior ---------- */
-@media (max-width:520px) { .brand-name { display:inline; } }
 .nav { grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); }
 .nav-item { font-size:var(--t1); }
 .nav-label { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

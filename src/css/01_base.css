@@ -1,5 +1,5 @@
 /* =========================================================
-   App TDAH — estilos. Calma visual, objetivos táctiles grandes,
+   BrainHouse — estilos. Calma visual, objetivos táctiles grandes,
    nada de rojo para "fallos". Temas con variables CSS.
    ========================================================= */
 
@@ -518,8 +518,6 @@ body.no-top { --top-h: 0px; }
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--border); }
 .brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 700; color: var(--text); letter-spacing: -.01em; }
-.brand-dot { width: 22px; height: 22px; border-radius: 7px; background: linear-gradient(135deg, var(--primary), var(--accent)); position: relative; }
-.brand-dot::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: #fff; opacity: .92; }
 .top-actions { display: flex; align-items: center; gap: 6px; }
 .top-actions .icon-btn.on, .avatar-btn.on { background: var(--primary-soft); }
 .avatar-btn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; border: 2px solid var(--border); background: var(--surface-2); padding: 0; }
@@ -670,7 +668,7 @@ body.basic-mode .top-actions .rescue-btn, body.basic-mode .top-actions .energy-c
 .top-actions .icon-btn .ico { width: 20px; height: 20px; }
 .wallet-chip { padding: 5px 9px; font-size: var(--t1); font-weight: 600; background: transparent; }
 .avatar-btn { width: 36px; height: 36px; border-width: 1px; }
-@media (max-width: 520px) { .brand-name { display: none; } .energy-chip { padding: 6px 10px; font-size: var(--t1); } }
+@media (max-width: 520px) { .energy-chip { padding: 6px 10px; font-size: var(--t1); } }
 @media (max-width: 380px) { .wallet-chip { display: none; } }
 h1 { font-size: var(--t5); font-weight: 600; letter-spacing: -.025em; line-height: 1.1; }
 h2 { font-weight: 600; }

@@ -193,7 +193,7 @@ const __default = {
         <button class="btn ghost sm" data-act="welcome.sample">Cargar datos de ejemplo</button>
         <button class="btn ghost sm danger-text" data-act="data.reset">Borrar todos mis datos</button></div>`)}`)}
 
-      <p class="center small muted">App TDAH · V__VERSION__ · Hecha con cariño, sin culpa 💛</p>`;
+      <footer class="bh-foot">${m_logo.full()}<p class="center small muted">BrainHouse · V__VERSION__ · Hecha con cariño, sin culpa 💛</p></footer>`;
   },
 };
 
@@ -285,7 +285,7 @@ reg({
     store.emit({ ui: true });
   },
   'backup.export'() {
-    download(`app-tdah-copia-${today()}.json`, JSON.stringify(store.exportJSON()));
+    download(`brainhouse-copia-${today()}.json`, JSON.stringify(store.exportJSON()));
     toast('Copia descargada.', { emoji: '💾' });
   },
   'welcome.sample'() { loadSample(); toast('Datos de ejemplo cargados.', { emoji: '✨' }); location.hash = '#/hoy'; },

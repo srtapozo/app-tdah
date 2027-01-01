@@ -64,5 +64,5 @@ const locked = async () => { // Chrome en Android puede abrir los archivos sin d
 };
 await Promise.all([skin('clasica', 'Clásica'), skin('espacial', 'Espacial'), skin('jardin', 'Jardín'), skin('griega', 'Griega'), keeps(), syncs(), locked()]);
 if (bad.length) { console.log(`${bad.length} COSAS FALLAN. No se ha dejado ningún archivo`); await end(1); }
-const version = fs.readFileSync(path.join(root, 'src/version.txt'), 'utf8').trim(), out = path.join(root, 'para probar', `App-TDAH-V${version.replaceAll('.', '_')}.html`);
+const version = fs.readFileSync(path.join(root, 'src/version.txt'), 'utf8').trim(), out = path.join(root, 'para probar', `BrainHouse-V${version.replaceAll('.', '_')}.html`);
 fs.mkdirSync(path.dirname(out), { recursive: true }); fs.copyFileSync(file, out); console.log(`LISTO: ${path.relative(root, out)} (${(fs.statSync(out).size / 1e6).toFixed(1)} MB)`); await end(0);

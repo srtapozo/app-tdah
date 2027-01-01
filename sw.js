@@ -18,7 +18,7 @@ self.addEventListener('push', (e) => e.waitUntil((async () => {
     const r = await fetch('https://agenda-tdah.pozocomunicacion.workers.dev/api/push/pull', { method: 'POST', body: JSON.stringify({ endpoint: sub.endpoint }) });
     items = (await r.json()).items || [];
   } catch {}
-  if (!items.length) items = [{ key: 'aviso', title: 'App TDAH', body: 'Tienes un aviso', url: '#/hoy' }];
+  if (!items.length) items = [{ key: 'aviso', title: 'BrainHouse', body: 'Tienes un aviso', url: '#/hoy' }];
   for (const i of items) {
     await self.registration.showNotification(i.title, {
       body: i.body, tag: i.key, data: { url: i.url }, vibrate: [120, 60, 120],

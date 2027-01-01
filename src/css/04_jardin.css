@@ -33,8 +33,6 @@ body:not(.skin-jardin) .g-petals, .reduce-motion .g-petals, .basic-mode .g-petal
 .skin-jardin h1 .ico { color:var(--primary); }
 .skin-jardin .eyebrow { text-transform:none; letter-spacing:0; font-size:var(--t2); font-weight:500; opacity:1; }
 .skin-jardin .section-title { text-transform:none; letter-spacing:0; font-family:"Iowan Old Style","Palatino Linotype",Palatino,"Noto Serif",Georgia,serif; font-size:var(--t3); font-weight:700; color:var(--text); }
-.skin-jardin .brand-dot { border-radius:50% 50% 50% 8px; background:var(--primary); transform:rotate(-8deg); }
-.skin-jardin .brand-dot::after { inset:7px; background:#f0c25a; }
 .skin-jardin .topbar, .skin-jardin .nav { background:color-mix(in srgb,var(--surface) 94%,transparent); }
 .skin-jardin .nav-item.on { color:var(--primary); }
 

@@ -163,7 +163,7 @@ function render(fresh = false) {
   document.body.classList.toggle('basic-mode', !!globalThis.__isBasic?.());
   renderTop(r.name);
   document.getElementById('fab').hidden = ['enfoque', 'ajustes', 'perfil'].includes(r.name) || !!globalThis.__isBasic?.();
-  document.title = `${m_names.name(pageId(r)) || view.title || 'Hoy'} · App TDAH`;
+  document.title = `${m_names.name(pageId(r)) || view.title || 'Hoy'} · BrainHouse`;
   updatePill();
 }
 
@@ -221,7 +221,7 @@ function renderTop(name) {
   document.body.classList.toggle('no-top', hide);
   if (hide) return;
   // El latido sigue por donde iba aunque la barra se vuelva a pintar (--t)
-  top.innerHTML = `<div class="top-left"><a class="brand" href="#/hoy"><span class="brand-dot"></span><span class="brand-name">App TDAH</span></a><a class="rescue-btn ${name === 'rescate' ? 'on' : ''}" style="--t:-${Date.now() % 3200}ms" href="#/rescate" aria-label="Rescate" title="Rescate">${icon('rescate')}</a></div>
+  top.innerHTML = `<div class="top-left"><a class="brand" href="#/hoy" aria-label="BrainHouse, ir a Hoy">${m_logo.mark()}${m_logo.word()}</a><a class="rescue-btn ${name === 'rescate' ? 'on' : ''}" style="--t:-${Date.now() % 3200}ms" href="#/rescate" aria-label="Rescate" title="Rescate">${icon('rescate')}</a></div>
     <div class="top-actions">${globalThis.__energyChip ? globalThis.__energyChip() : ''}<a class="avatar-btn ${name === 'perfil' ? 'on' : ''}" href="#/perfil" aria-label="Perfil" title="Perfil">${avatarHTML()}</a>
     </div>`;
 }

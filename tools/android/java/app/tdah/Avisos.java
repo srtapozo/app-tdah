@@ -61,7 +61,7 @@ final class Avisos {
     String k = x.optString("key", "aviso"), titulo = x.optString("title"), texto = x.optString("body");
     canal(c);
     Notification.Builder b = new Notification.Builder(c)
-      .setSmallIcon(R.drawable.aviso).setColor(0xff7a6fdc).setContentTitle(titulo).setContentText(texto)
+      .setSmallIcon(R.drawable.aviso).setColor(0xffffb201).setContentTitle(titulo).setContentText(texto)
       .setStyle(new Notification.BigTextStyle().bigText(texto)).setAutoCancel(true).setShowWhen(true)
       .setCategory(Notification.CATEGORY_REMINDER).setVisibility(Notification.VISIBILITY_PRIVATE)
       .setContentIntent(abrir(c, k, x.optString("url", "#/hoy")));

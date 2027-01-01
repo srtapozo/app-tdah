@@ -24,7 +24,18 @@
 summary { min-height:44px; align-content:center; }
 .avatar-btn { width:44px; height:44px; }
 .energy-chip { min-height:44px; padding:6px 14px; font-size:var(--t2); }
-.brand { min-height:44px; display:flex; align-items:center; }
+.brand { min-height:44px; display:flex; align-items:center; gap:8px; }
+/* Logo (tools/logo): sobre fondo claro, el ámbar de «House» va más oscuro para que se lea */
+body { --casa:#a35f00; }
+body:is(.theme-noche,.theme-contraste,.eris-space,.theme-griega-noche,.theme-jardin-noche,.vid-noche) { --casa:#ffb201; }
+.bh-mark { width:30px; height:30px; flex:none; border-radius:8px; background:#080d20; }
+body:is(.theme-noche,.theme-contraste,.eris-space,.theme-griega-noche,.theme-jardin-noche,.vid-noche) .bh-mark { box-shadow:0 0 0 1px rgba(255,255,255,.16); }
+.top-actions { flex:none; } .brand { min-width:0; }
+.bh-word { flex:0 1 98px; width:98px; min-width:0; height:13px; } .bh-word .b { fill:var(--text); stroke:var(--text); stroke-width:3; } .bh-word .h { fill:var(--casa); stroke:var(--casa); stroke-width:3; }
+@media (max-width:359px) { .bh-word { display:none; } }
+.bh-full { display:block; width:132px; height:auto; padding:10px 0; border-radius:24px; background:#080d20; }
+.bh-foot { display:grid; justify-items:center; gap:var(--e3); margin-top:var(--e5); } .bh-foot p { margin:0; }
+.bh-hello { display:grid; justify-items:center; margin:0 0 var(--e3); } .bh-hello .bh-full { width:92px; padding:7px 0; border-radius:18px; }
 /* Rescate: al lado del nombre, con un borde de luz que late despacio. Se anima solo la opacidad */
 .top-left { display:flex; align-items:center; gap:4px; min-width:0; }
 .rescue-btn { position:relative; isolation:isolate; flex:none; width:44px; height:44px; display:grid; place-items:center; border-radius:50%; }

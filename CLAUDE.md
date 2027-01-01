@@ -1,6 +1,6 @@
-# App TDAH: notas para Claude
+# BrainHouse: notas para Claude
 
-App web «segundo cerebro» para el día a día, sobre todo para personas con TDAH: clara, simple, siempre positiva, sin culpa. El repositorio es **público**: aquí no se escriben nombres, correos, códigos ni claves de nadie.
+**BrainHouse** (hasta la V2.74, «App TDAH»): un faro (*lighthouse*) para la cabeza, que ayuda a centrarse y a encontrar el rumbo. App web «segundo cerebro» para el día a día, sobre todo para personas con TDAH: clara, simple, siempre positiva, sin culpa. El repositorio es **público**: aquí no se escriben nombres, correos, códigos ni claves de nadie.
 
 ## Sincronizar con GitHub (norma pedida el 27-dic-2026)
 - Repositorio `srtapozo/app-tdah`, rama `main`: el mismo para todas las personas y ordenadores.
@@ -25,7 +25,7 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Los cambios se firman siempre como `srtapozo`, con su correo oculto de GitHub: `git config user.name` y `user.email`, antes de subir nada. Al publicar una petición de cambios desde Claude, avanzar `main` hasta la rama (`git push origin rama:main`, sin forzar) en vez de aceptarla con el botón: el botón firma con la cuenta que lo pulsa.
 - Editar `src/` y construir con `node tools/construir.mjs`. Genera `index.html`, `web/` y `sw.js` (lo que se publica, por piezas) y `App-TDAH.html` (todo en un archivo, no se sube). Los generados no se editan.
 - Los archivos de `src/css` y `src/js` se juntan por orden de nombre. `__VERSION__`, `__SERVER__` y `__WEB__` salen de `version.txt`, `servidor.txt` y `web.txt`.
-- **Si piden la app en un archivo** para pasársela a alguien: `node tools/archivo.mjs`. Construye, la abre suelta como lo haría un móvil (36 pantallas en cada temática, guardar, sincronizar, y un móvil que no deja guardar) y la deja en `para probar/App-TDAH-V2_57_0_0.html` (con la versión que toque). Nunca dar `index.html` solo: necesita `web/` a su lado.
+- **Si piden la app en un archivo** para pasársela a alguien: `node tools/archivo.mjs`. Construye, la abre suelta como lo haría un móvil (36 pantallas en cada temática, guardar, sincronizar, y un móvil que no deja guardar) y la deja en `para probar/BrainHouse-V2_57_0_0.html` (con la versión que toque). Nunca dar `index.html` solo: necesita `web/` a su lado.
 - Un archivo suelto en el móvil: en iPhone solo se ve una vista previa (la app no arranca: hay que usar la web); en Android se abre con Chrome y puede que no deje guardar (`noSave`, `02_store.js`). Nunca tiene avisos con la app cerrada. Por eso `navigator.serviceWorker` se usa siempre a través de `SW` (`01_utils.js`): preguntar por él ahí puede dar error y cortar el arranque.
 - Probar en el navegador integrado a 390 × 844 (móvil, lo principal) y a 1280 × 800. Datos de ejemplo: `m_sample.loadSample()`.
 - Español, breve, en listas. Decir siempre que las pruebas no juzgan la sensación de uso.
@@ -46,7 +46,7 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Es la misma web, en su misma dirección, dentro de una app. Lleva una copia dentro: se abre sin internet. `Web.java` mira si hay versión nueva, comprueba la huella de cada pieza y la usa la próxima vez: **publicar en `main` ya la pone al día**; una apk nueva solo hace falta si cambia `tools/android`.
 - Los avisos los da el móvil, sin servidor (`Avisos.java`): la app le deja la lista de siete días y hay una sola alarma, la del siguiente. `entregados` tiene el mismo formato que en `sw.js`.
 - La app habla con el móvil por `MOVIL` (`01b_movil.js`; en la web es `null`): avisos, Descargas, compartir, copiar y color de las barras. Algo nuevo que el navegador haga solo (descargas, permisos…) hay que mirarlo también ahí.
-- Firma: sin `CLAVE` es de prueba. La definitiva la guarda la persona, **nunca en el repositorio**. Una apk con otra firma no se instala encima: hay que quitar la anterior, y sus datos se van con ella salvo lo sincronizado.
+- Firma: la definitiva existe desde la V2.75 y la guarda la persona, **nunca en el repositorio**: pedírsela antes de hacer otra apk (`CLAVE=<archivo> CLAVE_PASE=<contraseña>`). Sin `CLAVE` sale una de prueba, que no se instala encima. Una apk con otra firma no se instala encima: hay que quitar la anterior, y sus datos se van con ella salvo lo sincronizado.
 - Los datos del móvil van aparte de los de Chrome: se juntan con el código de sincronización.
 
 ## Temáticas
@@ -77,6 +77,8 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - El desplegable de categoría de cada aviso se queda (si no, se olvida). Houston se queda en la clásica.
 - La gamificación no se toca por ahora (tendrá otro nombre).
 - Botón «+»: cuadrado redondeado en la espacial, redondo en las otras.
+- Nombre y logo (V2.75): «Brain» del color del texto y «House» en ámbar, más oscuro sobre fondo claro (`--casa`). El dibujo está una sola vez, en `tools/logo/partes.json` (el original pasado a vectores); `node tools/logo/pintar.mjs` lo reparte: `03b_logo.js`, icono de la pestaña, app de Android y SVG. Dos tamaños: el completo (bienvenida y pie de Ajustes) y uno con menos detalle para lo pequeño (barra de arriba, pestaña y avisos). Siempre sobre su azul noche.
+- Siguen llamándose como antes, a propósito: el repositorio y su dirección (`app-tdah`: cambiarla dejaría a cada móvil sin sus datos), `App-TDAH.html` (solo al construir) y lo que dice `servidor/worker.txt` (se cambiará cuando haya que ponerlo en Cloudflare por otra cosa; su `/subir` busca «<title>App TDAH»).
 - Rescate (V2.74): arriba, pegado al nombre de la app y no entre los botones de la derecha. Salvavidas naranja con un borde de luz que late despacio (`buoy`, `03_icons.js`; `.rescue-btn`, `05_sistema.css`), igual en todas las temáticas; quieto en su pantalla y con «Reducir animaciones».
 - En el Jardín nada se marchita: lo pendiente es un brote y lo hecho, una flor. El fondo tiene que hacer sentir la primavera al abrir. Corcho (Avisos) y libreta (Cuaderno y Compra), solo ahí.
 - Espacial: «Mi espacio» es «Puente de mando» y «Hoy» es «Órbita».
