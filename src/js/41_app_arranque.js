@@ -96,7 +96,7 @@ const mkBack = (label = 'Volver') => { const b = document.createElement('button'
 // Dibujo de cada pantalla según la temática: planeta, ilustración del Jardín o icono sencillo
 const pageId = (r) => (r.name === 'vida' ? 'inicio' : r.name === 'bandeja' && r.params[0] === 'cuaderno' ? 'cuaderno' : inNotes(r) ? r.params[1] : r.name === 'gente' && r.params[0] === 'pareja' && globalThis.__greek() && m_pair.on() ? 'pareja' : r.name === 'enfoque' ? 'crono' : r.name);
 const lineIcon = (id) => (id === 'compartido' ? svg('send') : icon(id));
-globalThis.__badge = (id) => `<span class="sp-badge m-${id}">${lineIcon(id)}</span>`;
+globalThis.__badge = (id) => m_espacio.badge(id, lineIcon(id));
 globalThis.__emptyArt = () => { const id = pageId(parseRoute()); return globalThis.__garden() ? m_garden.art(id) || m_garden.art('proyectos') : globalThis.__greek() && m_griega.art(id) ? m_griega.art(id) : ['hoy', 'juego', 'perfil'].includes(id) ? '' : globalThis.__space() ? globalThis.__badge(id) : lineIcon(id); };
 function unifyHead(root, r) {
   // La pestaña activa, siempre a la vista
@@ -208,9 +208,9 @@ function renderNav(active) {
   const nav = document.getElementById('nav');
   globalThis.__skinBody?.();
   const alert = globalThis.__rdDot(active), love = globalThis.__loveDot?.();
-  const sp = globalThis.__space(), SN = { hoy: '🛰️', agenda: '🗺️', avisos: '📡', inicio: '🚀' };
+  const sp = globalThis.__space(); if (sp) m_espacio.sync();
   nav.innerHTML = NAV.filter(([id]) => globalThis.__modOn(id) && !(id === 'avisos' && globalThis.__isBasic?.())).map(([id]) => `<a href="#/${id}" class="nav-item ${id === 'rescate' ? 'nav-rescue' : ''} ${id === 'avisos' && alert ? 'nav-alert' : ''} ${active === id ? 'on' : ''}" ${active === id ? 'aria-current="page"' : ''}>
-    <span class="nav-ico">${sp ? `<span aria-hidden="true">${SN[id]}</span>` : globalThis.__garden() ? m_garden.navIcon(id) : globalThis.__greek() ? m_griega.navIcon(id) : icon(id)}${id === 'avisos' && alert ? '<i class="nav-dot" title="Hay avisos nuevos"></i>' : ''}${id === 'hoy' && love ? `<i class="nav-love" role="img" aria-label="Tienes un mensajito" title="Tienes un mensajito">${svg('heart')}</i>` : ''}</span><span class="nav-label">${m_store.store.settings.navPlain ? Object.fromEntries(NAV)[id] : m_names.short(id)}</span></a>`).join('');
+    <span class="nav-ico">${sp ? m_espacio.navIcon(id) : globalThis.__garden() ? m_garden.navIcon(id) : globalThis.__greek() ? m_griega.navIcon(id) : icon(id)}${id === 'avisos' && alert ? '<i class="nav-dot" title="Hay avisos nuevos"></i>' : ''}${id === 'hoy' && love ? `<i class="nav-love" role="img" aria-label="Tienes un mensajito" title="Tienes un mensajito">${svg('heart')}</i>` : ''}</span><span class="nav-label">${m_store.store.settings.navPlain ? Object.fromEntries(NAV)[id] : m_names.short(id)}</span></a>`).join('');
 }
 
 // Cabecera fija: Ajustes y Perfil (con tu icono o foto) siempre a mano arriba a la derecha

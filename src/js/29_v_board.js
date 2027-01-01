@@ -137,6 +137,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.72.0.0', 'Espacial, nuevo por completo: tu nave en 3D en toda la app, la órbita de Hoy con amanecer, atardecer y aurora, un mundo distinto para cada módulo, y radar, cinturón, agujero negro y Estación con luz de verdad'],
   ['V2.71.0.0', 'Clásica: fondo «Vidrieras», con un animal fantástico en cada pantalla y una capilla en Hoy donde la luz se mueve con la hora. En Ajustes › Apariencia › Fondo'],
   ['V2.70.0.0', 'Presupuestos: se pueden repetir cada año en el mismo mes y elegir dónde cuenta cada cosa. Palabra clave también en la bandeja griega y espacial'],
   ['V2.69.2.0', 'Jardín: cada maceta de la Cesta de semillas lleva una palabra clave, que se puede cambiar'],
@@ -325,7 +326,7 @@ const RD = [['eris', 'Misión ERIS', '#ffc24d', 'gastos'], ['estudio', 'Academia
 const rdSet = (i) => { const c = i.kind === 'notice' ? i.ref?.cat : store.settings.rdCats?.[rdKey(i)]; return RD.some(([k]) => k === c) ? c : i.ref?.buro ? 'buro' : i.ref?.opos ? 'estudio' : ''; };
 const rdOf = (i) => rdSet(i) || ({ payment: 'eris', study: 'estudio', exam: 'estudio', review: 'estudio', gente: 'trip', health: 'salud', plan: 'ocio' }[i.kind] || 'carta');
 const rdKey = (i) => `${i.kind}:${i.ref?.id || i.title}`;
-const rdWord = (i) => store.settings.rdKw?.[rdKey(i)] || (String(i.title).replace(/\([^)]*\)/g, '').split(/\s+/).find((w) => w.length > 3 && !/^(para|con|del|una|unos|cita|tengo)$/i.test(w)) || String(i.title).replace(/\s*\([^)]*\)/g, '')).slice(0, 10);
+const rdWord = (i) => store.settings.rdKw?.[rdKey(i)] || m_semillero.word({ title: i.title });
 const RD_PLAIN = { eris: 'Gastos', estudio: 'Estudio', carta: 'Agenda', trip: 'Mi gente', salud: 'Salud' };
 const rdName = (c) => (globalThis.__space() ? c[1] : RD_PLAIN[c[0]] || c[1]);
 const rdOptions = (cur) => RD.filter((c) => c[0] === cur || c[0] === 'buro' || globalThis.__modOn(c[3])).map((c) => `<option value="${c[0]}" ${c[0] === cur ? 'selected' : ''}>${rdName(c)}</option>`).join('');
@@ -374,7 +375,7 @@ function radarSpace(week, days, month, kind = '') {
   const n = split ? toConfirm() : 0;
   const tabsRd = chip(!f.length && !eris, 'rd.cat', '', 'Todo', '#f3f1ff') + (split ? chip(eris, 'rd.two', 'dinero', `${kind ? rdName(RD[0]) : RD[0][1]}${n ? ` · ${n}` : ''}`, RD[0][2], n ? `${RD[0][1]}, ${n} por confirmar` : '') : '')
     + (two ? '' : cats.map((r) => chip(f.includes(r[0]), 'rd.cat', r[0], kind ? rdName(r) : r[1], r[2])).join(''));
-  return `<figure class="rd"><div class="${kind ? `rx-map` : 'rd-scope'}">${kind ? `<i class="rx-l" style="top:80%">Hoy</i><i class="rx-l" style="top:41%">1 semana</i><i class="rx-l" style="top:10%">1 mes</i>${scene()}` : space()}</div><figcaption>${shown.length ? (sel ? '' : kind === 'sea' ? 'Barquitos: cuanto más cerca de la orilla, antes llega.' : kind ? 'Semilla: aún queda. Brote: en pocos días. Flor: hoy.' : 'Toca un punto para ver qué es. Los del centro llegan antes.') : kind === 'sea' ? 'Mar en calma los próximos 30 días.' : kind ? 'Nada sembrado para los próximos 30 días.' : 'Sin señales en los próximos 7 días.'}</figcaption></figure>
+  return `<figure class="rd"><div class="${kind ? `rx-map` : 'rd-scope'}">${kind ? `<i class="rx-l" style="top:80%">Hoy</i><i class="rx-l" style="top:41%">1 semana</i><i class="rx-l" style="top:10%">1 mes</i>${scene()}` : `${[[2, 17.2], [4, 26.4], [6, 35.6]].map(([d, r]) => `<i class="rd-day" style="left:${50 - r * .866}%;top:${50 - r * .5}%">${d} días</i>`).join('')}<span class="rd-me">${m_espacio.nave()}</span>${space()}`}</div><figcaption>${shown.length ? (sel ? '' : kind === 'sea' ? 'Barquitos: cuanto más cerca de la orilla, antes llega.' : kind ? 'Semilla: aún queda. Brote: en pocos días. Flor: hoy.' : 'Toca un punto para ver qué es. Los del centro llegan antes.') : kind === 'sea' ? 'Mar en calma los próximos 30 días.' : kind ? 'Nada sembrado para los próximos 30 días.' : 'Sin señales en los próximos 7 días.'}</figcaption></figure>
     <div class="chips rd-tabs" role="group" aria-label="Categorías">${tabsRd}</div>
     <div aria-live="polite">${sel ? `<div class="rd-pick">${rdRow(corkItem(sel))}${rdSelect(sel.i)}<label class="rd-kw">Palabra clave <input data-change="rd.kw" data-k="${esc(rdKey(sel.i))}" value="${esc(rdWord(sel.i))}" maxlength="14"></label></div>` : ''}</div>
     ${sec('¿Lo sacamos?', noticeAsks().map(askNotice))}

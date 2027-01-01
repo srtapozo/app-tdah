@@ -6,7 +6,7 @@ const { store } = m_store;
 const SKINS = ['clasica', 'espacial', 'jardin', 'griega'];
 const PALETTES = ['bosque', 'lavanda', 'noche'];
 const BACKS = ['liso', 'vidrieras', 'hojas', 'acuarela', 'imagen'];
-const BAR = { bosque: '#eef4ee', lavanda: '#f3effa', noche: '#151a24', espacial: '#100e2a', jardin: '#fdf8ee', 'jardin-noche': '#1b2438', griega: '#fffdf8', 'griega-noche': '#151e3c', vid: '#efe6d6', 'vid-noche': '#15131f' };
+const BAR = { bosque: '#eef4ee', lavanda: '#f3effa', noche: '#151a24', espacial: '#070916', jardin: '#fdf8ee', 'jardin-noche': '#1b2438', griega: '#fffdf8', 'griega-noche': '#151e3c', vid: '#efe6d6', 'vid-noche': '#15131f' };
 const dark = matchMedia('(prefers-color-scheme: dark)');
 
 // Instalación nueva: empieza en clásica hasta que se elija. Quien ya usaba la app conserva la que tenía.

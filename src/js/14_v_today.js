@@ -94,19 +94,6 @@ function careBlock(all) {
 }
 
 // ---------- Paso del día en la temática espacial: tu nave va de la mañana a la noche ----------
-function orbit(prog) {
-  const t = Math.max(0, Math.min(1, prog.pct / 100)), P = [[26, 92], [170, -22], [314, 92]];
-  const at2 = (i) => (1 - t) ** 2 * P[0][i] + 2 * (1 - t) * t * P[1][i] + t ** 2 * P[2][i];
-  const dv = (i) => 2 * (1 - t) * (P[1][i] - P[0][i]) + 2 * t * (P[2][i] - P[1][i]);
-  const x = at2(0), y = at2(1), ang = (Math.atan2(dv(1), dv(0)) * 180) / Math.PI + 90, s = store.settings;
-  return `<div class="sp-orbit"><svg viewBox="0 0 340 112" aria-hidden="true">
-      <path class="sp-path" d="M26 92Q170 -22 314 92"/><path class="sp-done" d="M26 92Q170 -22 314 92" pathLength="100" stroke-dasharray="${(t * 100).toFixed(1)} 100"/>
-      <circle cx="26" cy="92" r="11" class="sp-sun"/><g class="sp-moon"><circle cx="314" cy="92" r="11"/><circle cx="310" cy="88" r="2.6"/><circle cx="318" cy="96" r="1.8"/></g></svg>
-    <button type="button" class="sp-ship" data-act="er.hangar" aria-label="Tu nave: abrir el Hangar" style="left:${((x / 340) * 100).toFixed(2)}%;top:${((y / 112) * 100).toFixed(2)}%">${globalThis.__shipSvg ? globalThis.__shipSvg(ang.toFixed(0)) : '🚀'}</button>
-    <span class="sp-from">${s.dayStart}</span><span class="sp-to">${s.dayEnd}</span>
-    <div class="sp-now"><span id="clock" class="clock">${fromMin(nowMin())}</span><span class="small" id="dayleft">${prog.txt}</span></div></div>`;
-}
-
 const __default = {
   title: 'Hoy',
   render(r) {
@@ -191,7 +178,7 @@ const __default = {
     const timed = () => itemsForDate(today()).filter((i) => i.time && !['payment', 'gente', 'cosa', 'caduca', 'notice', 'cycle'].includes(i.kind) && !(i.kind === 'health' && i.ref.sched !== 'once'));
 
     return `
-      ${space ? `<div class="sp-hero">${head}${orbit(prog)}</div>${dayCtl}` : classic ? `${globalThis.__skin() === 'clasica' ? globalThis.__win({ head, pct: prog.pct, done: done.length, txt: prog.txt }) : m_odisea.scene({ head, clock: fromMin(nm), txt: prog.txt, items: timed() })}${dayCtl}` : `${head}
+      ${space ? `${m_espacio.orbit({ head, pct: prog.pct, clock: fromMin(nm), txt: prog.txt, from: s.dayStart, to: s.dayEnd })}${dayCtl}` : classic ? `${globalThis.__skin() === 'clasica' ? globalThis.__win({ head, pct: prog.pct, done: done.length, txt: prog.txt }) : m_odisea.scene({ head, clock: fromMin(nm), txt: prog.txt, items: timed() })}${dayCtl}` : `${head}
       ${dayCtl}
       ${daybar}`}
       ${globalThis.__find?.btn(true) || ''}

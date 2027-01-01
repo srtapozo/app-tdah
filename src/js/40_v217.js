@@ -40,10 +40,9 @@ reg({ 'pantry.edit'(el) {
 
 // Bandeja espacial: el cinturón va arriba en la página de la Bandeja. Las 8 primeras ideas giran; todas salen además en la lista
 globalThis.__belt = (l) => {
-  const rocks = l.slice(0, 8).map((t, i, a) => { const g = (i / a.length) * 2 * Math.PI, full = m_semillero.word(t), name = full.length > 14 ? `${full.slice(0, 13)}…` : full;
-    return `<button type="button" class="sp-ast" style="left:${50 + 35 * Math.cos(g)}%;top:${50 + 37 * Math.sin(g)}%" data-act="ibx.pick" data-id="${t.id}" aria-label="${esc(t.title)}"><span class="sp-up"><i class="sp-rock"></i><small>${esc(name)}</small></span></button>`; }).join('');
-  const dust = Array.from({ length: 36 }, (_, i) => { const g = i * 0.698, d = 31 + ((i * 7) % 15); return `<i class="sp-dust" style="left:${50 + d * Math.cos(g)}%;top:${50 + d * Math.sin(g)}%"></i>`; }).join('');
-  return `<section class="sp-belt" aria-label="Tus ideas, en el cinturón de asteroides"><div class="sp-radar"><div class="sp-spin">${dust}${rocks}</div><span class="sp-ship" aria-hidden="true">🚀</span></div><div class="sp-pick" aria-live="polite"><p class="small">${l.length ? 'Toca un asteroide' : 'Cinturón despejado'}</p></div></section>`;
+  const rocks = l.slice(0, 8).map((t, i, a) => { const g = (i / a.length) * 2 * Math.PI - 2.4, full = m_semillero.word(t), name = full.length > 14 ? `${full.slice(0, 13)}…` : full;
+    return `<button type="button" class="sp-ast" style="left:${(50 + 39 * Math.cos(g)).toFixed(1)}%;top:${(48 + 36 * Math.sin(g)).toFixed(1)}%" data-act="ibx.pick" data-id="${t.id}" aria-label="${esc(t.title)}"><span class="sp-up"><i class="sp-rock"></i><small>${esc(name)}</small></span></button>`; }).join('');
+  return `<section class="sp-belt" aria-label="Tus ideas, en el cinturón de asteroides"><div class="sp-radar">${m_espacio.nave({ ang: 28 })}${rocks}</div><div class="sp-pick" aria-live="polite"><p class="small">${l.length ? 'Toca un asteroide' : 'Cinturón despejado'}</p></div></section>`;
 };
 reg({
   'ibx.pick'(el) {

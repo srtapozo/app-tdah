@@ -1782,12 +1782,11 @@ function nextPay() {
 }
 // ---------- Control con el tema Misión ERIS ----------
 const erSign = (inner, cls = '', label = '') => `<svg class="${cls}" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'} ${inner}</svg>`;
-const ERIS_SHIP = '<g class="er-ship"><path d="M100 126c-7 8-6 19 0 26 6-7 7-18 0-26z" fill="#ffb547"/><path d="M100 128c-4 5-3 11 0 15 3-4 4-10 0-15z" fill="#fff0a8"/><path d="M84 92 64 122l22-6zM116 92l20 30-22-6z" fill="#ff8a5c"/><path d="M100 36c-17 16-23 44-17 92h34c6-48 0-76-17-92z" fill="#eef0ff"/><path d="M100 36c-8 7-13 16-16 26h32c-3-10-8-19-16-26z" fill="#ff8a5c"/><circle cx="100" cy="81" r="13" fill="#6fe3ff" stroke="#ff8a5c" stroke-width="5"/><rect x="89" y="110" width="22" height="4" rx="2" fill="#ff8a5c"/></g>';
 function erisRing(seg, base) {
   const R = 86, C = 2 * Math.PI * R, parts = seg.filter((x) => x[1] > 0), total = Math.max(base, sum(parts, (x) => x[1])), gap = parts.length > 1 ? 6 : 0;
   let at = 0;
   const arcs = parts.map((x) => { const len = (x[1] / total) * C, out = `<circle r="${R}" cx="100" cy="100" fill="none" stroke="var(--er-${x[2]})" stroke-width="13" stroke-dasharray="${Math.max(2, len - gap).toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-at).toFixed(1)}" transform="rotate(-90 100 100)"/>`; at += len; return out; }).join('');
-  return erSign(`viewBox="0 0 200 200"><circle r="${R}" cx="100" cy="100" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="13"/>${arcs}${erShip()}`, 'er-ring', seg.map((x) => `${x[0]}: ${money(x[1])}`).join(', '));
+  return erSign(`viewBox="0 0 200 200"><circle r="${R}" cx="100" cy="100" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="13"/><g class="er-gl">${arcs}</g>${arcs}${Array.from({ length: 60 }, (_, i) => `<line class="er-tick" x1="100" x2="100" y1="1" y2="${i % 5 ? -1 : -4}" stroke-opacity="${i % 5 ? .28 : .6}" stroke-width=".7" transform="rotate(${i * 6} 100 100)"/>`).join('')}`, 'er-ring', seg.map((x) => `${x[0]}: ${money(x[1])}`).join(', '));
 }
 const ERIS_SHORT = { sv: 'Soporte vital', art: 'Artemisa', esc: 'Escudo', deu: 'Cohetes ajenos', mis: 'Misiones', fuel: 'Libre' };
 function erisControl(key, p) {
@@ -1805,9 +1804,9 @@ function erisControl(key, p) {
   const detail = `${s.income.length ? `<section class="block">${head('Energía solar', '', money(s.inc))}<div class="list">${incomeLines(s.income)}</div></section>` : ''}
     ${Object.keys(G).filter((k) => k !== 'mis').map((k) => group(k, false)).join('')}`;
   return `<header class="er-top"><a class="er-back" href="#/inicio" aria-label="Volver a Mi espacio">${svg('left')}</a><div class="er-title"><h1>Centro de Control</h1>
-      <div class="er-month">${arrow(-1, 'Mes anterior', 'left')}<span><b>${esc(month)}</b>${state ? ` · ${state}` : ''}</span>${arrow(1, 'Mes siguiente', 'right')}</div></div><button type="button" class="er-hbtn" data-act="er.hangar"><span data-noemo>🚀</span> Hangar</button></header><p class="er-motto"><b>Misión ERIS</b> · Exploración Responsable hacia la Independencia y la Sostenibilidad</p>
+      <div class="er-month">${arrow(-1, 'Mes anterior', 'left')}<span><b>${esc(month)}</b>${state ? ` · ${state}` : ''}</span>${arrow(1, 'Mes siguiente', 'right')}</div></div><button type="button" class="er-hbtn" data-act="er.hangar">Hangar</button></header><p class="er-motto"><b>Misión ERIS</b> · Exploración Responsable hacia la Independencia y la Sostenibilidad</p>
     ${short}${cur ? questionCards(true) : ''}
-    <section class="er-hero">${erisRing(seg, base)}
+    <section class="er-hero"><div class="er-dial">${erisRing(seg, base)}${m_espacio.nave({ fuel: s.inc ? Math.max(0, s.fuel) / s.inc * 2.2 : .3 })}</div>
       <div class="er-big ${s.fuel < 0 ? 'neg' : ''}">${money(s.fuel)}</div>
       <p class="er-about">${s.fuel < 0 || key < now() ? about : `combustible libre de ${money(s.inc)}${s.got < s.inc ? ` · ${money(s.inc - s.got)} por entrar` : ''}`}</p>
       <div class="er-legend">${seg.map((x) => `<span><i style="background:var(--er-${x[2]})"></i>${ERIS_SHORT[x[2]]}</span>`).join('')}</div></section>
@@ -1942,29 +1941,23 @@ function erisLog(key, { l, inn, out, casa }) {
 }
 // ---------- Piezas del diseño espacial ----------
 const erHead = (title, sub) => `<header class="er-top"><a class="er-back" href="#/inicio" aria-label="Volver a Mi espacio">${svg('left')}</a><div class="er-title"><h1>${title}</h1><p class="small muted">${sub}</p></div></header>`;
-const ER_PLANETS = ['#c9d0f5,#7f86b8', '#ffd58a,#e06a45', '#d9a8ff,#6b45b0', '#8ff0c2,#1f8a6c', '#ff9fc6,#a8306a', '#9cc2ff,#3553b5'];
-function erPlanet(id) {
-  const n = [...String(id)].reduce((t, c) => t + c.charCodeAt(0), 0), k = n % ER_PLANETS.length;
-  return `<i class="er-planet ${n % 2 ? 'ring' : ''}" style="background:radial-gradient(circle at 35% 30%,${ER_PLANETS[k]})" aria-hidden="true"></i>`;
-}
+const erPlanet = (id) => m_espacio.planet(id);
 function erTrack(pct, key, label) {
   const p = Math.round(Math.max(0, Math.min(100, Number(pct) || 0)));
-  return `<div class="er-track" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><div><i style="width:${p}%"></i><span data-noemo style="left:${p}%">🚀</span></div><b>${p}%</b></div>`;
+  return `<div class="er-track" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><div><i style="width:${p}%"></i><em class="er-go" style="left:${p}%">${m_espacio.nave({ ang: 90 })}</em></div><b>${p}%</b></div>`;
 }
 function erScope(list) {
   const col = ['#6ff0a5', '#ffc24d', '#ff6b7d'], sorted = list.slice().sort((a, b) => a.i.due.localeCompare(b.i.due)).slice(0, 7);
   const dots = sorted.map(({ i, lvl }, n) => {
     const d = Math.max(0, diffDays(today(), i.due)), r = 38 + (Math.min(d, 60) / 60) * 102, a = (n * 137.5 - 50) * (Math.PI / 180), x = (160 + r * Math.cos(a)).toFixed(0), y = (160 + r * Math.sin(a)).toFixed(0), name = nameOf(i);
-    return `<circle cx="${x}" cy="${y}" r="14" fill="${col[lvl]}" opacity=".22"/><circle cx="${x}" cy="${y}" r="7" fill="${col[lvl]}"/><text x="${x}" y="${y - 18}" text-anchor="middle" font-size="11" fill="#f3f1ff">${esc(name.length > 14 ? `${name.slice(0, 13)}…` : name)}</text>`;
+    return `<circle cx="${x}" cy="${y}" r="14" fill="${col[lvl]}" opacity=".22"/><circle cx="${x}" cy="${y}" r="7" fill="${col[lvl]}"/><circle cx="${x - 2}" cy="${y - 2}" r="2.4" fill="#fff"/><text x="${x}" y="${y - 17}" text-anchor="middle" font-size="12" font-weight="600" fill="#fff" stroke="#06141f" stroke-width="3" paint-order="stroke">${esc(name.length > 14 ? `${name.slice(0, 13)}…` : name)}</text>`;
   }).join('');
-  return `<svg class="er-scope" viewBox="0 0 320 320" role="img" aria-label="Radar de próximos pagos"><path d="M160 160V10A150 150 0 0 1 297 99Z" fill="#6ff0a5" opacity=".14"/><g fill="none" stroke="#8b7fe0" opacity=".55">${[50, 100, 150].map((r) => `<circle cx="160" cy="160" r="${r}"/>`).join('')}<path d="M10 160H310M160 10V310"/></g><circle cx="160" cy="160" r="22" fill="#1d1747" stroke="#8b6dff"/><text x="160" y="168" text-anchor="middle" font-size="22" data-noemo>🚀</text>${dots}</svg>`;
+  return `<div class="er-radar rd-scope" role="img" aria-label="Radar de próximos pagos"><span class="rd-me">${m_espacio.nave()}</span><svg viewBox="0 0 320 320">${dots}</svg></div>`;
 }
 // La base: una ventana con astronauta por cada persona
 function erBase() {
   const n = Math.min(3, isTeam() ? Math.max(2, crew().length) : 1), who = avatars();
-  const panel = (x) => `<rect x="${x}" y="30" width="54" height="100" rx="5" fill="#2b4a9b" stroke="#8fb4ff"/><path d="M${x + 27} 30v100M${x} 63h54M${x} 96h54" stroke="#8fb4ff" fill="none"/>`;
-  const windows = Array.from({ length: n }, (_, i) => { const x = 170 + (i - (n - 1) / 2) * 44; return `<circle cx="${x}" cy="69" r="20" fill="#6fe0ff"/><text x="${x}" y="77" text-anchor="middle" font-size="22" data-noemo>${who[i]}</text>`; }).join('');
-  const art = `<svg class="er-base" viewBox="0 0 340 170" aria-hidden="true"><rect x="60" y="77" width="220" height="12" rx="6" fill="#8d89c4"/>${panel(8)}${panel(278)}<circle cx="170" cy="82" r="68" fill="#e9e8fb" stroke="#c168ff" stroke-width="8"/>${windows}<rect x="150" y="113" width="40" height="17" rx="8" fill="#c168ff"/></svg>`;
+  const art = `<i class="er-pic base" role="img" aria-label="Tu estación espacial"></i><div class="er-crew">${Array.from({ length: n }, (_, i) => `<span data-noemo>${who[i]}</span>`).join('')}</div>`;
   return `${art}<div class="er-av">${btn('er.avatars', '', 'Cambiar avatares', 'ghost')}</div>`;
 }
 const crew = () => {
@@ -1992,23 +1985,17 @@ globalThis.__erisFund = (bills, contrib) => {
   return `<section class="card er-fund"><div class="er-line"><h3>Fondo común</h3><b class="er-green">${money(have)}</b></div>${goal ? meter((have / goal) * 100, 'fuel', `Fondo común: ${money(have)} de ${money(goal)}`) : ''}<p class="small muted">${goal ? `de ${money(goal)} para este mes` : 'Aún no hay facturas este mes'}</p></section>
     ${!who && sums.size ? `<section class="card er-fund"><h3>Aportaciones</h3>${[...sums].map(([n, v]) => `<div class="er-line"><span><span data-noemo>${(store.settings.erisAvatars || [])[(globalThis.__crew?.() || []).indexOf(n)] || '🧑‍🚀'}</span> ${esc(n)}</span><b>${money(v)}</b></div>`).join('')}</section>` : ''}`;
 };
-// La nave del Hangar, en el recorrido del día (girada hacia donde va)
-globalThis.__shipSvg = (angle = 0) => `<svg viewBox="40 24 120 136" style="transform:rotate(${Number(angle) || 0}deg)" aria-hidden="true">${erShip(hangar())}</svg>`;
 // ---------- Hangar: tu nave, a tu gusto ----------
 const HULL = ['#eef0ff', '#ffd66b', '#ff9fc6', '#8ff0c2', '#8fb4ff'], FINS = ['#ff8a5c', '#c168ff', '#4fd1e0', '#ff5f7e', '#5fe39a', '#ffc24d'];
 const PILOTS = [['', '➖', 'Nadie'], ['🐶', '🐶', 'Perro'], ['🐱', '🐱', 'Gato'], ['🤖', '🤖', 'Robot'], ['👽', '👽', 'Alien']];
 const TRAILS = { fuego: ['🔥', 'Fuego', '#ffb547', '#fff0a8'], arco: ['🌈', 'Arcoíris', '#c168ff', '#5fe39a'], polvo: ['✨', 'Polvo', '#8fe9ff', '#ffffff'], galaxia: ['🌌', 'Galaxia', '#ff79b4', '#8fa2ff', 30] };
 const hangar = () => ({ name: 'Perseverancia', hull: HULL[0], fins: FINS[0], pilot: '', trail: 'fuego', owned: [], ...(store.settings.erisShip || {}) });
-function erShip(c = hangar()) {
-  const t = TRAILS[c.trail] || TRAILS.fuego;
-  const ship = ERIS_SHIP.replaceAll('#eef0ff', c.hull).replaceAll('#ff8a5c', c.fins).replace('#ffb547', t[2]).replace('#fff0a8', t[3]);
-  return c.pilot ? ship.replace(/<\/g>$/, `<text x="100" y="87" text-anchor="middle" font-size="17" data-noemo>${c.pilot}</text></g>`) : ship;
-}
+globalThis.__hangar = hangar;
 function hangarForm() {
   const c = hangar(), coins = Number(store.settings.coins) || 0;
   const pick = (name, value, on, html, style = '') => `<label class="er-pick ${style ? 'dot' : ''}"><input type="radio" name="${name}" value="${value}" ${on ? 'checked' : ''}><span ${style}>${html}</span></label>`;
   const set = (title, inner) => `<fieldset class="er-set"><legend>${title}</legend>${inner}</fieldset>`;
-  const preview = (cfg) => `<svg viewBox="40 24 120 136" class="er-preview" aria-hidden="true">${erShip(cfg)}</svg>`;
+  const preview = (cfg) => `<div class="er-hang">${m_espacio.nave({ c: cfg })}</div>`;
   openSheet({
     title: 'Hangar', submit: 'Guardar',
     body: `<div data-ship>${preview(c)}</div>${field('Nombre de tu nave', inp('ship', c.name, 'maxlength="24"'))}
@@ -2016,7 +2003,7 @@ function hangarForm() {
       ${set('Alerones', FINS.map((v) => pick('fins', v, v === c.fins, '', `style="background:${v}"`)).join(''))}
       ${set('Copiloto', PILOTS.map(([v, e, n]) => pick('pilot', v, v === c.pilot, `<b data-noemo>${e}</b>${n}`)).join(''))}
       ${set('Estela', Object.entries(TRAILS).map(([k, [e, n, , , cost]]) => pick('trail', k, k === c.trail, `<b data-noemo>${cost && !c.owned.includes(k) ? '🔒' : e}</b>${cost && !c.owned.includes(k) ? `${cost} monedas` : n}`)).join(''))}`,
-    onOpen(form) { form.addEventListener('change', () => { const f = form.elements; form.querySelector('[data-ship]').innerHTML = preview({ hull: f.hull.value, fins: f.fins.value, pilot: f.pilot.value, trail: f.trail.value }); }); },
+    onOpen(form) { const box = form.querySelector('[data-ship]'), see = (cfg) => { box.innerHTML = preview(cfg); m_espacio.sync(cfg, box); }; see(c); form.addEventListener('change', () => { const f = form.elements; see({ hull: f.hull.value, fins: f.fins.value, pilot: f.pilot.value, trail: f.trail.value }); }); },
     onSubmit(o) {
       const cost = TRAILS[o.trail]?.[4], buy = cost && !c.owned.includes(o.trail);
       if (buy && coins < cost) return bad(`Esta estela te espera: se consigue con ${cost} monedas y llevas ${coins}.`);
@@ -2025,9 +2012,7 @@ function hangarForm() {
     },
   });
 }
-function erHole() {
-  return `<svg class="er-scope" viewBox="0 40 320 180" aria-hidden="true"><g fill="none"><ellipse cx="160" cy="130" rx="150" ry="52" stroke="#c97a6a" opacity=".55" stroke-width="2"/><ellipse cx="160" cy="130" rx="108" ry="36" stroke="#d9a55a" stroke-width="5"/><ellipse cx="160" cy="130" rx="70" ry="22" stroke="#ff79b4" stroke-width="10"/></g><circle cx="160" cy="130" r="32" fill="#000" stroke="#c168ff" stroke-width="3"/><text x="268" y="84" font-size="34" data-noemo>🚀</text></svg>`;
-}
+const erHole = () => '<i class="er-pic hole" role="img" aria-label="Un agujero negro"></i>';
 // Estadísticas: monedas por categoría y gastado por año
 let statYear = '', statSc = 'personal';
 // De lo mío que comparto cuenta solo mi parte; de lo de casa, el gasto entero

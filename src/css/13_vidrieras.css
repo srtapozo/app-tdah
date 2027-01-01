@@ -12,7 +12,7 @@
 /* Nada de texto suelto encima del vidrio: cada cosa lleva su placa */
 .bg-vidrieras .vid-box, .bg-vidrieras .view > .page-head, .bg-vidrieras .er-top, .bg-vidrieras .focus-top { background:var(--surface); border:1px solid var(--border); border-radius:18px; padding:12px 14px; box-shadow:var(--shadow); }
 .bg-vidrieras .vid-box .page-head, .bg-vidrieras .vid-box > p { margin:0; }
-.bg-vidrieras .view .seg { background:var(--surface-2); border:1px solid var(--border); } .bg-vidrieras .view .seg > .on, .bg-vidrieras .view .seg > [aria-pressed=true] { background:var(--surface); }
+.bg-vidrieras .view .seg:not(.small) { background:var(--surface-2); border:1px solid var(--border); } .bg-vidrieras .view .seg:not(.small) > :is(.on,[aria-pressed=true]) { background:var(--surface); }
 .bg-vidrieras .view :is(h2,h3,h4,p,.day-prev,.er-legend,.ex-sum,.ex-leg,.mo-head,.er-about):not(:is(.card,.row,.empty,.vid-box,.now-card,.daybar,.hint-card,.ck,.tool,.space-list,.page-head,.er-top,.focus-top,button,a,summary,.sheet,.meal,.menu-day,.nbk,.note-card,.er-station > .block) *, .section-title, .muted.center, .now-card *) { background:color-mix(in srgb,var(--surface) 88%,transparent); box-shadow:0 0 0 5px color-mix(in srgb,var(--surface) 88%,transparent); border-radius:5px; }
 .bg-vidrieras .view :is(h2,h3,h4,.day-prev):not(:is(.card,.row) *) { width:fit-content; }
 .bg-vidrieras .mo-head { margin:4px 0 9px; }

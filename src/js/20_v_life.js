@@ -51,7 +51,7 @@ const __default = {
     // En el Jardín cada módulo es un sobre de semillas y en la Griega, una metopa del templo; en las otras temáticas, una fila
     const row = (id) => garden || greek
       ? `<a class="packet m-${id}" href="#/${id}"><span class="pk-art">${art(id)}</span><strong>${info[id][0]}</strong><small>${info[id][1]}</small></a>`
-      : `<a class="space-row m-${id}" href="#/${id}"><span class="sr-ico">${id === 'compartido' ? svg('send') : icon(id)}</span><span class="sr-main"><strong>${info[id][0]}</strong><small>${info[id][1]}</small></span><span class="sr-go">${svg('right')}</span></a>`;
+      : `<a class="space-row m-${id}" href="#/${id}"><span class="sr-ico">${globalThis.__space() ? globalThis.__badge(id) : id === 'compartido' ? svg('send') : icon(id)}</span><span class="sr-main"><strong>${info[id][0]}</strong><small>${info[id][1]}</small></span><span class="sr-go">${svg('right')}</span></a>`;
     const box = garden || greek ? 'packets' : 'space-list';
     const groups = GROUPS.map(([g, ids]) => [g, ids.filter((id) => globalThis.__modOn(id))]).filter(([, ids]) => ids.length);
     const qt = tools.filter(([id]) => globalThis.__modOn(id));

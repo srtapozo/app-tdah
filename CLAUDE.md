@@ -49,6 +49,12 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - Griega (V2.57): medallones de cerámica e iconos en `13c_griega.js` (`m_griega`), estilos en `11_griega.css`, El ánfora (la bandeja) en `15c_anforas.js`. El fondo, la costa de Ítaca, sale de `node tools/griega.mjs` (escribe `10_griega_fondo.css`, no se edita a mano): dibujos dentro del CSS, sin archivos aparte. Títulos bien oscuros, que se lean sobre el mar. De noche, constelaciones: de nueve a siete o con el dispositivo en oscuro (`greekLight`); fondo liso en `greekBg`.
 - En la Griega, cada nombre lleva debajo el de siempre (`m_names.plain`). Lo que no tiene sitio para los dos (pestañas, botones) lleva el de siempre.
 - La travesía de Hoy y los libros de Avisos son solo de la Griega (V2.63). En la Clásica, Hoy lleva el rincón de lectura (`winScene`, `41_app_arranque.js`; `src/img/rincon_*.webp`: día, de 18 a 21 h y noche, sin efectos encima) y Avisos, un corcho.
+- Espacial (V2.72): lo dibuja `m_espacio` (`13d_espacio.js`) y lo viste `14_espacial.css`, que va después de lo antiguo y manda. Imágenes: `tools/espacio/pintar.py` (nave, planetas, agujero negro y Estación hechos con luz calculada).
+  - Una sola nave en toda la app, la del Hangar: `nave.webp` trae la luz por partes y `paint` la colorea al vuelo (`--nave`). Nada de emojis de cohete. `nave({ fuel })`: la llama crece con el combustible.
+  - Un mundo por módulo (`WORLDS`, mismo orden que `mundos.webp`), con su icono en la esquina. Un módulo nuevo necesita el suyo.
+  - Hoy (`orbit`): cuatro cielos que se funden con la hora, sol que sube y baja, y de noche luna y aurora.
+  - Claridad: nebulosa solo arriba, paneles casi opacos y estrellas que no crucen el texto. Movimiento suave (motor, estrellas, radar, destello al completar), sin él con «Reducir animaciones».
+  - Menú de abajo: los cuatro objetos de siempre con un solo trazo.
 - Nombres normales (V2.63, `settings.navPlain`): se pregunta al empezar y se cambia en Ajustes › Apariencia. Vale para todos los menús; los iconos no cambian (`plainify`, `07_theme.js`).
 - Una distinta cada día (V2.57, `settings.skinDia`: `on`, `pool`, `d`, `v`): de serie apagado y sin la Clásica en el sorteo. Sale cada una una vez antes de repetir, nunca dos días seguidos la misma, y la misma en todos los dispositivos (`drawn`). Con el sorteo puesto, tocar una temática la cambia solo por hoy.
 - La cabecera (atrás circular y título) la unifica `unifyHead` en `41_app_arranque.js`. El icono grande del «+» sale de `third()` en `39_boton_mas.js`.
@@ -186,7 +192,7 @@ App web «segundo cerebro» para el día a día, sobre todo para personas con TD
 - `node tools/probar_datos.mjs` (mudanza, copias, cambios de versión) y `node tools/probar_worker.mjs` (el servidor; con `"servidor TDAH.txt"`, el paso desde el anterior). `publicar.mjs` pasa las dos.
 - `http://localhost:8797/app-tdah/tools/revisar.html?r=hoy,agenda&s=0.49`: varias pantallas a la vez a tamaño de móvil. En su consola, `await comprobar('jardin', null, { gardenLight: 'dia' })` repasa todas: errores, desbordes, contraste y zona táctil (en la espacial, los rótulos del cinturón salen como falso positivo).
 - El navegador integrado no guarda caché ni admite receptores de avisos: para eso, Edge con `--headless=new`.
-- Acuarelas y rocas: `http://localhost:8797/app-tdah/tools/acuarela/index.html` (`pintarTodo()`, `pintarRocas()`) → `src/img/*.webp`. Llevan la transparencia simplificada (pasos de 12 a 17): si se vuelven a pintar, hay que repetirlo, o pesan el doble.
+- Acuarelas y rocas: `http://localhost:8797/app-tdah/tools/acuarela/index.html` (`pintarTodo()`; las rocas salen ahora de `tools/espacio`) → `src/img/*.webp`. Llevan la transparencia simplificada (pasos de 12 a 17): si se vuelven a pintar, hay que repetirlo, o pesan el doble.
 
 ## Pendiente
 - No se añaden más temáticas: la Griega es la última.

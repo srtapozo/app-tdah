@@ -1,0 +1,113 @@
+/* Espacial (V2.72). Va después de lo de siempre y manda sobre ello. Imágenes: tools/espacio */
+body.eris-space { --bg:#060814; --bg2:#0d1026; --surface:#161a38; --surface-2:#20264c; --text:#eef1ff; --muted:#aab4de; --primary:#a794ff; --primary-ink:#0f0c28; --primary-soft:#272b5c; --border:#2f3765; --dot:transparent; --hud:rgba(150,170,255,.18); --panel:linear-gradient(180deg,#1b2043,#12162f);
+  background-color:#060814 !important; background-image:none !important; }
+body.eris-space::before { content:""; position:fixed; z-index:-2; left:0; right:0; top:0; height:100vh; height:100lvh; pointer-events:none; background:#060814 url(img/nebulosa.webp) center top/cover no-repeat; }
+body.eris-space::after { content:""; position:fixed; z-index:-1; left:0; right:0; top:0; height:60vh; pointer-events:none; animation:titila 5.5s ease-in-out infinite alternate;
+  background:radial-gradient(1.6px 1.6px at 12% 22%,#fff,transparent),radial-gradient(1.4px 1.4px at 31% 52%,#bcd6ff,transparent),radial-gradient(1.8px 1.8px at 58% 17%,#fff,transparent),radial-gradient(1.4px 1.4px at 74% 63%,#ffe2bd,transparent),radial-gradient(1.7px 1.7px at 91% 34%,#d9e6ff,transparent),radial-gradient(1.3px 1.3px at 45% 82%,#fff,transparent); }
+@keyframes titila { 0% { opacity:.25; } 60% { opacity:1; } 100% { opacity:.45; } }
+@media (min-width:700px) { body.eris-space::before { background-size:100% auto; } }
+
+/* Paneles: casi opacos, con un filo de luz arriba. Nada se cruza con el texto */
+body.eris-space :is(.card,.row,.daybar,.hint-card,.now-card,.space-row,.tool,.week-nav,.space-list,.er-budget,.find-btn,.dp-tab,.rd-pick,.rd-sec,.opt-card,.rescue-card,.day-card,.wk-day,.ck-n) { background:var(--panel); border-color:var(--hud); }
+body.eris-space :is(.card,.now-card,.daybar,.tool,.hint-card) { box-shadow:inset 0 1px 0 rgba(200,215,255,.10),0 10px 26px rgba(0,0,0,.34); }
+body.eris-space .card :is(.row,.card) { background:rgba(150,170,255,.07); box-shadow:none; }
+body.eris-space .topbar { background:rgba(7,9,22,.86); border-color:var(--hud); }
+body.eris-space .nav { background:linear-gradient(180deg,rgba(13,16,36,.94),rgba(6,8,20,.98)); border-color:var(--hud); }
+body.eris-space .nav-item { color:#98a2cc; } body.eris-space .nav-item.on { color:#fff; }
+body.eris-space .nav-item .nav-ico { background:none; } body.eris-space .nav-item .nav-ico .ico { width:26px; height:26px; }
+body.eris-space .nav-item.on .nav-ico { background:none; color:#a8dcff; } body.eris-space .nav-item.on .ico { filter:drop-shadow(0 0 7px rgba(120,190,255,.95)); }
+body.eris-space .btn.primary { background:linear-gradient(180deg,#7558ec,#5738d6); color:#fff; border-color:transparent; box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 6px 18px rgba(110,80,255,.34); }
+body.eris-space .btn:not(.primary):not(.ghost) { background:#242a55; border-color:var(--hud); color:#e6eaff; }
+body.eris-space .fab { background:linear-gradient(160deg,#ffa25e,#f2585c); color:#2b0c08; box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 0 26px rgba(255,120,80,.42); }
+body.eris-space .view .seg:not(.small) { background:#10142c; border:1px solid var(--hud); } body.eris-space .view .seg:not(.small) :is(.on,[aria-pressed=true]) { background:#2c3468; color:#fff; box-shadow:none; }
+body.eris-space .chip-btn:not(.on) { background:#151935; border-color:var(--hud); } body.eris-space .chip-btn.on { background:linear-gradient(180deg,#7558ec,#5738d6); color:#fff; border-color:transparent; }
+body.eris-space :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea) { background-color:#10142c; color:var(--text); border-color:#353e70; }
+body.eris-space:is([data-pg=ajustes],[data-pg=configuracion],[data-pg=perfil]) .view :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea) { background-color:#10142c; border-color:#353e70; }
+body.eris-space .sheet, body.eris-space .sheet :is(.sheet-head,.sheet-foot) { background:#11152e; }
+body.eris-space .bar.time > span::after { content:none; }
+
+/* La nave */
+.nave-src { position:absolute; width:0; height:0; background-image:url(img/nave.webp); }
+.nave.nave { --w:54px; position:relative; display:inline-block; flex:none; width:var(--w); aspect-ratio:264/450; transform:rotate(var(--g,0deg)); pointer-events:none; }
+.nave.nave .nave-c { height:auto; position:absolute; inset:0; background:var(--nave,none) center/100% 100% no-repeat; }
+.nave.nave .nave-f { position:absolute; left:15.8%; width:68.4%; top:90.6%; height:87.1%; background:url(img/estelas.webp) 0 0/400% 100% no-repeat; transform-origin:50% 0; transform:scaleY(var(--f,1)); animation:motor .42s ease-in-out infinite alternate; }
+.nave.nave .e-arco { background-position:33.333% 0; } .nave.nave .e-polvo { background-position:66.667% 0; } .nave.nave .e-galaxia { background-position:100% 0; }
+.nave b { position:absolute; left:42.7%; top:41.6%; transform:translate(-50%,-50%); font-size:calc(var(--w) * .15); line-height:1; font-weight:400; }
+@keyframes motor { 0% { transform:scale(.97,calc(var(--f,1) * .95)); opacity:.9; } 45% { transform:scale(1.03,calc(var(--f,1) * 1.02)); opacity:1; } 100% { transform:scale(1,calc(var(--f,1) * 1.07)); opacity:.95; } }
+
+/* Mundos */
+.mundo { position:relative; display:inline-block; flex:none; width:46px; height:46px; }
+.mundo-i, .er-world { display:block; background:url(img/mundos.webp) 0 0/500% 400% no-repeat; }
+.mundo-i { position:absolute; inset:-11%; }
+.mundo em { position:absolute; right:-5px; bottom:-4px; width:21px; height:21px; display:grid; place-items:center; border-radius:50%; background:#0d1130; border:1px solid rgba(170,190,255,.45); color:#dfe6ff; font-style:normal; }
+.mundo em .ico, .mundo em svg { width:12px; height:12px; margin:0; }
+.mundo.es-nave { display:inline-grid; place-items:center; } .mundo.es-nave .nave { --w:21px; margin-top:-10px; }
+body.eris-space h1 .mundo + span { margin-left:10px; }
+body.eris-space .empty-art { background:none; box-shadow:none; } body.eris-space .empty-art .mundo { width:104px; height:104px; } body.eris-space .empty-art .mundo em { width:34px; height:34px; right:4px; bottom:4px; } body.eris-space .empty-art .mundo em :is(.ico,svg) { width:19px; height:19px; }
+body.eris-space .space-row .sr-ico { width:54px; height:54px; margin:-6px 0 -6px -4px; background:none; border-radius:0; color:inherit; } body.eris-space .space-row .sr-ico .mundo { width:54px; height:54px; }
+body.eris-space .space-list { background:none; border:0; gap:8px; overflow:visible; box-shadow:none; } body.eris-space .space-row, body.eris-space .space-row + .space-row { border:1px solid var(--hud); border-radius:18px; box-shadow:inset 0 1px 0 rgba(200,215,255,.10),0 8px 20px rgba(0,0,0,.28); }
+.er-world { flex:none; width:72px; height:72px; margin:-4px 2px -4px -6px; }
+
+/* La órbita de Hoy */
+.orb { position:relative; overflow:hidden; margin:-18px -16px 12px; aspect-ratio:390/358; --muted:#c5cdf0; }
+.orb-l { position:absolute; inset:0; overflow:hidden; -webkit-mask-image:linear-gradient(#000 84%,transparent); mask-image:linear-gradient(#000 84%,transparent); }
+.orb-l > i { position:absolute; inset:0; background-size:100% 100%; }
+.cielo-alba { background-image:url(img/cielo_alba.webp); } .cielo-dia { background-image:url(img/cielo_dia.webp); } .cielo-ocaso { background-image:url(img/cielo_ocaso.webp); } .cielo-noche { background-image:url(img/cielo_noche.webp); }
+.globo-alba { background-image:url(img/globo_alba.webp); } .globo-dia { background-image:url(img/globo_dia.webp); } .globo-ocaso { background-image:url(img/globo_ocaso.webp); } .globo-noche { background-image:url(img/globo_noche.webp); }
+.orb-sun { position:absolute; width:77%; aspect-ratio:1; transform:translate(-50%,-50%); background:url(img/destello.webp) center/100% 100% no-repeat,radial-gradient(closest-side,color-mix(in srgb,var(--sc) 62%,transparent),color-mix(in srgb,var(--sc) 20%,transparent) 32%,transparent 88%); }
+.orb-sun.over { opacity:.26; }
+.orb > svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.orb-path { fill:none; stroke:rgba(200,212,255,.75); stroke-width:1.9; stroke-linecap:round; stroke-dasharray:.1 8.4; } .orb-done { fill:none; stroke:#9fd4ff; stroke-width:2; stroke-linecap:round; filter:drop-shadow(0 0 4px #6fb8ff) drop-shadow(0 0 9px #6fb8ff); }
+.orb-a { fill:#ffd27a; filter:drop-shadow(0 0 6px #ffb547); } .orb-b { fill:#e3e8ff; filter:drop-shadow(0 0 7px #aebcff); }
+.orb .page-head { position:relative; margin:0; padding:18px 16px 0; text-shadow:0 1px 10px rgba(4,6,18,.8); } .orb .pm-hi { margin:2px 0 0; }
+.orb-ship { position:absolute; width:96px; height:64px; margin:-32px 0 0 -48px; padding:0; border:0; background:none; display:grid; place-items:center; cursor:pointer; } .orb-ship .nave { --w:42px; }
+.orb-from, .orb-to { position:absolute; top:54.5%; font-size:var(--t1); color:#dfe5ff; text-shadow:0 0 6px #060814,0 0 3px #060814; } .orb-from { left:4.2%; } .orb-to { right:4.2%; }
+.orb-now { position:absolute; left:0; right:0; bottom:5%; display:flex; flex-direction:column; align-items:center; color:#d3daf7; font-size:var(--t2); text-shadow:0 1px 8px #060814; pointer-events:none; } .orb-now .clock { font-size:calc(38px * var(--font-scale,1)); font-weight:700; line-height:1.1; letter-spacing:-.02em; color:#fff; }
+@media (min-width:600px) { .orb { max-width:520px; margin:0 auto 14px; border-radius:24px; overflow:hidden; border:1px solid var(--hud); } }
+
+/* Radar: pantalla de cristal, con los días en los anillos */
+body.eris-space .rd-scope { width:min(338px,88vw); border:1.5px solid #8ff3f5; box-shadow:0 0 26px rgba(57,217,224,.42),inset 0 0 40px rgba(20,120,140,.35); background:repeating-conic-gradient(rgba(143,243,245,.75) 0 .5deg,transparent .5deg 30deg) center/100% 100%,radial-gradient(circle,#0b3546,#071a2b 62%,#050f1d); }
+body.eris-space .rd-scope { background:radial-gradient(circle,transparent 17%,rgba(83,223,230,.32) 17.1% 17.5%,transparent 17.6% 26.3%,rgba(83,223,230,.28) 26.4% 26.8%,transparent 26.9% 35.5%,rgba(83,223,230,.24) 35.6% 36%,transparent 36.1%),linear-gradient(90deg,transparent 49.85%,rgba(83,223,230,.2) 49.85% 50.15%,transparent 50.15%),linear-gradient(transparent 49.85%,rgba(83,223,230,.2) 49.85% 50.15%,transparent 50.15%),radial-gradient(circle,#0c3c4c,#071b2c 50%,#04101d 71%); }
+body.eris-space .rd-scope::after { content:""; position:absolute; inset:0; border-radius:50%; background:repeating-conic-gradient(rgba(143,243,245,.9) 0 .7deg,transparent .7deg 30deg),repeating-conic-gradient(rgba(143,243,245,.4) 0 .5deg,transparent .5deg 6deg); -webkit-mask:radial-gradient(closest-side,transparent 95%,#000 95.2%); mask:radial-gradient(closest-side,transparent 95%,#000 95.2%); pointer-events:none; }
+body.eris-space .rd-scope::before { border-radius:50%; background:conic-gradient(from 0deg,transparent 0 272deg,rgba(79,245,208,.04) 280deg,rgba(79,245,208,.42) 359deg,#d8fff6 359.4deg 360deg); animation-duration:7s; }
+.rd-day { position:absolute; z-index:1; transform:translate(-50%,-50%); font-size:12px; color:#a9e6ec; text-shadow:0 0 4px #061624,0 0 4px #061624; pointer-events:none; }
+.rd-me { position:absolute; left:50%; top:50%; transform:translate(-50%,-62%); z-index:1; pointer-events:none; } .rd-me .nave { --w:15px; }
+body.eris-space .rd-scope button::after { inset:11px; background:radial-gradient(circle at 36% 32%,#fff 0 18%,var(--cat) 46%); box-shadow:0 0 0 4px color-mix(in srgb,var(--cat) 26%,transparent),0 0 14px 3px var(--cat); } body.eris-space .rd-scope button.on::after { inset:9px; border:2px solid #fff; }
+body.eris-space .rd-scope button span { font-weight:600; font-size:12.5px; top:25px; }
+
+/* Cinturón de asteroides */
+body.eris-space .sp-belt { background:none; padding:0; }
+body.eris-space .sp-radar { width:min(100%,420px); aspect-ratio:380/290; border-radius:0; overflow:visible; background:url(img/cinturon.webp) center/100% 100% no-repeat; }
+body.eris-space .sp-radar .nave { --w:30px; position:absolute; left:50%; top:45%; margin:-26px 0 0 -15px; }
+body.eris-space .sp-ast { width:104px; height:84px; margin:-38px 0 0 -52px; } body.eris-space .sp-ast .sp-up { animation:none; } body.eris-space .sp-ast .sp-rock { width:60px; height:60px; filter:drop-shadow(0 6px 10px rgba(0,0,0,.6)); }
+body.eris-space .sp-ast small { padding:3px 9px; border-radius:10px; background:rgba(12,15,36,.90); border:1px solid rgba(150,170,255,.24); font-size:13px; font-weight:580; margin-top:-5px; }
+body.eris-space .sp-ast.on .sp-rock { filter:drop-shadow(0 0 2px #ffd27a) drop-shadow(0 0 12px #ffb547); } body.eris-space .sp-ast.on small { border-color:#ffc86a; }
+body.eris-space .sp-pick { background:var(--panel); border:1px solid var(--hud); border-radius:18px; padding:12px 14px; margin-top:6px; }
+
+/* Misión ERIS */
+.er-dial { position:relative; width:min(78%,300px); margin:6px auto 4px; } .er-dial .er-ring { width:100%; margin:0; overflow:visible; } .er-dial > .nave { --w:31%; position:absolute; left:34.5%; top:12%; animation:er-float 5s ease-in-out infinite; }
+.er-dial .er-gl { filter:blur(6px); opacity:.6; } .er-dial .er-tick { stroke:#aebcff; }
+body.eris-space .er-big:not(.neg) { text-shadow:0 0 24px rgba(80,240,150,.38); } body.eris-space .er-legend i { box-shadow:0 0 7px currentColor; }
+.er-pic { display:block; width:calc(100% + 32px); margin:-14px -16px 4px; background-size:100% 100%; background-repeat:no-repeat; } .er-pic.hole { aspect-ratio:900/600; background-image:url(img/agujero.webp); margin-bottom:-18px; } .er-pic.base { aspect-ratio:900/492; background-image:url(img/estacion.webp); }
+@media (min-width:600px) { .er-pic { width:min(100%,560px); margin:0 auto 6px; } }
+.er-crew { display:flex; justify-content:center; gap:10px; margin:-6px 0 2px; } .er-crew span { width:44px; height:44px; display:grid; place-items:center; border-radius:50%; font-size:24px; background:radial-gradient(circle at 35% 28%,#245a72,#0b1d33); border:2px solid #8fd8f2; box-shadow:0 0 12px rgba(110,200,255,.45); }
+.er-go { position:absolute; top:50%; width:0; height:0; } .er-track .er-go .nave { transform:rotate(90deg); --w:17px; position:absolute; left:-9px; top:-15px; } .er-hang { display:flex; justify-content:center; align-items:flex-start; height:308px; overflow:hidden; padding-top:6px; } .er-hang .nave.nave { --w:98px; }
+body.eris-space .er-track > div > i { background:linear-gradient(90deg,#6a3df0,#6fd3ff); box-shadow:0 0 10px rgba(111,184,255,.6); }
+
+/* Destello al completar */
+.flash { position:fixed; z-index:60; width:260px; height:260px; margin:-130px 0 0 -130px; pointer-events:none; background:url(img/destello.webp) center/100% 100%; animation:destello .75s ease-out forwards; }
+@keyframes destello { 0% { opacity:0; transform:scale(.15) rotate(-12deg); } 25% { opacity:1; transform:scale(.8); } 100% { opacity:0; transform:scale(1.15) rotate(10deg); } }
+.reduce-motion .nave-f, .reduce-motion .er-dial > .nave, body.eris-space.reduce-motion::after { animation:none; }
+@media (prefers-reduced-motion:reduce) { .nave-f, .er-dial > .nave, body.eris-space::after { animation:none; } }
+body.eris-space .rd-day { font-style:normal; }
+body.eris-space h1 .mundo.es-nave { width:36px; }
+body.eris-space :is(.dp-open,.dp-tile,.dp-all,.set-group,.set-open,.care-item,.love-note,.bk,.pair-door,.door) { background:var(--panel); border-color:var(--hud); }
+body.eris-space :is(.dp-tab,.set-cat).on { background:linear-gradient(180deg,#7558ec,#5738d6); color:#fff; border-color:transparent; } body.eris-space .dp-tab.on :is(.ico,strong,small) { color:#fff; }
+body.eris-space .care:not(.care-solo) { border-radius:18px; border-color:rgba(111,211,255,.34); background:linear-gradient(170deg,rgba(24,52,78,.92),rgba(16,20,46,.94)); } body.eris-space .care-item { border-radius:14px; }
+body.eris-space .sp-log { background:none; padding:0; } body.eris-space .sp-log :is(.card,.nbk) { background:var(--panel); border-color:var(--hud); }
+body.eris-space .seg.small .on { background:linear-gradient(180deg,#7558ec,#5738d6); color:#fff; }
+body.eris-space .head-add { background:linear-gradient(180deg,#7558ec,#5738d6) !important; color:#fff !important; border-color:transparent !important; }
+.er-radar { position:relative; margin:10px auto 14px; } .er-radar svg { position:absolute; inset:0; width:100%; height:100%; z-index:1; }
+body.eris-space .sky-wrap { background:#070a1c url(img/nebulosa.webp) center 12%/cover; border-color:var(--hud); } body.eris-space .sky-svg > rect:first-of-type { fill-opacity:.25; }
+body.eris-space .view { overflow-x:clip; }
+@media (min-width:700px) { body.eris-space::before { background:linear-gradient(rgba(6,8,20,.45),rgba(6,8,20,.45)),#060814 url(img/nebulosa.webp) center top/100% auto no-repeat; } }
