@@ -137,6 +137,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.75.1.0', 'Clásica: la cabecera de Hoy lleva lo mismo que en las demás temáticas, también con Vidrieras: saludo arriba y, bajo el dibujo, la hora y lo que queda de día. La luz avanza sola con la pantalla abierta'],
   ['V2.75.0.0', 'La app ya tiene nombre: BrainHouse, el faro para tu cabeza. Logo nuevo arriba, en la pestaña, en la bienvenida y en la app de Android'],
   ['V2.74.0.0', 'Rescate: salvavidas nuevo, naranja y con un borde de luz que late, arriba al lado del nombre de la app'],
   ['V2.73.0.0', 'Lista para la app de Android: los avisos los da el propio móvil, aunque esté cerrada y sin internet'],

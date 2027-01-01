@@ -178,7 +178,7 @@ const __default = {
     const timed = () => itemsForDate(today()).filter((i) => i.time && !['payment', 'gente', 'cosa', 'caduca', 'notice', 'cycle'].includes(i.kind) && !(i.kind === 'health' && i.ref.sched !== 'once'));
 
     return `
-      ${space ? `${m_espacio.orbit({ head, pct: prog.pct, clock: fromMin(nm), txt: prog.txt, from: s.dayStart, to: s.dayEnd })}${dayCtl}` : classic ? `${globalThis.__skin() === 'clasica' ? globalThis.__win({ head, pct: prog.pct, done: done.length, txt: prog.txt }) : m_odisea.scene({ head, clock: fromMin(nm), txt: prog.txt, items: timed() })}${dayCtl}` : `${head}
+      ${space ? `${m_espacio.orbit({ head, pct: prog.pct, clock: fromMin(nm), txt: prog.txt, from: s.dayStart, to: s.dayEnd })}${dayCtl}` : classic ? `${globalThis.__skin() === 'clasica' ? globalThis.__win({ head, clock: fromMin(nm), txt: prog.txt }) : m_odisea.scene({ head, clock: fromMin(nm), txt: prog.txt, items: timed() })}${dayCtl}` : `${head}
       ${dayCtl}
       ${daybar}`}
       ${globalThis.__find?.btn(true) || ''}
@@ -248,7 +248,7 @@ const __default = {
       if (c) c.textContent = fromMin(nowMin());
       const dl = document.getElementById('dayleft');
       if (dl) dl.textContent = dayProgress().txt;
-      m_odisea.tick();
+      m_odisea.tick(); globalThis.__winTick?.();
       document.querySelectorAll('.countdown[data-at]').forEach((el) => { el.textContent = fmtUntil(Number(el.dataset.at) - Date.now()); });
     }, 15000);
   },

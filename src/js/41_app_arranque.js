@@ -193,16 +193,24 @@ function stripEmojis(root) {
 try { if (!store.getLocal('lineMig')) { store.setLocal('lineMig', 1, { silent: true }); if (store.settings.iconStyle !== 'line') store.setSettings({ iconStyle: 'line' }); } } catch {}
 // Vidrieras: ocho momentos de luz calculados (tools/vitral). Entre uno y otro se funden, así la luz avanza todo el día
 const VID = [[6, 'h'], [7, 'a'], [9, 'b'], [11.5, 'c'], [14, 'd'], [16.5, 'e'], [19, 'f'], [21, 'g'], [22.5, 'h']];
-function vidScene({ head, txt }) {
-  const n = new Date(), t = n.getHours() + n.getMinutes() / 60, i = VID.findLastIndex(([h]) => t >= h), a = VID[i], b = VID[i + 1];
-  const mix = a && b ? (t - a[0]) / (b[0] - a[0]) : 0;
-  return `<div class="win vid"><div class="vid-img vid-${a ? a[1] : 'h'}" role="img" aria-label="Una capilla con tres vidrieras: un unicornio, un dragón y un fénix">${mix > .02 ? `<i class="vid-${b[1]}" style="opacity:${mix.toFixed(2)}"></i>` : ''}</div><div class="vid-box">${head}<p class="small muted">${txt}</p></div></div>`;
+const VID_TXT = { a: 'Primera luz', b: 'Luz de la mañana', c: 'Luz de mediodía', d: 'Luz de sobremesa', e: 'Luz de la tarde', f: 'Luz dorada', g: 'Se encienden las velas', h: 'Luz de velas' };
+function vidNow() {
+  const n = new Date(), t = n.getHours() + n.getMinutes() / 60, i = VID.findLastIndex(([h]) => t >= h), a = VID[i], b = VID[i + 1], mix = a && b ? (t - a[0]) / (b[0] - a[0]) : 0;
+  return { k: a ? a[1] : 'h', over: mix > .02 ? `<i class="vid-${b[1]}" style="opacity:${mix.toFixed(2)}"></i>` : '' };
 }
-function winScene({ head, txt = '' }) {
-  if (m_theme.vidOn()) return vidScene({ head, txt });
-  const h = new Date().getHours(), k = h >= 21 || h < 7 ? 'noche' : h >= 18 ? 'tarde' : 'dia';
-  return `<div class="win">${head}<div class="win-img win-${k}" role="img" aria-label="Tu rincón de lectura, con el gato dormido"></div><p class="small muted">${txt}</p></div>`;
+const winNow = () => { const h = new Date().getHours(); return h >= 21 || h < 7 ? 'noche' : h >= 18 ? 'tarde' : 'dia'; };
+// La cabecera de Hoy lleva lo mismo en todas las temáticas: fecha, saludo, Bandeja y Cuaderno; el dibujo; y la hora con lo que queda de día
+function winScene({ head, clock = '', txt = '' }) {
+  const vid = m_theme.vidOn(), v = vid && vidNow();
+  return `<div class="win ${vid ? 'vid' : ''}">${head}${vid ? `<div class="vid-img vid-${v.k}" role="img" aria-label="Una capilla con tres vidrieras: un unicornio, un dragón y un fénix">${v.over}</div>` : `<div class="win-img win-${winNow()}" role="img" aria-label="Tu rincón de lectura, con el gato dormido"></div>`}
+    <div class="daybar-top win-foot"><span id="clock" class="clock">${clock}</span><span class="day-side">${vid ? `<strong id="win-luz">${VID_TXT[v.k]}</strong>` : ''}<span class="muted small" id="dayleft">${txt}</span></span></div></div>`;
 }
+// Con Hoy abierto, la luz avanza sola (lo llama el reloj de Hoy)
+globalThis.__winTick = () => {
+  const img = document.querySelector('.vid-img'), w = document.querySelector('.win-img');
+  if (img) { const v = vidNow(); img.className = `vid-img vid-${v.k}`; img.innerHTML = v.over; document.getElementById('win-luz').textContent = VID_TXT[v.k]; }
+  if (w) w.className = `win-img win-${winNow()}`;
+};
 globalThis.__win = winScene;
 function renderNav(active) {
   const nav = document.getElementById('nav');

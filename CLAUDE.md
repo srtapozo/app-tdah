@@ -70,6 +70,7 @@
 ## Decisiones tomadas
 - Hoy: botones de iniciar/terminar día, la hora, «Ahora toca» y debajo todo lo del día, sin ocultar nada; los carteles, al final.
 - En Hoy cada cosa sale **una sola vez** (V2.55): la gente, solo en su tarjeta (corta: lo de hoy, una propuesta y lo siguiente); un aviso por el que ya se pregunta arriba no se repite en la lista (`__noticeHide`). Antes de añadir algo a Hoy, mirar que no esté ya.
+- Cabecera de Hoy (V2.75.1): lleva lo mismo en todas las temáticas y fondos: fecha, saludo, Bandeja y Cuaderno arriba; el dibujo; y debajo la hora (`#clock`) y lo que queda (`#dayleft`), que se actualizan solos. Una cabecera nueva, también. En Vidrieras, una sola placa con el nombre de la luz (`VID_TXT`); `__winTick` hace avanzar la luz sin repintar.
 - El día anterior (V2.55, `pastView`, `14_v_today.js`, `#/hoy/<fecha>`): «Ver ayer» en Hoy, hasta una semana atrás. Lo que se marca ahí cuenta para ese día (`completeTask` con `day`, `health.log` con `data-date`, rutinas, agua) y se puede terminar ese día.
 - Cabecera de Hoy en la clásica (V2.56, `14b_odisea.js`): la travesía del día. El barco va del puerto (inicio del día) a Ítaca (fin); cada isla es algo con hora (las tomas y hábitos diarios, no) y dice qué es al tocarla. Sin nombres a la vista, para no repetir lo de la lista. El cielo cambia con la hora («Canto III · El mediodía»); el mar, con la paleta. No lleva sol a propósito: ya lo tiene el Jardín.
 - Terminar el día: con «Otra» se escribe la emoción con palabras propias; se guarda en `end.emo` tal cual.

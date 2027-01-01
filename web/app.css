@@ -2099,6 +2099,7 @@ body.eris-space .dp-all { border-color:rgba(180,165,255,.3); background:rgba(255
 .skin-clasica .ck .ck-n{position:relative;background:#fffaf0;color:#4a3426;border-radius:6px;box-shadow:0 3px 8px rgba(90,60,40,.2)}
 .skin-clasica .ck .ck-n::before{content:"";position:absolute;top:-6px;left:50%;width:44px;height:13px;transform:translateX(-50%) rotate(-3deg);background:rgba(217,130,91,.55)}
 .skin-clasica .ck :is(h3,small,strong,.muted){color:#4a3426}
+.win-foot{align-items:center;padding:0 2px 10px}
 .win-img{aspect-ratio:4/3;border-radius:18px;margin:8px 0;background-size:cover}
 .win-dia{background-image:url(img/rincon_dia.webp?v=98856ccfa7)}
 .win-tarde{background-image:url(img/rincon_tarde.webp?v=9c9044a108)}
@@ -2131,15 +2132,20 @@ body.eris-space .dp-all { border-color:rgba(180,165,255,.3); background:rgba(255
 .vid-noche { --vid:url(img/vid_grifo_noche.webp?v=749e21010e); } .vid-noche[data-pg=hoy], .vid-noche[data-pg=""] { --vid:url(img/vid_dragon_noche.webp?v=1a313f1719); } .vid-noche[data-pg=agenda] { --vid:url(img/vid_unicornio_noche.webp?v=936fe7a889); } .vid-noche[data-pg=avisos] { --vid:url(img/vid_fenix_noche.webp?v=c17f8419fa); }
 /* En ancho, una fila de ventanales */
 @media (min-width:700px) { .bg-vidrieras::before { background-size:auto 100%; background-repeat:repeat-x; } }
-.vid-img { position:relative; aspect-ratio:900/905; max-width:520px; margin:0 auto 10px; border-radius:18px; overflow:hidden; background-size:cover; box-shadow:0 8px 22px rgba(0,0,0,.35); }
-.vid-img i { position:absolute; inset:0; background-size:cover; }
+.win.vid { max-width:560px; margin:0 auto var(--e3); overflow:hidden; }
+.win.vid .page-head { padding:12px 14px 10px; }
+.vid-img { position:relative; aspect-ratio:900/860; overflow:hidden; background-size:cover; background-position:50% 45%; }
+.vid-img i { position:absolute; inset:0; background-size:cover; background-position:inherit; }
+.win.vid .win-foot { padding:8px 14px 10px; }
+@media (min-width:700px) { .win.vid { max-width:none; display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); grid-template-rows:1fr auto; } .win.vid .vid-img { grid-column:1; grid-row:1/3; } .win.vid .page-head { grid-column:2; grid-row:1; align-self:start; padding:18px 20px; } .win.vid .win-foot { grid-column:2; grid-row:2; padding:18px 20px; } .win.vid .clock { font-size:2.4em; } }
 .vid-a{background-image:url(img/vidriera_a.webp?v=ccad56a36a)}.vid-b{background-image:url(img/vidriera_b.webp?v=c90e4eaf20)}.vid-c{background-image:url(img/vidriera_c.webp?v=fa9fc479d5)}.vid-d{background-image:url(img/vidriera_d.webp?v=fc105d49d9)}.vid-e{background-image:url(img/vidriera_e.webp?v=f342c457c0)}.vid-f{background-image:url(img/vidriera_f.webp?v=1a1750d922)}.vid-g{background-image:url(img/vidriera_g.webp?v=155bbc1b07)}.vid-h{background-image:url(img/vidriera_h.webp?v=4ef8453461)}
 /* Nada de texto suelto encima del vidrio: cada cosa lleva su placa */
-.bg-vidrieras .vid-box, .bg-vidrieras .view > .page-head, .bg-vidrieras .er-top, .bg-vidrieras .focus-top { background:var(--surface); border:1px solid var(--border); border-radius:18px; padding:12px 14px; box-shadow:var(--shadow); }
-.bg-vidrieras .vid-box .page-head, .bg-vidrieras .vid-box > p { margin:0; }
+.bg-vidrieras :is(.win.vid,.view > .page-head,.er-top,.focus-top) { background:var(--surface); border:1px solid var(--border); border-radius:18px; box-shadow:var(--shadow); } .bg-vidrieras :is(.view > .page-head,.er-top,.focus-top) { padding:12px 14px; }
+.bg-vidrieras .win.vid .page-head { margin:0; }
 .bg-vidrieras .view .seg:not(.small) { background:var(--surface-2); border:1px solid var(--border); } .bg-vidrieras .view .seg:not(.small) > :is(.on,[aria-pressed=true]) { background:var(--surface); }
-.bg-vidrieras .view :is(h2,h3,h4,p,.day-prev,.er-legend,.ex-sum,.ex-leg,.mo-head,.er-about):not(:is(.card,.row,.empty,.vid-box,.now-card,.daybar,.hint-card,.ck,.tool,.space-list,.page-head,.er-top,.focus-top,button,a,summary,.sheet,.meal,.menu-day,.nbk,.note-card,.er-station > .block) *, .section-title, .muted.center, .now-card *) { background:color-mix(in srgb,var(--surface) 88%,transparent); box-shadow:0 0 0 5px color-mix(in srgb,var(--surface) 88%,transparent); border-radius:5px; }
-.bg-vidrieras .view :is(h2,h3,h4,.day-prev):not(:is(.card,.row) *) { width:fit-content; }
+.bg-vidrieras .view :is(h2,h3,h4,p,.er-legend,.ex-sum,.ex-leg,.mo-head,.er-about):not(:is(.card,.row,.empty,.vid,.now-card,.daybar,.hint-card,.ck,.tool,.space-list,.page-head,.er-top,.focus-top,button,a,summary,.sheet,.meal,.menu-day,.nbk,.note-card,.er-station > .block) *, .section-title, .muted.center, .now-card *) { background:color-mix(in srgb,var(--surface) 88%,transparent); box-shadow:0 0 0 5px color-mix(in srgb,var(--surface) 88%,transparent); border-radius:5px; }
+.bg-vidrieras .view :is(h2,h3,h4):not(:is(.card,.row) *) { width:fit-content; }
+.bg-vidrieras .day-prev { width:fit-content; margin-top:var(--e2); padding:0 14px 0 10px; background:var(--surface); border:1px solid var(--border); border-radius:14px; }
 .bg-vidrieras .mo-head { margin:4px 0 9px; }
 /* El corcho es claro también de noche */
 .skin-clasica.theme-noche .ck { --surface:#fffaf0; --surface-2:#f6ead6; --text:#4a3426; --muted:#6b5340; --primary:#7a3f1c; --primary-ink:#fff; --primary-soft:#f1dfc6; --border:#d9bf9b; color-scheme:light; }

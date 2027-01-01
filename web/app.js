@@ -430,7 +430,7 @@ class Store {
 
   // ---------- Copia de seguridad ----------
   exportJSON() {
-    return { app: 'BrainHouse', version: 1, appVersion: 'V2.75.0.0', exportedAt: new Date().toISOString(), data: this.data };
+    return { app: 'BrainHouse', version: 1, appVersion: 'V2.75.1.0', exportedAt: new Date().toISOString(), data: this.data };
   }
   importJSON(obj) {
     if (!obj?.data) throw new Error('Archivo no válido');
@@ -3078,7 +3078,7 @@ const __default = {
     const timed = () => itemsForDate(today()).filter((i) => i.time && !['payment', 'gente', 'cosa', 'caduca', 'notice', 'cycle'].includes(i.kind) && !(i.kind === 'health' && i.ref.sched !== 'once'));
 
     return `
-      ${space ? `${m_espacio.orbit({ head, pct: prog.pct, clock: fromMin(nm), txt: prog.txt, from: s.dayStart, to: s.dayEnd })}${dayCtl}` : classic ? `${globalThis.__skin() === 'clasica' ? globalThis.__win({ head, pct: prog.pct, done: done.length, txt: prog.txt }) : m_odisea.scene({ head, clock: fromMin(nm), txt: prog.txt, items: timed() })}${dayCtl}` : `${head}
+      ${space ? `${m_espacio.orbit({ head, pct: prog.pct, clock: fromMin(nm), txt: prog.txt, from: s.dayStart, to: s.dayEnd })}${dayCtl}` : classic ? `${globalThis.__skin() === 'clasica' ? globalThis.__win({ head, clock: fromMin(nm), txt: prog.txt }) : m_odisea.scene({ head, clock: fromMin(nm), txt: prog.txt, items: timed() })}${dayCtl}` : `${head}
       ${dayCtl}
       ${daybar}`}
       ${globalThis.__find?.btn(true) || ''}
@@ -3148,7 +3148,7 @@ const __default = {
       if (c) c.textContent = fromMin(nowMin());
       const dl = document.getElementById('dayleft');
       if (dl) dl.textContent = dayProgress().txt;
-      m_odisea.tick();
+      m_odisea.tick(); globalThis.__winTick?.();
       document.querySelectorAll('.countdown[data-at]').forEach((el) => { el.textContent = fmtUntil(Number(el.dataset.at) - Date.now()); });
     }, 15000);
   },
@@ -8496,7 +8496,7 @@ const __default = {
         <button class="btn ghost sm" data-act="welcome.sample">Cargar datos de ejemplo</button>
         <button class="btn ghost sm danger-text" data-act="data.reset">Borrar todos mis datos</button></div>`)}`)}
 
-      <footer class="bh-foot">${m_logo.full()}<p class="center small muted">BrainHouse · V2.75.0.0 · Hecha con cariño, sin culpa 💛</p></footer>`;
+      <footer class="bh-foot">${m_logo.full()}<p class="center small muted">BrainHouse · V2.75.1.0 · Hecha con cariño, sin culpa 💛</p></footer>`;
   },
 };
 
@@ -8777,6 +8777,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V2.75.1.0', 'Clásica: la cabecera de Hoy lleva lo mismo que en las demás temáticas, también con Vidrieras: saludo arriba y, bajo el dibujo, la hora y lo que queda de día. La luz avanza sola con la pantalla abierta'],
   ['V2.75.0.0', 'La app ya tiene nombre: BrainHouse, el faro para tu cabeza. Logo nuevo arriba, en la pestaña, en la bienvenida y en la app de Android'],
   ['V2.74.0.0', 'Rescate: salvavidas nuevo, naranja y con un borde de luz que late, arriba al lado del nombre de la app'],
   ['V2.73.0.0', 'Lista para la app de Android: los avisos los da el propio móvil, aunque esté cerrada y sin internet'],
@@ -17409,16 +17410,24 @@ function stripEmojis(root) {
 try { if (!store.getLocal('lineMig')) { store.setLocal('lineMig', 1, { silent: true }); if (store.settings.iconStyle !== 'line') store.setSettings({ iconStyle: 'line' }); } } catch {}
 // Vidrieras: ocho momentos de luz calculados (tools/vitral). Entre uno y otro se funden, así la luz avanza todo el día
 const VID = [[6, 'h'], [7, 'a'], [9, 'b'], [11.5, 'c'], [14, 'd'], [16.5, 'e'], [19, 'f'], [21, 'g'], [22.5, 'h']];
-function vidScene({ head, txt }) {
-  const n = new Date(), t = n.getHours() + n.getMinutes() / 60, i = VID.findLastIndex(([h]) => t >= h), a = VID[i], b = VID[i + 1];
-  const mix = a && b ? (t - a[0]) / (b[0] - a[0]) : 0;
-  return `<div class="win vid"><div class="vid-img vid-${a ? a[1] : 'h'}" role="img" aria-label="Una capilla con tres vidrieras: un unicornio, un dragón y un fénix">${mix > .02 ? `<i class="vid-${b[1]}" style="opacity:${mix.toFixed(2)}"></i>` : ''}</div><div class="vid-box">${head}<p class="small muted">${txt}</p></div></div>`;
+const VID_TXT = { a: 'Primera luz', b: 'Luz de la mañana', c: 'Luz de mediodía', d: 'Luz de sobremesa', e: 'Luz de la tarde', f: 'Luz dorada', g: 'Se encienden las velas', h: 'Luz de velas' };
+function vidNow() {
+  const n = new Date(), t = n.getHours() + n.getMinutes() / 60, i = VID.findLastIndex(([h]) => t >= h), a = VID[i], b = VID[i + 1], mix = a && b ? (t - a[0]) / (b[0] - a[0]) : 0;
+  return { k: a ? a[1] : 'h', over: mix > .02 ? `<i class="vid-${b[1]}" style="opacity:${mix.toFixed(2)}"></i>` : '' };
 }
-function winScene({ head, txt = '' }) {
-  if (m_theme.vidOn()) return vidScene({ head, txt });
-  const h = new Date().getHours(), k = h >= 21 || h < 7 ? 'noche' : h >= 18 ? 'tarde' : 'dia';
-  return `<div class="win">${head}<div class="win-img win-${k}" role="img" aria-label="Tu rincón de lectura, con el gato dormido"></div><p class="small muted">${txt}</p></div>`;
+const winNow = () => { const h = new Date().getHours(); return h >= 21 || h < 7 ? 'noche' : h >= 18 ? 'tarde' : 'dia'; };
+// La cabecera de Hoy lleva lo mismo en todas las temáticas: fecha, saludo, Bandeja y Cuaderno; el dibujo; y la hora con lo que queda de día
+function winScene({ head, clock = '', txt = '' }) {
+  const vid = m_theme.vidOn(), v = vid && vidNow();
+  return `<div class="win ${vid ? 'vid' : ''}">${head}${vid ? `<div class="vid-img vid-${v.k}" role="img" aria-label="Una capilla con tres vidrieras: un unicornio, un dragón y un fénix">${v.over}</div>` : `<div class="win-img win-${winNow()}" role="img" aria-label="Tu rincón de lectura, con el gato dormido"></div>`}
+    <div class="daybar-top win-foot"><span id="clock" class="clock">${clock}</span><span class="day-side">${vid ? `<strong id="win-luz">${VID_TXT[v.k]}</strong>` : ''}<span class="muted small" id="dayleft">${txt}</span></span></div></div>`;
 }
+// Con Hoy abierto, la luz avanza sola (lo llama el reloj de Hoy)
+globalThis.__winTick = () => {
+  const img = document.querySelector('.vid-img'), w = document.querySelector('.win-img');
+  if (img) { const v = vidNow(); img.className = `vid-img vid-${v.k}`; img.innerHTML = v.over; document.getElementById('win-luz').textContent = VID_TXT[v.k]; }
+  if (w) w.className = `win-img win-${winNow()}`;
+};
 globalThis.__win = winScene;
 function renderNav(active) {
   const nav = document.getElementById('nav');

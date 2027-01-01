@@ -82,6 +82,7 @@
 .skin-clasica .ck .ck-n{position:relative;background:#fffaf0;color:#4a3426;border-radius:6px;box-shadow:0 3px 8px rgba(90,60,40,.2)}
 .skin-clasica .ck .ck-n::before{content:"";position:absolute;top:-6px;left:50%;width:44px;height:13px;transform:translateX(-50%) rotate(-3deg);background:rgba(217,130,91,.55)}
 .skin-clasica .ck :is(h3,small,strong,.muted){color:#4a3426}
+.win-foot{align-items:center;padding:0 2px 10px}
 .win-img{aspect-ratio:4/3;border-radius:18px;margin:8px 0;background-size:cover}
 .win-dia{background-image:url(img/rincon_dia.webp)}
 .win-tarde{background-image:url(img/rincon_tarde.webp)}
