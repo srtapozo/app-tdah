@@ -173,6 +173,7 @@
 ## Ejercicio (V2.64 y V2.65, `30_extra.js`)
 - Colección `sky`: un apunte por actividad. La primera del día es `ex-<fecha>` y las demás `ex-<fecha>-<algo>`. Los días se cuentan una vez (`exDays`).
 - En dibujos: manta de retales (clásica), sandalias sobre la isla (griega), plantas (jardín), estrellas y planetas (espacial).
+- Con el fondo Vidrieras (V2.76, `30b_vidriera.js`, `m_vidriera`), vidrios en vez de retales: el mes es una ventana que crece de abajo arriba y el año, un rosetón con un pétalo por mes que crece desde el sol. Azules, moderado; rojos y naranjas, intenso. Lo demás es vidrio claro con ramitas: nunca un hueco vacío. Si hay más de lo que cabe (`CAP`), los vidrios encogen: todas cuentan. Lo pinta un lienzo al montar la pantalla (`mount`) y encima va un SVG invisible con lo que se toca.
 - El color dice siempre la intensidad (`EXCOL`) y el tamaño el tiempo; la actividad, solo al tocar (sin iconos encima: recargaría). La espacial sigue con forma = intensidad y color = tiempo.
 - El año es una sola imagen con todo mezclado; al tocar, mes, actividad y tiempo (`ex.info`).
 - Idea para más adelante: tarros de luciérnagas.

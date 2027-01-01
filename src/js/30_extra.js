@@ -456,8 +456,8 @@ function openSky(date = today(), id = null) {
       const rec = { id: ex && ex.date === date2 ? ex.id : exNewId(date2), date: date2, level: o.level || 'mod', kind: o.kind || '✨', min, x: num(o.x) || 50, y: num(o.y) || 60 };
       if (ex && ex.id !== rec.id) store.del('sky', ex.id);
       store.put('sky', rec);
-      exui.ym = monthKey(date2);
-      toast(!globalThis.__space() ? 'Apuntado. Cada día suma.' : rec.level === 'int' ? 'Un planeta nuevo en tu cielo. 🪐' : 'Una estrella más en tu cielo. ⭐', { emoji: globalThis.__space() ? '🌌' : '🏃' });
+      exui.ym = monthKey(date2); exui.last = rec.id; setTimeout(() => { if (exui.last === rec.id) exui.last = null; }, 4000);
+      toast(!globalThis.__space() ? (exSkin() === 'vidriera' ? 'Un vidrio más en tu ventana.' : 'Apuntado. Cada día suma.') : rec.level === 'int' ? 'Un planeta nuevo en tu cielo. 🪐' : 'Una estrella más en tu cielo. ⭐', { emoji: globalThis.__space() ? '🌌' : '🏃' });
     },
     onOpen(form) {
       const wrap = form.querySelector('#sky-pick');
@@ -575,8 +575,8 @@ const exWhat = (b) => `${KINDS[kindAt(b)][1]} · ${fmtDur(Number(b.min) || 30)} 
 const exTap = (b, on, year) => (on ? `data-act="${year ? 'ex.info' : 'sky.open'}" data-id="${esc(b.id)}" role="button" tabindex="0" aria-label="${esc(`${fmtShort(b.date)}: ${exWhat(b)}`)}"` : '');
 const byDate = (l) => [...l].sort((a, b) => a.date.localeCompare(b.date));
 // Moderado e intenso: dos familias de color por temática, con tonos parecidos para que la manta no quede plana
-const EXCOL = { clasica: [['#8fa876', '#7f9c80', '#a3b07a'], ['#c9705a', '#b8604f', '#d4825c']], griega: [['#2f8f9d'], ['#c2452f']], jardin: [['#e8ab23'], ['#c4417c']] };
-const exSkin = () => (globalThis.__greek() ? 'griega' : globalThis.__garden() ? 'jardin' : 'clasica');
+const EXCOL = { clasica: [['#8fa876', '#7f9c80', '#a3b07a'], ['#c9705a', '#b8604f', '#d4825c']], griega: [['#2f8f9d'], ['#c2452f']], jardin: [['#e8ab23'], ['#c4417c']], vidriera: [['#2a5fd6'], ['#d92f2c']] };
+const exSkin = () => (globalThis.__greek() ? 'griega' : globalThis.__garden() ? 'jardin' : m_theme.vidOn() ? 'vidriera' : 'clasica');
 const exCol = (b, n = 0) => { const l = EXCOL[exSkin()][exHard(b) ? 1 : 0]; return l[n % l.length]; };
 function quilt(list, on, year) {
   return `<div class="ex-quilt ${year ? 'all' : ''}">${byDate(list).map((b, n) => `<button type="button" class="ex-patch t${exTime(b)} ${exHard(b) ? 'int' : ''}" style="--c:${exCol(b, n)}" ${exTap(b, on, year)}></button>`).join('')}</div>`;
@@ -614,6 +614,7 @@ function plot(list, on, year) {
 }
 const exArt = () => (globalThis.__greek() ? { draw: island, hint: 'Cada sandalia es una actividad. El color dice si fue moderada o intensa; el tamaño, cuánto rato. Toca una para verla.', year: 'Tu año en la isla' }
   : globalThis.__garden() ? { draw: plot, hint: 'Cada planta es una actividad. El color dice si fue moderada o intensa; la altura, cuánto rato. Toca una para verla.', year: 'Tu bancal del año' }
+    : m_theme.vidOn() ? { draw: (list, on, year) => m_vidriera.draw(byDate(list), on, year, { hard: exHard, time: exTime, tap: exTap, night: m_theme.vidNight(), last: exui.last }), hint: 'Cada actividad es un vidrio. Los azules son moderados; los rojos y naranjas, intensos; el tamaño, cuánto rato. Toca uno para verlo.', year: 'Tu rosetón del año: un pétalo por mes' }
     : { draw: quilt, hint: 'Cada retal es una actividad. El color dice si fue moderada o intensa; el tamaño, cuánto rato. Toca uno para verlo.', year: 'La colcha del año' });
 const exLegend = () => `<div class="sky-legend">${['Moderado', 'Intenso'].map((t, i) => `<span><i style="background:${EXCOL[exSkin()][i][0]}"></i>${t}</span>`).join('')}</div>`;
 function exYear(y) {
@@ -631,9 +632,10 @@ reg({
 const exMode = () => (globalThis.__space() ? 'galaxia' : globalThis.__isBasic?.() ? 'lista' : 'escena');
 const exName = () => (globalThis.__space() ? 'Entrenamiento de astronauta' : 'Ejercicio');
 const exSettings = () => '';
-globalThis.__ejercicioSet = () => globalThis.__setSec('Temática', '<p class="small muted">Clásica: manta de retales. Griega: sandalias sobre la isla. Jardín: plantas. Espacial: Entrenamiento de astronauta. Se elige en Configuración › Apariencia.</p>');
+globalThis.__ejercicioSet = () => globalThis.__setSec('Temática', '<p class="small muted">Clásica: manta de retales o, con el fondo Vidrieras, una ventana que se va llenando de color y un rosetón con el año. Griega: sandalias sobre la isla. Jardín: plantas. Espacial: Entrenamiento de astronauta. Se elige en Configuración › Apariencia.</p>');
 const Exercise = {
   get title() { return exName(); },
+  mount() { m_vidriera.mount(); },
   render() {
     const basic = !!globalThis.__isBasic?.();
     if (basic) exui.view = 'anio';

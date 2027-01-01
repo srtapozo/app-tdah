@@ -87,7 +87,7 @@ globalThis.__skin = skin;
 globalThis.__space = () => skin() === 'espacial';
 globalThis.__garden = () => skin() === 'jardin';
 globalThis.__greek = () => skin() === 'griega';
-return { applyAppearance, refresh, vidOn, daily, pool, drawn, SKINS, greekNight, skin, palette, autoPalette, back, gardenNight };
+return { applyAppearance, refresh, vidOn, vidNight, daily, pool, drawn, SKINS, greekNight, skin, palette, autoPalette, back, gardenNight };
 })();
 
 // ===== js/nombres.js =====

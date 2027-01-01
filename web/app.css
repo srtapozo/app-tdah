@@ -2143,13 +2143,22 @@ body.eris-space .dp-all { border-color:rgba(180,165,255,.3); background:rgba(255
 .bg-vidrieras :is(.win.vid,.view > .page-head,.er-top,.focus-top) { background:var(--surface); border:1px solid var(--border); border-radius:18px; box-shadow:var(--shadow); } .bg-vidrieras :is(.view > .page-head,.er-top,.focus-top) { padding:12px 14px; }
 .bg-vidrieras .win.vid .page-head { margin:0; }
 .bg-vidrieras .view .seg:not(.small) { background:var(--surface-2); border:1px solid var(--border); } .bg-vidrieras .view .seg:not(.small) > :is(.on,[aria-pressed=true]) { background:var(--surface); }
-.bg-vidrieras .view :is(h2,h3,h4,p,.er-legend,.ex-sum,.ex-leg,.mo-head,.er-about):not(:is(.card,.row,.empty,.vid,.now-card,.daybar,.hint-card,.ck,.tool,.space-list,.page-head,.er-top,.focus-top,button,a,summary,.sheet,.meal,.menu-day,.nbk,.note-card,.er-station > .block) *, .section-title, .muted.center, .now-card *) { background:color-mix(in srgb,var(--surface) 88%,transparent); box-shadow:0 0 0 5px color-mix(in srgb,var(--surface) 88%,transparent); border-radius:5px; }
+.bg-vidrieras .view :is(h2,h3,h4,p,.er-legend,.ex-sum,.ex-leg,.mo-head,.er-about):not(:is(.card,.row,.empty,.vid,.ex-info,.now-card,.daybar,.hint-card,.ck,.tool,.space-list,.page-head,.er-top,.focus-top,button,a,summary,.sheet,.meal,.menu-day,.nbk,.note-card,.er-station > .block) *, .section-title, .muted.center, .now-card *) { background:color-mix(in srgb,var(--surface) 88%,transparent); box-shadow:0 0 0 5px color-mix(in srgb,var(--surface) 88%,transparent); border-radius:5px; }
 .bg-vidrieras .view :is(h2,h3,h4):not(:is(.card,.row) *) { width:fit-content; }
 .bg-vidrieras .day-prev { width:fit-content; margin-top:var(--e2); padding:0 14px 0 10px; background:var(--surface); border:1px solid var(--border); border-radius:14px; }
 .bg-vidrieras .mo-head { margin:4px 0 9px; }
 /* El corcho es claro también de noche */
 .skin-clasica.theme-noche .ck { --surface:#fffaf0; --surface-2:#f6ead6; --text:#4a3426; --muted:#6b5340; --primary:#7a3f1c; --primary-ink:#fff; --primary-soft:#f1dfc6; --border:#d9bf9b; color-scheme:light; }
 .skin-clasica.theme-noche .ck select { background:#fffaf0; color:#4a3426; }
+/* Ejercicio (V2.76): la ventana del mes y el rosetón del año (30b_vidriera.js). Lo pinta un lienzo; encima, los vidrios que se tocan */
+.vx { position:relative; width:100%; max-width:520px; margin:0 auto var(--e2); border-radius:18px; overflow:hidden; background:#4a4136; box-shadow:0 8px 22px rgba(0,0,0,.35); }
+.vx canvas, .vx svg { position:absolute; inset:0; width:100%; height:100%; display:block; }
+.vx path { fill:transparent; stroke:transparent; stroke-width:3; cursor:pointer; outline:none; }
+.vx path.on, .vx path:focus-visible { fill:rgba(255,246,214,.22); stroke:#ffe9a8; stroke-width:2.6; }
+.vx-new { animation:vxnew 2.2s ease-out both; }
+@keyframes vxnew { 0% { fill:rgba(255,250,226,.95); stroke:#fff3c4; } 100% { fill:rgba(255,250,226,0); stroke:transparent; } }
+@media (prefers-reduced-motion:reduce) { .vx-new { animation:none; } } .reduce-motion .vx-new { animation:none; }
+.bg-vidrieras .view .sky-legend { width:fit-content; padding:6px 12px; border-radius:12px; background:color-mix(in srgb,var(--surface) 88%,transparent); color:var(--text); }
 /* Espacial (V2.72). Va después de lo de siempre y manda sobre ello. Imágenes: tools/espacio */
 body.eris-space { --bg:#060814; --bg2:#0d1026; --surface:#161a38; --surface-2:#20264c; --text:#eef1ff; --muted:#aab4de; --primary:#a794ff; --primary-ink:#0f0c28; --primary-soft:#272b5c; --border:#2f3765; --dot:transparent; --hud:rgba(150,170,255,.18); --panel:linear-gradient(180deg,#1b2043,#12162f);
   background-color:#060814 !important; background-image:none !important; }
