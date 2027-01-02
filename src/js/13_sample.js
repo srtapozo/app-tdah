@@ -78,7 +78,7 @@ function loadSample() {
 
   store.put('media', { type: 'serie', title: 'Una serie pendiente', status: 'encurso', rating: 0, notes: 'Temporada 2' });
   store.put('media', { type: 'libro', title: 'Un libro que me recomendaron', status: 'pendiente', rating: 0 });
-  store.put('media', { type: 'peli', title: 'Una peli que me encantó', status: 'visto', rating: 5 });
+  store.put('media', { type: 'peli', title: 'Una película que me encantó', status: 'visto', rating: 5 });
   store.put('plans', { title: 'Ruta por la sierra', date: null, notes: 'Primavera' });
   store.put('plans', { title: 'Cine con Sara', date: addDays(t, 6), time: '19:30', notes: '' });
 

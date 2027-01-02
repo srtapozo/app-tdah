@@ -6,7 +6,7 @@ const { isOpen, newTask } = m_core;
 const { reg, regChange, regSubmit, openSheet, closeSheet, toast, tabs, field, chips, bar, empty, confirmSheet } = m_ui;
 const { icon, svg } = m_icons;
 const { taskRow } = m_editors;
-// Proyectos, Ocio (series, pelis, animes, libros, videojuegos y planes) y Objetivos anuales.
+// Proyectos, Ocio (series, películas, animes, libros, videojuegos y planes) y Objetivos anuales.
 
 
 
@@ -103,6 +103,72 @@ const platformsNow = (game = false) => [...new Set([...(game ? CONSOLES : PLATFO
 const ui = { mtype: 'todos' };
 let ficha = null; // la portada elegida en el editor abierto
 
+// ---- Valoración (V3.6): se guarda siempre de 0 a 5 con decimales, así vale igual de 5 o de 10 estrellas, y lo de antes también ----
+const rate = {
+  cfg: () => ({ stars: 10, half: true, ...(store.settings.ocio || {}) }),
+  set: (ch) => store.setSettings({ ocio: { ...rate.cfg(), ...ch } }),
+  step: () => (rate.cfg().half ? 0.5 : 1),
+  // De lo guardado a mis estrellas, redondeado a lo que se puede poner
+  of(v, c = rate.cfg()) { const s = c.half ? 2 : 1; return Math.min(c.stars, Math.round((Number(v) || 0) / 5 * c.stars * s) / s); },
+  save: (n) => Math.round(Number(n) / rate.cfg().stars * 5 * 1000) / 1000,
+  say: (n) => String(n).replace('.', ','),
+  line: (v) => (Number(v) > 0 ? `<span class="rt" role="img" aria-label="Valoración: ${rate.say(rate.of(v))} de ${rate.cfg().stars}">★ ${rate.say(rate.of(v))}<small>/${rate.cfg().stars}</small></span>` : ''),
+  field(v) {
+    const c = rate.cfg(), n = rate.of(v);
+    return `<div class="rt-f" data-rt>${field('Valoración', `<div class="rt-row"><button type="button" class="icon-btn" data-rt-d="-1" aria-label="Quitar ${c.half ? 'media estrella' : 'una estrella'}">−</button>
+      <span class="rt-stars" style="--n:${n};--t:${c.stars}"><i></i><b></b><input type="range" name="rating" min="0" max="${c.stars}" step="${rate.step()}" value="${n}" aria-label="Valoración" aria-valuetext="${n ? `${rate.say(n)} de ${c.stars}` : 'Sin valorar'}"></span>
+      <button type="button" class="icon-btn" data-rt-d="1" aria-label="Añadir ${c.half ? 'media estrella' : 'una estrella'}">+</button></div><output class="rt-out">${n ? `<strong>${rate.say(n)}</strong> de ${c.stars}` : 'Sin valorar'}</output>`)}</div>`;
+  },
+  bind(form) {
+    const box = form.querySelector('[data-rt]'); if (!box) return;
+    const r = box.querySelector('input'), out = box.querySelector('output'), { stars } = rate.cfg();
+    const show = () => { const n = Number(r.value); r.parentElement.style.setProperty('--n', n); r.setAttribute('aria-valuetext', n ? `${rate.say(n)} de ${stars}` : 'Sin valorar'); out.innerHTML = n ? `<strong>${rate.say(n)}</strong> de ${stars}` : 'Sin valorar'; };
+    r.addEventListener('input', show);
+    box.addEventListener('click', (e) => { const b = e.target.closest('[data-rt-d]'); if (!b) return; r.value = Number(r.value) + Number(b.dataset.rtD) * rate.step(); r.dispatchEvent(new Event('input', { bubbles: true })); });
+  },
+};
+// Si no se ha tocado, se queda tal cual estaba (cambiar de 10 a 5 estrellas no redondea lo ya puesto)
+const ratingOf = (n, old) => (old && Number(n) === rate.of(old) ? Number(old) : rate.save(n));
+
+// ---- ¿Con quién la viste? (V3.6, `media.quien`) ----
+// Una lista de nombres sueltos. Con quien comparto el ocio va como «@o» (quien creó el espacio) o «@g» (la otra persona), con su nombre
+// detrás por si un día se deja de compartir: así cada cual lee el nombre del otro. Nunca la ficha de nadie ni nada de Mi gente.
+const withWho = {
+  // En qué espacio está y quién soy yo ahí. Si comparto el ocio con varias personas a la vez, van los nombres tal cual
+  space(m, into) {
+    const sid = into?.sid || m?.sp, own = m_share.spaces().filter((x) => x.role === 'owner' && x.leisure), sp = sid ? m_share.spaceById(sid) : own.length === 1 ? own[0] : null;
+    return sp ? { me: sp.role === 'owner' ? '@o' : '@g', con: m_share.whoOf(sp.sid) } : null;
+  },
+  // Lo apuntado antes de compartir no lleva marcas: quien lo apuntó también estaba
+  raw(m) { const l = m_fichas.withOf(m?.quien); return !l.length || l.some((x) => x[0] === '@') ? l : ['@o', ...l]; },
+  // ¿Estaba yo? La otra persona puede haberla visto por su cuenta
+  me(m, into) { const me = withWho.space(m, into)?.me || '@o', mine = m_utils.norm(store.settings.name); return withWho.raw(m).some((x) => x.startsWith(me) || (mine && m_utils.norm(x) === mine)); },
+  names(m, into) {
+    const sp = withWho.space(m, into), me = sp?.me || '@o', mine = m_utils.norm(store.settings.name);
+    const all = withWho.raw(m).filter((x) => !x.startsWith(me) && !(mine && m_utils.norm(x) === mine)).map((x) => (x[0] === '@' ? sp?.con || x.slice(3) : x)).filter(Boolean);
+    return all.filter((x, n) => all.findIndex((y) => m_utils.norm(y) === m_utils.norm(x)) === n);
+  },
+  text(m, into) { const l = withWho.names(m, into); return l.length ? `${withWho.me(m, into) ? 'Con' : { libro: 'Leído por', juego: 'Jugado por', anime: 'Visto por' }[m.type] || 'Vista por'} ${l.length > 1 ? `${l.slice(0, -1).join(', ')} y ${l.at(-1)}` : l[0]}` : ''; },
+  field(m, into) {
+    const sp = withWho.space(m, into), been = withWho.me(m, into), got = been ? withWho.names(m, into) : [], near = m_share.spaces().filter((x) => x.leisure || m_share.flagOn(x, 'leisure')).map((x) => m_share.whoOf(x.sid));
+    const used = store.all('media').flatMap((x) => withWho.names(x)), gente = globalThis.__modOn('gente') ? m_gente.people().map((p) => p.name) : [];
+    const all = [...(sp ? [sp.con] : []), ...got, ...near, ...used, ...gente].filter((x, n, l) => l.findIndex((y) => m_utils.norm(y) === m_utils.norm(x)) === n), first = all.filter((n, i) => i < 6 || got.includes(n)), rest = all.filter((n) => !first.includes(n));
+    const chip = (n) => `<label class="chip"><input type="checkbox" name="con[]" value="${esc(n)}" ${got.includes(n) ? 'checked' : ''}><span>${esc(n)}</span></label>`;
+    return `<div class="ocio-con">${field('<span data-con-l>¿Con quién?</span>', `<div class="chips">${first.map(chip).join('')}</div>${rest.length ? `<details class="con-more"><summary>Más gente (${rest.length})</summary><div class="chips">${rest.map(chip).join('')}</div></details>` : ''}<input name="conOther" maxlength="80" placeholder="Otra persona, o varias con comas" autocomplete="off" aria-label="Otra persona">`, [!been && withWho.names(m, into).length && `${esc(withWho.text(m, into))}.`, sp && `${esc(sp.con)} también lo ve, con los nombres que pongas.`].filter(Boolean).join(' '))}</div>`;
+  },
+  read(o, m, into) {
+    const sp = withWho.space(m, into), same = (a, b) => m_utils.norm(a) === m_utils.norm(b), l = [...[].concat(o.con || []), ...String(o.conOther || '').split(',')].map(m_fichas.name).filter((x, i, a) => x && a.findIndex((y) => same(x, y)) === i);
+    const old = m_fichas.withOf(m?.quien), been = withWho.me(m, into), was = withWho.names(m, into);
+    // Sin cambios, tal cual: si la otra persona la vio sin mí, valorarla no me mete ahí
+    if (been ? l.length === was.length && l.every((x) => was.some((y) => same(x, y))) : !l.length) return old;
+    if (!l.length || !sp) return l;
+    const other = l.some((x) => same(x, sp.con)) ? [`${sp.me === '@o' ? '@g' : '@o'}:${sp.con}`] : [];
+    // También quien lo apunta: así la otra persona lee su nombre, y no el suyo propio
+    return m_fichas.withOf([...(been ? [] : withWho.raw(m)), `${sp.me}:${store.settings.name || ''}`, ...other, ...l.filter((x) => !same(x, sp.con))]);
+  },
+};
+globalThis.__ocio = { rate, withWho };
+
 // ---- Ocio V2.1: fechas, avance y previsión de fin ----
 const { diffDays: _dd, addDays: _ad, fmtDur: _fd } = m_utils;
 const f1n = (n) => (Math.round(n * 10) / 10).toString().replace('.', ',');
@@ -166,7 +232,8 @@ function mediaEditor(m = null, into = null) {
       <div class="ocio-where">${field('¿Dónde?', chips('where', Object.entries(WHERE).map(([k, l]) => ({ v: k, l })), v.where || ''))}
       <div class="ocio-platform">${field('Plataforma', chips('platform', platformsNow().map((x) => ({ v: x, l: esc(x) })), v.type === 'juego' ? '' : v.platform || '') + '<input name="platformOther" maxlength="30" placeholder="Otra plataforma" autocomplete="off">')}</div></div>
       ${m ? `<div class="hint-card calm" id="ocio-prev">${mediaLines(m).map((x) => esc(x)).join('<br>') || 'Rellena total, inicio y avance para ver la previsión.'}</div>` : ''}
-      ${field('Valoración', chips('rating', [0, 1, 2, 3, 4, 5].map((n) => ({ v: n, l: n ? '★'.repeat(n) : '—' })), v.rating || 0))}
+      ${withWho.field(m, into)}
+      ${rate.field(v.rating)}
       ${field('Notas', `<input name="notes" value="${esc(v.notes || '')}" placeholder="Por dónde voy, quién me lo recomendó…">`)}`,
     footer: m ? '<button type="button" class="btn ghost danger-text" data-act="media.del">Quitar</button>' : '',
     onAction(act) { if (act === 'media.del') { if (into) into.del(); else store.del('media', m.id); closeSheet(); return true; } return false; },
@@ -179,10 +246,11 @@ function mediaEditor(m = null, into = null) {
         form.querySelector('.ocio-video').hidden = form.querySelector('.ocio-gen').hidden = book || game;
         form.querySelector('[data-gens]').textContent = [...form.querySelectorAll('[name="gen[]"]:checked')].map((x) => m_fichas.GEN[x.value]).join(', ') || '(opcional)';
         form.querySelector('.ocio-where').hidden = book || game;
+        const st = form.querySelector('[name=status]:checked')?.value; form.querySelector('[data-con-l]').textContent = `¿Con quién ${st === 'visto' ? (book ? 'lo has leído' : game ? 'has jugado' : 'la has visto') : book ? 'lo lees' : game ? 'juegas' : 'la ves'}? (opcional)`;
         form.querySelector('.ocio-platform').hidden = form.querySelector('[name=where]:checked')?.value === 'cine';
       };
       form.addEventListener('change', sync); form.addEventListener('gen', sync);
-      ficha = m_fichas.mount(form, m);
+      ficha = m_fichas.mount(form, m); rate.bind(form);
       sync();
     },
     onSubmit(o) {
@@ -194,7 +262,7 @@ function mediaEditor(m = null, into = null) {
       const justDone = o.status === 'visto' && m?.status !== 'visto';
       const gen = m_fichas.gens([].concat(o.gen || [])), seen = !book && !game;
       (into ? into.save : (r) => store.put('media', r))({
-        ...(m || {}), ...(seen && (gen.length || Array.isArray(m?.gen) || ficha.known()) ? { gen, genMine: ficha.genMine() } : m?.gen ? { gen: null, genMine: false } : {}), type: o.type || 'serie', title: o.title, status: o.status || 'pendiente', rating: Number(o.rating) || 0, notes: o.notes,
+        ...(m || {}), ...(seen && (gen.length || Array.isArray(m?.gen) || ficha.known()) ? { gen, genMine: ficha.genMine() } : m?.gen ? { gen: null, genMine: false } : {}), type: o.type || 'serie', title: o.title, status: o.status || 'pendiente', rating: ratingOf(o.rating, m?.rating), notes: o.notes, quien: withWho.read(o, m, into),
         where: where || (platform && !game ? 'casa' : ''), platform,
         ...(m ? { author: '', src: '', temp: 0, fd: '' } : {}), ...ficha.data(), ...(book ? { author: String(o.author || '').trim() } : {}),
         startDate: o.startDate || null, endDate: o.endDate || (justDone ? today() : null),
@@ -265,12 +333,12 @@ function leisureStats() {
   return `<div class="seg small">${[['mes', 'Por mes'], ['año', 'Por año']].map(([k, l]) => `<button type="button" class="${ost.by === k ? 'on' : ''}" data-act="ocio.by" data-v="${k}">${l}</button>`).join('')}</div>
     <div class="week-nav"><button type="button" class="icon-btn" data-act="ocio.move" data-v="-1" aria-label="Anterior">‹</button><strong>${label}</strong><button type="button" class="icon-btn" data-act="ocio.move" data-v="1" aria-label="Siguiente">›</button></div>
     ${sec('Terminado', `<div class="list"><div class="row"><span class="row-main">📺 Series</span><strong>${count('serie').length} · ${hours(count('serie'))} min</strong></div><div class="row"><span class="row-main">🎬 Películas</span><strong>${count('peli').length} · ${hours(count('peli'))} min</strong></div><div class="row"><span class="row-main">🍥 Animes</span><strong>${count('anime').length} · ${hours(count('anime'))} min</strong></div><div class="row"><span class="row-main">🎮 Videojuegos</span><strong>${count('juego').length} · ${f1n(count('juego').reduce((a, m) => a + num(m.used), 0))} h</strong></div><div class="row"><span class="row-main">📖 Libros</span><strong>${count('libro').length} · ${f1n(count('libro').reduce((a, m) => a + num(m.used), 0))} págs</strong></div></div>`)}
-    ${sec('Pelis: cine o casa', places.some(([, l]) => l.length) ? `<div class="list">${places.map(([n, l]) => bar(n, l, Math.max(1, ...places.map((x) => x[1].length)))).join('')}</div>` : none('Marca «¿Dónde?» en tus pelis para verlo aquí.'))}
-    ${noPlace ? none(`${plural(noPlace, 'peli sin', 'pelis sin')} indicar dónde.`) : ''}
-    ${sec('Plataformas', plats.length ? `<div class="list">${plats.map(([n, l]) => bar(n, l, plats[0][1].length)).join('')}</div>` : none('Elige la plataforma al apuntar una serie, una peli o un anime.'))}
+    ${sec('Películas: cine o casa', places.some(([, l]) => l.length) ? `<div class="list">${places.map(([n, l]) => bar(n, l, Math.max(1, ...places.map((x) => x[1].length)))).join('')}</div>` : none('Marca «¿Dónde?» en tus películas para verlo aquí.'))}
+    ${noPlace ? none(`${plural(noPlace, 'película sin', 'películas sin')} indicar dónde.`) : ''}
+    ${sec('Plataformas', plats.length ? `<div class="list">${plats.map(([n, l]) => bar(n, l, plats[0][1].length)).join('')}</div>` : none('Elige la plataforma al apuntar una serie, una película o un anime.'))}
     ${played.some((m) => m.platform) ? sec('Dónde juegas', `<div class="list">${Object.entries(played.filter((m) => m.platform).reduce((a, m) => { (a[m.platform] ||= []).push(m); return a; }, {})).sort((a, b) => b[1].length - a[1].length).map(([n, l]) => `<div class="row"><span class="row-main">${esc(n)}</span><strong>${l.length} · ${f1n(l.reduce((a, m) => a + num(m.used), 0))} h</strong></div>`).join('')}</div>`) : ''}
     ${plats.length && unused.length ? none(`Sin usar en este periodo: ${esc(unused.join(', '))}.`) : ''}
-    ${sec('Lo mejor valorado', best.length ? `<div class="list">${best.map((m) => `<div class="row"><span class="row-main">${MTYPE[m.type].split(' ')[0]} ${esc(m.title)}</span><span>${'★'.repeat(m.rating)}</span></div>`).join('')}</div>` : none('Aún no hay nada con 4 o 5 estrellas en este periodo.'))}
+    ${sec('Lo mejor valorado', best.length ? `<div class="list">${best.map((m) => `<div class="row"><span class="row-main">${MTYPE[m.type].split(' ')[0]} ${esc(m.title)}</span>${rate.line(m.rating)}</div>`).join('')}</div>` : none(`Aún no hay nada con ${rate.cfg().stars === 10 ? '8 estrellas' : '4 estrellas'} o más en este periodo.`))}
     ${none('Los minutos, páginas y horas cuentan en la fecha en que terminas cada título; lo que está en curso suma en el periodo actual.')}`;
 }
 reg({
@@ -278,12 +346,19 @@ reg({
   'ocio.move'(el) { ost.at = addMonths(ost.at || today().slice(0, 7), Number(el.dataset.v) * (ost.by === 'mes' ? 1 : 12)); store.emit({ ui: true }); },
 });
 
+// Un plan sin gente apuntada, o compartido: se marca con su casilla
+globalThis.__planRow = (p) => { const X = globalThis.__shared; return `<div class="row"><label class="check-wrap"><input type="checkbox" ${p.sp ? `data-change="sh.plandone" ${X.at(p)} ${p.can ? '' : 'disabled'}` : `data-change="plan.done" data-id="${p.id}"`} ${p.done ? 'checked' : ''} aria-label="Hecho"><span class="check ${p.done ? 'on' : ''}"></span></label>
+        <button class="row-main" ${p.sp ? (p.can ? `data-act="sh.item2" ${X.at(p, 'plans')}` : 'disabled') : `data-act="plan.edit" data-id="${p.id}"`}><span class="row-title">${esc(p.title)}</span>${p.sp || p.date || p.pair || p.con?.length ? `<span class="row-meta">${[p.sp && X.tag(p), p.date && relDay(p.date), p.time, p.pair && 'En pareja', p.amigos && esc(m_utils.cap(globalThis.__withPeople(p).slice(2)))].filter(Boolean).join(' · ')}</span>` : ''}</button></div>`; };
+const planRow = globalThis.__planRow;
 const Leisure = {
   title: 'Ocio',
   render({ params }) {
     const tab = params[0] || 'cultura';
     let body = '';
     setTimeout(m_fichas.renew, 1500);
+    // Los planes están en Mi gente. Solo si ese módulo está apagado se quedan aquí, para que nadie los pierda de vista
+    const noPeople = !globalThis.__modOn('gente');
+    if (tab === 'planes' && !noPeople) { setTimeout(() => { if (/^#\/ocio\/planes/.test(location.hash)) location.replace('#/gente/amigos'); }, 0); return ''; }
     if (tab === 'vemos') return m_vemos.view();
     if (tab === 'stats') {
       body = leisureStats();
@@ -292,8 +367,7 @@ const Leisure = {
       const dated = plans.filter((p) => p.date && !p.done).sort((a, b) => a.date.localeCompare(b.date));
       const ideas = plans.filter((p) => !p.date && !p.done);
       const done = plans.filter((p) => p.done);
-      const row = (p) => `<div class="row"><label class="check-wrap"><input type="checkbox" ${p.sp ? `data-change="sh.plandone" ${X.at(p)} ${p.can ? '' : 'disabled'}` : `data-change="plan.done" data-id="${p.id}"`} ${p.done ? 'checked' : ''} aria-label="Hecho"><span class="check ${p.done ? 'on' : ''}"></span></label>
-        <button class="row-main" ${p.sp ? (p.can ? `data-act="sh.item2" ${X.at(p, 'plans')}` : 'disabled') : `data-act="plan.edit" data-id="${p.id}"`}><span class="row-title">${esc(p.title)}</span>${p.date || p.pair || p.con?.length ? `<span class="row-meta">${[p.sp && X.tag(p), p.date && relDay(p.date), p.time, p.pair && 'En pareja', p.amigos && esc(m_utils.cap(globalThis.__withPeople(p).slice(2)))].filter(Boolean).join(' · ')}</span>` : ''}</button></div>`;
+      const row = planRow;
       body = `<div class="quick-row"><button class="btn primary sm" data-act="plan.new">+ Plan</button>${X.addBtns('plans')}</div>
         <h3 class="section-title">📅 Agendados</h3>${dated.length ? `<div class="list">${dated.map(row).join('')}</div>` : '<p class="muted small">Ninguno con fecha.</p>'}
         <h3 class="section-title">💭 Ideas para algún día</h3>${ideas.length ? `<div class="list">${ideas.map(row).join('')}</div>` : '<p class="muted small">Apunta aquí planes que te apetezcan.</p>'}
@@ -307,25 +381,25 @@ const Leisure = {
           return `<h3 class="section-title">${l} <span class="muted small">(${list.length})</span></h3>
           ${list.length ? `<div class="list">${list.map((m) => `<div class="row media-row">${m_fichas.cover(m)}
             <button class="row-main" ${m.sp ? (m.can ? `data-act="sh.item2" ${X.at(m, 'media')}` : 'disabled') : `data-act="media.edit" data-id="${m.id}"`}><span class="row-title">${esc(m.title)}</span>
-            <span class="row-meta">${m.sp ? `${X.tag(m)} · ` : ''}${m_fichas.byline(m) || MTYPE[m.type].split(' ')[1]}${m.rating ? ` · ${'★'.repeat(m.rating)}` : ''}${m.notes ? ` · ${esc(m.notes)}` : ''}</span></button>
+            <span class="row-meta">${m.sp ? `${X.tag(m)} · ` : ''}${m_fichas.byline(m) || MTYPE[m.type].split(' ')[1]}${withWho.text(m) ? ` · ${esc(withWho.text(m))}` : ''}${m.rating ? ` · ${rate.line(m.rating)}` : ''}${m.notes ? ` · ${esc(m.notes)}` : ''}</span></button>
             ${k !== 'visto' && (!m.sp || m.can) ? `<button class="btn ghost sm" ${m.sp ? `data-act="sh.mnext" ${X.at(m)}` : `data-act="media.next" data-id="${m.id}"`}>${k === 'pendiente' ? '▶ Empezar' : '✓ Terminar'}</button>` : ''}</div>`).join('')}</div>` : ''}`;
         }).join('')}`;
     }
     return `
       <header class="page-head"><div><p class="eyebrow"><a href="#/inicio">Mi espacio</a></p><h1>${icon('ocio')} Ocio</h1></div></header>
-      ${tabs([{ id: 'cultura', label: 'Mi lista' }, { id: 'planes', label: 'Planes' }, { id: 'stats', label: 'Estadísticas' }], tab, 'ocio.tab')}
+      ${tabs([{ id: 'cultura', label: 'Mi lista' }, ...(noPeople ? [{ id: 'planes', label: 'Planes' }] : []), { id: 'stats', label: 'Estadísticas' }], tab, 'ocio.tab')}
       <div class="tab-body">${body}</div>${tab === 'cultura' ? forecastCard() : ''}${tab === 'planes' ? '' : m_fichas.credits([...store.all('media'), ...globalThis.__shared.list('media')])}`;
   },
 };
 function chipsFilter() {
-  return `<div class="seg small">${[['todos', 'Todo'], ['serie', 'Series'], ['peli', 'Pelis'], ['anime', 'Animes'], ['libro', 'Libros'], ['juego', 'Juegos']].map(([k, l]) => `<button type="button" class="${ui.mtype === k ? 'on' : ''}" data-act="media.filter" data-v="${k}">${l}</button>`).join('')}</div>`;
+  return `<div class="seg small">${[['todos', 'Todo'], ['serie', 'Series'], ['peli', 'Películas'], ['anime', 'Animes'], ['libro', 'Libros'], ['juego', 'Juegos']].map(([k, l]) => `<button type="button" class="${ui.mtype === k ? 'on' : ''}" data-act="media.filter" data-v="${k}">${l}</button>`).join('')}</div>`;
 }
 
 reg({
   'ocio.tab'(el) { location.hash = `#/ocio/${el.dataset.v}`; },
   'media.new'() { mediaEditor(); },
   // Quien entra con código busca y apunta igual que quien creó el espacio
-  'media.shared'(el) { const { s, id } = el.dataset, old = id ? m_share.recOf(s, 'media', id) : null; mediaEditor(old ? { ...old, id } : null, { con: m_share.whoOf(s), save: ({ id: x, ...r }) => m_share.edit(s, 'media', x || m_utils.uid(), r), del: () => m_share.edit(s, 'media', id, { deleted: true }) }); },
+  'media.shared'(el) { const { s, id } = el.dataset, old = id ? m_share.recOf(s, 'media', id) : null; mediaEditor(old ? { ...old, id, sp: s } : null, { sid: s, con: m_share.whoOf(s), save: ({ id: x, ...r }) => m_share.edit(s, 'media', x || m_utils.uid(), r), del: () => m_share.edit(s, 'media', id, { deleted: true }) }); },
   'media.edit'(el) { mediaEditor(store.get('media', el.dataset.id)); },
   'media.filter'(el) { ui.mtype = el.dataset.v; store.emit({ ui: true }); },
   'media.next'(el) {
@@ -333,7 +407,7 @@ reg({
     store.patch('media', m.id, { status: m.status === 'pendiente' ? 'encurso' : 'visto', ...(m.status === 'pendiente' ? { startDate: m.startDate || today() } : { endDate: today(), ...(num(m.total) ? { used: num(m.total) } : {}) }) });
     if (m.status === 'encurso') toast('¡Terminado! ¿Qué te pareció? Puedes valorarlo.', { emoji: MTYPE[m.type]?.split(' ')[0] || '🎬' });
   },
-  'plan.new'() { planEditor(); },
+  'plan.new'() { if (globalThis.__modOn('gente')) m_ui.actions['fr.free']({ dataset: {} }); else planEditor(); },
   'plan.edit'(el) { const p = store.get('plans', el.dataset.id); if ((p?.pair && globalThis.__pairPlan?.(p.id)) || (p?.amigos && globalThis.__friendPlan?.(p.id))) return; planEditor(p); },
 });
 regChange({

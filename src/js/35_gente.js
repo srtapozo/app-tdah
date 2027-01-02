@@ -77,26 +77,30 @@ function softWishes() {
 }
 // «Ya está» en un cumpleaños o un aniversario: antes de su día, descansa hasta que llegue; el mismo día, hasta el año que viene
 const greeted = (x) => { const v = x.emoji && store.get('people', x.pid)?.ok?.[x.kind]; return !!v && v.date === x.date && (v.on === x.date || x.date !== today()); };
-function weekItems() {
+// «Esta semana» es de hoy al domingo. Lo que viene después (los próximos siete días, y los cumpleaños con la antelación elegida) va aparte
+const sunday = () => addDays(m_utils.weekStart(today()), 6);
+function soonItems() {
   const limit = Math.max(7, Number(cfg().days) || 7);
   return between(0, limit).filter((x) => (x.emoji || diffDays(today(), x.date) <= 7) && !greeted(x));
 }
 const when = (d) => (d === today() ? 'Hoy' : d === addDays(today(), 1) ? 'Mañana' : cap(fmtShort(d)));
+// En lo que se puede marcar, también cuánto falta: así no parece de ya
+const far = (d) => (diffDays(today(), d) > 1 ? `${when(d)} · en ${diffDays(today(), d)} días` : when(d));
 const phrase = (x) => (x.emoji ? `${x.emoji} ${x.title}` : x.kind === 'cosa' ? `${x.title}. ¿Preguntas qué tal?` : x.title);
 const laterRow = (x) => `<a class="row gt-row" href="#/gente/${x.pid}"><span class="time-pill">${when(x.date)}</span><span class="row-main"><span class="row-title">${esc(phrase(x))}</span></span></a>`;
 // Todos los recordatorios, iguales: qué, cuándo y «Ya está»
 const askRow = (pid, title, meta, attrs) => `<div class="row gt-row"><a class="row-main" href="#/gente/${pid}"><span class="row-title">${title}</span><span class="row-meta">${meta}</span></a><button type="button" class="btn soft sm" ${attrs}>Ya está 💛</button></div>`;
-const itemRow = (x) => askRow(x.pid, esc(phrase(x)), when(x.date), `data-act="gt.ok" data-id="${x.pid}" data-k="${x.kind}" data-i="${x.id}" data-d="${x.date}"`);
+const itemRow = (x) => askRow(x.pid, esc(phrase(x)), far(x.date), `data-act="gt.ok" data-id="${x.pid}" data-k="${x.kind}" data-i="${x.id}" data-d="${x.date}"`);
 const wishRow = ({ p, w }) => askRow(p.id, `Me gustaría ${VERB[w.action]} a ${esc(p.name)}`, FREQ[w.freq], `data-act="gt.done" data-id="${p.id}" data-w="${w.id}"`);
 
 // ---------- tarjeta en Hoy ----------
 function todayCard() {
   if (!on() || !cfg().hoy) return '';
   // Lo de hoy, siempre; de lo demás, poco: una propuesta, un «me gustaría» y lo siguiente. El resto está en Mi gente
-  const dated = weekItems(), now = dated.filter((x) => x.date === today()), rest = [m_pair.todayRow() || m_friends.todayRow(), ...softWishes().map(wishRow).slice(0, 1), ...dated.filter((x) => x.date !== today()).map(itemRow)].filter(Boolean);
+  const dated = soonItems(), now = dated.filter((x) => x.date === today()), rest = [m_pair.todayRow() || m_friends.todayRow(), ...softWishes().map(wishRow).slice(0, 1), ...dated.filter((x) => x.date !== today()).map(itemRow)].filter(Boolean);
   if (!now.length && !rest.length) return '';
   const show = rest.slice(0, Math.max(1, 3 - now.length)), more = rest.length - show.length + Math.max(0, softWishes().length - 1);
-  return `<section class="block gt-today"><h3 class="section-title">💛 Esta semana con tu gente</h3><div class="list">${now.map(itemRow).join('')}${show.join('')}</div>${more ? `<p class="small more-note"><a href="#/gente">Y ${more} más en ${esc(globalThis.__name('gente'))}</a></p>` : ''}</section>`;
+  return `<section class="block gt-today"><h3 class="section-title">💛 Con tu gente</h3><div class="list">${now.map(itemRow).join('')}${show.join('')}</div>${more ? `<p class="small more-note"><a href="#/gente">Y ${more} más en ${esc(globalThis.__name('gente'))}</a></p>` : ''}</section>`;
 }
 
 // ---------- editores ----------
@@ -208,11 +212,13 @@ const View = {
     if (tab === 'pareja' && params[1] === 'hitos') return m_pair.hitosView();
     if (tab === 'pareja' && params[1] === 'mensajitos') return m_pair.notesView();
     if (tab === 'pareja') return `${head('💛 Mi gente', '#/inicio', 'Mi espacio', '')}${bar}<div class="tab-body">${m_pair.view()}</div>`;
-    const week = weekItems(), soft = softWishes(), ids = new Set(week.map((x) => x.pid + x.date + x.title));
+    const near = soonItems(), week = near.filter((x) => x.date <= sunday()), soon = near.filter((x) => x.date > sunday()), soft = softWishes(), ids = new Set(near.map((x) => x.pid + x.date + x.title));
     const later = between(8, 60).filter((x) => !ids.has(x.pid + x.date + x.title));
     const list = people();
     return `${head('💛 Mi gente', '#/inicio', 'Mi espacio', '<button class="btn primary sm" data-act="gt.new">+ Persona</button>')}${bar}
-      ${week.length || soft.length || m_pair.todayRow() ? `<section class="block"><h3 class="section-title">Esta semana</h3><div class="list">${week.map(itemRow).join('')}${soft.map(wishRow).join('')}${m_pair.todayRow()}</div></section>` : ''}
+      ${week.length ? `<section class="block"><h3 class="section-title">Esta semana</h3><div class="list">${week.map(itemRow).join('')}</div></section>` : ''}
+      ${soft.length || m_pair.todayRow() ? `<section class="block"><h3 class="section-title">Cuando te apetezca</h3><div class="list">${soft.map(wishRow).join('')}${m_pair.todayRow()}</div></section>` : ''}
+      ${soon.length ? `<section class="block"><h3 class="section-title">Dentro de poco</h3><div class="list">${soon.map(itemRow).join('')}</div></section>` : ''}
       ${list.length ? m_friends.card() : ''}
       ${later.length ? `<section class="block"><h3 class="section-title">Más adelante</h3><div class="list">${later.slice(0, 12).map(laterRow).join('')}</div></section>` : ''}
       ${list.length ? m_circles.block(list) : empty('💛', 'Un sitio para cuidar a tu gente: cumpleaños, cosas que quieres preguntar y ganas de llamar.', '<button class="btn primary" data-act="gt.new">Añadir a alguien</button>')}${m_pair.offer()}`;

@@ -12,7 +12,7 @@
 - Volver a una versión: `git revert`, o traer los archivos de su etiqueta (`git checkout v2.48.1.0 -- src`), y publicar como versión nueva. Nunca reescribir `main`.
 
 ## Para la próxima versión (apuntado, sin programar)
-Siguiente número: V3.6. Nada apuntado todavía.
+Siguiente número: V3.7. Nada apuntado todavía.
 
 ## Quien llega nuevo (otra persona u otro ordenador)
 - Hace falta Git y Node 24, nada más. Clonar `https://github.com/srtapozo/app-tdah.git` en una carpeta propia y abrir **esa carpeta** como proyecto: así estas notas se leen solas en cada sesión.
@@ -38,9 +38,9 @@ Siguiente número: V3.6. Nada apuntado todavía.
 
 ## La web y el servidor
 - **La web**: GitHub Pages desde `main` (raíz), `https://srtapozo.github.io/app-tdah/`. Solo sirve archivos: no guarda datos ni manda avisos.
-- **El servidor**: Worker de Cloudflare `agenda-tdah`, `https://agenda-tdah.pozocomunicacion.workers.dev`, con una base de datos D1 (`DB`) y cuatro secretos (`SETUP_CODE`, `VAPID_JWK`, `TMDB_KEY` y `RAWG_KEY`). Sincroniza (`/api/sync`), comparte (`/api/share`), avisa (`/api/push/*`) lee las páginas vigiladas (`/api/watch`) y busca las fichas de Ocio (`/api/fichas`, V3.3).
+- **El servidor**: Worker de Cloudflare `agenda-tdah`, `https://agenda-tdah.pozocomunicacion.workers.dev`, con una base de datos D1 (`DB`) y cuatro secretos (`SETUP_CODE`, `VAPID_JWK`, `TMDB_KEY` y `RAWG_KEY`). Sincroniza (`/api/sync`), comparte (`/api/share`), avisa (`/api/push/*`) lee las páginas vigiladas (`/api/watch`) y busca las fichas de Ocio, también desde un enlace (`/api/fichas`, V3.3 y V3.6).
 - Desde GitHub y desde un archivo suelto, la app llama a ese servidor (`HOME` en `08_sync.js`). En cualquier otra dirección, al de la propia dirección.
-- `servidor/worker.txt` (`cf-2.6`): además, la dirección de siempre enseña lo que haya en GitHub, para que los móviles que ya la usan no pierdan datos ni avisos (los datos del navegador van por dirección). Si GitHub no contesta, lo dice; no enseña una versión antigua. Puesto en Cloudflare el 2-ene-2027. Se cambia solo el contenido (con el conector de Cloudflare, si la persona lo pide, o pegándolo a mano): la base de datos y los secretos no se tocan.
+- `servidor/worker.txt` (`cf-2.7`): además, la dirección de siempre enseña lo que haya en GitHub, para que los móviles que ya la usan no pierdan datos ni avisos (los datos del navegador van por dirección). Si GitHub no contesta, lo dice; no enseña una versión antigua. Puesto en Cloudflare el 2-ene-2027. Se cambia solo el contenido (con el conector de Cloudflare, si la persona lo pide, o pegándolo a mano): la base de datos y los secretos no se tocan.
 - Los móviles guardan cada pieza con su huella (`?v=`). GitHub hace guardar todo 10 minutos: una versión nueva puede tardar eso en verse.
 - Nunca probar contra el servidor real: solo leer (`/api/health`).
 - GitHub admite archivos de hasta 100 MB y una web de hasta 1 GB. Lo que escribe cada persona no va ahí: va al servidor, con piezas de hasta 2 MB.
@@ -123,7 +123,7 @@ Siguiente número: V3.6. Nada apuntado todavía.
 - Una colección nueva: añadirla a `COLLECTIONS` (`02_store.js`). El servidor admite cualquier nombre en minúsculas de hasta 20 letras.
 
 ## Cuadernos, Pareja y compartir (V2.48)
-- Colecciones que viven solo en el espacio, no en los datos de nadie (`MONEY`, `putMoney`): el dinero, `previsto` y `votos`. Una colección o un campo nuevo en lo compartido: añadirlo a `SHAPE` y subir el número de `v` en `syncSpace` (6 desde la V3.5), o quien tenía una versión anterior no lo recibiría nunca.
+- Colecciones que viven solo en el espacio, no en los datos de nadie (`MONEY`, `putMoney`): el dinero, `previsto` y `votos`. Una colección o un campo nuevo en lo compartido: añadirlo a `SHAPE` y subir el número de `v` en `syncSpace` (7 desde la V3.6), o quien tenía una versión anterior no lo recibiría nunca.
 - Cuadernos (`33_cuaderno.js`, estilo Notejoy): cuaderno → apartados → notas, los tres con nombre. Colecciones `notebooks` y `sections`; cada nota lleva `nbId` y `secId`. Las notas de antes, sin `nbId`, salen en «Mis notas». Rutas `#/bandeja/cuaderno/<libro>/<nota>`.
 - Se comparte el cuaderno, el apartado o la nota suelta (`shareId`, se hereda hacia dentro: `inScope`, `34_compartido.js`). Las notas del psicólogo (`psi`) no se comparten nunca, tampoco dentro de un cuaderno compartido.
 - Lo compartido se ve solo en su módulo (V2.52), mezclado con lo propio y con la marca «Con …» (`__shared`, `34_compartido.js`): Hogar, La nevera, Ocio, Cuadernos, Mi dinero, Pareja, Agenda, Hoy y Avisos. En Compartido no hay contenido: con quién, qué se comparte, los códigos y, si falta algún módulo por activar, el botón para activarlo.
@@ -150,19 +150,29 @@ Siguiente número: V3.6. Nada apuntado todavía.
 - **Lo que piden a cambio, no quitarlo**: el logo de TMDB sin cambiar y más pequeño que el nuestro, su aviso en inglés y los enlaces, al pie de Personalización (`about`); y el nombre con enlace en cada pantalla donde se vean sus datos (`credits`; RAWG lo exige en todas).
 - TMDB no deja guardar sus datos más de seis meses: `renew` los vuelve a pedir a los cinco (`media.fd`) y, si no puede, los quita antes de cumplirlos. El título y los minutos son de la persona: se quedan.
 - Lo ya escrito no se toca: solo se rellena lo vacío. En algo ya apuntado, tampoco el título.
+- **Desde un enlace** (V3.6, `fromLink`; en el servidor, `deEnlace`): los de TMDB, IMDb y RAWG, por su número; Open Library, desde el dispositivo; lo demás, leyendo solo esa página (lo que publica para compartirse). Si el título y el año casan con TMDB o RAWG, mandan sus datos. El enlace queda en `media.web`.
+  - Solo páginas públicas por https y solo desde la app; nunca direcciones de dentro de una red, tampoco tras un salto. Si una página no deja leerla, se dice y se sugiere por el título: no se busca la vuelta.
+  - El cartel de una página así, o una imagen propia, se guarda en el apunte, en pequeño (`data:image/jpeg`, unos 15 KB; `MINE`, `shrink`), con un tope en total (`full`): los datos van en `localStorage`, que es pequeño. El servidor solo deja pasar las imágenes que ha encontrado él (`sello`). `renew` no toca las propias.
+- Buscar: hasta 20 resultados y, con el año detrás («Título 1999»), también los de ese año (`conAnyo`).
+- **Valoración** (V3.6, `rate`, `26_v_personal.js`): se guarda siempre de 0 a 5 con decimales (7,5 de 10 es 3,75), así vale lo de antes y lo compartido. Cómo se ve lo elige cada persona (`settings.ocio`: `stars` 10 o 5, `half`; de serie, 10 con medias). Si no se toca, no se redondea.
+- **Con quién** (V3.6, `media.quien`, `withWho`): nombres sueltos, nunca la ficha ni su número. Con quien se comparte va como «@o:Nombre» (quien creó el espacio) o «@g:Nombre» (la otra persona), para que cada cual lea el nombre del otro. Si la vio solo una, a la otra le sale «Vista por …», y valorarla no la mete ahí. El campo `con` no se puede usar: en lo compartido ya es «con quién es».
+- Se dice «Películas», no «Pelis» (V3.6). Por dentro el tipo sigue siendo `peli`.
+- Los planes no están en Ocio (V3.6): solo en Mi gente. Con Mi gente apagado, la pestaña Planes vuelve a salir en Ocio para no perderlos.
 - Género (V3.5, `media.gen`, `GEN`): lo da TMDB (el servidor lo traduce a los nombres de la app) o se pone a mano (`genMine`, que TMDB ya no cambia). Lo apuntado antes se completa solo (`renew`). «Romcom» no se guarda: es romance y comedia a la vez.
 - Quien entra con código usa el mismo editor y buscador (`media.shared`), y se guarda en lo compartido.
 - **¿La vemos?** (V3.5, `34c_vemos.js`, `#/ocio/vemos`): las pelis pendientes de lo compartido, una a una. La puerta sale en «Mi lista» solo si se comparte el ocio y hay algo pendiente.
-  - Un «no» no sale nunca de los datos de quien lo dice (`settings.vemos.no`) y descansa un mes. Al espacio solo viajan los síes (`votos/<peli>-<o|g>`, uno por persona: en el mismo registro, dos votos a la vez se pisarían). En pantalla, solo las coincidencias: nunca enseñar lo que ha dicho la otra persona ni cuántas le quedan.
+  - Un «no» no sale nunca de los datos de quien lo dice (`settings.vemos.no`) y vale solo para esa ronda (V3.6): ese día y con ese filtro. Vuelve al elegir su género, con «Otra ronda» o al día siguiente; apartarla un mes no gustó. Al espacio solo viajan los síes (`votos/<peli>-<o|g>`, uno por persona: en el mismo registro, dos votos a la vez se pisarían). En pantalla, solo las coincidencias: nunca enseñar lo que ha dicho la otra persona ni cuántas le quedan.
   - `votos/hoy` es la elegida para esa noche: la ven los dos. Con código de lector, solo mirar.
 - Descartadas: Google Books (sus condiciones no encajan) y TheTVDB (la persona prefirió TMDB).
 
 ## Mi gente (V2.52, `35_gente.js`)
 - Cada ficha tiene notas (`people.notas`: le gusta, no le gusta, regalo, otra) y aniversario (`anniv`). Salen donde los cumpleaños. No se comparten nunca.
 - Pareja se vincula con una ficha (`settings.gente.parejaPid`): enseña su cumpleaños, el aniversario y cuántas notas hay. Cada persona vincula la suya.
+- «Esta semana» es de hoy al domingo, nada más (V3.6). Lo que viene después y ya se avisa (siete días; cumpleaños y aniversarios, lo elegido en Ajustes) va en «Dentro de poco», con cuánto falta; «Me gustaría» y las propuestas, en «Cuando te apetezca». En Hoy la tarjeta se llama «Con tu gente».
 - Recordatorios de la gente (V2.56, `askRow`): todos iguales, con «Ya está 💛» (con fecha, de cada semana, cosas que tener presentes, cumpleaños y aniversarios). En un cumpleaños, antes de su día solo descansa: ese día vuelve (`people.ok`).
 - Planes con amigos (`35c_amigos.js`): «Planes con amigos» en la clásica, «Salidas de la tripulación» en la espacial y «Tardes en el jardín» en el Jardín. En Mi gente es solo un botón (V2.55); dentro (`#/gente/amigos`) hay tres apartados: sacar un plan, ideas y ya hechos, con quién. Las ideas van en `ideas`; un plan es un `plans` con `amigos: true` y `con` (las personas). La pareja vinculada no sale en el sorteo.
-- Son privados: `scopeOn` los deja fuera de lo compartido aunque esté «Compartir todo» (podría ser una fiesta sorpresa).
+- Aquí van también los planes sueltos, los de Ocio de antes (V3.6, `loose`; sin `amigos` ni `pair`), y los que comparten conmigo, con su casilla (`__planRow`). Un plan nuevo es de amigos (privado) salvo que se marque «Que lo vea también …», que lo guarda suelto: esos sí viajan con el ocio.
+- Los de amigos son privados: `scopeOn` los deja fuera de lo compartido aunque esté «Compartir todo» (podría ser una fiesta sorpresa).
 - Sugiere uno en Hoy a los 14 días sin planes (se cambia en Ajustes). La idea y la persona son las mismas todo el día (`seed`).
 
 - Círculos (V2.55, `35a_circulos.js`): «Círculos», «Escuadrones» (hasta la V3.4, «Constelaciones») y «Ramos». Colección `circulos` (nombre y dibujo); cada persona guarda en `people.circ` en cuáles está, y puede estar en varios. En Mi gente, las personas salen por ramas. El selector «¿Con quién?» (`picker` y `bind`) busca por nombre o por grupo: al tocar un grupo sale solo su gente y se marca quién viene. Son privados: no se comparten.
@@ -262,7 +272,7 @@ Siguiente número: V3.6. Nada apuntado todavía.
   - TMDB: la clave es para uso personal. Para ganar dinero con la app hace falta un acuerdo por escrito con ellos: pedir la licencia antes.
   - RAWG: gratis para uso personal, hasta 20.000 búsquedas al mes. Mirar sus planes y condiciones de ese momento. Lo mismo con JustWatch (dónde ver cada cosa).
   - Open Library no quiere ser la base de un servicio comercial con mucho tráfico.
-  - Portadas y carteles: esas bases no son dueñas de las imágenes. Consultarlo con un profesional.
+  - Portadas y carteles: esas bases no son dueñas de las imágenes. Tampoco se pueden repartir los carteles copiados desde un enlace (V3.6), ni leer páginas ajenas sin mirar sus condiciones. Consultarlo con un profesional.
   - Cerrar el repositorio. Sin un plan de pago de GitHub, al ponerlo privado se despublica la web (y caen la app, la puesta al día de la apk y la dirección de siempre). Primero el plan; después, cerrarlo.
   - Google Play pone condiciones al permiso de batería (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`) y al de alarmas exactas: mirar las normas de ese momento.
 - No se añaden más temáticas: la Griega es la última.

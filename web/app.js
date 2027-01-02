@@ -437,7 +437,7 @@ class Store {
 
   // ---------- Copia de seguridad ----------
   exportJSON() {
-    return { app: 'BrainHouse', version: 1, appVersion: 'V3.5.0.0', exportedAt: new Date().toISOString(), data: this.data };
+    return { app: 'BrainHouse', version: 1, appVersion: 'V3.6.0.0', exportedAt: new Date().toISOString(), data: this.data };
   }
   importJSON(obj) {
     if (!obj?.data) throw new Error('Archivo no válido');
@@ -2649,7 +2649,7 @@ function loadSample() {
 
   store.put('media', { type: 'serie', title: 'Una serie pendiente', status: 'encurso', rating: 0, notes: 'Temporada 2' });
   store.put('media', { type: 'libro', title: 'Un libro que me recomendaron', status: 'pendiente', rating: 0 });
-  store.put('media', { type: 'peli', title: 'Una peli que me encantó', status: 'visto', rating: 5 });
+  store.put('media', { type: 'peli', title: 'Una película que me encantó', status: 'visto', rating: 5 });
   store.put('plans', { title: 'Ruta por la sierra', date: null, notes: 'Primavera' });
   store.put('plans', { title: 'Cine con Sara', date: addDays(t, 6), time: '19:30', notes: '' });
 
@@ -3549,14 +3549,14 @@ reg({
         <button type="button" class="btn soft" data-act="task.edit" data-id="${t.id}">✏️ Elegir fecha y detalles</button>
         <p class="label">Convertir en…</p>
         <button type="button" class="btn ghost" data-act="ib.shop">🛒 Algo de la lista de la compra</button>
-        <button type="button" class="btn ghost" data-act="ib.plan">🎉 Idea de plan (Ocio)</button>
+        <button type="button" class="btn ghost" data-act="ib.plan">🎉 Idea de plan</button>
         ${projects.length ? `<label class="field"><span class="label">Paso de un proyecto</span><select data-change="ib.project" data-id="${t.id}"><option value="">Elegir proyecto…</option>${projects.map((p) => `<option value="${p.id}">${esc(p.emoji || '🗂️')} ${esc(p.name)}</option>`).join('')}</select></label>` : ''}
         <button type="button" class="btn ghost" data-act="ib.drop">🍃 Soltar (va al Archivo)</button>
       </div>`,
       onAction(act, b) {
         if (act === 'ib.date') { store.patch('tasks', t.id, { date: addDays(today(), Number(b.dataset.v)) }); closeSheet(); toast('Programada.'); return true; }
         if (act === 'ib.shop') { addToShopping(t.title); store.del('tasks', t.id); closeSheet(); toast('Pasada a la lista de la compra.', { emoji: '🛒' }); return true; }
-        if (act === 'ib.plan') { store.put('plans', { title: t.title, date: null, notes: t.notes || '' }); store.del('tasks', t.id); closeSheet(); toast('Guardada en Ocio › Planes.', { emoji: '🎉' }); return true; }
+        if (act === 'ib.plan') { store.put('plans', { title: t.title, date: null, notes: t.notes || '' }); store.del('tasks', t.id); closeSheet(); toast(globalThis.__modOn('gente') ? 'Guardada en Mi gente, con los planes.' : 'Guardada en Ocio, con los planes.', { emoji: '🎉' }); return true; }
         if (act === 'ib.drop') { closeSheet(); store.patch('tasks', t.id, { status: 'dropped', droppedAt: Date.now() }); toast(msg('drop'), { emoji: '🍃' }); return true; }
         if (act === 'task.edit') { closeSheet(); return false; }
         return false;
@@ -5136,7 +5136,7 @@ const __default = {
       ['salud', 'Salud', h ? `${plural(h, 'recordatorio', 'recordatorios')} hoy` : 'Medicación, citas, hábitos'],
       ['ejercicio', 'Ejercicio', globalThis.__exLine ? globalThis.__exLine() : 'Tu cielo de estrellas'],
       ['proyectos', 'Proyectos', proj ? plural(proj, 'proyecto activo', 'proyectos activos') : 'Iniciativas largas'],
-      ['ocio', 'Ocio', media ? `${media} en curso` : 'Series, pelis, animes, libros, juegos y planes'],
+      ['ocio', 'Ocio', media ? `${media} en curso` : 'Series, películas, animes, libros y juegos'],
       ['gente', 'Mi gente', 'Cumpleaños y ganas de estar'],
       ['donde', '¿Dónde puse…?', globalThis.__find.line()],
       ['objetivos', 'Objetivos del año', goals.length ? `${gAvg}% de media` : 'Metas con avance simple'],
@@ -7976,31 +7976,38 @@ reg({
 return { aboutCard, default: __default, healthOn, plural };
 })();
 
-// ===== js/fichas.js · Portadas y datos de Ocio (V3.1; series, pelis, animes y juegos, V3.3) =====
-// Libros: Open Library, sin clave, desde el propio dispositivo. Series, pelis y animes: TMDB. Videojuegos: RAWG. Estas dos
+// ===== js/fichas.js · Portadas y datos de Ocio (V3.1; series, películas, animes y juegos, V3.3; enlaces y cartel propio, V3.6) =====
+// Libros: Open Library, sin clave, desde el propio dispositivo. Series, películas y animes: TMDB. Videojuegos: RAWG. Estas dos
 // piden clave, así que pregunta el servidor (/api/fichas). Solo sale el texto que se busca, al tocar el botón; la imagen se enlaza, no se guarda.
 // `cover` es «origen:archivo», nunca una dirección: así un dato compartido o importado no puede cargar cualquier cosa.
+// Desde un enlace (V3.6) el servidor lee la página. Si no está en esas bases, el cartel (o una imagen propia) se guarda pequeño dentro del apunte (`MINE`).
 const m_fichas = (() => {
 const { esc } = m_utils;
 const { svg } = m_icons;
 const OL = 'https://openlibrary.org';
 // Géneros de lo que se ve: los pone TMDB o la persona. «Romcom» es romance y comedia a la vez
 const GEN = { accion: 'Acción', aventura: 'Aventura', comedia: 'Comedia', romance: 'Romance', drama: 'Drama', suspense: 'Suspense', terror: 'Terror', scifi: 'Ciencia ficción', fantasia: 'Fantasía', animacion: 'Animación', misterio: 'Misterio', crimen: 'Crimen', familia: 'Familiar', historia: 'Histórica', belica: 'Bélica', musica: 'Musical', western: 'Western', documental: 'Documental' };
+// Con quién: nombres sueltos, o «@o:Nombre» y «@g:Nombre» (las dos personas de un espacio compartido)
+const name = (v) => String(v ?? '').replace(/[<>"`@]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+const withOf = (l) => (Array.isArray(l) ? [...new Set(l.map((x) => { const t = /^@[og](?=:|$)/.exec(x)?.[0], n = name(t ? x.slice(3) : x); return t ? t + (n ? `:${n}` : '') : n; }).filter((x, i, a) => x && (x[0] !== '@' || a.findIndex((y) => y.startsWith(x.slice(0, 2))) === i)))].slice(0, 12) : []);
 const gens = (l) => (Array.isArray(l) ? [...new Set(l.filter((g) => GEN[g]))].slice(0, 8) : []);
 const EMO = { serie: '📺', libro: '📖', peli: '🎬', anime: '🍥', juego: '🎮' };
 const COVER = { ol: /^ol:\d{1,12}$/, tm: /^tm:[A-Za-z0-9]{10,60}\.(jpg|png)$/, rw: /^rw:(games|screenshots)\/[a-z0-9]{2,4}\/[A-Za-z0-9_-]{6,80}\.(jpe?g|png)$/ };
 const SRC = /^(tm:[mt]:\d{1,10}|rw:\d{1,10}(:[a-z0-9-]{0,80})?)$/;
 const orgOf = (type) => (type === 'libro' ? 'ol' : type === 'juego' ? 'rw' : 'tm');
-const isCover = (c) => typeof c === 'string' && !!COVER[c.slice(0, 2)]?.test(c);
+const MINE = /^data:image\/jpeg;base64,[A-Za-z0-9+/]{200,26000}={0,2}$/;
+const isMine = (c) => typeof c === 'string' && c.startsWith('data:') && MINE.test(c);
+const isCover = (c) => typeof c === 'string' && (isMine(c) || !!COVER[c.slice(0, 2)]?.test(c));
 const img = (src, alt2 = '') => `<img src="${src}" ${alt2 ? `data-o="${alt2}" ` : ''}alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="if(this.dataset.o){this.src=this.dataset.o;delete this.dataset.o}else this.remove()">`;
 function pic(c, big) {
+  if (c[0] === 'd') return img(c);
   const id = c.slice(3);
   if (c[0] === 'o') return img(`https://covers.openlibrary.org/b/id/${id}-M.jpg?default=false`);
   if (c[0] === 't') return img(`https://image.tmdb.org/t/p/${big ? 'w342' : 'w185'}/${id}`);
   return img(`https://media.rawg.io/media/crop/600/400/${id}`, `https://media.rawg.io/media/${id}`);
 }
 // Sin imagen, o sin internet, queda el dibujo de siempre. Cada tipo, solo con las de su base
-const cover = (m, cls = '') => `<span class="cov ${cls} ${m.type === 'juego' && cls ? 'wide' : ''}" aria-hidden="true">${EMO[m.type] || '📖'}${isCover(m.cover) && m.cover.slice(0, 2) === orgOf(m.type) ? pic(m.cover, !!cls) : ''}</span>`;
+const cover = (m, cls = '') => `<span class="cov ${cls} ${m.type === 'juego' && cls ? 'wide' : ''}" aria-hidden="true">${EMO[m.type] || '📖'}${isCover(m.cover) && (isMine(m.cover) || m.cover.slice(0, 2) === orgOf(m.type)) ? pic(m.cover, !!cls) : ''}</span>`;
 const byline = (m) => [m.author, m.year].filter(Boolean).map((x) => esc(x)).join(' · ');
 
 async function get(path) {
@@ -8019,7 +8026,7 @@ function toFicha(d) {
   return { title: txt((es && e.title) || d.title, 160), author: txt((d.author_name || []).slice(0, 2).join(', '), 120), year: int(d.first_publish_year) || '', pages: int(d.number_of_pages_median) || '', cover: pic ? `ol:${pic}` : '', es, ed: es && /^\/books\/OL\d+M$/.test(e.key || '') ? e.key : '' };
 }
 async function search(text) {
-  const q = new URLSearchParams({ q: text, lang: 'es', limit: '8', fields: 'key,title,author_name,first_publish_year,number_of_pages_median,cover_i,editions,editions.key,editions.title,editions.language,editions.cover_i' });
+  const q = new URLSearchParams({ q: text, lang: 'es', limit: '20', fields: 'key,title,author_name,first_publish_year,number_of_pages_median,cover_i,editions,editions.key,editions.title,editions.language,editions.cover_i' });
   return ((await get(`/search.json?${q}`)).docs || []).map(toFicha).filter((f) => f.title);
 }
 // Las páginas de esa edición; si no las dice, las habituales del libro
@@ -8028,47 +8035,76 @@ async function pagesOf(f) {
   try { return int((await get(`${f.ed}.json`)).number_of_pages) || f.pages; } catch { return f.pages; }
 }
 
-// Series, pelis, animes y juegos, a través del servidor, que es quien tiene las claves
+// Series, películas, animes y juegos, a través del servidor, que es quien tiene las claves
 async function ask(body) {
   const c = new AbortController(), t = setTimeout(() => c.abort(), 25000);
   try {
     const r = await fetch(`${m_sync.apiBase()}/api/fichas`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: c.signal, credentials: 'omit' });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok || d.error) throw new Error(d.error || String(r.status));
+    if (!r.ok || d.error) throw Object.assign(new Error(d.error || String(r.status)), { q: d.q || '' });
     return d;
   } finally { clearTimeout(t); }
 }
+// Una imagen de fuera o de la galería, en pequeño: cabe en el apunte y se ve sin internet
+async function shrink(blob) {
+  const u = URL.createObjectURL(blob);
+  try {
+    const im = new Image(); im.src = u; await im.decode();
+    const k = Math.min(1, (im.width > im.height * 1.15 ? 320 : 220) / im.width, 330 / im.height), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height);
+    for (let q = 0.8; q > 0.25; q -= 0.1) { const s = c.toDataURL('image/jpeg', q); if (s.length < 20000 && isMine(s)) return s; }
+    return '';
+  } catch { return ''; } finally { URL.revokeObjectURL(u); }
+}
+// Las imágenes guardadas ocupan sitio en el dispositivo: hay un tope, para que nunca falte para lo demás
+const full = () => m_store.store.all('media').reduce((a, x) => a + (isMine(x.cover) ? x.cover.length : 0), 0) > 1600000;
+async function photo(f) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 20000);
+  try { const r = await fetch(`${m_sync.apiBase()}/api/fichas`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ img: f.img, k: f.k }), signal: c.signal, credentials: 'omit' }); return r.ok && /^image/.test(r.headers.get('Content-Type') || '') ? await shrink(await r.blob()) : ''; } catch { return ''; } finally { clearTimeout(t); }
+}
+const KIND = { serie: 1, peli: 1, anime: 1, libro: 1, juego: 1 };
+// Lo que dice un enlace. Los de Open Library se miran desde aquí; los demás, el servidor
+async function fromLink(url, type) {
+  const ol = /openlibrary\.org\/(works|books)\/(OL\d+[WM])/i.exec(url);
+  if (ol) { const b = (await search(`${ol[1].toLowerCase() === 'works' ? 'key:/works/' : 'edition_key:'}${ol[2].toUpperCase()}`))[0]; if (!b) throw new Error('nada'); return { ...b, type: 'libro', id: '', min: 0, seasons: [] }; }
+  const r = (await ask({ url, t: type })).ficha || {}, f = { ...clean(r), type: KIND[r.type] ? r.type : '', pages: int(r.pages), isbn: txt(r.isbn, 13), temp: int(r.temp), jp: !!r.jp, img: /^https:/.test(r.img || '') ? r.img : '', k: txt(r.k, 40) };
+  if (f.isbn) { const b = await search(`isbn:${f.isbn}`).then((l) => l[0]).catch(() => null); if (b?.cover) Object.assign(f, { cover: b.cover, img: '', author: f.author || b.author, pages: f.pages || b.pages, year: f.year || b.year }); }
+  return f;
+}
+const site = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 const clean = (f) => ({ id: SRC.test(f?.id) ? f.id : '', title: txt(f?.title, 160), year: int(f?.year) || '', cover: isCover(f?.cover) ? f.cover : '', gen: gens(f?.gen), author: txt(f?.author, 120), sinop: txt(f?.sinop, 600), min: int(f?.min), ep: int(f?.ep), horas: int(f?.horas), en: (Array.isArray(f?.en) ? f.en : []).map((x) => txt(x, 30)).filter(Boolean).slice(0, 6), seasons: (Array.isArray(f?.seasons) ? f.seasons : []).slice(0, 60).map((x) => ({ n: int(x?.n), name: txt(x?.name, 60), ep: int(x?.ep), min: int(x?.min), cover: isCover(x?.cover) ? x.cover : '' })).filter((x) => x.n) });
 const find = async (type, q) => ((await ask({ t: type, q })).items || []).map(clean).filter((f) => f.title && f.id);
 const detail = async (id) => clean((await ask({ id })).ficha);
 
 const link = (u, t) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`;
 const WEB = { ol: link('https://openlibrary.org', 'Open Library'), tm: link('https://www.themoviedb.org', 'TMDB'), rw: link('https://rawg.io', 'RAWG'), jw: link('https://www.justwatch.com/es', 'JustWatch') };
-const WHAT = { tm: 'Carteles y datos de series, pelis y animes', rw: 'Imágenes y datos de los videojuegos', ol: 'Portadas y datos de los libros' };
+const WHAT = { tm: 'Carteles y datos de series, películas y animes', rw: 'Imágenes y datos de los videojuegos', ol: 'Portadas y datos de los libros' };
 // Lo que piden a cambio: decir de dónde sale, con enlace, en cada pantalla donde se ve
 function credits(list) {
-  const on = new Set(list.map((m) => (isCover(m.cover) ? m.cover : m.src || '').slice(0, 2)));
+  const on = new Set(list.flatMap((m) => [isCover(m.cover) ? m.cover : '', m.src || '']).map((x) => x.slice(0, 2)));
   const L = ['tm', 'rw', 'ol'].filter((k) => on.has(k)).map((k) => `${WHAT[k]}: ${WEB[k]}`);
   return L.length ? `<p class="small muted center fi-credit">${L.join(' · ')}</p>` : '';
 }
 // Al pie de Personalización. El logo de TMDB, tal cual, en uno de sus colores y más pequeño que el nuestro; el texto en inglés es el que piden
 const TMDB = '<svg class="tmdb" viewBox="0 0 24 24" role="img" aria-label="TMDB"><path fill="#01b4e4" d="M6.62 12a2.291 2.291 0 0 1 2.292-2.295h-.013A2.291 2.291 0 0 1 11.189 12a2.291 2.291 0 0 1-2.29 2.291h.013A2.291 2.291 0 0 1 6.62 12zm10.72-4.062h4.266a2.291 2.291 0 0 0 2.29-2.291 2.291 2.291 0 0 0-2.29-2.296H17.34a2.291 2.291 0 0 0-2.291 2.296 2.291 2.291 0 0 0 2.29 2.29zM2.688 20.645h8.285a2.291 2.291 0 0 0 2.291-2.292 2.291 2.291 0 0 0-2.29-2.295H2.687a2.291 2.291 0 0 0-2.291 2.295 2.291 2.291 0 0 0 2.29 2.292zm10.881-6.354h.81l1.894-4.586H15.19l-1.154 3.008h-.013l-1.135-3.008h-1.154zm4.208 0h1.011V9.705h-1.011zm2.878 0h3.235v-.93h-2.223v-.933h1.99v-.934h-1.99v-.855h2.107v-.934h-3.112zM1.31 7.941h1.01V4.247h1.31v-.895H0v.895h1.31zm3.747 0h1.011V5.959h1.958v1.984h1.011v-4.59h-1.01v1.711H6.061V3.351H5.057zm5.348 0h3.242v-.933H11.41v-.934h1.99v-.933h-1.99v-.856h2.107v-.934h-3.112zM.162 14.296h1.005v-3.52h.013l1.167 3.52h.765l1.206-3.52h.013v3.52h1.011v-4.59H3.82L2.755 12.7h-.013L1.686 9.705H.156zm14.534 6.353h1.641a3.188 3.188 0 0 0 .98-.149 2.531 2.531 0 0 0 .824-.437 2.123 2.123 0 0 0 .567-.713 2.193 2.193 0 0 0 .223-.983 2.399 2.399 0 0 0-.218-1.07 1.958 1.958 0 0 0-.586-.716 2.405 2.405 0 0 0-.873-.392 4.349 4.349 0 0 0-1.046-.13h-1.519zm1.013-3.656h.596a2.26 2.26 0 0 1 .606.08 1.514 1.514 0 0 1 .503.244 1.167 1.167 0 0 1 .34.412 1.28 1.28 0 0 1 .13.587 1.546 1.546 0 0 1-.13.658 1.127 1.127 0 0 1-.347.433 1.41 1.41 0 0 1-.518.238 2.797 2.797 0 0 1-.649.07h-.538zm4.686 3.656h1.88a2.997 2.997 0 0 0 .613-.064 1.735 1.735 0 0 0 .554-.214 1.221 1.221 0 0 0 .402-.39 1.105 1.105 0 0 0 .155-.606 1.188 1.188 0 0 0-.071-.415 1.01 1.01 0 0 0-.204-.34 1.087 1.087 0 0 0-.317-.24 1.297 1.297 0 0 0-.413-.13v-.012a1.203 1.203 0 0 0 .575-.366.962.962 0 0 0 .216-.648 1.081 1.081 0 0 0-.149-.603 1.022 1.022 0 0 0-.389-.354 1.673 1.673 0 0 0-.54-.169 4.463 4.463 0 0 0-.6-.041h-1.712zm1.011-3.734h.687a1.4 1.4 0 0 1 .24.022.748.748 0 0 1 .22.075.432.432 0 0 1 .16.147.418.418 0 0 1 .061.236.47.47 0 0 1-.055.233.433.433 0 0 1-.146.156.62.62 0 0 1-.204.084 1.058 1.058 0 0 1-.23.026h-.745zm0 1.835h.765a1.96 1.96 0 0 1 .266.02 1.015 1.015 0 0 1 .26.07.519.519 0 0 1 .204.152.406.406 0 0 1 .08.26.481.481 0 0 1-.06.253.519.519 0 0 1-.16.168.62.62 0 0 1-.217.09 1.155 1.155 0 0 1-.237.027H21.4z"/></svg>';
-const about = () => `<section class="fi-about" aria-label="De dónde salen los datos de Ocio"><div class="fi-tmdb"><a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer" aria-label="TMDB">${TMDB}</a><p class="small">Series, pelis y animes de Ocio: ${WEB.tm}. <span lang="en">This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</span></p></div>
+const about = () => `<section class="fi-about" aria-label="De dónde salen los datos de Ocio"><div class="fi-tmdb"><a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer" aria-label="TMDB">${TMDB}</a><p class="small">Series, películas y animes de Ocio: ${WEB.tm}. <span lang="en">This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</span></p></div>
   <p class="small">Dónde ver cada cosa: ${WEB.jw} · Videojuegos: ${WEB.rw} · Libros: ${WEB.ol}</p></section>`;
 
 const hm = (min) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}`);
 const BTN = { ol: 'Buscar portada y datos', tm: 'Buscar cartel y datos', rw: 'Buscar imagen y datos' }, OFF = { ol: 'Quitar portada', tm: 'Quitar cartel', rw: 'Quitar imagen' };
-const WHY = { clave: 'La clave de la base de datos no funciona. Habría que revisarla en el servidor.', tope: 'Ahora mismo hay demasiadas búsquedas. Prueba en un rato o sigue a mano.' };
+const WHY = { clave: 'La clave de la base de datos no funciona. Habría que revisarla en el servidor.', tope: 'Ahora mismo hay demasiadas búsquedas. Prueba en un rato o sigue a mano.',
+  cerrada: 'Esa página no deja que la lean otras apps. Prueba con el enlace de TMDB o de IMDb, o busca por el título.', nada: 'En ese enlace no encuentro los datos. Prueba con la página de ese título en concreto.', direccion: 'Ese enlace no vale. Tiene que ser una página pública, de las que empiezan por https://.', 'no esta': 'Ese título no está en TMDB. Prueba con otro enlace o sigue a mano.',
+  sinurl: 'Pega antes el enlace.', sinimg: 'Los datos ya están, pero el cartel no he podido traerlo. Si lo tienes guardado, puedes poner tu imagen.', mala: 'Esa imagen no la puedo usar. Prueba con otra.', lleno: 'Ya hay muchas imágenes guardadas en este dispositivo. Mejor busca el cartel por el título: esos no ocupan.' };
 const PART = / · Temporada \d+$/;
 // Dentro del editor de Ocio. Lo que ya estaba escrito no se toca nunca: solo se rellena lo vacío (o lo que puso una búsqueda anterior)
 function mount(form, m) {
   const box = form.querySelector('[data-fichas]'), by = (n) => form.querySelector(`[name=${n}]`);
   const kind = () => form.querySelector('[name=type]:checked')?.value || 'serie', org = () => orgOf(kind());
-  const none = () => ({ cover: '', year: '', author: '', src: '', temp: 0, fd: '' });
+  const none = () => ({ cover: '', year: '', author: '', src: '', temp: 0, fd: '', web: '' });
   // Una por base: cambiar de tipo y volver no pierde lo elegido
   const curs = { ol: none(), tm: none(), rw: none() };
-  if (m) { const c = curs[orgOf(m.type)]; Object.assign(c, { cover: isCover(m.cover) ? m.cover : '', year: m.year || '', author: m.author || '', src: SRC.test(m.src) ? m.src : '', temp: int(m.temp), fd: m.fd || '' }); }
-  let list = null, more = null, state = '', turn = 0;
+  if (m) { const c = curs[orgOf(m.type)]; Object.assign(c, { cover: isCover(m.cover) ? m.cover : '', year: m.year || '', author: m.author || '', src: SRC.test(m.src) ? m.src : '', temp: int(m.temp), fd: m.fd || '', web: m_utils.linkOf(m.web) || '' }); }
+  let list = null, more = null, state = '', turn = 0, all = false, open = false, link = '', from = ''; // from: el enlace del que salen las sugerencias de la lista
   const auto = {};
   const fill = (name, v) => { const el = by(name); if (!el || !v || (el.value.trim() && el.value !== auto[name])) return; el.value = auto[name] = String(v); };
   // Los géneros se marcan solos si no había ninguno puesto a mano
@@ -8081,20 +8117,24 @@ function mount(form, m) {
   // Lo que se enseña y no se guarda: de qué va, dónde verla y qué temporada
   const extra = (c) => {
     if (!more || more.id !== c.src) return '';
+    if (!c.src) return more.sinop ? `<div class="fi-more"><details class="fi-sin"><summary>De qué va</summary><p class="small">${esc(more.sinop)}</p></details></div>` : '';
     const s = more.seasons, sel = (n) => (c.temp === n ? 'on' : '');
     return `<div class="fi-more">${s.length > 1 ? `<p class="small"><strong>¿Qué quieres apuntar?</strong></p><div class="chips fi-temps"><button type="button" class="chip-btn ${sel(0)}" aria-pressed="${!c.temp}" data-fi="temp" data-n="0">Toda la serie · ${more.ep} cap. · ${hm(more.min)}</button>${s.map((x) => `<button type="button" class="chip-btn ${sel(x.n)}" aria-pressed="${c.temp === x.n}" data-fi="temp" data-n="${x.n}">Temporada ${x.n} · ${x.ep} cap. · ${hm(x.min)}</button>`).join('')}</div>` : more.min ? say(`${more.ep ? `${m_utils.plural(more.ep, 'capítulo', 'capítulos')} · ` : ''}${hm(more.min)}`) : ''}
       ${more.sinop ? `<details class="fi-sin"><summary>De qué va</summary><p class="small">${esc(more.sinop)}</p></details>` : ''}
       ${org() === 'tm' ? (more.en.length ? `<p class="small"><strong>Dónde verla en España</strong> <span class="muted">(según ${WEB.jw}; toca la que tengas)</span></p><div class="chips">${more.en.map((x) => `<button type="button" class="chip-btn" data-fi="plat" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : say(`Ahora mismo no sale en ninguna plataforma de suscripción en España, según ${WEB.jw}.`)) : ''}</div>`;
   };
   const paint = () => {
-    const o = org(), c = curs[o], has = c.cover || c.src, busy = state === 'busy' || state === 'more';
+    const o = org(), c = curs[o], has = c.cover || c.src || c.web, busy = ['busy', 'more', 'url'].includes(state), L = list && (all ? list : list.slice(0, 8));
     box.innerHTML = `${has && !list ? `<div class="fi-now">${cover({ type: kind(), cover: c.cover }, 'big')}<div class="fi-side"><strong>${esc(by('title').value)}</strong><span class="small muted">${byline({ author: o === 'ol' ? by('author').value : c.author, year: c.year })}</span>
-        <div class="quick-row">${c.src && o === 'tm' && more?.id !== c.src ? `<button type="button" class="btn soft sm" data-fi="more" ${busy ? 'disabled' : ''}>${state === 'more' ? 'Mirando…' : 'De qué va y dónde verla'}</button>` : ''}<button type="button" class="btn soft sm" data-fi="go">Buscar otra</button><button type="button" class="btn ghost sm" data-fi="off">${OFF[o]}</button></div></div></div>${extra(c)}`
-      : `<button type="button" class="btn soft fi-go" data-fi="go" ${busy ? 'disabled' : ''}>${svg('lupa')} ${busy ? 'Buscando…' : BTN[o]}</button>`}
-      <div role="status">${state === 'none' ? say(o === 'ol' ? 'No lo he encontrado. Prueba a añadir el autor o sigue a mano, como siempre.' : 'No lo he encontrado. Prueba con el título original o sigue a mano, como siempre.') : state === 'fail' ? say('Ahora mismo no puedo buscar. Puedes seguir a mano y probar en otro momento.') : WHY[state] ? say(WHY[state]) : state === 'empty' ? say('Escribe antes el título y te enseño los que encuentre.') : ''}</div>
-      ${list?.length ? `<div class="fi-list">${list.map((f, i) => `<button type="button" class="fi-opt" data-fi="pick" data-i="${i}">${cover({ type: kind(), cover: f.cover })}<span class="fi-side"><strong>${esc(f.title)}</strong><span class="small muted">${meta(f, o)}</span></span></button>`).join('')}</div>
-        <button type="button" class="btn ghost sm" data-fi="close">Ninguno de estos</button>` : ''}
-      ${(has || list?.length) ? `<p class="small muted fi-from">Datos de ${WEB[o]}</p>` : ''}`;
+        <div class="quick-row">${c.src && o === 'tm' && more?.id !== c.src ? `<button type="button" class="btn soft sm" data-fi="more" ${busy ? 'disabled' : ''}>${state === 'more' ? 'Mirando…' : 'De qué va y dónde verla'}</button>` : ''}<button type="button" class="btn soft sm" data-fi="go">Buscar otra</button><button type="button" class="btn ghost sm" data-fi="off">${OFF[o]}</button></div>${c.web ? `<a class="small" href="${esc(c.web)}" target="_blank" rel="noopener noreferrer">Ver en ${esc(site(c.web))}</a>` : ''}</div></div>${extra(c)}`
+      : `<button type="button" class="btn soft fi-go" data-fi="go" ${busy ? 'disabled' : ''}>${svg('lupa')} ${busy && state !== 'url' ? 'Buscando…' : BTN[o]}</button>`}
+      <div role="status">${state === 'none' ? say(o === 'ol' ? 'No lo he encontrado. Prueba a añadir el autor o sigue a mano, como siempre.' : 'No lo he encontrado. Prueba con el título original o sigue a mano, como siempre.') : state === 'fail' ? say('Ahora mismo no puedo buscar. Puedes seguir a mano y probar en otro momento.') : state === 'cerrada' && list?.length ? say('Esa página no deja que la lean otras apps. ¿Es alguna de estas?') : WHY[state] ? say(WHY[state]) : state === 'empty' ? say('Escribe antes el título y te enseño los que encuentre.') : ''}</div>
+      ${list?.length ? `<div class="fi-list">${L.map((f, i) => `<button type="button" class="fi-opt" data-fi="pick" data-i="${i}">${cover({ type: kind(), cover: f.cover })}<span class="fi-side"><strong>${esc(f.title)}</strong><span class="small muted">${meta(f, o)}</span></span></button>`).join('')}</div>
+        <div class="quick-row">${list.length > L.length ? `<button type="button" class="btn soft sm" data-fi="all">Ver ${list.length - L.length} más</button>` : ''}<button type="button" class="btn ghost sm" data-fi="close">Ninguno de estos</button></div>${say('¿No sale? Añade el año, prueba con el título original o pega un enlace.')}` : ''}
+      <details class="add-more fi-url" ${open ? 'open' : ''}><summary>Con un enlace o una imagen mía</summary><div><p class="small muted">Pega la página de ese título (TMDB, IMDb, Letterboxd, una librería…) y relleno lo que falte.</p>
+        <div class="fi-url-row"><input type="text" inputmode="url" data-fi-link aria-label="Enlace" placeholder="https://…" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(link)}"><button type="button" class="btn soft" data-fi="url" ${busy ? 'disabled' : ''}>${state === 'url' ? 'Leyendo…' : 'Traer'}</button></div>
+        <button type="button" class="btn ghost sm" data-fi="foto">Elegir una imagen</button><input type="file" accept="image/*" data-fi-file hidden></div></details>
+      ${(c.src || isCover(c.cover) && !isMine(c.cover) || list?.length) ? `<p class="small muted fi-from">Datos de ${WEB[o]}</p>` : ''}`;
   };
   const busyMore = async (id, me) => { // los detalles de lo elegido
     state = 'more'; paint();
@@ -8108,10 +8148,38 @@ function mount(form, m) {
   const DO = {
     off() { curs[org()] = none(); more = null; state = ''; },
     close() { list = null; state = ''; },
+    all() { all = true; },
+    foto() { box.querySelector('[data-fi-file]').click(); },
+    // Un enlace: pone el tipo (si es nuevo), los datos que falten y el cartel
+    async url(b, me) {
+      const here = () => me === turn && form.isConnected, u = m_utils.linkOf((/https?:\/\/\S+/i.exec(link) || [link.trim()])[0]); open = true;
+      if (!u) { state = link.trim() ? 'direccion' : 'sinurl'; return; }
+      state = 'url'; list = null; paint();
+      let f; try { f = await fromLink(u, kind()); } catch (e) {
+        if (!here()) return; state = WHY[e.message] ? e.message : 'fail';
+        if (e.q && org() !== 'ol') { const l = await find(kind(), e.q).catch(() => []); if (here() && l.length) { list = l; all = false; from = u; } }
+        return;
+      }
+      if (!here()) return;
+      if (!f.type && !f.title && !f.img) { state = 'nada'; return; }
+      const t = f.type === 'serie' || f.type === 'peli' ? (kind() === 'anime' || (f.jp && !m) ? 'anime' : f.type) : f.type;
+      if (t && t !== kind()) {
+        if (m && orgOf(t) !== org()) { state = ''; m_ui.toast(`Ese enlace es de ${{ libro: 'un libro', juego: 'un videojuego' }[t] || 'una serie o película'}: apúntalo aparte.`); return; }
+        if (!m) { form.querySelector(`[name=type][value=${t}]`).checked = true; was = t; form.dispatchEvent(new Event('change')); }
+      }
+      const o = org(), old = curs[o], c = curs[o] = f.id ? { ...none(), cover: f.cover || old.cover, src: f.id, fd: m_utils.today() } : { ...old };
+      c.year = f.id ? f.year : c.year || f.year; c.author = f.id ? f.author : c.author || f.author; c.web = u; if (f.cover) c.cover = f.cover;
+      if (f.title) title(f.title, true);
+      more = { ...f, id: c.src };
+      if (o === 'ol') { fill('author', f.author); fill('totalP', f.pages); } else if (o === 'rw') fill('totalG', f.horas); else { if (f.temp && f.seasons.some((s) => s.n === f.temp)) DO.temp({ dataset: { n: f.temp } }); else minutes(c); genre(f.gen); }
+      link = ''; open = false; state = '';
+      if (f.img && !f.cover) { if (full()) { state = 'lleno'; return; } state = 'url'; paint(); const s = await photo(f); if (!here()) return; if (s) { c.cover = s; state = ''; } else state = 'sinimg'; }
+      paint(); box.scrollIntoView({ block: 'nearest' });
+    },
     async more(b, me) { const c = curs[org()], f = await busyMore(c.src, me); if (f) { minutes(c); genre(f.gen); } },
     temp(b) {
       const c = curs.tm, n = +b.dataset.n, s = more.seasons.find((x) => x.n === n);
-      c.temp = n; c.cover = s?.cover || more.cover; title(more.title + (s ? ` · Temporada ${n}` : '')); minutes(c);
+      c.temp = n; if (!isMine(c.cover)) c.cover = s?.cover || more.cover; title(more.title + (s ? ` · Temporada ${n}` : '')); minutes(c);
     },
     plat(b) {
       const v = b.dataset.v, chip = [...form.querySelectorAll('[name=platform]')].find((x) => x.value === v), casa = form.querySelector('[name=where][value=casa]');
@@ -8120,8 +8188,8 @@ function mount(form, m) {
       form.dispatchEvent(new Event('change', { bubbles: true })); m_ui.toast(`Plataforma: ${v}.`, { emoji: '📺' });
     },
     async pick(b, me) {
-      const f = list[+b.dataset.i], o = org(); list = null; state = ''; more = null;
-      curs[o] = { ...none(), cover: f.cover, year: f.year, author: f.author, src: f.id || '', fd: f.id ? m_utils.today() : '' };
+      const f = list[+b.dataset.i], o = org(), web = from; list = null; state = ''; more = null;
+      curs[o] = { ...none(), cover: f.cover, year: f.year, author: f.author, src: f.id || '', fd: f.id ? m_utils.today() : '', web };
       title(f.title, true);
       if (o === 'ol') {
         fill('author', f.author); fill('totalP', f.pages); paint(); box.scrollIntoView({ block: 'nearest' });
@@ -8136,6 +8204,8 @@ function mount(form, m) {
     },
     async go(b, me) {
       const o = org(), name = by('title').value.replace(PART, '').trim(), q = (o === 'ol' ? [name, auto.author === by('author').value ? '' : by('author').value.trim()] : [name]).filter(Boolean).join(' ');
+      if (/^https?:\/\//i.test(name)) { link = name; by('title').value = ''; return DO.url(b, me); } // un enlace pegado en el título
+      all = false; open = false; from = '';
       if (!name) { state = 'empty'; list = null; paint(); by('title').focus(); return; }
       state = 'busy'; list = []; paint();
       try { const r = o === 'ol' ? await search(q) : q.length < 2 ? [] : await find(kind(), q); if (me !== turn || !form.isConnected) return; list = r.length ? r : null; state = r.length ? '' : 'none'; } catch (e) { if (me !== turn || !form.isConnected) return; list = null; state = WHY[e.message] ? e.message : 'fail'; }
@@ -8146,10 +8216,19 @@ function mount(form, m) {
     const me = ++turn; await DO[b.dataset.fi]?.(b, me);
     if (me === turn && form.isConnected) paint();
   });
+  box.addEventListener('input', (e) => { if (e.target.matches('[data-fi-link]')) link = e.target.value; });
+  box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('[data-fi-link]')) { e.preventDefault(); box.querySelector('[data-fi="url"]').click(); } });
+  box.addEventListener('toggle', (e) => { if (e.target.matches('.fi-url')) open = e.target.open; }, true);
+  box.addEventListener('change', async (e) => {
+    const file = e.target.matches('[data-fi-file]') && e.target.files[0]; if (!file) return;
+    e.stopPropagation(); const me = ++turn, s = full() ? '' : await shrink(file); if (me !== turn || !form.isConnected) return;
+    if (s) { curs[org()].cover = s; state = ''; open = false; } else state = full() ? 'lleno' : 'mala';
+    paint();
+  });
   let was = kind();
   form.addEventListener('change', (e) => { if (e.target.name !== 'type' || kind() === was) return; was = kind(); turn++; list = null; state = ''; paint(); });
   paint();
-  return { known: () => !!more && more.id === curs[org()].src, genMine: () => !!marked() && marked() !== autoGen, data: () => { const o = org(), c = curs[o]; return o === 'ol' ? { cover: c.cover, year: c.year } : c.src || c.cover || m ? { ...c } : {}; } };
+  return { known: () => !!more && more.id === curs[org()].src, genMine: () => !!marked() && marked() !== autoGen, data: () => { const o = org(), c = curs[o]; return o === 'ol' ? { cover: c.cover, year: c.year, web: c.web } : c.src || c.cover || c.web || m ? { ...c } : {}; } };
 }
 
 // TMDB no deja guardar sus datos más de seis meses: a los cinco se vuelven a pedir, y si no se puede, antes de cumplirlos se quitan (vuelven solos)
@@ -8160,11 +8239,11 @@ async function renew() {
   const { store } = m_store, { today, addDays } = m_utils, old = store.all('media', (x) => !tried.has(x.id) && /^tm:/.test(x.src || '') && SRC.test(x.src) && ((x.fd || '') < addDays(today(), -150) || !Array.isArray(x.gen))).slice(0, 25);
   for (const x of old) {
     tried.add(x.id);
-    try { const f = await detail(x.src), s = f.seasons.find((t) => t.n === x.temp); if (f.id) store.patch('media', x.id, { cover: s?.cover || f.cover, year: f.year, author: f.author, ...(x.genMine ? {} : { gen: f.gen }), fd: today() }); } catch { if (x.cover && (x.fd || '') < addDays(today(), -178)) store.patch('media', x.id, { cover: '', year: '', author: '', ...(x.genMine ? {} : { gen: null }), fd: '' }); }
+    try { const f = await detail(x.src), s = f.seasons.find((t) => t.n === x.temp); if (f.id) store.patch('media', x.id, { ...(isMine(x.cover) ? {} : { cover: s?.cover || f.cover }), year: f.year, author: f.author, ...(x.genMine ? {} : { gen: f.gen }), fd: today() }); } catch { if ((x.cover || x.year) && (x.fd || '') < addDays(today(), -178)) store.patch('media', x.id, { ...(isMine(x.cover) ? {} : { cover: '' }), year: '', author: '', ...(x.genMine ? {} : { gen: null }), fd: '' }); }
   }
   renewing = false;
 }
-return { cover, byline, isCover, mount, toFicha, credits, about, renew, detail, hm, SRC, GEN, gens };
+return { cover, byline, isCover, mount, toFicha, credits, about, renew, detail, hm, SRC, GEN, gens, name, withOf };
 })();
 // ===== js/views/personal.js =====
 const m_views_personal = (() => {
@@ -8174,7 +8253,7 @@ const { isOpen, newTask } = m_core;
 const { reg, regChange, regSubmit, openSheet, closeSheet, toast, tabs, field, chips, bar, empty, confirmSheet } = m_ui;
 const { icon, svg } = m_icons;
 const { taskRow } = m_editors;
-// Proyectos, Ocio (series, pelis, animes, libros, videojuegos y planes) y Objetivos anuales.
+// Proyectos, Ocio (series, películas, animes, libros, videojuegos y planes) y Objetivos anuales.
 
 
 
@@ -8271,6 +8350,72 @@ const platformsNow = (game = false) => [...new Set([...(game ? CONSOLES : PLATFO
 const ui = { mtype: 'todos' };
 let ficha = null; // la portada elegida en el editor abierto
 
+// ---- Valoración (V3.6): se guarda siempre de 0 a 5 con decimales, así vale igual de 5 o de 10 estrellas, y lo de antes también ----
+const rate = {
+  cfg: () => ({ stars: 10, half: true, ...(store.settings.ocio || {}) }),
+  set: (ch) => store.setSettings({ ocio: { ...rate.cfg(), ...ch } }),
+  step: () => (rate.cfg().half ? 0.5 : 1),
+  // De lo guardado a mis estrellas, redondeado a lo que se puede poner
+  of(v, c = rate.cfg()) { const s = c.half ? 2 : 1; return Math.min(c.stars, Math.round((Number(v) || 0) / 5 * c.stars * s) / s); },
+  save: (n) => Math.round(Number(n) / rate.cfg().stars * 5 * 1000) / 1000,
+  say: (n) => String(n).replace('.', ','),
+  line: (v) => (Number(v) > 0 ? `<span class="rt" role="img" aria-label="Valoración: ${rate.say(rate.of(v))} de ${rate.cfg().stars}">★ ${rate.say(rate.of(v))}<small>/${rate.cfg().stars}</small></span>` : ''),
+  field(v) {
+    const c = rate.cfg(), n = rate.of(v);
+    return `<div class="rt-f" data-rt>${field('Valoración', `<div class="rt-row"><button type="button" class="icon-btn" data-rt-d="-1" aria-label="Quitar ${c.half ? 'media estrella' : 'una estrella'}">−</button>
+      <span class="rt-stars" style="--n:${n};--t:${c.stars}"><i></i><b></b><input type="range" name="rating" min="0" max="${c.stars}" step="${rate.step()}" value="${n}" aria-label="Valoración" aria-valuetext="${n ? `${rate.say(n)} de ${c.stars}` : 'Sin valorar'}"></span>
+      <button type="button" class="icon-btn" data-rt-d="1" aria-label="Añadir ${c.half ? 'media estrella' : 'una estrella'}">+</button></div><output class="rt-out">${n ? `<strong>${rate.say(n)}</strong> de ${c.stars}` : 'Sin valorar'}</output>`)}</div>`;
+  },
+  bind(form) {
+    const box = form.querySelector('[data-rt]'); if (!box) return;
+    const r = box.querySelector('input'), out = box.querySelector('output'), { stars } = rate.cfg();
+    const show = () => { const n = Number(r.value); r.parentElement.style.setProperty('--n', n); r.setAttribute('aria-valuetext', n ? `${rate.say(n)} de ${stars}` : 'Sin valorar'); out.innerHTML = n ? `<strong>${rate.say(n)}</strong> de ${stars}` : 'Sin valorar'; };
+    r.addEventListener('input', show);
+    box.addEventListener('click', (e) => { const b = e.target.closest('[data-rt-d]'); if (!b) return; r.value = Number(r.value) + Number(b.dataset.rtD) * rate.step(); r.dispatchEvent(new Event('input', { bubbles: true })); });
+  },
+};
+// Si no se ha tocado, se queda tal cual estaba (cambiar de 10 a 5 estrellas no redondea lo ya puesto)
+const ratingOf = (n, old) => (old && Number(n) === rate.of(old) ? Number(old) : rate.save(n));
+
+// ---- ¿Con quién la viste? (V3.6, `media.quien`) ----
+// Una lista de nombres sueltos. Con quien comparto el ocio va como «@o» (quien creó el espacio) o «@g» (la otra persona), con su nombre
+// detrás por si un día se deja de compartir: así cada cual lee el nombre del otro. Nunca la ficha de nadie ni nada de Mi gente.
+const withWho = {
+  // En qué espacio está y quién soy yo ahí. Si comparto el ocio con varias personas a la vez, van los nombres tal cual
+  space(m, into) {
+    const sid = into?.sid || m?.sp, own = m_share.spaces().filter((x) => x.role === 'owner' && x.leisure), sp = sid ? m_share.spaceById(sid) : own.length === 1 ? own[0] : null;
+    return sp ? { me: sp.role === 'owner' ? '@o' : '@g', con: m_share.whoOf(sp.sid) } : null;
+  },
+  // Lo apuntado antes de compartir no lleva marcas: quien lo apuntó también estaba
+  raw(m) { const l = m_fichas.withOf(m?.quien); return !l.length || l.some((x) => x[0] === '@') ? l : ['@o', ...l]; },
+  // ¿Estaba yo? La otra persona puede haberla visto por su cuenta
+  me(m, into) { const me = withWho.space(m, into)?.me || '@o', mine = m_utils.norm(store.settings.name); return withWho.raw(m).some((x) => x.startsWith(me) || (mine && m_utils.norm(x) === mine)); },
+  names(m, into) {
+    const sp = withWho.space(m, into), me = sp?.me || '@o', mine = m_utils.norm(store.settings.name);
+    const all = withWho.raw(m).filter((x) => !x.startsWith(me) && !(mine && m_utils.norm(x) === mine)).map((x) => (x[0] === '@' ? sp?.con || x.slice(3) : x)).filter(Boolean);
+    return all.filter((x, n) => all.findIndex((y) => m_utils.norm(y) === m_utils.norm(x)) === n);
+  },
+  text(m, into) { const l = withWho.names(m, into); return l.length ? `${withWho.me(m, into) ? 'Con' : { libro: 'Leído por', juego: 'Jugado por', anime: 'Visto por' }[m.type] || 'Vista por'} ${l.length > 1 ? `${l.slice(0, -1).join(', ')} y ${l.at(-1)}` : l[0]}` : ''; },
+  field(m, into) {
+    const sp = withWho.space(m, into), been = withWho.me(m, into), got = been ? withWho.names(m, into) : [], near = m_share.spaces().filter((x) => x.leisure || m_share.flagOn(x, 'leisure')).map((x) => m_share.whoOf(x.sid));
+    const used = store.all('media').flatMap((x) => withWho.names(x)), gente = globalThis.__modOn('gente') ? m_gente.people().map((p) => p.name) : [];
+    const all = [...(sp ? [sp.con] : []), ...got, ...near, ...used, ...gente].filter((x, n, l) => l.findIndex((y) => m_utils.norm(y) === m_utils.norm(x)) === n), first = all.filter((n, i) => i < 6 || got.includes(n)), rest = all.filter((n) => !first.includes(n));
+    const chip = (n) => `<label class="chip"><input type="checkbox" name="con[]" value="${esc(n)}" ${got.includes(n) ? 'checked' : ''}><span>${esc(n)}</span></label>`;
+    return `<div class="ocio-con">${field('<span data-con-l>¿Con quién?</span>', `<div class="chips">${first.map(chip).join('')}</div>${rest.length ? `<details class="con-more"><summary>Más gente (${rest.length})</summary><div class="chips">${rest.map(chip).join('')}</div></details>` : ''}<input name="conOther" maxlength="80" placeholder="Otra persona, o varias con comas" autocomplete="off" aria-label="Otra persona">`, [!been && withWho.names(m, into).length && `${esc(withWho.text(m, into))}.`, sp && `${esc(sp.con)} también lo ve, con los nombres que pongas.`].filter(Boolean).join(' '))}</div>`;
+  },
+  read(o, m, into) {
+    const sp = withWho.space(m, into), same = (a, b) => m_utils.norm(a) === m_utils.norm(b), l = [...[].concat(o.con || []), ...String(o.conOther || '').split(',')].map(m_fichas.name).filter((x, i, a) => x && a.findIndex((y) => same(x, y)) === i);
+    const old = m_fichas.withOf(m?.quien), been = withWho.me(m, into), was = withWho.names(m, into);
+    // Sin cambios, tal cual: si la otra persona la vio sin mí, valorarla no me mete ahí
+    if (been ? l.length === was.length && l.every((x) => was.some((y) => same(x, y))) : !l.length) return old;
+    if (!l.length || !sp) return l;
+    const other = l.some((x) => same(x, sp.con)) ? [`${sp.me === '@o' ? '@g' : '@o'}:${sp.con}`] : [];
+    // También quien lo apunta: así la otra persona lee su nombre, y no el suyo propio
+    return m_fichas.withOf([...(been ? [] : withWho.raw(m)), `${sp.me}:${store.settings.name || ''}`, ...other, ...l.filter((x) => !same(x, sp.con))]);
+  },
+};
+globalThis.__ocio = { rate, withWho };
+
 // ---- Ocio V2.1: fechas, avance y previsión de fin ----
 const { diffDays: _dd, addDays: _ad, fmtDur: _fd } = m_utils;
 const f1n = (n) => (Math.round(n * 10) / 10).toString().replace('.', ',');
@@ -8334,7 +8479,8 @@ function mediaEditor(m = null, into = null) {
       <div class="ocio-where">${field('¿Dónde?', chips('where', Object.entries(WHERE).map(([k, l]) => ({ v: k, l })), v.where || ''))}
       <div class="ocio-platform">${field('Plataforma', chips('platform', platformsNow().map((x) => ({ v: x, l: esc(x) })), v.type === 'juego' ? '' : v.platform || '') + '<input name="platformOther" maxlength="30" placeholder="Otra plataforma" autocomplete="off">')}</div></div>
       ${m ? `<div class="hint-card calm" id="ocio-prev">${mediaLines(m).map((x) => esc(x)).join('<br>') || 'Rellena total, inicio y avance para ver la previsión.'}</div>` : ''}
-      ${field('Valoración', chips('rating', [0, 1, 2, 3, 4, 5].map((n) => ({ v: n, l: n ? '★'.repeat(n) : '—' })), v.rating || 0))}
+      ${withWho.field(m, into)}
+      ${rate.field(v.rating)}
       ${field('Notas', `<input name="notes" value="${esc(v.notes || '')}" placeholder="Por dónde voy, quién me lo recomendó…">`)}`,
     footer: m ? '<button type="button" class="btn ghost danger-text" data-act="media.del">Quitar</button>' : '',
     onAction(act) { if (act === 'media.del') { if (into) into.del(); else store.del('media', m.id); closeSheet(); return true; } return false; },
@@ -8347,10 +8493,11 @@ function mediaEditor(m = null, into = null) {
         form.querySelector('.ocio-video').hidden = form.querySelector('.ocio-gen').hidden = book || game;
         form.querySelector('[data-gens]').textContent = [...form.querySelectorAll('[name="gen[]"]:checked')].map((x) => m_fichas.GEN[x.value]).join(', ') || '(opcional)';
         form.querySelector('.ocio-where').hidden = book || game;
+        const st = form.querySelector('[name=status]:checked')?.value; form.querySelector('[data-con-l]').textContent = `¿Con quién ${st === 'visto' ? (book ? 'lo has leído' : game ? 'has jugado' : 'la has visto') : book ? 'lo lees' : game ? 'juegas' : 'la ves'}? (opcional)`;
         form.querySelector('.ocio-platform').hidden = form.querySelector('[name=where]:checked')?.value === 'cine';
       };
       form.addEventListener('change', sync); form.addEventListener('gen', sync);
-      ficha = m_fichas.mount(form, m);
+      ficha = m_fichas.mount(form, m); rate.bind(form);
       sync();
     },
     onSubmit(o) {
@@ -8362,7 +8509,7 @@ function mediaEditor(m = null, into = null) {
       const justDone = o.status === 'visto' && m?.status !== 'visto';
       const gen = m_fichas.gens([].concat(o.gen || [])), seen = !book && !game;
       (into ? into.save : (r) => store.put('media', r))({
-        ...(m || {}), ...(seen && (gen.length || Array.isArray(m?.gen) || ficha.known()) ? { gen, genMine: ficha.genMine() } : m?.gen ? { gen: null, genMine: false } : {}), type: o.type || 'serie', title: o.title, status: o.status || 'pendiente', rating: Number(o.rating) || 0, notes: o.notes,
+        ...(m || {}), ...(seen && (gen.length || Array.isArray(m?.gen) || ficha.known()) ? { gen, genMine: ficha.genMine() } : m?.gen ? { gen: null, genMine: false } : {}), type: o.type || 'serie', title: o.title, status: o.status || 'pendiente', rating: ratingOf(o.rating, m?.rating), notes: o.notes, quien: withWho.read(o, m, into),
         where: where || (platform && !game ? 'casa' : ''), platform,
         ...(m ? { author: '', src: '', temp: 0, fd: '' } : {}), ...ficha.data(), ...(book ? { author: String(o.author || '').trim() } : {}),
         startDate: o.startDate || null, endDate: o.endDate || (justDone ? today() : null),
@@ -8433,12 +8580,12 @@ function leisureStats() {
   return `<div class="seg small">${[['mes', 'Por mes'], ['año', 'Por año']].map(([k, l]) => `<button type="button" class="${ost.by === k ? 'on' : ''}" data-act="ocio.by" data-v="${k}">${l}</button>`).join('')}</div>
     <div class="week-nav"><button type="button" class="icon-btn" data-act="ocio.move" data-v="-1" aria-label="Anterior">‹</button><strong>${label}</strong><button type="button" class="icon-btn" data-act="ocio.move" data-v="1" aria-label="Siguiente">›</button></div>
     ${sec('Terminado', `<div class="list"><div class="row"><span class="row-main">📺 Series</span><strong>${count('serie').length} · ${hours(count('serie'))} min</strong></div><div class="row"><span class="row-main">🎬 Películas</span><strong>${count('peli').length} · ${hours(count('peli'))} min</strong></div><div class="row"><span class="row-main">🍥 Animes</span><strong>${count('anime').length} · ${hours(count('anime'))} min</strong></div><div class="row"><span class="row-main">🎮 Videojuegos</span><strong>${count('juego').length} · ${f1n(count('juego').reduce((a, m) => a + num(m.used), 0))} h</strong></div><div class="row"><span class="row-main">📖 Libros</span><strong>${count('libro').length} · ${f1n(count('libro').reduce((a, m) => a + num(m.used), 0))} págs</strong></div></div>`)}
-    ${sec('Pelis: cine o casa', places.some(([, l]) => l.length) ? `<div class="list">${places.map(([n, l]) => bar(n, l, Math.max(1, ...places.map((x) => x[1].length)))).join('')}</div>` : none('Marca «¿Dónde?» en tus pelis para verlo aquí.'))}
-    ${noPlace ? none(`${plural(noPlace, 'peli sin', 'pelis sin')} indicar dónde.`) : ''}
-    ${sec('Plataformas', plats.length ? `<div class="list">${plats.map(([n, l]) => bar(n, l, plats[0][1].length)).join('')}</div>` : none('Elige la plataforma al apuntar una serie, una peli o un anime.'))}
+    ${sec('Películas: cine o casa', places.some(([, l]) => l.length) ? `<div class="list">${places.map(([n, l]) => bar(n, l, Math.max(1, ...places.map((x) => x[1].length)))).join('')}</div>` : none('Marca «¿Dónde?» en tus películas para verlo aquí.'))}
+    ${noPlace ? none(`${plural(noPlace, 'película sin', 'películas sin')} indicar dónde.`) : ''}
+    ${sec('Plataformas', plats.length ? `<div class="list">${plats.map(([n, l]) => bar(n, l, plats[0][1].length)).join('')}</div>` : none('Elige la plataforma al apuntar una serie, una película o un anime.'))}
     ${played.some((m) => m.platform) ? sec('Dónde juegas', `<div class="list">${Object.entries(played.filter((m) => m.platform).reduce((a, m) => { (a[m.platform] ||= []).push(m); return a; }, {})).sort((a, b) => b[1].length - a[1].length).map(([n, l]) => `<div class="row"><span class="row-main">${esc(n)}</span><strong>${l.length} · ${f1n(l.reduce((a, m) => a + num(m.used), 0))} h</strong></div>`).join('')}</div>`) : ''}
     ${plats.length && unused.length ? none(`Sin usar en este periodo: ${esc(unused.join(', '))}.`) : ''}
-    ${sec('Lo mejor valorado', best.length ? `<div class="list">${best.map((m) => `<div class="row"><span class="row-main">${MTYPE[m.type].split(' ')[0]} ${esc(m.title)}</span><span>${'★'.repeat(m.rating)}</span></div>`).join('')}</div>` : none('Aún no hay nada con 4 o 5 estrellas en este periodo.'))}
+    ${sec('Lo mejor valorado', best.length ? `<div class="list">${best.map((m) => `<div class="row"><span class="row-main">${MTYPE[m.type].split(' ')[0]} ${esc(m.title)}</span>${rate.line(m.rating)}</div>`).join('')}</div>` : none(`Aún no hay nada con ${rate.cfg().stars === 10 ? '8 estrellas' : '4 estrellas'} o más en este periodo.`))}
     ${none('Los minutos, páginas y horas cuentan en la fecha en que terminas cada título; lo que está en curso suma en el periodo actual.')}`;
 }
 reg({
@@ -8446,12 +8593,19 @@ reg({
   'ocio.move'(el) { ost.at = addMonths(ost.at || today().slice(0, 7), Number(el.dataset.v) * (ost.by === 'mes' ? 1 : 12)); store.emit({ ui: true }); },
 });
 
+// Un plan sin gente apuntada, o compartido: se marca con su casilla
+globalThis.__planRow = (p) => { const X = globalThis.__shared; return `<div class="row"><label class="check-wrap"><input type="checkbox" ${p.sp ? `data-change="sh.plandone" ${X.at(p)} ${p.can ? '' : 'disabled'}` : `data-change="plan.done" data-id="${p.id}"`} ${p.done ? 'checked' : ''} aria-label="Hecho"><span class="check ${p.done ? 'on' : ''}"></span></label>
+        <button class="row-main" ${p.sp ? (p.can ? `data-act="sh.item2" ${X.at(p, 'plans')}` : 'disabled') : `data-act="plan.edit" data-id="${p.id}"`}><span class="row-title">${esc(p.title)}</span>${p.sp || p.date || p.pair || p.con?.length ? `<span class="row-meta">${[p.sp && X.tag(p), p.date && relDay(p.date), p.time, p.pair && 'En pareja', p.amigos && esc(m_utils.cap(globalThis.__withPeople(p).slice(2)))].filter(Boolean).join(' · ')}</span>` : ''}</button></div>`; };
+const planRow = globalThis.__planRow;
 const Leisure = {
   title: 'Ocio',
   render({ params }) {
     const tab = params[0] || 'cultura';
     let body = '';
     setTimeout(m_fichas.renew, 1500);
+    // Los planes están en Mi gente. Solo si ese módulo está apagado se quedan aquí, para que nadie los pierda de vista
+    const noPeople = !globalThis.__modOn('gente');
+    if (tab === 'planes' && !noPeople) { setTimeout(() => { if (/^#\/ocio\/planes/.test(location.hash)) location.replace('#/gente/amigos'); }, 0); return ''; }
     if (tab === 'vemos') return m_vemos.view();
     if (tab === 'stats') {
       body = leisureStats();
@@ -8460,8 +8614,7 @@ const Leisure = {
       const dated = plans.filter((p) => p.date && !p.done).sort((a, b) => a.date.localeCompare(b.date));
       const ideas = plans.filter((p) => !p.date && !p.done);
       const done = plans.filter((p) => p.done);
-      const row = (p) => `<div class="row"><label class="check-wrap"><input type="checkbox" ${p.sp ? `data-change="sh.plandone" ${X.at(p)} ${p.can ? '' : 'disabled'}` : `data-change="plan.done" data-id="${p.id}"`} ${p.done ? 'checked' : ''} aria-label="Hecho"><span class="check ${p.done ? 'on' : ''}"></span></label>
-        <button class="row-main" ${p.sp ? (p.can ? `data-act="sh.item2" ${X.at(p, 'plans')}` : 'disabled') : `data-act="plan.edit" data-id="${p.id}"`}><span class="row-title">${esc(p.title)}</span>${p.date || p.pair || p.con?.length ? `<span class="row-meta">${[p.sp && X.tag(p), p.date && relDay(p.date), p.time, p.pair && 'En pareja', p.amigos && esc(m_utils.cap(globalThis.__withPeople(p).slice(2)))].filter(Boolean).join(' · ')}</span>` : ''}</button></div>`;
+      const row = planRow;
       body = `<div class="quick-row"><button class="btn primary sm" data-act="plan.new">+ Plan</button>${X.addBtns('plans')}</div>
         <h3 class="section-title">📅 Agendados</h3>${dated.length ? `<div class="list">${dated.map(row).join('')}</div>` : '<p class="muted small">Ninguno con fecha.</p>'}
         <h3 class="section-title">💭 Ideas para algún día</h3>${ideas.length ? `<div class="list">${ideas.map(row).join('')}</div>` : '<p class="muted small">Apunta aquí planes que te apetezcan.</p>'}
@@ -8475,25 +8628,25 @@ const Leisure = {
           return `<h3 class="section-title">${l} <span class="muted small">(${list.length})</span></h3>
           ${list.length ? `<div class="list">${list.map((m) => `<div class="row media-row">${m_fichas.cover(m)}
             <button class="row-main" ${m.sp ? (m.can ? `data-act="sh.item2" ${X.at(m, 'media')}` : 'disabled') : `data-act="media.edit" data-id="${m.id}"`}><span class="row-title">${esc(m.title)}</span>
-            <span class="row-meta">${m.sp ? `${X.tag(m)} · ` : ''}${m_fichas.byline(m) || MTYPE[m.type].split(' ')[1]}${m.rating ? ` · ${'★'.repeat(m.rating)}` : ''}${m.notes ? ` · ${esc(m.notes)}` : ''}</span></button>
+            <span class="row-meta">${m.sp ? `${X.tag(m)} · ` : ''}${m_fichas.byline(m) || MTYPE[m.type].split(' ')[1]}${withWho.text(m) ? ` · ${esc(withWho.text(m))}` : ''}${m.rating ? ` · ${rate.line(m.rating)}` : ''}${m.notes ? ` · ${esc(m.notes)}` : ''}</span></button>
             ${k !== 'visto' && (!m.sp || m.can) ? `<button class="btn ghost sm" ${m.sp ? `data-act="sh.mnext" ${X.at(m)}` : `data-act="media.next" data-id="${m.id}"`}>${k === 'pendiente' ? '▶ Empezar' : '✓ Terminar'}</button>` : ''}</div>`).join('')}</div>` : ''}`;
         }).join('')}`;
     }
     return `
       <header class="page-head"><div><p class="eyebrow"><a href="#/inicio">Mi espacio</a></p><h1>${icon('ocio')} Ocio</h1></div></header>
-      ${tabs([{ id: 'cultura', label: 'Mi lista' }, { id: 'planes', label: 'Planes' }, { id: 'stats', label: 'Estadísticas' }], tab, 'ocio.tab')}
+      ${tabs([{ id: 'cultura', label: 'Mi lista' }, ...(noPeople ? [{ id: 'planes', label: 'Planes' }] : []), { id: 'stats', label: 'Estadísticas' }], tab, 'ocio.tab')}
       <div class="tab-body">${body}</div>${tab === 'cultura' ? forecastCard() : ''}${tab === 'planes' ? '' : m_fichas.credits([...store.all('media'), ...globalThis.__shared.list('media')])}`;
   },
 };
 function chipsFilter() {
-  return `<div class="seg small">${[['todos', 'Todo'], ['serie', 'Series'], ['peli', 'Pelis'], ['anime', 'Animes'], ['libro', 'Libros'], ['juego', 'Juegos']].map(([k, l]) => `<button type="button" class="${ui.mtype === k ? 'on' : ''}" data-act="media.filter" data-v="${k}">${l}</button>`).join('')}</div>`;
+  return `<div class="seg small">${[['todos', 'Todo'], ['serie', 'Series'], ['peli', 'Películas'], ['anime', 'Animes'], ['libro', 'Libros'], ['juego', 'Juegos']].map(([k, l]) => `<button type="button" class="${ui.mtype === k ? 'on' : ''}" data-act="media.filter" data-v="${k}">${l}</button>`).join('')}</div>`;
 }
 
 reg({
   'ocio.tab'(el) { location.hash = `#/ocio/${el.dataset.v}`; },
   'media.new'() { mediaEditor(); },
   // Quien entra con código busca y apunta igual que quien creó el espacio
-  'media.shared'(el) { const { s, id } = el.dataset, old = id ? m_share.recOf(s, 'media', id) : null; mediaEditor(old ? { ...old, id } : null, { con: m_share.whoOf(s), save: ({ id: x, ...r }) => m_share.edit(s, 'media', x || m_utils.uid(), r), del: () => m_share.edit(s, 'media', id, { deleted: true }) }); },
+  'media.shared'(el) { const { s, id } = el.dataset, old = id ? m_share.recOf(s, 'media', id) : null; mediaEditor(old ? { ...old, id, sp: s } : null, { sid: s, con: m_share.whoOf(s), save: ({ id: x, ...r }) => m_share.edit(s, 'media', x || m_utils.uid(), r), del: () => m_share.edit(s, 'media', id, { deleted: true }) }); },
   'media.edit'(el) { mediaEditor(store.get('media', el.dataset.id)); },
   'media.filter'(el) { ui.mtype = el.dataset.v; store.emit({ ui: true }); },
   'media.next'(el) {
@@ -8501,7 +8654,7 @@ reg({
     store.patch('media', m.id, { status: m.status === 'pendiente' ? 'encurso' : 'visto', ...(m.status === 'pendiente' ? { startDate: m.startDate || today() } : { endDate: today(), ...(num(m.total) ? { used: num(m.total) } : {}) }) });
     if (m.status === 'encurso') toast('¡Terminado! ¿Qué te pareció? Puedes valorarlo.', { emoji: MTYPE[m.type]?.split(' ')[0] || '🎬' });
   },
-  'plan.new'() { planEditor(); },
+  'plan.new'() { if (globalThis.__modOn('gente')) m_ui.actions['fr.free']({ dataset: {} }); else planEditor(); },
   'plan.edit'(el) { const p = store.get('plans', el.dataset.id); if ((p?.pair && globalThis.__pairPlan?.(p.id)) || (p?.amigos && globalThis.__friendPlan?.(p.id))) return; planEditor(p); },
 });
 regChange({
@@ -8840,7 +8993,7 @@ const __default = {
         <button class="btn ghost sm" data-act="welcome.sample">Cargar datos de ejemplo</button>
         <button class="btn ghost sm danger-text" data-act="data.reset">Borrar todos mis datos</button></div>`)}`)}
 
-      <footer class="bh-foot">${m_logo.full()}<p class="center small muted">BrainHouse · V3.5.0.0 · Hecha con cariño, sin culpa 💛</p>${m_fichas.about()}</footer>`;
+      <footer class="bh-foot">${m_logo.full()}<p class="center small muted">BrainHouse · V3.6.0.0 · Hecha con cariño, sin culpa 💛</p>${m_fichas.about()}</footer>`;
   },
 };
 
@@ -9121,6 +9274,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V3.6.0.0', 'Ocio: valora con 10 estrellas y con medias (7,5); en los Ajustes de Ocio puedes volver a 5 o a enteras, y lo ya valorado se pasa solo · Apunta con quién la viste: si compartes el ocio, a la otra persona también le sale, con tu nombre · Pega un enlace (TMDB, IMDb, Letterboxd, una librería…) y se rellenan los datos que falten y el cartel; si no está en ninguna base, el cartel se guarda en tu lista. También puedes poner una imagen tuya · Al buscar salen más resultados, y puedes añadir el año · «Pelis» pasa a ser «Películas» · «¿La vemos?»: «Ahora no» ya no las aparta un mes. Vuelven al elegir su género, en otra ronda o al día siguiente · Los planes están solo en Mi gente, con los que tenías sueltos en Ocio · Mi gente y Hoy: «Esta semana» es solo lo de esta semana; lo demás va en «Dentro de poco», con cuánto falta.'],
   ['V3.5.0.0', 'Ocio compartido: «¿La vemos?» Cada cual dice qué pelis le apetecen y salen las que os apetecen a los dos, por géneros · La cuenta común se planifica entre los dos, hasta 12 meses, y ya sale el % del sueldo · La compra: cuánto trae cada envase y a cómo sale el kilo, el litro o la unidad · Leer ticket: el botón se bloquea mientras lee · En la Espacial, «Escuadrón» en vez de «Constelación»'],
   ['V3.4.0.0', 'La compra: en «Comprar hoy» escribes directamente lo de hoy, o lo marcas, y la foto de la lista sale con un toque · Si no marcas nada, la foto es de toda la lista · Lo marcado para hoy lo veis los dos si compartís la compra · En la app de Android, la foto se guarda en la galería'],
   ['V3.3.0.0', 'Ocio: series, pelis, animes y videojuegos también se rellenan solos. Escribe el título, toca «Buscar cartel y datos» y elige: pone el cartel, el año y cuánto dura. En las series puedes apuntar la serie entera o una temporada, y te dice de qué va y en qué plataformas está en España. Lo que ya tenías escrito no se toca.'],
@@ -13745,12 +13899,14 @@ const MSET = {
   hogar: () => globalThis.__hogarSet(),
   cocina: () => globalThis.__cocinaSet(),
   estudio: () => globalThis.__opo.settingsHTML(),
+  ocio: () => { const { rate } = globalThis.__ocio, c = rate.cfg(), b = (k, v, l) => `<button type="button" class="chip-btn ${c[k] === v ? 'on' : ''}" aria-pressed="${c[k] === v}" data-act="ocio.rate" data-k="${k}" data-v="${v}">${l}</button>`;
+    return globalThis.__setSec('Valoraciones', `<p class="label">Cuántas estrellas</p><div class="chips">${b('stars', 10, 'De 10')}${b('stars', 5, 'De 5')}</div><p class="label">Medias estrellas</p><div class="chips">${b('half', true, `Sí (${c.stars === 10 ? '7,5' : '3,5'})`)}${b('half', false, 'No, enteras')}</div><small class="hint">Puedes cambiarlo cuando quieras: lo que ya tienes valorado se pasa solo.</small>`); },
 };
 globalThis.__modSetBtn = (r) => (MSET[r.name] && !globalThis.__isBasic?.() ? `<div class="stack"><button type="button" class="btn ghost" data-act="mset.open" data-m="${r.name}">⚙️ Ajustes</button></div>` : '');
-const SET_NAMES = { get salud() { return globalThis.__space() ? 'Enfermería' : 'Salud'; }, hoy: 'Hoy', rescate: 'Rescate', get gastos() { return globalThis.__eris.name(); }, gente: 'Mi gente', juego: 'Gamificación', agenda: 'Agenda', avisos: 'Avisos', ejercicio: 'Ejercicio', hogar: 'Hogar', estudio: 'Estudio', get cocina() { return globalThis.__name('cocina'); } };
+const SET_NAMES = { get salud() { return globalThis.__space() ? 'Enfermería' : 'Salud'; }, hoy: 'Hoy', rescate: 'Rescate', get gastos() { return globalThis.__eris.name(); }, gente: 'Mi gente', ocio: 'Ocio', juego: 'Gamificación', agenda: 'Agenda', avisos: 'Avisos', ejercicio: 'Ejercicio', hogar: 'Hogar', estudio: 'Estudio', get cocina() { return globalThis.__name('cocina'); } };
 globalThis.__setSec = (title, body) => `<section class="set-sec"><h4>${title}</h4>${body}</section>`;
 globalThis.__reopenSet = (m) => { const f = MSET[m]; if (f) m_ui.openSheet({ title: `⚙️ Ajustes de ${SET_NAMES[m]}`, body: f(), submit: 'Listo', onSubmit() {} }); };
-reg({ 'mset.open'(el) { globalThis.__reopenSet(el.dataset.m); } });
+reg({ 'ocio.rate'(el) { const { k, v } = el.dataset; globalThis.__ocio.rate.set({ [k]: k === 'stars' ? Number(v) : v === 'true' }); globalThis.__reopenSet('ocio'); }, 'mset.open'(el) { globalThis.__reopenSet(el.dataset.m); } });
 return { isBasic };
 })();
 
@@ -14224,6 +14380,7 @@ const pid = () => { if (!store.settings.pid) store.setSettings({ pid: uid() }); 
 const by = (r) => (r.bid ? { bid: word(r.bid), by: str(r.by, 30) } : {});
 const date = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
 const time = (v) => (/^\d{2}:\d{2}$/.test(v) ? v : null);
+const stars = (v) => Math.max(0, Math.min(5, Math.round((Number(v) || 0) * 1000) / 1000));
 const int = (v) => (Number(v) > 0 ? Math.round(Number(v)) : null);
 const eurNum = (v) => { const n = Number(v); return Number.isFinite(n) ? Math.round(Math.max(-1e9, Math.min(1e9, n)) * 100) / 100 : 0; };
 const face = (v) => (int(v) >= 1 && int(v) <= 5 ? int(v) : 0);
@@ -14255,7 +14412,7 @@ const SHAPE = {
   events: (r) => ({ ...by(r), title: str(r.title), date: date(r.date), endDate: date(r.endDate), time: time(r.time), duration: int(r.duration), important: !!r.important, location: str(r.location, 120), notes: long(r.notes, 4000) }),
   menus: (r) => ({ days: menuDays(r.days) }),
   recipes: (r) => ({ name: str(r.name, 120), servings: int(r.servings) || 2, minutes: int(r.minutes) || 0, ingText: long(r.ingText, 5000), notes: long(r.notes, 5000) }),
-  media: (r) => ({ where: r.where === 'cine' || r.where === 'casa' ? r.where : '', platform: str(r.platform, 30), type: word(r.type), title: str(r.title), ...(r.author ? { author: str(r.author, 120) } : {}), ...(int(r.year) ? { year: int(r.year) } : {}), ...(m_fichas.isCover(r.cover) ? { cover: r.cover } : {}), ...(m_fichas.SRC.test(r.src || '') ? { src: r.src } : {}), ...(int(r.temp) ? { temp: int(r.temp) } : {}), ...(Array.isArray(r.gen) ? { gen: m_fichas.gens(r.gen) } : {}), ...(r.genMine ? { genMine: true } : {}), status: word(r.status), rating: Math.min(5, int(r.rating) || 0), notes: long(r.notes, 2000), startDate: date(r.startDate), endDate: date(r.endDate), total: str(r.total, 12), used: str(r.used, 12) }),
+  media: (r) => ({ where: r.where === 'cine' || r.where === 'casa' ? r.where : '', platform: str(r.platform, 30), type: word(r.type), title: str(r.title), ...(r.author ? { author: str(r.author, 120) } : {}), ...(int(r.year) ? { year: int(r.year) } : {}), ...(m_fichas.isCover(r.cover) ? { cover: r.cover } : {}), ...(m_fichas.SRC.test(r.src || '') ? { src: r.src } : {}), ...(m_utils.linkOf(r.web) ? { web: str(m_utils.linkOf(r.web), 600) } : {}), ...(int(r.temp) ? { temp: int(r.temp) } : {}), ...(Array.isArray(r.gen) ? { gen: m_fichas.gens(r.gen) } : {}), ...(r.genMine ? { genMine: true } : {}), status: word(r.status), rating: stars(r.rating), ...(Array.isArray(r.quien) ? { quien: m_fichas.withOf(r.quien) } : {}), notes: long(r.notes, 2000), startDate: date(r.startDate), endDate: date(r.endDate), total: str(r.total, 12), used: str(r.used, 12) }),
   plans: (r) => ({ title: str(r.title), date: date(r.date), time: time(r.time), notes: long(r.notes, 2000), done: !!r.done, ...(r.pair ? { pair: true, idea: word(r.idea), by: str(r.by, 30), ...(int(r.num) ? { num: Math.min(99999, int(r.num)) } : {}), ...(face(r.rate?.o) || face(r.rate?.g) ? { rate: { ...(face(r.rate.o) ? { o: face(r.rate.o) } : {}), ...(face(r.rate.g) ? { g: face(r.rate.g) } : {}) } } : {}), ...(Array.isArray(r.steps) ? { steps: r.steps.slice(0, 30).map((x) => ({ id: word(x?.id), text: str(x?.text, 120), day: date(x?.day) || '', time: time(x?.time) || '', who: ['o', 'g'].includes(x?.who) ? x.who : '', done: !!x?.done })) } : {}) } : {}) }),
   meta: (r) => ({ name: str(r.name, 40), ...(Array.isArray(r.on) ? { on: r.on.slice(0, 20).map(word) } : {}) }),
   bills: (r) => ({ ...(r.who ? { who: str(r.who, 30) } : {}), name: str(r.name, 60), amount: eurNum(r.amount), month: ym(r.month), ...(r.pid ? { pid: word(r.pid) } : {}) }),
@@ -14422,7 +14579,7 @@ async function send(sp, since, changes) {
 }
 async function syncSpace(sp) {
   const before = JSON.stringify(cacheOf(sp.sid));
-  if (cacheOf(sp.sid).v !== 6) putCache(sp.sid, { ...cacheOf(sp.sid), seq: 0, v: 6 }); // con colecciones nuevas, se pide todo una vez
+  if (cacheOf(sp.sid).v !== 7) putCache(sp.sid, { ...cacheOf(sp.sid), seq: 0, v: 7 }); // con colecciones nuevas, se pide todo una vez
   try {
     publishMine(spaceById(sp.sid) || sp);
     if (sp.role === 'reader') {
@@ -14637,7 +14794,7 @@ const F = (k, label, type = 'text') => ({ k, label, type });
 const KINDS = {
   events: { title: 'Eventos y citas', fields: [F('title', 'Nombre'), F('date', 'Día', 'date'), F('time', 'Hora', 'time'), F('duration', 'Duración (min)', 'number'), F('location', 'Lugar'), F('notes', 'Notas', 'area')], need: ['title', 'date'], label: (r) => r.title, meta: (r) => [r.date && fmtShort(r.date), r.time, r.location].filter(Boolean).join(' · '), sort: (r) => `${r.date} ${r.time || ''}` },
   recipes: { title: 'Recetas', fields: [F('name', 'Nombre'), F('servings', 'Raciones', 'number'), F('minutes', 'Tiempo (minutos)', 'number'), F('ingText', 'Ingredientes (uno por línea)', 'area'), F('notes', 'Preparación y notas', 'area')], need: ['name'], label: (r) => r.name, meta: (r) => `${r.minutes ? `${r.minutes} min · ` : ''}${r.servings} raciones`, sort: (r) => r.name },
-  media: { title: 'Ocio', fields: [F('title', 'Título'), F('type', 'Tipo', { serie: 'Serie', peli: 'Peli', anime: 'Anime', libro: 'Libro', juego: 'Videojuego' }), F('status', 'Estado', MSTAT), F('notes', 'Notas', 'area')], need: ['title'], label: (r) => r.title, meta: (r) => [MSTAT[r.status], r.notes].filter(Boolean).join(' · '), sort: (r) => r.title },
+  media: { title: 'Ocio', fields: [F('title', 'Título'), F('type', 'Tipo', { serie: 'Serie', peli: 'Película', anime: 'Anime', libro: 'Libro', juego: 'Videojuego' }), F('status', 'Estado', MSTAT), F('notes', 'Notas', 'area')], need: ['title'], label: (r) => r.title, meta: (r) => [MSTAT[r.status], r.notes].filter(Boolean).join(' · '), sort: (r) => r.title },
   plans: { title: 'Planes', fields: [F('title', 'Plan'), F('date', 'Día (opcional)', 'date'), F('time', 'Hora', 'time'), F('notes', 'Notas', 'area'), F('done', 'Estado', { '': 'Por hacer', 1: 'Hecho' })], need: ['title'], label: (r) => `${r.done ? '✓ ' : ''}${r.title}`, meta: (r) => [r.date ? fmtShort(r.date) : 'Sin día', r.time, r.pair && 'En pareja', r.done && 'Hecho'].filter(Boolean).join(' · '), sort: (r) => `${r.done ? 1 : 0}${r.date || '9'}` },
 };
 const plusDays = (d, n) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
@@ -14683,6 +14840,8 @@ reg({
   },
 });
 
+// Con quién comparto yo el ocio (y, con él, los planes sueltos)
+const leisureWith = () => spaces().filter((sp) => sp.role === 'owner' && sp.leisure).map((sp) => whoOf(sp.sid));
 const guests = () => spaces().filter((sp) => sp.role !== 'owner');
 // Cada cosa compartida, en su módulo: [interruptor, colecciones, módulo]
 const ZONES = [
@@ -14967,7 +15126,7 @@ window.__sharedRecipes = () => guests().flatMap((sp) => {
   const from = listOf(sp.sid, 'members').map((m) => m.name).find((n) => norm(n) !== norm(store.settings.name || '')) || nameOf(sp);
   return listOf(sp.sid, 'recipes').map((r) => ({ ...r, key: `sh:${sp.sid}:${r.id}`, from }));
 });
-return { View, shareField, spaces, guests, targets, pid, seen, listOf, recOf, edit, whoOf, whoSees, flagOn, patchSpace, spaceById };
+return { View, shareField, spaces, guests, targets, pid, seen, listOf, recOf, edit, whoOf, leisureWith, whoSees, flagOn, patchSpace, spaceById };
 })();
 
 // ===== V3.5 · LO PREVISTO EN LA ESTACIÓN (la cuenta común, hasta 12 meses vista) =====
@@ -15153,15 +15312,16 @@ reg({
 });
 return { month, mine, waitRow, potCard, ahead, prepBtn, plans, prep };
 })();
-// ===== V3.5 · ¿LA VEMOS? (elegir peli entre los dos) =====
-// Las pelis pendientes de lo compartido, una a una: «Me apetece» o «Ahora no». Salen las que apetecen a los dos.
-// Al espacio solo viajan los síes (`votos/<peli>-<o|g>`). Un «ahora no» no sale nunca de mis datos (`settings.vemos.no`) y descansa un mes.
+// ===== V3.5 · ¿LA VEMOS? (elegir película entre los dos) =====
+// Las películas pendientes de lo compartido, una a una: «Me apetece» o «Ahora no». Salen las que apetecen a los dos.
+// Al espacio solo viajan los síes (`votos/<peli>-<o|g>`). Un «ahora no» no sale nunca de mis datos (`settings.vemos.no`) y vale solo para esa ronda (V3.6):
+// ese día y con ese filtro. Si luego se elige su género, vuelve a salir; al día siguiente, también.
 const m_vemos = (() => {
 const { store } = m_store;
-const { esc, today, addDays } = m_utils;
+const { esc, today } = m_utils;
 const { reg, regChange, toast } = m_ui;
 const { svg } = m_icons;
-const gx = () => window.__gx, REST = 30;
+const gx = () => window.__gx;
 const set = () => store.settings.vemos || {}, save = (p) => store.setSettings({ vemos: { ...set(), ...p } });
 const ui = { sid: '', gen: new Set(), info: {}, last: '' };
 
@@ -15172,13 +15332,16 @@ const role = (sp) => (sp.role === 'owner' ? 'o' : sp.role === 'editor' ? 'g' : '
 const VIS = ['peli', 'serie', 'anime'];
 const items = (sp) => (sp.role === 'owner' ? store.all('media') : gx().listOf(sp.sid, 'media')).filter((m) => (set().all ? VIS.includes(m.type) : m.type === 'peli') && m.status !== 'encurso' && m.status !== 'visto');
 const yes = (sp, r) => new Set(gx().listOf(sp.sid, 'votos').filter((v) => v.id.endsWith(`-${r}`)).map((v) => v.m));
-const noes = () => Object.fromEntries(Object.entries(set().no || {}).filter(([, d]) => d > addDays(today(), -REST)));
+// { peli: { d: día, g: [filtros con los que dije que no] } }
+const key = () => [...ui.gen].sort().join('+');
+const noes = () => Object.fromEntries(Object.entries(set().no || {}).filter(([, x]) => x?.d === today() && Array.isArray(x.g)));
+const noNow = (k = key()) => Object.fromEntries(Object.entries(noes()).filter(([, x]) => x.g.includes(k)));
 const has = (m, g) => (g === 'romcom' ? ['romance', 'comedia'].every((x) => m.gen?.includes(x)) : m.gen?.includes(g));
 const fits = (m) => !ui.gen.size || [...ui.gen].some((g) => has(m, g));
 // Cada día en otro orden, pero el mismo todo el día
 const seed = (t) => { let h = 7; for (const c of t + today()) h = (h * 31 + c.charCodeAt(0)) | 0; return h; };
-function state(sp) {
-  const all = items(sp), r = role(sp), mine = r ? yes(sp, r) : new Set(), other = yes(sp, r === 'o' ? 'g' : 'o'), no = noes();
+function state(sp, k) {
+  const all = items(sp), r = role(sp), mine = r ? yes(sp, r) : new Set(), other = yes(sp, r === 'o' ? 'g' : 'o'), no = noNow(k);
   return { all, mine, no, deck: r ? all.filter((m) => !mine.has(m.id) && !no[m.id]).sort((a, b) => seed(a.id) - seed(b.id)) : [], both: all.filter((m) => (r ? mine.has(m.id) : yes(sp, 'o').has(m.id)) && other.has(m.id)) };
 }
 const tonight = (sp) => { const v = gx().listOf(sp.sid, 'votos').find((x) => x.id === 'hoy'); return v?.d === today() ? items(sp).find((m) => m.id === v.m) || null : null; };
@@ -15186,9 +15349,9 @@ const tonight = (sp) => { const v = gx().listOf(sp.sid, 'votos').find((x) => x.i
 // La puerta, en «Mi lista». Solo si hay con quién y algo que elegir
 function door() {
   const sp = space(); if (!sp) return '';
-  const s = state(sp); if (!s.all.length) return '';
+  const s = state(sp, ''); if (!s.all.length) return '';
   const now = tonight(sp);
-  return `<a class="card vm-door" href="#/ocio/vemos"><span class="vm-pop" aria-hidden="true">🍿</span><span class="row-main"><strong>¿La vemos?</strong><span class="small muted">${now ? `Hoy toca: ${esc(now.title)}` : [s.both.length && `Coincidís en ${s.both.length}`, s.deck.length && `${s.deck.length} por mirar`].filter(Boolean).join(' · ') || `Elegid peli con ${esc(m_share.whoOf(sp.sid))}`}</span></span>${svg('right')}</a>`;
+  return `<a class="card vm-door" href="#/ocio/vemos"><span class="vm-pop" aria-hidden="true">🍿</span><span class="row-main"><strong>¿La vemos?</strong><span class="small muted">${now ? `Hoy toca: ${esc(now.title)}` : [s.both.length && `Coincidís en ${s.both.length}`, s.deck.length && `${s.deck.length} por mirar`].filter(Boolean).join(' · ') || `Elegid película con ${esc(m_share.whoOf(sp.sid))}`}</span></span>${svg('right')}</a>`;
 }
 
 const mins = (m) => (Number(m.total) > 0 ? m_fichas.hm(Math.round(Number(String(m.total).replace(',', '.')) * 60)) : '');
@@ -15211,7 +15374,7 @@ function cardHtml(m, n) {
 }
 function view() {
   const sp = space(), head = `<header class="page-head"><div><p class="eyebrow"><a href="#/ocio">Ocio</a></p><h1>¿La vemos?</h1></div></header>`;
-  if (!sp) return `${head}${m_ui.empty('🍿', 'Para elegir entre los dos, comparte tu ocio con alguien. Las pelis pendientes saldrán aquí solas.', '<a class="btn primary" href="#/compartido">Ir a Compartido</a>')}`;
+  if (!sp) return `${head}${m_ui.empty('🍿', 'Para elegir entre los dos, comparte tu ocio con alguien. Las películas pendientes saldrán aquí solas.', '<a class="btn primary" href="#/compartido">Ir a Compartido</a>')}`;
   const who = esc(m_share.whoOf(sp.sid)), s = state(sp), r = role(sp), deck = s.deck.filter(fits), both = s.both.filter(fits), now = tonight(sp), sps = spaces();
   setTimeout(() => { m_fichas.renew(); near(); }, 1200);
   const match = (m) => `<div class="row media-row">${m_fichas.cover(m)}<span class="row-main"><span class="row-title">${esc(m.title)}</span><span class="row-meta">${meta(m)}</span></span>${r ? `<button type="button" class="btn soft sm" data-act="vm.hoy" data-id="${esc(m.id)}">Esta</button>` : ''}</div>`;
@@ -15220,11 +15383,11 @@ function view() {
     ${sps.length > 1 ? `<div class="chips">${sps.map((x) => `<button type="button" class="chip-btn ${x === sp ? 'on' : ''}" aria-pressed="${x === sp}" data-act="vm.sp" data-v="${x.sid}">Con ${esc(m_share.whoOf(x.sid))}</button>`).join('')}</div>` : ''}
     ${now ? `<section class="card vm-hoy"><p class="label">Hoy toca</p><div class="fi-now">${m_fichas.cover(now, 'big')}<div class="fi-side"><strong>${esc(now.title)}</strong><span class="small muted">${meta(now)}</span>${r ? `<div class="quick-row"><button type="button" class="btn primary sm" data-act="vm.vista" data-id="${esc(now.id)}">Ya la hemos visto</button><button type="button" class="btn ghost sm" data-act="vm.otra">Mejor otra</button></div>` : ''}</div></div></section>` : ''}
     ${s.all.length ? genres(s.all) : ''}
-    ${!s.all.length ? m_ui.empty('🍿', `No hay ${set().all ? 'nada pendiente' : 'pelis pendientes'} en lo compartido. Añadid las que os llamen y volved.`, '<a class="btn primary" href="#/ocio">Ir a la lista</a>')
+    ${!s.all.length ? m_ui.empty('🍿', `No hay ${set().all ? 'nada pendiente' : 'películas pendientes'} en lo compartido. Añadid las que os llamen y volved.`, '<a class="btn primary" href="#/ocio">Ir a la lista</a>')
       : deck.length ? `<section class="vm-deck">${cardHtml(deck[0], deck.length)}</section>`
-      : r ? `<section class="card vm-fin"><h2>Ya las has mirado todas</h2><p class="muted">${both.length ? 'Abajo tenéis las que os apetecen a los dos.' : ui.gen.size ? 'De este género, de momento no coincidís. Probad con otro.' : `De momento no coincidís en ninguna. En cuanto ${who} mire las suyas, saldrán aquí.`}</p></section>` : ''}
+      : r ? `<section class="card vm-fin"><h2>Ya las has mirado todas</h2><p class="muted">${both.length ? 'Abajo tenéis las que os apetecen a los dos.' : ui.gen.size ? 'De este género, de momento no coincidís. Probad con otro.' : `De momento no coincidís en ninguna. En cuanto ${who} mire las suyas, saldrán aquí.`}</p>${s.all.some((m) => s.no[m.id] && fits(m)) ? '<button type="button" class="btn soft" data-act="vm.ronda">Otra ronda</button>' : ''}</section>` : ''}
     ${both.length ? `<section class="block"><h3 class="section-title">Os apetecen a los dos <span class="muted small">(${both.length})</span></h3>${r && both.length > 1 ? '<button type="button" class="btn primary wide" data-act="vm.azar">🎲 Elegid por nosotros</button>' : ''}<div class="list">${both.map(match).join('')}</div></section>` : ''}
-    ${r && mineL.length ? `<details class="card er-fold"><summary>Lo que he dicho yo (${mineL.length})</summary><div class="er-fold-in"><p class="small muted">Solo lo ves tú. Toca para cambiar de idea.</p><div class="list">${mineL.map((m) => `<div class="row mini"><span class="row-main"><span class="row-title">${esc(m.title)}</span></span><button type="button" class="btn ${s.mine.has(m.id) ? 'soft' : 'ghost'} sm" data-act="vm.flip" data-id="${esc(m.id)}" aria-label="${esc(m.title)}: ${s.mine.has(m.id) ? 'me apetece' : 'ahora no'}. Toca para cambiarlo">${s.mine.has(m.id) ? '♥ Me apetece' : 'Ahora no'}</button></div>`).join('')}</div></div></details>` : ''}
+    ${r && mineL.length ? `<details class="card er-fold"><summary>Lo que he dicho yo (${mineL.length})</summary><div class="er-fold-in"><p class="small muted">Solo lo ves tú. Toca para cambiar de idea. «Ahora no» vale para este rato: vuelven si eliges su género, en otra ronda o mañana.</p><div class="list">${mineL.map((m) => `<div class="row mini"><span class="row-main"><span class="row-title">${esc(m.title)}</span></span><button type="button" class="btn ${s.mine.has(m.id) ? 'soft' : 'ghost'} sm" data-act="vm.flip" data-id="${esc(m.id)}" aria-label="${esc(m.title)}: ${s.mine.has(m.id) ? 'me apetece' : 'ahora no'}. Toca para cambiarlo">${s.mine.has(m.id) ? '♥ Me apetece' : 'Ahora no'}</button></div>`).join('')}</div></div></details>` : ''}
     <label class="toggle vm-all"><input type="checkbox" data-change="vm.all" ${set().all ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">También series y animes</span></label>
     ${m_fichas.credits(s.all)}`;
 }
@@ -15232,9 +15395,9 @@ function view() {
 // ---------- Votar ----------
 function vote(id, v) {
   const sp = space(), r = sp && role(sp); if (!r) return;
-  const no = { ...noes() }; delete no[id];
+  const no = { ...noes() }, k = key(), said = no[id]?.g || []; delete no[id];
   const was = yes(sp, r).has(id);
-  if (v === 0) no[id] = today();
+  if (v === 0) no[id] = { d: today(), g: [...new Set([...said, k])].slice(0, 20) };
   if (v !== 1 && was) gx().putMoney(sp.sid, 'votos', `${id}-${r}`, { deleted: true });
   save({ no });
   if (v === 1) {
@@ -15254,13 +15417,16 @@ reg({
   'vm.flip'(el) { const sp = space(), id = el.dataset.id; vote(id, yes(sp, role(sp)).has(id) ? 0 : 1); },
   'vm.gen'(el) { const g = el.dataset.v; if (!g) ui.gen.clear(); else if (ui.gen.has(g)) ui.gen.delete(g); else ui.gen.add(g); store.emit({ ui: true }); },
   'vm.sp'(el) { ui.sid = el.dataset.v; ui.last = ''; store.emit({ ui: true }); },
+  'vm.ronda'() { const k = key(), no = noes(); ui.last = ''; save({ no: Object.fromEntries(Object.entries(no).map(([id, x]) => [id, { ...x, g: x.g.filter((g) => g !== k) }]).filter(([, x]) => x.g.length)) }); },
   'vm.hoy'(el) { pick(el.dataset.id); },
   'vm.azar'() { const l = state(space()).both.filter(fits), old = tonight(space())?.id, rest = l.filter((m) => m.id !== old), m = (rest.length ? rest : l)[Math.floor(Math.random() * (rest.length || l.length))]; if (!m) return; pick(m.id); toast(`Hoy toca: ${m.title}.`, { emoji: '🎲' }); },
   'vm.otra'() { pick(''); },
   'vm.vista'(el) {
     const id = el.dataset.id, sp = space(), m = items(sp).find((x) => x.id === id); if (!m) return;
-    done(id, { status: 'visto', endDate: today(), ...(m.total ? { used: m.total } : {}) }); pick('');
-    toast('¡Una menos! Podéis valorarla en la lista.', { emoji: '🎬', undo: () => { done(id, { status: 'pendiente', endDate: null, used: m.used || '' }); pick(id); } });
+    // La han visto los dos: se apunta con quién
+    const W = globalThis.__ocio.withWho, x = sp.role === 'owner' ? m : { ...m, sp: sp.sid }, quien = W.read({ con: [m_share.whoOf(sp.sid), ...W.names(x)] }, x);
+    done(id, { status: 'visto', endDate: today(), quien, ...(m.total ? { used: m.total } : {}) }); pick('');
+    toast('¡Una menos! Podéis valorarla en la lista.', { emoji: '🎬', undo: () => { done(id, { status: 'pendiente', endDate: null, quien: m.quien || [], used: m.used || '' }); pick(id); } });
   },
   async 'vm.info'(el) {
     const id = el.dataset.id, m = items(space()).find((x) => x.id === id); if (!m?.src) return;
@@ -15379,26 +15545,30 @@ function softWishes() {
 }
 // «Ya está» en un cumpleaños o un aniversario: antes de su día, descansa hasta que llegue; el mismo día, hasta el año que viene
 const greeted = (x) => { const v = x.emoji && store.get('people', x.pid)?.ok?.[x.kind]; return !!v && v.date === x.date && (v.on === x.date || x.date !== today()); };
-function weekItems() {
+// «Esta semana» es de hoy al domingo. Lo que viene después (los próximos siete días, y los cumpleaños con la antelación elegida) va aparte
+const sunday = () => addDays(m_utils.weekStart(today()), 6);
+function soonItems() {
   const limit = Math.max(7, Number(cfg().days) || 7);
   return between(0, limit).filter((x) => (x.emoji || diffDays(today(), x.date) <= 7) && !greeted(x));
 }
 const when = (d) => (d === today() ? 'Hoy' : d === addDays(today(), 1) ? 'Mañana' : cap(fmtShort(d)));
+// En lo que se puede marcar, también cuánto falta: así no parece de ya
+const far = (d) => (diffDays(today(), d) > 1 ? `${when(d)} · en ${diffDays(today(), d)} días` : when(d));
 const phrase = (x) => (x.emoji ? `${x.emoji} ${x.title}` : x.kind === 'cosa' ? `${x.title}. ¿Preguntas qué tal?` : x.title);
 const laterRow = (x) => `<a class="row gt-row" href="#/gente/${x.pid}"><span class="time-pill">${when(x.date)}</span><span class="row-main"><span class="row-title">${esc(phrase(x))}</span></span></a>`;
 // Todos los recordatorios, iguales: qué, cuándo y «Ya está»
 const askRow = (pid, title, meta, attrs) => `<div class="row gt-row"><a class="row-main" href="#/gente/${pid}"><span class="row-title">${title}</span><span class="row-meta">${meta}</span></a><button type="button" class="btn soft sm" ${attrs}>Ya está 💛</button></div>`;
-const itemRow = (x) => askRow(x.pid, esc(phrase(x)), when(x.date), `data-act="gt.ok" data-id="${x.pid}" data-k="${x.kind}" data-i="${x.id}" data-d="${x.date}"`);
+const itemRow = (x) => askRow(x.pid, esc(phrase(x)), far(x.date), `data-act="gt.ok" data-id="${x.pid}" data-k="${x.kind}" data-i="${x.id}" data-d="${x.date}"`);
 const wishRow = ({ p, w }) => askRow(p.id, `Me gustaría ${VERB[w.action]} a ${esc(p.name)}`, FREQ[w.freq], `data-act="gt.done" data-id="${p.id}" data-w="${w.id}"`);
 
 // ---------- tarjeta en Hoy ----------
 function todayCard() {
   if (!on() || !cfg().hoy) return '';
   // Lo de hoy, siempre; de lo demás, poco: una propuesta, un «me gustaría» y lo siguiente. El resto está en Mi gente
-  const dated = weekItems(), now = dated.filter((x) => x.date === today()), rest = [m_pair.todayRow() || m_friends.todayRow(), ...softWishes().map(wishRow).slice(0, 1), ...dated.filter((x) => x.date !== today()).map(itemRow)].filter(Boolean);
+  const dated = soonItems(), now = dated.filter((x) => x.date === today()), rest = [m_pair.todayRow() || m_friends.todayRow(), ...softWishes().map(wishRow).slice(0, 1), ...dated.filter((x) => x.date !== today()).map(itemRow)].filter(Boolean);
   if (!now.length && !rest.length) return '';
   const show = rest.slice(0, Math.max(1, 3 - now.length)), more = rest.length - show.length + Math.max(0, softWishes().length - 1);
-  return `<section class="block gt-today"><h3 class="section-title">💛 Esta semana con tu gente</h3><div class="list">${now.map(itemRow).join('')}${show.join('')}</div>${more ? `<p class="small more-note"><a href="#/gente">Y ${more} más en ${esc(globalThis.__name('gente'))}</a></p>` : ''}</section>`;
+  return `<section class="block gt-today"><h3 class="section-title">💛 Con tu gente</h3><div class="list">${now.map(itemRow).join('')}${show.join('')}</div>${more ? `<p class="small more-note"><a href="#/gente">Y ${more} más en ${esc(globalThis.__name('gente'))}</a></p>` : ''}</section>`;
 }
 
 // ---------- editores ----------
@@ -15510,11 +15680,13 @@ const View = {
     if (tab === 'pareja' && params[1] === 'hitos') return m_pair.hitosView();
     if (tab === 'pareja' && params[1] === 'mensajitos') return m_pair.notesView();
     if (tab === 'pareja') return `${head('💛 Mi gente', '#/inicio', 'Mi espacio', '')}${bar}<div class="tab-body">${m_pair.view()}</div>`;
-    const week = weekItems(), soft = softWishes(), ids = new Set(week.map((x) => x.pid + x.date + x.title));
+    const near = soonItems(), week = near.filter((x) => x.date <= sunday()), soon = near.filter((x) => x.date > sunday()), soft = softWishes(), ids = new Set(near.map((x) => x.pid + x.date + x.title));
     const later = between(8, 60).filter((x) => !ids.has(x.pid + x.date + x.title));
     const list = people();
     return `${head('💛 Mi gente', '#/inicio', 'Mi espacio', '<button class="btn primary sm" data-act="gt.new">+ Persona</button>')}${bar}
-      ${week.length || soft.length || m_pair.todayRow() ? `<section class="block"><h3 class="section-title">Esta semana</h3><div class="list">${week.map(itemRow).join('')}${soft.map(wishRow).join('')}${m_pair.todayRow()}</div></section>` : ''}
+      ${week.length ? `<section class="block"><h3 class="section-title">Esta semana</h3><div class="list">${week.map(itemRow).join('')}</div></section>` : ''}
+      ${soft.length || m_pair.todayRow() ? `<section class="block"><h3 class="section-title">Cuando te apetezca</h3><div class="list">${soft.map(wishRow).join('')}${m_pair.todayRow()}</div></section>` : ''}
+      ${soon.length ? `<section class="block"><h3 class="section-title">Dentro de poco</h3><div class="list">${soon.map(itemRow).join('')}</div></section>` : ''}
       ${list.length ? m_friends.card() : ''}
       ${later.length ? `<section class="block"><h3 class="section-title">Más adelante</h3><div class="list">${later.slice(0, 12).map(laterRow).join('')}</div></section>` : ''}
       ${list.length ? m_circles.block(list) : empty('💛', 'Un sitio para cuidar a tu gente: cumpleaños, cosas que quieres preguntar y ganas de llamar.', '<button class="btn primary" data-act="gt.new">Añadir a alguien</button>')}${m_pair.offer()}`;
@@ -15694,7 +15866,7 @@ reg({
 return { all, of, members, picker, bind, read, block, view, tags, personField, readPerson };
 })();
 // ===== V2.48 · PAREJA (dentro de Mi gente) =====
-// Ideas para citas y planes, un sorteo y una sugerencia suave. Lo que se elige es un plan normal: sale en Ocio › Planes y en la Agenda.
+// Ideas para citas y planes, un sorteo y una sugerencia suave. Lo que se elige es un plan normal: sale en la Agenda.
 const m_pair = (() => {
 const { store } = m_store;
 const { esc, uid, at, today, addDays, diffDays, weekday, dayOfMonth, daysInMonth, monthKey, addMonths, fmtShort, relDay, plural, cap } = m_utils;
@@ -16151,7 +16323,7 @@ function ideaEditor(i = null) {
       if (day) addPlan({ title, date: day, time: o.time || null, notes: ch.notes, idea: id });
       ui.tab = 'nuestras'; store.emit({ ui: true });
       const w = space() && who();
-      toast(!day ? 'Apuntada. Ya entra en el sorteo.' : day < today() ? 'Apuntada. Cuéntanos qué tal fue en Pareja.' : `¡Cita apuntada! Está en Planes y en la Agenda${w ? `, también para ${w}` : ''}.`, { emoji: '💞' });
+      toast(!day ? 'Apuntada. Ya entra en el sorteo.' : day < today() ? 'Apuntada. Cuéntanos qué tal fue en Pareja.' : `¡Cita apuntada! Está en Pareja y en la Agenda${w ? `, también para ${w}` : ''}.`, { emoji: '💞' });
       return true;
     },
   });
@@ -16295,7 +16467,7 @@ function planSheet(i) {
     body: `${field('Plan', `<input name="title" maxlength="120" required value="${esc(i.title)}">`)}
       <div class="chips">${days.map(([d, l]) => `<button type="button" class="chip-btn" data-act="pair.day" data-v="${d}">${l}</button>`).join('')}</div>
       <div class="grid2">${field('Día', `<input type="date" name="date" min="${t}" value="${next(6)}">`)}${field('Hora (opcional)', '<input type="time" name="time">')}</div>
-      <small class="hint">Sin día, se queda como idea en Planes.</small>
+      <small class="hint">Sin día, se queda en Pareja para más adelante.</small>
       ${stepsField([], target() ? 'g' : 'o')}
       ${field('Notas', `<input name="notes" value="${esc(i.notes || '')}">`)}`,
     onOpen(form) { const d = form.elements.date, draw = () => form.querySelectorAll('[data-act="pair.day"]').forEach((b) => b.classList.toggle('on', b.dataset.v === d.value)); d.addEventListener('change', draw); draw(); },
@@ -16305,7 +16477,7 @@ function planSheet(i) {
       addPlan({ title, date: o.date || null, time: o.date ? o.time || null : null, notes: o.notes || '', idea: i.id, steps: readSteps(o) });
       ui.pick = ''; store.emit({ ui: true });
       const w = space() && who();
-      toast(o.date ? `¡Cita apuntada! Está en Planes y en la Agenda${w ? `, también para ${w}` : ''}.` : 'Guardada en Planes, sin día.', { emoji: '💞' });
+      toast(o.date ? `¡Cita apuntada! Está en Pareja y en la Agenda${w ? `, también para ${w}` : ''}.` : 'Guardada en Pareja, sin día.', { emoji: '💞' });
     },
   });
 }
@@ -16401,7 +16573,7 @@ const offer = () => (cfg().pareja === undefined && !space() ? `<section class="c
 return { on, view, notesView, hitosView, todayRow, settingsHTML, offer, shareWith, PRICE, PLACE, DUR, nameIn };
 })();
 // ===== V2.52 · PLANES CON AMIGOS (dentro de Mi gente) =====
-// Una tarjeta con un plan al azar y con quién hacerlo. Lo que se elige es un plan normal: sale en Ocio › Planes y en la Agenda.
+// Una tarjeta con un plan al azar y con quién hacerlo. Lo que se elige es un plan normal: sale en la Agenda. Aquí van también los planes sueltos que antes estaban en Ocio (V3.6).
 // Es cosa mía: las ideas y estos planes no se comparten con nadie, tampoco con «Compartir todo» (scopeOn, 34_compartido.js).
 const m_friends = (() => {
 const { store } = m_store;
@@ -16458,6 +16630,10 @@ const undated = () => plansOf().filter((p) => !p.date && !p.done);
 const waiting = () => plansOf().filter((p) => p.date && p.date < today() && !p.done).sort((a, b) => byDay(b, a));
 const lived = () => plansOf().filter((p) => p.done).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 const lastWith = (pid) => plansOf().filter((p) => p.date && (!pid || p.con?.includes(pid))).map((p) => p.date).sort().at(-1) || '';
+// Los planes sueltos (sin gente apuntada) y los que comparten conmigo. Las citas están en Pareja
+const loose = () => [...store.all('plans', (p) => !p.amigos && !p.pair), ...globalThis.__shared.list('plans').filter((p) => !p.pair)].sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
+// Con quién comparto yo el ocio: esos planes los ve
+const sees = () => m_share.leisureWith();
 const names = (p) => (p.con || []).map((id) => store.get('people', id)?.name).filter(Boolean);
 const join = (l) => (l.length > 3 ? `${l.slice(0, 2).join(', ')} y ${l.length - 2} más` : l.length > 1 ? `${l.slice(0, -1).join(', ')} y ${l.at(-1)}` : l[0] || '');
 globalThis.__withPeople = (p) => { const l = p.amigos ? names(p) : []; return l.length ? `, con ${join(l)}` : ''; };
@@ -16506,7 +16682,7 @@ function drawBox() {
 }
 // El botón de Mi gente: dentro está todo (sacar un plan, las ideas y lo que ya habéis hecho)
 function card() {
-  const next = upcoming()[0], ask = waiting().length, sub = ask ? `${plural(ask, 'plan', 'planes')} por confirmar: ¿qué tal fue?` : next ? `${cap(relDay(next.date))}: ${next.title}` : 'Saca un plan, mira las ideas o lo que ya habéis hecho';
+  const next = [...upcoming(), ...loose().filter((p) => p.date >= today() && !p.done)].sort(byDay)[0], ask = waiting().length, sub = ask ? `${plural(ask, 'plan', 'planes')} por confirmar: ¿qué tal fue?` : next ? `${cap(relDay(next.date))}: ${next.title}` : 'Saca un plan, mira las ideas o lo que ya habéis hecho';
   return `<a class="fr-door" href="#/gente/amigos"><span class="fr-door-i">${svg('shuffle')}</span><span class="row-main"><span class="row-title">${name()}</span><span class="row-meta">${esc(sub)}</span></span>${svg('right')}</a>`;
 }
 function filters() {
@@ -16518,19 +16694,20 @@ globalThis.__friendF = (v) => { ui.open = v; };
 const ideaRow = (i) => `<div class="row"><button type="button" class="row-main" data-act="fr.idea" data-id="${i.id}"><span class="row-title">${esc(i.title)}</span><span class="row-meta">${[...meta(i), i.last ? `Hecho el ${fmtShort(i.last)}` : ''].filter(Boolean).join(' · ')}</span></button>${heart(i)}</div>`;
 // Pantalla propia: todas las ideas, los planes y lo vivido
 function view() {
-  const all = ideas(), list = all.filter((i) => !i.hide && fits(i) && (ui.tab === 'mias' ? !i.app : ui.tab === 'favoritas' ? i.fav : true)), shown = ui.all ? list : list.slice(0, 12), hid = all.filter((i) => i.hide), done = lived(), next = [...upcoming(), ...undated()], sec = ui.sec || 'sacar', n = done.filter((p) => p.date?.slice(0, 7) === today().slice(0, 7)).length;
+  const all = ideas(), list = all.filter((i) => !i.hide && fits(i) && (ui.tab === 'mias' ? !i.app : ui.tab === 'favoritas' ? i.fav : true)), shown = ui.all ? list : list.slice(0, 12), hid = all.filter((i) => i.hide), done = lived(), others = loose(), todo = others.filter((p) => !p.done), past = others.filter((p) => p.done).reverse(), addBtns = globalThis.__shared.addBtns('plans'), next = [...upcoming(), ...undated()], sec = ui.sec || 'sacar', n = done.filter((p) => p.date?.slice(0, 7) === today().slice(0, 7)).length;
   return `<header class="page-head"><div><p class="eyebrow"><a href="#/gente">Mi gente</a></p><h1>${globalThis.__greek() ? `${m_griega.titleIcon('amigos')} ` : ''}${name()}</h1>${globalThis.__greek() ? `<p class="h-plain">${m_names.plain('amigos')}</p>` : ''}</div><button type="button" class="btn soft sm" data-act="fr.free">+ Plan</button></header>
     <div class="seg" role="group" aria-label="Qué ver">${[['sacar', 'Sacar un plan'], ['ideas', 'Ideas'], ['hechos', 'Ya hechos']].map(([k, l]) => `<button type="button" class="${sec === k ? 'on' : ''}" aria-pressed="${sec === k}" data-act="fr.sec" data-v="${k}">${l}</button>`).join('')}</div>
     ${askRows(waiting())}
     ${sec === 'sacar' ? `<section class="card pair-draw"><h2>Uno al azar</h2><p class="muted">${CHEER[seed('ánimo') % CHEER.length]}</p>${drawBox()}${filters()}</section>
-    ${next.length ? `<section class="block"><h3 class="section-title">Próximos planes</h3><div class="list">${next.map((p) => planRow(p)).join('')}</div></section>` : ''}` : ''}
+    ${next.length ? `<section class="block"><h3 class="section-title">Próximos planes</h3><div class="list">${next.map((p) => planRow(p)).join('')}</div></section>` : ''}
+    ${todo.length || addBtns ? `<section class="block"><h3 class="section-title">${next.length ? 'Otros planes' : 'Planes'}</h3>${todo.length ? `<div class="list">${todo.map(globalThis.__planRow).join('')}</div>` : ''}${addBtns ? `<div class="quick-row">${addBtns}</div>` : ''}</section>` : ''}` : ''}
     ${sec === 'ideas' ? `<section class="block"><div class="section-head"><h3 class="section-title">Ideas</h3><button type="button" class="btn soft sm" data-act="fr.new">+ Idea</button></div>
       <div class="seg small">${[['todas', 'Todas'], ['mias', 'Mías'], ['favoritas', 'Favoritas']].map(([k, l]) => `<button type="button" class="${ui.tab === k ? 'on' : ''}" aria-pressed="${ui.tab === k}" data-act="fr.tab" data-v="${k}">${l}</button>`).join('')}</div>
       ${shown.length ? `<div class="list">${shown.map(ideaRow).join('')}</div>` : `<p class="card">${ui.tab === 'mias' ? 'Aquí van las ideas que añadas. Cualquiera vale, por pequeña que sea.' : ui.tab === 'favoritas' ? 'Toca el corazón de una idea para guardarla aquí.' : 'Ninguna idea con esos filtros.'}</p>`}
       ${list.length > shown.length ? `<button type="button" class="btn ghost wide" data-act="fr.more">Ver las ${list.length}</button>` : ''}${filters()}</section>
     ${hid.length ? `<details class="card"><summary>Ideas ocultas (${hid.length})</summary><div class="list">${hid.map((i) => `<div class="row"><span class="row-main"><span class="row-title">${esc(i.title)}</span></span><button type="button" class="btn ghost sm" data-act="fr.show" data-id="${i.id}">Recuperar</button></div>`).join('')}</div></details>` : ''}` : ''}
-    ${sec === 'hechos' ? (done.length ? `<section class="block"><p class="muted small">${n ? `Este mes llevas ${plural(n, 'plan vivido', 'planes vividos')}. ` : ''}${plural(done.length, 'plan', 'planes')} en total.</p><div class="list">${done.map((p) => planRow(p)).join('')}</div></section>` : '<p class="card">Aquí se guardará lo que vayáis haciendo, con quién y qué día.</p>') + '<button type="button" class="btn soft wide" data-act="fr.past">+ Apuntar algo que ya hicimos</button>' : ''}
-    <p class="muted small">Estos planes salen en Ocio y en la Agenda. Solo los ves tú: no se comparten con nadie.</p>`;
+    ${sec === 'hechos' ? (done.length || past.length ? `<section class="block"><p class="muted small">${n ? `Este mes llevas ${plural(n, 'plan vivido', 'planes vividos')}. ` : ''}${plural(done.length + past.length, 'plan', 'planes')} en total.</p><div class="list">${done.map((p) => planRow(p)).join('')}${past.map(globalThis.__planRow).join('')}</div></section>` : '<p class="card">Aquí se guardará lo que vayáis haciendo, con quién y qué día.</p>') + '<button type="button" class="btn soft wide" data-act="fr.past">+ Apuntar algo que ya hicimos</button>' : ''}
+    <p class="muted small">Estos planes salen en la Agenda. ${others.length && sees().length ? `Solo los ves tú, menos los que pusiste para ver también con ${esc(join(sees()))}.` : 'Solo los ves tú.'}</p>`;
 }
 // Lo que tiene que ver con un grupo: planes en los que todos son de ahí
 function groupBlock(ids) {
@@ -16556,8 +16733,8 @@ function planSheet(i = {}, con = [], p = null, group = '') {
       ${whoField(v.con || [])}
       ${p ? '' : `<div class="chips">${days.map(([d, l]) => `<button type="button" class="chip-btn" data-act="fr.day" data-v="${d}">${l}</button>`).join('')}</div>`}
       <div class="grid2">${field('Día (opcional)', `<input type="date" name="date" value="${esc(v.date || '')}">`)}${field('Hora', `<input type="time" name="time" value="${esc(v.time || '')}">`)}</div>
-      <small class="hint">Sin día, se queda en Planes para más adelante.</small>
-      ${field('Notas', `<input name="notes" value="${esc(v.notes || '')}">`)}${p ? `<button type="button" class="btn soft wide" data-act="fr.did">${svg('check')} Ya lo hicimos</button>` : ''}`,
+      <small class="hint">Sin día, se queda aquí para más adelante.</small>
+      ${field('Notas', `<input name="notes" value="${esc(v.notes || '')}">`)}${!p && sees().length ? `<label class="toggle"><input type="checkbox" name="both"><span class="switch"></span><span class="toggle-text">Que lo vea también ${esc(join(sees()))}<small>Sale en su app. Con quién es, no.</small></span></label>` : ''}${p ? `<button type="button" class="btn soft wide" data-act="fr.did">${svg('check')} Ya lo hicimos</button>` : ''}`,
     footer: p ? '<button type="button" class="btn ghost danger-text" data-act="fr.gone">Quitar</button>' : '',
     onOpen(form) { m_circles.bind(form, group); const d = form.elements.date, draw2 = () => form.querySelectorAll('[data-act="fr.day"]').forEach((b) => b.classList.toggle('on', b.dataset.v === d.value)); d.addEventListener('change', draw2); draw2(); },
     onAction(act, el) {
@@ -16569,10 +16746,10 @@ function planSheet(i = {}, con = [], p = null, group = '') {
       const title = String(o.title || '').trim(); if (!title) return false;
       const who = readWho(o), r = { title, date: o.date || null, time: o.date ? o.time || null : null, notes: o.notes || '', con: who };
       if (p) { store.patch('plans', p.id, r); return true; }
-      store.put('plans', { ...r, done: false, amigos: true, idea: i.id || '' });
+      if (o.both) { const { con, ...x } = r; store.put('plans', { ...x, done: false }); } else store.put('plans', { ...r, done: false, amigos: true, idea: i.id || '' });
       ui.pick = ''; ui.who = '';
       const l = names(r);
-      toast(!o.date ? 'Guardado en Planes, sin día.' : l.length ? `¡Apuntado! Ahora escríbele a ${join(l)}.` : '¡Apuntado! Está en Planes y en la Agenda.', { emoji: '🎉' });
+      toast(!o.date ? 'Guardado, sin día.' : l.length ? `¡Apuntado! Ahora escríbele a ${join(l)}.` : '¡Apuntado! Está también en la Agenda.', { emoji: '🎉' });
       return true;
     },
   });
@@ -17944,7 +18121,7 @@ const run = (a) => { const f = actions[a]; if (f) f({ dataset: {} }); };
 let ctx = {};
 // ---- Planificar: un solo punto de entrada con selector de categoría dentro del editor ----
 const KINDS = [['tarea', 'Tarea'], ['evento', 'Evento'], ['hogar', 'Hogar'], ['plan', 'Plan'], ['salud', 'Salud']];
-const kindOn = (k) => k === 'hogar' ? on('hogar') : k === 'plan' ? on('ocio') : k === 'salud' ? on('salud') : true;
+const kindOn = (k) => k === 'hogar' ? on('hogar') : k === 'plan' ? on('gente') || on('ocio') : k === 'salud' ? on('salud') : true;
 function carryTitle(t) { if (!t) return; const i = document.querySelector('#sheet-root .sheet input[name=title], #sheet-root .sheet input[name=name]'); if (i && !i.value) i.value = t; }
 function openKind(kind, title = '') {
   if (kind === 'tarea') openTaskEditor(null, { date: ctx.date, title });
@@ -17984,7 +18161,7 @@ const E = {
   tema: ['Tema', () => svg('list'), () => focusIn('topic-in', `#/estudio/${parts()[1]}/temas`)],
   gastos: ['Gasto', () => icon('gastos'), () => globalThis.__eris.add('gasto')],
   otros: ['Otra cosa', () => svg('more'), () => openBox(true)],
-  media: ['Serie, peli, anime, libro o juego', () => icon('ocio'), () => run('media.new')],
+  media: ['Serie, película, anime, libro o juego', () => icon('ocio'), () => run('media.new')],
   plan: ['Plan', () => svg('heart'), () => run('plan.new')],
   proyectos: ['Proyecto', () => icon('proyectos'), () => run('proj.new')],
   paso: ['Siguiente paso', () => svg('list'), () => focusIn('proj-step')],
@@ -18009,7 +18186,7 @@ const lab = (id) => (typeof E[id][0] === 'function' ? E[id][0]() : E[id][0]);
 // El icono grande de arriba es siempre lo propio de la pantalla (y de la pestaña) en la que estás
 const MONEY_TAB = { radar: 'm_pago', misiones: 'm_mision', gravedad: 'm_deuda' };
 const FOOD_TAB = { recetas: 'cocina', despensa: 'producto', compra: 'compra' };
-const MODOF = { guardado: 'donde', estudio: 'estudio', gastos: 'gastos', media: 'ocio', plan: 'ocio', proyectos: 'proyectos', cocina: 'cocina', objetivos: 'objetivos', hogar: 'hogar', salud: 'salud' };
+const MODOF = { guardado: 'donde', estudio: 'estudio', gastos: 'gastos', media: 'ocio', plan: 'gente', proyectos: 'proyectos', cocina: 'cocina', objetivos: 'objetivos', hogar: 'hogar', salud: 'salud' };
 const MAIN = { donde: 'guardado', hoy: 'tareahoy', agenda: 'tarev', avisos: 'aviso', objetivos: 'objetivos', hogar: 'hogar', salud: 'salud', ejercicio: 'sesion', gente: 'persona', compartido: 'espacio' };
 const third = (r) => {
   const [, a] = parts();
@@ -18024,7 +18201,7 @@ const third = (r) => {
   return MAIN[r] || 'idea';
 };
 const boxIds = (r, th) => ['planificar', 'aviso', 'bloque', 'dias', 'nota', 'hogar', 'salud', 'gastos', 'compra', 'cocina', 'estudio', 'proyectos', 'objetivos', 'media', 'plan', 'guardado']
-  .filter((id) => id !== th && !(id === 'planificar' && ['tareahoy', 'tarev'].includes(th)) && !(id === 'gastos' && r === 'gastos') && !(id === 'compra' && !on('cocina')) && !(['bloque', 'dias'].includes(id) && r !== 'agenda') && !(id === 'nota' && r === 'agenda') && (!MODOF[id] || on(MODOF[id])));
+  .filter((id) => id !== th && !(id === 'planificar' && ['tareahoy', 'tarev'].includes(th)) && !(id === 'gastos' && r === 'gastos') && !(id === 'compra' && !on('cocina')) && !(['bloque', 'dias'].includes(id) && r !== 'agenda') && !(id === 'nota' && r === 'agenda') && !(id === 'plan' && th === 'quedada') && (!MODOF[id] || on(MODOF[id]) || (id === 'plan' && on('ocio'))));
 // ---- Abanico: solo 3 iconos ----
 let fan = null;
 const closeFan = () => { if (!fan) return; const f = fan; fan = null; document.getElementById('fab')?.classList.remove('open'); f.classList.remove('show'); setTimeout(() => f.remove(), 220); };
@@ -18166,9 +18343,9 @@ const TOURS = {
   gente: { n: 'Mi gente', mod: 'gente', card: ['Que no se te pase nadie', 'Cumpleaños, cosas que le gustan y un empujoncito para escribir.'], p: [{ r: 'gente', s: A('gt.new'), t: 'Añade a quien quieras tener cerca', d: 'Con su cumpleaños y cada cuánto te gusta hablar.' }] },
   donde: { n: '¿Dónde puse…?', mod: 'donde', card: ['Para encontrar las cosas', 'Apunta dónde guardas algo y pregúntamelo cuando no aparezca.'], p: [{ r: 'donde', s: A('dp.open'), t: 'Busca o guarda, en el mismo sitio', d: 'Escribe qué es. Si no está apuntado, lo guardas ahí mismo.' }] },
   proyectos: { n: 'Los proyectos', mod: 'proyectos', card: ['Para lo que lleva muchos pasos', 'Lo partes en trozos y solo miras el siguiente.'], p: [{ r: 'proyectos', s: A('proj.new'), t: 'Empieza por ponerle nombre', d: 'Los pasos, después. Con uno basta para arrancar.' }] },
-  ocio: { n: 'El ocio', mod: 'ocio', card: ['Lo que ves, lees y juegas', 'Y los planes que te apetecen, para cuando no se te ocurra nada.'], p: [
-    { r: 'ocio', s: A('media.new'), t: 'Apunta lo que te recomienden', d: 'Series, pelis, animes, libros y juegos. Escribe el título y te busco el cartel y los datos.' },
-    { r: 'ocio', s: A('ocio.tab', 'planes'), t: 'Aquí, los planes', d: 'Con día o como idea para más adelante.' }] },
+  ocio: { n: 'El ocio', mod: 'ocio', card: ['Lo que ves, lees y juegas', 'Lo que tienes pendiente y lo que te ha gustado, en un sitio.'], p: [
+    { r: 'ocio', s: A('media.new'), t: 'Apunta lo que te recomienden', d: 'Series, películas, animes, libros y juegos. Escribe el título y te busco el cartel y los datos.' },
+    { r: 'ocio', s: A('ocio.tab', 'stats'), t: 'Y lo que llevas', d: 'Lo que has terminado cada mes y lo que más te ha gustado.' }] },
   objetivos: { n: 'Los objetivos del año', mod: 'objetivos', card: ['Pocos y sin prisa', 'Lo que te gustaría haber hecho al acabar el año.'], p: [{ r: 'objetivos', s: A('goal.new'), t: 'Añade uno', d: 'Con un número o con pasos, para ver cómo avanza.' }] },
   crono: { n: 'El cronómetro', mod: 'crono', p: [{ r: 'crono', s: '#view .seg:has([data-act="crono.mode"])', t: 'Cuatro formas de medir el rato', d: 'Libre, con descansos, para frenar el hiperfoco o con cuenta atrás.' }] },
 };
@@ -18514,7 +18691,7 @@ const ART = {
 };
 const SHIP = { 'wi-espacial_noche': [0.5, 0.4], 'wi-espacial_alba': [0.44, 0.26], 'wi-espacial_dia': [0.33, 0.46], 'wi-espacial_ocaso': [0.56, 0.3] }; // dónde va tu nave en cada cielo
 const style = (cls) => { const e = document.createElement('i'); e.className = cls; e.style.cssText = 'position:absolute;width:0;height:0'; document.body.append(e); const u = getComputedStyle(e).backgroundImage.match(/^url\(["']?(.*?)["']?\)$/)?.[1] || ''; e.remove(); return u; };
-const stamp = (u) => (u.match(/\?v=(\w+)/)?.[1] || 'V3.5.0.0'.replace(/\W/g, '')).slice(0, 12);
+const stamp = (u) => (u.match(/\?v=(\w+)/)?.[1] || 'V3.6.0.0'.replace(/\W/g, '')).slice(0, 12);
 const ship = () => { const c = globalThis.__hangar?.() || {}; return [c.hull, c.fins, c.trail].join('').replace(/\W/g, ''); };
 const nameOf = (cls) => `${cls}-${stamp(style(cls))}${SHIP[cls] ? `-${ship()}` : ''}`;
 function look(skin) {

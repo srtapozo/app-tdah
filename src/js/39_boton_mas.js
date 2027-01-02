@@ -13,7 +13,7 @@ const run = (a) => { const f = actions[a]; if (f) f({ dataset: {} }); };
 let ctx = {};
 // ---- Planificar: un solo punto de entrada con selector de categoría dentro del editor ----
 const KINDS = [['tarea', 'Tarea'], ['evento', 'Evento'], ['hogar', 'Hogar'], ['plan', 'Plan'], ['salud', 'Salud']];
-const kindOn = (k) => k === 'hogar' ? on('hogar') : k === 'plan' ? on('ocio') : k === 'salud' ? on('salud') : true;
+const kindOn = (k) => k === 'hogar' ? on('hogar') : k === 'plan' ? on('gente') || on('ocio') : k === 'salud' ? on('salud') : true;
 function carryTitle(t) { if (!t) return; const i = document.querySelector('#sheet-root .sheet input[name=title], #sheet-root .sheet input[name=name]'); if (i && !i.value) i.value = t; }
 function openKind(kind, title = '') {
   if (kind === 'tarea') openTaskEditor(null, { date: ctx.date, title });
@@ -53,7 +53,7 @@ const E = {
   tema: ['Tema', () => svg('list'), () => focusIn('topic-in', `#/estudio/${parts()[1]}/temas`)],
   gastos: ['Gasto', () => icon('gastos'), () => globalThis.__eris.add('gasto')],
   otros: ['Otra cosa', () => svg('more'), () => openBox(true)],
-  media: ['Serie, peli, anime, libro o juego', () => icon('ocio'), () => run('media.new')],
+  media: ['Serie, película, anime, libro o juego', () => icon('ocio'), () => run('media.new')],
   plan: ['Plan', () => svg('heart'), () => run('plan.new')],
   proyectos: ['Proyecto', () => icon('proyectos'), () => run('proj.new')],
   paso: ['Siguiente paso', () => svg('list'), () => focusIn('proj-step')],
@@ -78,7 +78,7 @@ const lab = (id) => (typeof E[id][0] === 'function' ? E[id][0]() : E[id][0]);
 // El icono grande de arriba es siempre lo propio de la pantalla (y de la pestaña) en la que estás
 const MONEY_TAB = { radar: 'm_pago', misiones: 'm_mision', gravedad: 'm_deuda' };
 const FOOD_TAB = { recetas: 'cocina', despensa: 'producto', compra: 'compra' };
-const MODOF = { guardado: 'donde', estudio: 'estudio', gastos: 'gastos', media: 'ocio', plan: 'ocio', proyectos: 'proyectos', cocina: 'cocina', objetivos: 'objetivos', hogar: 'hogar', salud: 'salud' };
+const MODOF = { guardado: 'donde', estudio: 'estudio', gastos: 'gastos', media: 'ocio', plan: 'gente', proyectos: 'proyectos', cocina: 'cocina', objetivos: 'objetivos', hogar: 'hogar', salud: 'salud' };
 const MAIN = { donde: 'guardado', hoy: 'tareahoy', agenda: 'tarev', avisos: 'aviso', objetivos: 'objetivos', hogar: 'hogar', salud: 'salud', ejercicio: 'sesion', gente: 'persona', compartido: 'espacio' };
 const third = (r) => {
   const [, a] = parts();
@@ -93,7 +93,7 @@ const third = (r) => {
   return MAIN[r] || 'idea';
 };
 const boxIds = (r, th) => ['planificar', 'aviso', 'bloque', 'dias', 'nota', 'hogar', 'salud', 'gastos', 'compra', 'cocina', 'estudio', 'proyectos', 'objetivos', 'media', 'plan', 'guardado']
-  .filter((id) => id !== th && !(id === 'planificar' && ['tareahoy', 'tarev'].includes(th)) && !(id === 'gastos' && r === 'gastos') && !(id === 'compra' && !on('cocina')) && !(['bloque', 'dias'].includes(id) && r !== 'agenda') && !(id === 'nota' && r === 'agenda') && (!MODOF[id] || on(MODOF[id])));
+  .filter((id) => id !== th && !(id === 'planificar' && ['tareahoy', 'tarev'].includes(th)) && !(id === 'gastos' && r === 'gastos') && !(id === 'compra' && !on('cocina')) && !(['bloque', 'dias'].includes(id) && r !== 'agenda') && !(id === 'nota' && r === 'agenda') && !(id === 'plan' && th === 'quedada') && (!MODOF[id] || on(MODOF[id]) || (id === 'plan' && on('ocio'))));
 // ---- Abanico: solo 3 iconos ----
 let fan = null;
 const closeFan = () => { if (!fan) return; const f = fan; fan = null; document.getElementById('fab')?.classList.remove('open'); f.classList.remove('show'); setTimeout(() => f.remove(), 220); };

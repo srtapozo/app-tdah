@@ -68,9 +68,9 @@ const TOURS = {
   gente: { n: 'Mi gente', mod: 'gente', card: ['Que no se te pase nadie', 'Cumpleaños, cosas que le gustan y un empujoncito para escribir.'], p: [{ r: 'gente', s: A('gt.new'), t: 'Añade a quien quieras tener cerca', d: 'Con su cumpleaños y cada cuánto te gusta hablar.' }] },
   donde: { n: '¿Dónde puse…?', mod: 'donde', card: ['Para encontrar las cosas', 'Apunta dónde guardas algo y pregúntamelo cuando no aparezca.'], p: [{ r: 'donde', s: A('dp.open'), t: 'Busca o guarda, en el mismo sitio', d: 'Escribe qué es. Si no está apuntado, lo guardas ahí mismo.' }] },
   proyectos: { n: 'Los proyectos', mod: 'proyectos', card: ['Para lo que lleva muchos pasos', 'Lo partes en trozos y solo miras el siguiente.'], p: [{ r: 'proyectos', s: A('proj.new'), t: 'Empieza por ponerle nombre', d: 'Los pasos, después. Con uno basta para arrancar.' }] },
-  ocio: { n: 'El ocio', mod: 'ocio', card: ['Lo que ves, lees y juegas', 'Y los planes que te apetecen, para cuando no se te ocurra nada.'], p: [
-    { r: 'ocio', s: A('media.new'), t: 'Apunta lo que te recomienden', d: 'Series, pelis, animes, libros y juegos. Escribe el título y te busco el cartel y los datos.' },
-    { r: 'ocio', s: A('ocio.tab', 'planes'), t: 'Aquí, los planes', d: 'Con día o como idea para más adelante.' }] },
+  ocio: { n: 'El ocio', mod: 'ocio', card: ['Lo que ves, lees y juegas', 'Lo que tienes pendiente y lo que te ha gustado, en un sitio.'], p: [
+    { r: 'ocio', s: A('media.new'), t: 'Apunta lo que te recomienden', d: 'Series, películas, animes, libros y juegos. Escribe el título y te busco el cartel y los datos.' },
+    { r: 'ocio', s: A('ocio.tab', 'stats'), t: 'Y lo que llevas', d: 'Lo que has terminado cada mes y lo que más te ha gustado.' }] },
   objetivos: { n: 'Los objetivos del año', mod: 'objetivos', card: ['Pocos y sin prisa', 'Lo que te gustaría haber hecho al acabar el año.'], p: [{ r: 'objetivos', s: A('goal.new'), t: 'Añade uno', d: 'Con un número o con pasos, para ver cómo avanza.' }] },
   crono: { n: 'El cronómetro', mod: 'crono', p: [{ r: 'crono', s: '#view .seg:has([data-act="crono.mode"])', t: 'Cuatro formas de medir el rato', d: 'Libre, con descansos, para frenar el hiperfoco o con cuenta atrás.' }] },
 };

@@ -1,5 +1,5 @@
 // ===== V2.48 · PAREJA (dentro de Mi gente) =====
-// Ideas para citas y planes, un sorteo y una sugerencia suave. Lo que se elige es un plan normal: sale en Ocio › Planes y en la Agenda.
+// Ideas para citas y planes, un sorteo y una sugerencia suave. Lo que se elige es un plan normal: sale en la Agenda.
 const m_pair = (() => {
 const { store } = m_store;
 const { esc, uid, at, today, addDays, diffDays, weekday, dayOfMonth, daysInMonth, monthKey, addMonths, fmtShort, relDay, plural, cap } = m_utils;
@@ -456,7 +456,7 @@ function ideaEditor(i = null) {
       if (day) addPlan({ title, date: day, time: o.time || null, notes: ch.notes, idea: id });
       ui.tab = 'nuestras'; store.emit({ ui: true });
       const w = space() && who();
-      toast(!day ? 'Apuntada. Ya entra en el sorteo.' : day < today() ? 'Apuntada. Cuéntanos qué tal fue en Pareja.' : `¡Cita apuntada! Está en Planes y en la Agenda${w ? `, también para ${w}` : ''}.`, { emoji: '💞' });
+      toast(!day ? 'Apuntada. Ya entra en el sorteo.' : day < today() ? 'Apuntada. Cuéntanos qué tal fue en Pareja.' : `¡Cita apuntada! Está en Pareja y en la Agenda${w ? `, también para ${w}` : ''}.`, { emoji: '💞' });
       return true;
     },
   });
@@ -600,7 +600,7 @@ function planSheet(i) {
     body: `${field('Plan', `<input name="title" maxlength="120" required value="${esc(i.title)}">`)}
       <div class="chips">${days.map(([d, l]) => `<button type="button" class="chip-btn" data-act="pair.day" data-v="${d}">${l}</button>`).join('')}</div>
       <div class="grid2">${field('Día', `<input type="date" name="date" min="${t}" value="${next(6)}">`)}${field('Hora (opcional)', '<input type="time" name="time">')}</div>
-      <small class="hint">Sin día, se queda como idea en Planes.</small>
+      <small class="hint">Sin día, se queda en Pareja para más adelante.</small>
       ${stepsField([], target() ? 'g' : 'o')}
       ${field('Notas', `<input name="notes" value="${esc(i.notes || '')}">`)}`,
     onOpen(form) { const d = form.elements.date, draw = () => form.querySelectorAll('[data-act="pair.day"]').forEach((b) => b.classList.toggle('on', b.dataset.v === d.value)); d.addEventListener('change', draw); draw(); },
@@ -610,7 +610,7 @@ function planSheet(i) {
       addPlan({ title, date: o.date || null, time: o.date ? o.time || null : null, notes: o.notes || '', idea: i.id, steps: readSteps(o) });
       ui.pick = ''; store.emit({ ui: true });
       const w = space() && who();
-      toast(o.date ? `¡Cita apuntada! Está en Planes y en la Agenda${w ? `, también para ${w}` : ''}.` : 'Guardada en Planes, sin día.', { emoji: '💞' });
+      toast(o.date ? `¡Cita apuntada! Está en Pareja y en la Agenda${w ? `, también para ${w}` : ''}.` : 'Guardada en Pareja, sin día.', { emoji: '💞' });
     },
   });
 }

@@ -220,7 +220,7 @@ async function share(req, env) {
   return json({ sid, role, seq: list.length ? list[list.length - 1].seq : since, records: list.map((x) => ({ c: x.c, id: x.id, u: x.u, r: JSON.parse(x.r) })) });
 }
 
-// ---------- Fichas de series, pelis, animes y videojuegos (/api/fichas) ----------
+// ---------- Fichas de series, películas, animes y videojuegos (/api/fichas) ----------
 // TMDB y RAWG piden una clave cada una: son secretos de este servidor (TMDB_KEY y RAWG_KEY) y no salen nunca de aquí.
 // Se busca por título y no se apunta quién ni qué. Las respuestas se guardan un día en la caché de Cloudflare, para no gastar los topes.
 const FICHAS_FROM = /^(https:\/\/srtapozo\.github\.io|null)$/;
@@ -239,19 +239,23 @@ const limpio = (x, n) => String(x || '').replace(/[<>"`]/g, '').replace(/\s+/g, 
 // Los géneros de TMDB, con los nombres de la app. En series vienen juntos algunos: «Acción y aventura», «Ciencia ficción y fantasía»
 const GENEROS = { 28: 'accion', 12: 'aventura', 16: 'animacion', 35: 'comedia', 80: 'crimen', 99: 'documental', 18: 'drama', 10751: 'familia', 14: 'fantasia', 36: 'historia', 27: 'terror', 10402: 'musica', 9648: 'misterio', 10749: 'romance', 878: 'scifi', 53: 'suspense', 10752: 'belica', 37: 'western', 10759: 'accion aventura', 10762: 'familia', 10765: 'scifi fantasia', 10768: 'belica' };
 const generos = (x) => [...new Set((x.genre_ids || (x.genres || []).map((g) => g && g.id) || []).flatMap((g) => (GENEROS[g] || '').split(' ')).filter(Boolean))].slice(0, 6);
-const deTv = (x) => ({ id: 'tm:t:' + x.id, title: limpio(x.name || x.original_name, 160), year: anyo(x.first_air_date), cover: cartel(x.poster_path), gen: generos(x) });
-const deCine = (x) => ({ id: 'tm:m:' + x.id, title: limpio(x.title || x.original_title, 160), year: anyo(x.release_date), cover: cartel(x.poster_path), gen: generos(x) });
+const japo = (x) => x.original_language === 'ja' && generos(x).includes('animacion');
+const deTv = (x) => ({ id: 'tm:t:' + x.id, title: limpio(x.name || x.original_name, 160), year: anyo(x.first_air_date), cover: cartel(x.poster_path), gen: generos(x), jp: japo(x) });
+const deCine = (x) => ({ id: 'tm:m:' + x.id, title: limpio(x.title || x.original_title, 160), year: anyo(x.release_date), cover: cartel(x.poster_path), gen: generos(x), jp: japo(x) });
 const deJuego = (x) => ({ id: 'rw:' + x.id + ':' + String(x.slug || '').replace(/[^a-z0-9-]/g, '').slice(0, 80), title: limpio(x.name, 160), year: anyo(x.released), cover: captura(x.background_image), horas: Number(x.playtime) || 0, en: (x.platforms || []).map((p) => limpio(p.platform && p.platform.name, 30)).filter(Boolean).slice(0, 4) });
+// «Título 1999»: se busca tal cual y, por si eso es el año, también el título en ese año
+const conAnyo = (q) => { const m = q.match(/^(.+?)[\s,(]+((?:19|20)\d{2})\)?$/); return m && Number(m[2]) <= new Date().getFullYear() + 3 ? { t: m[1].trim(), a: m[2] } : null; };
 async function buscaFichas(env, t, q) {
-  const l = (r) => (r.results || []).filter((x) => x && x.id);
-  if (t === 'juego') return l(await rawg(env, '/games', { search: q, page_size: '8' })).map(deJuego);
-  const o = { query: q, include_adult: 'false' };
-  if (t === 'peli') return l(await tmdb(env, '/search/movie', o)).slice(0, 8).map(deCine);
-  if (t === 'serie') return l(await tmdb(env, '/search/tv', o)).slice(0, 8).map(deTv);
+  const l = (r) => ((r || {}).results || []).filter((x) => x && x.id), y = conAnyo(q);
+  const junta = async (uno, otro) => { const [a, b] = await Promise.all([uno, y ? otro() : null]), ids = new Set(); return [...l(a), ...l(b)].filter((x) => !ids.has(x.id) && ids.add(x.id)).slice(0, 20); };
+  if (t === 'juego') return (await junta(rawg(env, '/games', { search: q, page_size: '20' }), () => rawg(env, '/games', { search: y.t, dates: y.a + '-01-01,' + y.a + '-12-31', page_size: '20' }))).map(deJuego);
+  const o = { include_adult: 'false' }, cine = () => junta(tmdb(env, '/search/movie', { query: q, ...o }), () => tmdb(env, '/search/movie', { query: y.t, year: y.a, ...o })), tv = () => junta(tmdb(env, '/search/tv', { query: q, ...o }), () => tmdb(env, '/search/tv', { query: y.t, first_air_date_year: y.a, ...o }));
+  if (t === 'peli') return (await cine()).map(deCine);
+  if (t === 'serie') return (await tv()).map(deTv);
   // Anime: series y películas de animación, primero las japonesas
-  const [a, b] = await Promise.all([tmdb(env, '/search/tv', o), tmdb(env, '/search/movie', o)]);
-  const dibujos = (r, f) => l(r).filter((x) => (x.genre_ids || []).includes(16)).map((x) => ({ jp: x.original_language === 'ja' ? 1 : 0, pop: Number(x.popularity) || 0, f: f(x) }));
-  return [...dibujos(a, deTv), ...dibujos(b, deCine)].sort((x, y) => y.jp - x.jp || y.pop - x.pop).slice(0, 8).map((x) => x.f);
+  const [a, b] = await Promise.all([tv(), cine()]);
+  const dibujos = (r, f) => r.filter((x) => (x.genre_ids || []).includes(16)).map((x) => ({ jp: x.original_language === 'ja' ? 1 : 0, pop: Number(x.popularity) || 0, f: f(x) }));
+  return [...dibujos(a, deTv), ...dibujos(b, deCine)].sort((x, y) => y.jp - x.jp || y.pop - x.pop).slice(0, 20).map((x) => x.f);
 }
 // Dónde verla en España (datos de JustWatch, a través de TMDB). Solo lo incluido en una suscripción o gratis
 const DONDE = [[/^netflix/i, 'Netflix'], [/^(amazon )?prime video/i, 'Prime Video'], [/^disney/i, 'Disney+'], [/^(hbo )?max\b/i, 'Max'], [/^filmin/i, 'Filmin'], [/^crunchyroll/i, 'Crunchyroll'], [/^movistar/i, 'Movistar Plus+'], [/^apple tv/i, 'Apple TV+'], [/^skyshowtime/i, 'SkyShowtime']];
@@ -279,11 +283,120 @@ async function unaFicha(env, id) {
   const seasons = temps.map((x) => { const l = mins(x.season_number), n = l.length || x.episode_count; return { n: x.season_number, name: limpio(x.name, 60) || 'Temporada ' + x.season_number, ep: n, min: Math.round(l.length ? l.reduce((a, b) => a + (b || media), 0) : n * media), cover: cartel(x.poster_path) }; });
   return { ...deTv(d), author: limpio((d.created_by || []).map((x) => x.name).slice(0, 2).join(', '), 120), sinop: limpio(d.overview, 600), en: dondeVer(d), seasons, ep: seasons.reduce((a, x) => a + x.ep, 0), min: seasons.reduce((a, x) => a + x.min, 0) };
 }
+// ---------- Rellenar desde un enlace (cf-2.7) ----------
+// Lee una sola página, la que pega la persona, y de ella solo lo que publica para compartirse: título, año, duración, autoría y cartel.
+// Si es de TMDB, IMDb o RAWG, o si el título se reconoce, los datos salen de TMDB o RAWG. Si una página no deja leerla, no se insiste. No se apunta nada.
+const falla = (m, q = '') => { const e = new Error(m); e.de = 'enlace'; e.q = q; return e; };
+const publica = (u) => u.protocol === 'https:' && !u.port && !u.username && !u.password && /^([a-z0-9-]+\.)+[a-z][a-z0-9-]+$/i.test(u.hostname) && !/(^|\.)(workers\.dev|localhost|local|internal|intranet|lan|home|arpa|onion)$/i.test(u.hostname);
+async function abre(u, accept) {
+  for (let hop = 0; hop < 6; hop++) {
+    if (!publica(u)) throw falla('direccion');
+    let r; try { r = await fetch(u.href, { redirect: 'manual', signal: AbortSignal.timeout(12000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; BrainHouse/1.0; datos de un enlace)', 'Accept-Language': 'es-ES,es;q=0.9', Accept: accept } }); } catch (e) { throw falla('cerrada'); }
+    if (r.status < 300 || r.status > 399) return { r, u };
+    u = new URL(r.headers.get('Location') || '', u); if (u.protocol === 'http:') u.protocol = 'https:';
+  }
+  throw falla('cerrada');
+}
+// Solo el principio de la página: ahí está lo que hace falta
+async function principio(r, max) {
+  const t = r.body.getReader(), l = []; let n = 0, i = 0;
+  while (n < max) { const { done, value } = await t.read(); if (done) break; l.push(value); n += value.length; }
+  t.cancel().catch(() => {});
+  const b = new Uint8Array(n); for (const x of l) { b.set(x, i); i += x.length; }
+  const cs = (/charset=["']?([\w-]+)/i.exec(r.headers.get('Content-Type') || '') || /<meta[^>]+charset=["']?([\w-]+)/i.exec(new TextDecoder().decode(b.slice(0, 3000))) || [])[1] || 'utf-8';
+  try { return new TextDecoder(cs).decode(b); } catch (e) { return new TextDecoder().decode(b); }
+}
+const plano = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const QUE_ES = { movie: 'peli', tvseries: 'serie', tvminiseries: 'serie', tvseason: 'serie', book: 'libro', audiobook: 'libro', videogame: 'juego' };
+const POR_NOMBRE = [[/acci[oó]n|action/i, 'accion'], [/aventura|adventure/i, 'aventura'], [/animaci|animation|anime/i, 'animacion'], [/comedia|comedy/i, 'comedia'], [/crimen|crime|polic[ií]a/i, 'crimen'], [/documental|documentary/i, 'documental'], [/drama/i, 'drama'], [/familiar|family|infantil/i, 'familia'], [/fant[aá]s|fantasy/i, 'fantasia'], [/hist[oó]ri|history/i, 'historia'], [/terror|horror/i, 'terror'], [/m[uú]sic/i, 'musica'], [/misterio|mystery|intriga/i, 'misterio'], [/rom[aá]n/i, 'romance'], [/ciencia.?ficci|sci.?fi|science fiction/i, 'scifi'], [/thriller|suspense/i, 'suspense'], [/b[eé]lic|\bwar\b/i, 'belica'], [/western/i, 'western']];
+// «Ver Título (1999) | Nombre de la web» → «Título» y 1999
+function limpiaTitulo(t, host, web) {
+  const marca = plano(host.replace(/^(www|m|es)\./, '').split('.').slice(0, -1).pop()).replace(/ /g, ''), sobra = (x) => { const p = plano(x).replace(/ /g, ''); return !p || (marca.length > 2 && p.includes(marca)) || (web && p === plano(web).replace(/ /g, '')) || /ver online|en streaming|d[oó]nde ver|pel[ií]cula completa|reparto|sinopsis|cr[ií]ticas/i.test(x); };
+  const l = bare(String(t || '')).split(/\s+[|–—·•]\s+|\s+-\s+/); while (l.length > 1 && sobra(l[l.length - 1])) l.pop(); while (l.length > 1 && sobra(l[0])) l.shift();
+  let x = l.join(' - '), a = ''; const m = x.match(/\s*\([^()]*?((?:18|19|20)\d{2})[^()]*\)\s*$/); if (m) { a = Number(m[1]); x = x.slice(0, m.index); }
+  if (/^(netflix|primevideo|disneyplus|max|hbomax|filmin|justwatch|crunchyroll|skyshowtime)$/.test(marca)) x = x.replace(/^(ver|mira|watch)\s+/i, '');
+  return { t: limpio(x, 160), a };
+}
+function deLaPagina(html, u) {
+  const meta = {}, cosas = [];
+  for (const m of html.matchAll(/<meta\b[^>]*>/gi)) {
+    const at = {}; for (const a of m[0].matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) at[a[1].toLowerCase()] = a[2] ?? a[3];
+    const k = String(at.property || at.name || at.itemprop || '').toLowerCase(); if (k && at.content && !(k in meta)) meta[k] = decode(at.content).trim();
+  }
+  const mete = (x, n) => { if (!x || typeof x !== 'object' || n > 4 || cosas.length > 60) return; if (Array.isArray(x)) { x.forEach((y) => mete(y, n + 1)); return; } cosas.push(x); for (const k of ['@graph', 'mainEntity', 'itemReviewed', 'mainEntityOfPage']) mete(x[k], n + 1); };
+  for (const m of html.matchAll(/<script\b[^>]*ld\+json[^>]*>([\s\S]*?)<\/script\s*>/gi)) {
+    const t = m[1].replace(/<!\[CDATA\[|\]\]>/g, ''), a = t.search(/[{[]/), b = Math.max(t.lastIndexOf('}'), t.lastIndexOf(']')); if (a < 0) continue;
+    try { mete(JSON.parse(t.slice(a, b + 1)), 0); } catch (e) { /* mal escrito: se sigue con lo demás */ }
+  }
+  const que = (x) => [].concat(x['@type'] || []).map((t) => QUE_ES[String(t).toLowerCase()]).find(Boolean), ld = cosas.find(que) || {};
+  const nombres = (v) => [].concat(v || []).map((x) => (typeof x === 'string' ? x : x && x.name)).filter((x) => typeof x === 'string').map(decode);
+  const og = String(meta['og:type'] || ''), type = que(ld) || (/movie/i.test(og) ? 'peli' : /tv_show|episode/i.test(og) ? 'serie' : /book/i.test(og) ? 'libro' : /game/i.test(og) ? 'juego' : '');
+  const crudo = nombres(ld.name)[0] || meta['og:title'] || meta['twitter:title'] || decode((/<title[^>]*>([\s\S]*?)<\/title/i.exec(html) || [])[1] || ''), tit = limpiaTitulo(crudo, u.hostname, meta['og:site_name']);
+  const dia = [ld.datePublished, ld.dateCreated, ld.copyrightYear, [].concat(ld.releasedEvent || [])[0]?.startDate, meta['video:release_date'], meta['book:release_date'], meta['books:release_date']].map((x) => /(18|19|20)\d{2}/.exec(String(x || ''))?.[0]).find(Boolean) || tit.a || limpiaTitulo(meta['og:title'], u.hostname).a;
+  const d = /^P(?:T|.*T)?(?:(\d+)H)?(?:(\d+)M)?/i.exec(String(ld.duration || ld.timeRequired || '')), suelto = /(\d{2,3})\s*min/i.exec(String(ld.duration || '')), seg = Number(meta['video:duration'] || meta['og:video:duration']) || 0;
+  const min = (d && (Number(d[1]) || 0) * 60 + (Number(d[2]) || 0)) || (suelto && Number(suelto[1])) || (seg > 600 ? Math.round(seg / 60) : 0);
+  const fotos = [ld.image, meta['og:image:secure_url'], meta['og:image'], meta['twitter:image'], meta['twitter:image:src']].flatMap((v) => [].concat(v || [])).map((x) => (typeof x === 'string' ? x : x && (x.url || x.contentUrl))).filter((x) => typeof x === 'string' && x);
+  let img = ''; for (const f of fotos) { try { const i = new URL(decode(f), u); if (i.protocol === 'http:') i.protocol = 'https:'; if (publica(i) && !/\.svg$/i.test(i.pathname)) { img = i.href; break; } } catch (e) { /* otra */ } }
+  const quien = type === 'libro' ? ld.author || meta['book:author'] || meta['books:author'] : type === 'juego' ? ld.author || ld.publisher : type === 'serie' ? ld.creator || ld.director : ld.director;
+  const gen = [].concat(ld.genre || []).filter((x) => typeof x === 'string').join(', ');
+  const isbn = String([].concat(ld.isbn || [].concat(ld.workExample || [])[0]?.isbn || meta['books:isbn'] || meta['book:isbn'] || [])[0] || '').replace(/[^0-9X]/gi, '');
+  return { type, title: tit.t, year: Number(dia) || '', min: type !== 'serie' && min > 0 && min < 1200 ? min : 0, pages: type === 'libro' ? Number(ld.numberOfPages || meta['books:page_count']) || 0 : 0, isbn: /^(\d{9}[\dX]|\d{13})$/i.test(isbn) ? isbn : '',
+    author: limpio(nombres(quien).filter((x) => !/^https?:/.test(x)).slice(0, 2).join(', '), 120), sinop: limpio(bare(nombres(ld.description)[0] || meta['og:description'] || meta.description || ''), 600), gen: [...new Set(POR_NOMBRE.filter(([re]) => re.test(gen)).map(([, g]) => g))].slice(0, 6), img, rara: !que(ld) && /just a moment|access denied|attention required|are you a robot|captcha|un momento/i.test(crudo) };
+}
+// El mismo título y el mismo año (uno arriba o abajo) en TMDB o RAWG. Sin año, solo si no hay dudas
+async function reconoce(env, t, titulo, a) {
+  const p = plano(titulo); if (!p) return '';
+  const casa = (r, f) => { const l = ((r || {}).results || []).filter((x) => x && x.id && [x.title, x.original_title, x.name, x.original_name].some((n) => plano(n) === p)).map(f); return (a ? l.find((x) => !x.year || Math.abs(x.year - a) < 2) : l.length === 1 ? l[0] : null)?.id || ''; };
+  try {
+    if (t === 'juego') return casa(await rawg(env, '/games', { search: titulo, page_size: '10' }), deJuego);
+    const o = { query: titulo, include_adult: 'false' };
+    const cine = async () => casa(await tmdb(env, '/search/movie', o), deCine), tv = async () => casa(await tmdb(env, '/search/tv', o), deTv);
+    return t === 'serie' ? await tv() : t === 'peli' ? await cine() : (await tv()) || (await cine());
+  } catch (e) { return ''; }
+}
+const sello = async (env, x) => (await hash('imagen:' + (env.SETUP_CODE || '') + ':' + x)).slice(0, 32);
+const tipoDe = (id) => (id.startsWith('rw') ? 'juego' : id.startsWith('tm:m') ? 'peli' : 'serie');
+// Si la página no se deja leer, a veces su dirección ya dice el título: /film/perfect-days/
+const adivina = (u) => { const s = u.pathname.split('/').filter(Boolean).reverse().map((x) => { try { return decodeURIComponent(x); } catch (e) { return x; } }).map((x) => x.replace(/\.\w{2,5}$/, '').replace(/[-_+.]+/g, ' ').trim()).find((x) => /[a-zñáéíóú]{3}/i.test(x) && !/^(film|title|movie|series?|pelicula|libro|book|watch|browse|detail|video)s? ?\d*$/i.test(x)); return limpio(s, 80); };
+async function deEnlace(env, dir, t) {
+  let u; try { u = new URL(/^https?:\/\//i.test(dir) ? dir : 'https://' + dir); } catch (e) { throw falla('direccion'); }
+  if (u.protocol === 'http:') u.protocol = 'https:'; u.hash = '';
+  if (!publica(u)) throw falla('direccion');
+  const h = u.hostname.replace(/^(www|m)\./, ''), por = async (id, temp = 0) => ({ ...(await unaFicha(env, id)), type: tipoDe(id), ...(temp ? { temp } : {}) }); let m;
+  if (h === 'themoviedb.org' && (m = u.pathname.match(/^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(movie|tv)\/(\d{1,10})/i))) return por((m[1].toLowerCase() === 'tv' ? 'tm:t:' : 'tm:m:') + m[2], Number((u.pathname.match(/\/season\/(\d{1,3})/) || [])[1]) || 0);
+  if (/(^|\.)imdb\.com$/.test(h) && (m = u.pathname.match(/\/title\/(tt\d{5,12})/))) {
+    const r = await tmdb(env, '/find/' + m[1], { external_source: 'imdb_id' }), c = (r.movie_results || [])[0], s = (r.tv_results || [])[0];
+    if (!c && !s) throw falla('no esta'); return por(c ? 'tm:m:' + c.id : 'tm:t:' + s.id);
+  }
+  if (h === 'rawg.io' && (m = u.pathname.match(/^\/games\/([a-z0-9-]{1,100})/))) { const g = await rawg(env, '/games/' + m[1]); return por('rw:' + g.id); }
+  const { r, u: fin } = await abre(u, 'text/html,application/xhtml+xml,image/*;q=0.8').catch((e) => { if (e.message === 'cerrada') e.q = adivina(u); throw e; }), ct = r.headers.get('Content-Type') || '';
+  if (!r.ok) throw falla(r.status === 404 || r.status === 410 ? 'nada' : 'cerrada', adivina(u));
+  if (/^image\/(jpe?g|png|webp|avif)/i.test(ct)) return { title: '', img: fin.href, k: await sello(env, fin.href) };
+  if (!/html/i.test(ct)) throw falla('nada');
+  const p = deLaPagina(await principio(r, 1000000), fin);
+  if (p.rara) throw falla('cerrada', adivina(u));
+  if (!p.title) throw falla('nada', adivina(u));
+  const { img, rara, ...f } = p, tipo = p.type || t, id = tipo === 'libro' || !TIPOS[tipo] ? '' : await reconoce(env, tipo === 'serie' || tipo === 'peli' ? (t === 'anime' ? 'anime' : tipo) : tipo, p.title, p.year);
+  if (id) { const x = await por(id).catch(() => null); if (x) { for (const k of ['min', 'author', 'sinop', 'year']) if (!x[k] && f[k]) x[k] = f[k]; if (!x.gen.length) x.gen = f.gen; if (!x.cover && img) { x.img = img; x.k = await sello(env, img); } return x; } }
+  return { ...f, ...(img ? { img, k: await sello(env, img) } : {}) };
+}
+// El cartel de esa página, sin guardarlo: pasa de largo hasta la app, que lo hace pequeño. Solo imágenes que ha encontrado este servidor (`k`)
+async function imagen(env, dir, k) {
+  if (!k || k !== await sello(env, dir)) return json({ error: 'Peticion no valida' }, 400);
+  const { r, u } = await abre(new URL(dir), 'image/webp,image/jpeg,image/png,image/*;q=0.5'), ct = (r.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+  const tipo = /^image\/(jpe?g|png|webp|avif)$/.test(ct) ? ct : /octet-stream/.test(ct) && /\.(jpe?g|png|webp)$/i.test(u.pathname) ? 'image/jpeg' : '';
+  if (!r.ok || !tipo || Number(r.headers.get('Content-Length')) > 8000000) return json({ error: 'sin imagen', de: 'enlace' }, 502);
+  return new Response(r.body, { headers: { 'Content-Type': tipo, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...CORS } });
+}
 async function fichas(req, env, url) {
   const from = req.headers.get('Origin');
   if (from && from !== url.origin && !FICHAS_FROM.test(from)) return json({ error: 'No disponible desde ahí' }, 403);
-  const text = await req.text(); if (text.length > 1000) return json({ error: 'Demasiado grande' }, 413);
+  const text = await req.text(); if (text.length > 5000) return json({ error: 'Demasiado grande' }, 413);
   let b; try { b = JSON.parse(text) || {}; } catch (e) { return json({ error: 'Peticion no valida' }, 400); }
+  if (b.url || b.img) { // solo desde la app, no desde cualquier programa
+    if (!from) return json({ error: 'No disponible desde ahí' }, 403);
+    try { return b.img ? await imagen(env, String(b.img).slice(0, 2500), String(b.k || '')) : json({ ficha: await deEnlace(env, String(b.url).trim().slice(0, 2000), String(b.t || '')) }); } catch (e) { console.log('enlace', e.de || '', e.de ? e.message : 'fallo'); return json({ error: e.de ? e.message : 'no contesta', de: e.de || '', q: e.q || '' }, 502); }
+  }
   const q = String(b.q || '').replace(/\s+/g, ' ').trim().slice(0, 120), id = String(b.id || '');
   const buena = id ? /^(tm:[mt]:\d{1,10}|rw:\d{1,10}(:[a-z0-9-]{0,80})?)$/.test(id) : TIPOS[b.t] === 1 && q.length > 1;
   if (!buena) return json({ error: 'Peticion no valida' }, 400);
@@ -427,7 +540,7 @@ export default {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     try {
-      if (url.pathname === '/api/health') { let ver = null; if (env.DB) { await init(env.DB); const r = await getRow(env.DB, 'index'); ver = r ? r.updated : null; } return json({ ok: true, version: 'cf-2.6', db: !!env.DB, fichas: { tmdb: !!env.TMDB_KEY, rawg: !!env.RAWG_KEY }, appUploaded: ver, web: env.WEB || WEB }); }
+      if (url.pathname === '/api/health') { let ver = null; if (env.DB) { await init(env.DB); const r = await getRow(env.DB, 'index'); ver = r ? r.updated : null; } return json({ ok: true, version: 'cf-2.7', db: !!env.DB, fichas: { tmdb: !!env.TMDB_KEY, rawg: !!env.RAWG_KEY }, appUploaded: ver, web: env.WEB || WEB }); }
       if (url.pathname === '/api/sync' && req.method === 'POST') return await sync(req, env);
       if (url.pathname === '/sw.js') return new Response(SW, { headers: { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-cache' } });
       if (url.pathname === '/api/watch' && req.method === 'POST') return await watch(req);

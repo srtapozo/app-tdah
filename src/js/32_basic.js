@@ -171,12 +171,14 @@ const MSET = {
   hogar: () => globalThis.__hogarSet(),
   cocina: () => globalThis.__cocinaSet(),
   estudio: () => globalThis.__opo.settingsHTML(),
+  ocio: () => { const { rate } = globalThis.__ocio, c = rate.cfg(), b = (k, v, l) => `<button type="button" class="chip-btn ${c[k] === v ? 'on' : ''}" aria-pressed="${c[k] === v}" data-act="ocio.rate" data-k="${k}" data-v="${v}">${l}</button>`;
+    return globalThis.__setSec('Valoraciones', `<p class="label">Cuántas estrellas</p><div class="chips">${b('stars', 10, 'De 10')}${b('stars', 5, 'De 5')}</div><p class="label">Medias estrellas</p><div class="chips">${b('half', true, `Sí (${c.stars === 10 ? '7,5' : '3,5'})`)}${b('half', false, 'No, enteras')}</div><small class="hint">Puedes cambiarlo cuando quieras: lo que ya tienes valorado se pasa solo.</small>`); },
 };
 globalThis.__modSetBtn = (r) => (MSET[r.name] && !globalThis.__isBasic?.() ? `<div class="stack"><button type="button" class="btn ghost" data-act="mset.open" data-m="${r.name}">⚙️ Ajustes</button></div>` : '');
-const SET_NAMES = { get salud() { return globalThis.__space() ? 'Enfermería' : 'Salud'; }, hoy: 'Hoy', rescate: 'Rescate', get gastos() { return globalThis.__eris.name(); }, gente: 'Mi gente', juego: 'Gamificación', agenda: 'Agenda', avisos: 'Avisos', ejercicio: 'Ejercicio', hogar: 'Hogar', estudio: 'Estudio', get cocina() { return globalThis.__name('cocina'); } };
+const SET_NAMES = { get salud() { return globalThis.__space() ? 'Enfermería' : 'Salud'; }, hoy: 'Hoy', rescate: 'Rescate', get gastos() { return globalThis.__eris.name(); }, gente: 'Mi gente', ocio: 'Ocio', juego: 'Gamificación', agenda: 'Agenda', avisos: 'Avisos', ejercicio: 'Ejercicio', hogar: 'Hogar', estudio: 'Estudio', get cocina() { return globalThis.__name('cocina'); } };
 globalThis.__setSec = (title, body) => `<section class="set-sec"><h4>${title}</h4>${body}</section>`;
 globalThis.__reopenSet = (m) => { const f = MSET[m]; if (f) m_ui.openSheet({ title: `⚙️ Ajustes de ${SET_NAMES[m]}`, body: f(), submit: 'Listo', onSubmit() {} }); };
-reg({ 'mset.open'(el) { globalThis.__reopenSet(el.dataset.m); } });
+reg({ 'ocio.rate'(el) { const { k, v } = el.dataset; globalThis.__ocio.rate.set({ [k]: k === 'stars' ? Number(v) : v === 'true' }); globalThis.__reopenSet('ocio'); }, 'mset.open'(el) { globalThis.__reopenSet(el.dataset.m); } });
 return { isBasic };
 })();
 

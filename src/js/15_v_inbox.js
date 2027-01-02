@@ -66,14 +66,14 @@ reg({
         <button type="button" class="btn soft" data-act="task.edit" data-id="${t.id}">✏️ Elegir fecha y detalles</button>
         <p class="label">Convertir en…</p>
         <button type="button" class="btn ghost" data-act="ib.shop">🛒 Algo de la lista de la compra</button>
-        <button type="button" class="btn ghost" data-act="ib.plan">🎉 Idea de plan (Ocio)</button>
+        <button type="button" class="btn ghost" data-act="ib.plan">🎉 Idea de plan</button>
         ${projects.length ? `<label class="field"><span class="label">Paso de un proyecto</span><select data-change="ib.project" data-id="${t.id}"><option value="">Elegir proyecto…</option>${projects.map((p) => `<option value="${p.id}">${esc(p.emoji || '🗂️')} ${esc(p.name)}</option>`).join('')}</select></label>` : ''}
         <button type="button" class="btn ghost" data-act="ib.drop">🍃 Soltar (va al Archivo)</button>
       </div>`,
       onAction(act, b) {
         if (act === 'ib.date') { store.patch('tasks', t.id, { date: addDays(today(), Number(b.dataset.v)) }); closeSheet(); toast('Programada.'); return true; }
         if (act === 'ib.shop') { addToShopping(t.title); store.del('tasks', t.id); closeSheet(); toast('Pasada a la lista de la compra.', { emoji: '🛒' }); return true; }
-        if (act === 'ib.plan') { store.put('plans', { title: t.title, date: null, notes: t.notes || '' }); store.del('tasks', t.id); closeSheet(); toast('Guardada en Ocio › Planes.', { emoji: '🎉' }); return true; }
+        if (act === 'ib.plan') { store.put('plans', { title: t.title, date: null, notes: t.notes || '' }); store.del('tasks', t.id); closeSheet(); toast(globalThis.__modOn('gente') ? 'Guardada en Mi gente, con los planes.' : 'Guardada en Ocio, con los planes.', { emoji: '🎉' }); return true; }
         if (act === 'ib.drop') { closeSheet(); store.patch('tasks', t.id, { status: 'dropped', droppedAt: Date.now() }); toast(msg('drop'), { emoji: '🍃' }); return true; }
         if (act === 'task.edit') { closeSheet(); return false; }
         return false;
