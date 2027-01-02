@@ -25,12 +25,13 @@ const pid = () => { if (!store.settings.pid) store.setSettings({ pid: uid() }); 
 const by = (r) => (r.bid ? { bid: word(r.bid), by: str(r.by, 30) } : {});
 const date = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
 const time = (v) => (/^\d{2}:\d{2}$/.test(v) ? v : null);
+const GR = ['sv', 'art', 'esc', 'deu']; // dónde cuenta un pago, como en Mi dinero
 const stars = (v) => Math.max(0, Math.min(5, Math.round((Number(v) || 0) * 1000) / 1000));
 const int = (v) => (Number(v) > 0 ? Math.round(Number(v)) : null);
 const eurNum = (v) => { const n = Number(v); return Number.isFinite(n) ? Math.round(Math.max(-1e9, Math.min(1e9, n)) * 100) / 100 : 0; };
 const face = (v) => (int(v) >= 1 && int(v) <= 5 ? int(v) : 0);
 const ym = (v) => (/^\d{4}-\d{2}$/.test(v) ? v : null);
-const MONEY = ['bills', 'contrib', 'saving', 'goal', 'members', 'gpay', 'gplan', 'previsto', 'votos'];
+const MONEY = ['bills', 'contrib', 'saving', 'goal', 'members', 'gpay', 'gplan', 'previsto', 'votos', 'valora', 'reparto'];
 const long = (v, n) => String(v || '').slice(0, n);
 const MEALKEYS = ['desayuno', 'almuerzo', 'comida', 'merienda', 'cena'];
 const menuDays = (d) => {
@@ -60,11 +61,15 @@ const SHAPE = {
   media: (r) => ({ where: r.where === 'cine' || r.where === 'casa' ? r.where : '', platform: str(r.platform, 30), type: word(r.type), title: str(r.title), ...(r.author ? { author: str(r.author, 120) } : {}), ...(int(r.year) ? { year: int(r.year) } : {}), ...(m_fichas.isCover(r.cover) ? { cover: r.cover } : {}), ...(m_fichas.SRC.test(r.src || '') ? { src: r.src } : {}), ...(m_utils.linkOf(r.web) ? { web: str(m_utils.linkOf(r.web), 600) } : {}), ...(int(r.temp) ? { temp: int(r.temp) } : {}), ...(Array.isArray(r.gen) ? { gen: m_fichas.gens(r.gen) } : {}), ...(r.genMine ? { genMine: true } : {}), status: word(r.status), rating: stars(r.rating), ...(Array.isArray(r.quien) ? { quien: m_fichas.withOf(r.quien) } : {}), notes: long(r.notes, 2000), startDate: date(r.startDate), endDate: date(r.endDate), total: str(r.total, 12), used: str(r.used, 12) }),
   plans: (r) => ({ title: str(r.title), date: date(r.date), time: time(r.time), notes: long(r.notes, 2000), done: !!r.done, ...(r.pair ? { pair: true, idea: word(r.idea), by: str(r.by, 30), ...(int(r.num) ? { num: Math.min(99999, int(r.num)) } : {}), ...(face(r.rate?.o) || face(r.rate?.g) ? { rate: { ...(face(r.rate.o) ? { o: face(r.rate.o) } : {}), ...(face(r.rate.g) ? { g: face(r.rate.g) } : {}) } } : {}), ...(Array.isArray(r.steps) ? { steps: r.steps.slice(0, 30).map((x) => ({ id: word(x?.id), text: str(x?.text, 120), day: date(x?.day) || '', time: time(x?.time) || '', who: ['o', 'g'].includes(x?.who) ? x.who : '', done: !!x?.done })) } : {}) } : {}) }),
   meta: (r) => ({ name: str(r.name, 40), ...(Array.isArray(r.on) ? { on: r.on.slice(0, 20).map(word) } : {}) }),
-  bills: (r) => ({ ...(r.who ? { who: str(r.who, 30) } : {}), name: str(r.name, 60), amount: eurNum(r.amount), month: ym(r.month), ...(r.pid ? { pid: word(r.pid) } : {}) }),
+  bills: (r) => ({ ...(r.who ? { who: str(r.who, 30) } : {}), name: str(r.name, 60), amount: eurNum(r.amount), month: ym(r.month), ...(r.pid ? { pid: word(r.pid) } : {}), ...(GR.includes(r.g) ? { g: r.g } : {}), ...(date(r.date) ? { date: date(r.date) } : {}) }),
+  // Lo que valora cada cual en Ocio: un apunte por persona («<id>-o» y «<id>-g»), para que dos a la vez no se pisen
+  valora: (r) => ({ n: stars(r.n) }),
+  // Cómo se reparte el presupuesto conjunto (34b_previsto.js). Viaja el porcentaje, nunca un sueldo
+  reparto: (r) => ({ mode: ['igual', 'pct'].includes(r.mode) ? r.mode : '', who: (Array.isArray(r.who) ? r.who : []).slice(0, 8).map((x) => ({ n: str(x?.n, 30), p: Math.max(0, Math.min(100, Math.round((Number(x?.p) || 0) * 100) / 100)) })).filter((x) => x.n), base: eurNum(r.base) || 0, from: ym(r.from) || '2000-01' }),
   // «¿La vemos?» (34c_vemos.js): solo viajan los síes, uno por persona y peli, y cuál toca hoy
   votos: (r) => ({ m: word(r.m), d: date(r.d) || '', by: str(r.by, 30) }),
   // Lo previsto en la cuenta común (34b_previsto.js)
-  previsto: (r) => ({ kind: ['in', 'bill', 'pot'].includes(r.kind) ? r.kind : 'bill', name: str(r.name, 60), who: str(r.who, 30), amount: eurNum(r.amount), from: ym(r.from) || '2000-01', to: ym(r.to) || '', every: int(r.every) === 12 ? 12 : 1, ov: months(r.ov), steps: months(r.steps), off: (Array.isArray(r.off) ? r.off : []).filter((k) => ym(k)).slice(-40) }),
+  previsto: (r) => ({ ...(GR.includes(r.g) ? { g: r.g } : {}), ...(int(r.day) && int(r.day) < 32 ? { day: int(r.day) } : {}), kind: ['in', 'bill', 'pot'].includes(r.kind) ? r.kind : 'bill', name: str(r.name, 60), who: str(r.who, 30), amount: eurNum(r.amount), from: ym(r.from) || '2000-01', to: ym(r.to) || '', every: int(r.every) === 12 ? 12 : 1, ...(ym(r.at) ? { at: ym(r.at) } : {}), ov: months(r.ov), steps: months(r.steps), off: (Array.isArray(r.off) ? r.off : []).filter((k) => ym(k)).slice(-40) }),
   contrib: (r) => ({ who: str(r.who, 30), amount: eurNum(r.amount), month: ym(r.month) }),
   saving: (r) => ({ who: str(r.who, 30), amount: eurNum(r.amount), date: date(r.date), ...(r.g ? { g: word(r.g) } : {}) }),
   goal: (r) => ({ name: str(r.name, 60), amount: eurNum(r.amount), ...(r.term ? { term: word(r.term) } : {}), ...(r.review ? { review: true } : {}), ...Object.fromEntries(['deadline', 'snooze', 'done'].filter((k) => date(r[k])).map((k) => [k, r[k]])) }),
@@ -100,7 +105,7 @@ function merge(c, records) {
 // ---------- Quien creó el espacio: sus datos <-> espacio ----------
 // Lo que se elige pieza a pieza (LIVE) puede compartirlo cualquiera que pueda cambiar cosas; lo demás son listas enteras de quien creó el espacio
 const LIVE = ['notebooks', 'sections', 'notes', 'chores', 'events', 'cosas'];
-const NEWER = ['notebooks', 'sections', 'dates', 'mensajes', 'cosas', 'hitos', 'previsto', 'votos']; // colecciones nuevas (V2.48 y V2.49): van en un envío aparte
+const NEWER = ['notebooks', 'sections', 'dates', 'mensajes', 'cosas', 'hitos', 'previsto', 'votos', 'valora', 'reparto']; // colecciones nuevas (V2.48 y V2.49): van en un envío aparte
 const FLAG = { dates: 'pair', mensajes: 'pair', hitos: 'pair', shopping: 'shop', pantry: 'pantry', menus: 'menus', recipes: 'recipes', media: 'leisure', plans: 'leisure' };
 const collOn = (sp, c) => !!sp[FLAG[c]];
 // Los planes en pareja viajan solo con «Pareja»: quien ve tu ocio no ve tus citas
@@ -224,7 +229,7 @@ async function send(sp, since, changes) {
 }
 async function syncSpace(sp) {
   const before = JSON.stringify(cacheOf(sp.sid));
-  if (cacheOf(sp.sid).v !== 7) putCache(sp.sid, { ...cacheOf(sp.sid), seq: 0, v: 7 }); // con colecciones nuevas, se pide todo una vez
+  if (cacheOf(sp.sid).v !== 8) putCache(sp.sid, { ...cacheOf(sp.sid), seq: 0, v: 8 }); // con colecciones nuevas, se pide todo una vez
   try {
     publishMine(spaceById(sp.sid) || sp);
     if (sp.role === 'reader') {
@@ -336,43 +341,14 @@ function goalsOf(sid) {
   const list = [...(goals.some((g) => g.id === 'goal') || saving.some((s) => of(s) === 'goal') || !goals.length ? [goals.find((g) => g.id === 'goal') || { id: 'goal', name: '', amount: 0 }] : []), ...goals.filter((g) => g.id !== 'goal')];
   return list.map((g) => { const l = saving.filter((s) => of(s) === g.id).sort((a, b) => (b.date || '').localeCompare(a.date || '')); return { ...g, saving: l, pot: Math.round(sumOf(l) * 100) / 100 }; });
 }
-// Lo que pone cada parte: ingresos a la cuenta y facturas pagadas directamente
-function partsView(bills, contrib) {
-  if (store.settings.billsMode !== 'who') return '';
-  const paid = bills.filter((b) => b.who && b.who !== 'Cuenta conjunta');
-  const sums = new Map(), add = (who, v) => sums.set(who, (sums.get(who) || 0) + v);
-  contrib.forEach((c) => add(c.who, c.amount)); paid.forEach((b) => add(b.who, b.amount));
-  if (!sums.size) return '';
-  let owe = '';
-  if (store.settings.billsOwe) {
-    const own = new Map((globalThis.__homeNames?.() || []).concat(myMoney().who || store.settings.name || []).map((n) => [n, 0]));
-    paid.forEach((b) => own.set(b.who, (own.get(b.who) || 0) + b.amount));
-    const avg = sumOf(paid) / (own.size || 1);
-    owe = `<p class="muted small">Para ir a partes iguales en las facturas: ${[...own].map(([n, v]) => `${esc(n)} ${v >= avg ? 'ha adelantado' : 'puede completar'} ${money(Math.abs(v - avg))}`).join(' · ')}</p>`;
-  }
-  return `<p class="label">Lo que pone cada parte</p><div class="list">${[...sums].map(([n, v]) => `<div class="row"><span class="row-main">${esc(n)}</span><strong>${money(v)}</strong></div>`).join('')}</div>${owe}`;
-}
+// La cuenta común la pinta 34b_previsto.js; aquí, debajo, el ahorro en común
 function moneyView(sp) {
-  const sid = sp.sid, can = sp.role !== 'reader', m = curMonth();
-  const bills = listOf(sid, 'bills').filter((b) => b.month === m);
-  const contrib = listOf(sid, 'contrib').filter((b) => b.month === m);
-  const fromJoint = bills.filter((b) => store.settings.billsMode !== 'who' || !b.who || b.who === 'Cuenta conjunta');
-  const diff = Math.round((sumOf(contrib) - sumOf(fromJoint)) * 100) / 100, goals = goalsOf(sid).filter((g) => !g.done);
+  const sid = sp.sid, can = sp.role !== 'reader', m = curMonth(), goals = goalsOf(sid).filter((g) => !g.done);
   const del = (c, id) => (can ? `<button class="icon-btn sm" data-act="sh.mdel" data-s="${sid}" data-c="${c}" data-id="${id}" aria-label="Quitar">${svg('x')}</button>` : '');
   const row = (title, meta, amount, c, id) => `<div class="row"><span class="row-main"><span class="row-title">${esc(title)}</span>${meta ? `<span class="row-meta">${esc(meta)}</span>` : ''}</span><strong>${money(amount)}</strong>${del(c, id)}</div>`;
   const btn = (act, label, cls = 'soft', g = '') => (can ? `<button class="btn ${cls} sm" data-act="${act}" data-s="${sid}" data-g="${g}">${label}</button>` : '');
   const list = (rows) => (rows ? `<div class="list">${rows}</div>` : '<p class="muted small">Nada por aquí todavía.</p>');
-  const pv = m_previsto.month(sid, m), wait = (k) => pv.wait.filter((p) => p.kind === k).map(m_previsto.waitRow(sid, m, can)).join('');
-  const sums = pv.any ? `<p><b>${pv.left < 0 ? `Faltan ${money(-pv.left)}` : `Sobran ${money(pv.left)}`}</b> <span class="muted">${pv.wait.length || pv.pots.length ? 'contando lo previsto' : ''}</span></p><p class="muted small">Entran ${money(pv.inn)} · Salen ${money(pv.out)}${pv.wait.length && sumOf(contrib) + sumOf(bills) ? ` · Ya apuntado: ${money(sumOf(contrib))} de ingresos y ${money(sumOf(bills))} de gastos` : ''}</p>`
-    : `<p class="muted small">Facturas: ${money(sumOf(bills))} · Ingresado: ${money(sumOf(contrib))} · ${diff < 0 ? `Faltan ${money(-diff)}` : `Sobran ${money(diff)}`}</p>`;
-  return `${globalThis.__erisFund?.(bills, contrib, pv.any ? pv.out : 0) || ''}<section class="block pv-top"><h3 class="section-title">Cuenta común</h3>
-      <div class="quick-row"><button class="btn ghost sm" data-act="sh.month" data-d="-1" aria-label="Mes anterior">‹</button><strong>${monthName(m)}</strong><button class="btn ghost sm" data-act="sh.month" data-d="1" aria-label="Mes siguiente">›</button></div>
-      ${sums}
-      <p class="label">Cargos en la cuenta (facturas)</p>${list(pv.bills.map((b) => row(b.name, store.settings.billsMode === 'who' && b.who ? `Paga ${b.who}` : '', b.amount, 'bills', b.id)).join('') + wait('bill'))}
-      ${pv.pots.length ? `<p class="label">Presupuestos</p><div class="list">${pv.pots.map(m_previsto.potCard(sid, m, can, del)).join('')}</div>` : ''}
-      ${partsView(bills, contrib)}<p class="label">Ingresos a la cuenta</p>${list(contrib.map((c) => row(c.who, '', c.amount, 'contrib', c.id)).join('') + wait('in'))}
-      <div class="quick-row">${btn('sh.bill', 'Añadir factura')}${btn('sh.contrib', 'Mi ingreso a la cuenta')}${!pv.any && !bills.length && listOf(sid, 'bills').some((b) => b.month === addMonth(m, -1)) ? btn('sh.copym', 'Copiar mes anterior', 'ghost') : ''}</div>
-      ${m_previsto.prepBtn(sid, m, can)}</section>${m_previsto.ahead(sid, can)}
+  return `${m_previsto.view(sp, m)}
     <section class="block"><h3 class="section-title">Ahorro en común</h3>${goals.map((g) => `
       <p><strong>${money(g.pot)}</strong>${g.amount > 0 ? ` de ${money(g.amount)}${g.name ? ` · ${esc(g.name)}` : ''}` : ''}</p>
       ${g.amount > 0 ? `<div class="er-bar" role="progressbar" aria-label="${esc(g.name || 'Ahorro en común')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(Math.max(0, Math.min(100, (g.pot / g.amount) * 100)))}"><i style="width:${Math.max(0, Math.min(100, (g.pot / g.amount) * 100))}%;background:var(--er-mis)"></i></div>` : ''}
@@ -385,36 +361,6 @@ const dec = 'inputmode="decimal" autocomplete="off"';
 reg({
   'sh.month'(el) { monthShown = addMonth(curMonth(), Number(el.dataset.d)); store.emit({ ui: true }); },
   'sh.mdel'(el) { putMoney(el.dataset.s, el.dataset.c, el.dataset.id, { deleted: true }); },
-  'sh.bill'(el) {
-    const sid = el.dataset.s, month = curMonth();
-    openSheet({ title: 'Añadir factura', body: field('Concepto', inp('name', '', 'maxlength="60" placeholder="Ej.: Luz"')) + field('Importe (€)', inp('amount', '', dec))
-      + (store.settings.billsMode === 'who' ? field('¿Quién la paga?', `<select name="who">${[...new Set([myMoney().who || store.settings.name, ...(globalThis.__homeNames?.() || []), 'Cuenta conjunta'])].filter(Boolean).map((n) => `<option>${esc(n)}</option>`).join('')}</select>`) : ''), submit: 'Añadir',
-      onSubmit(o) { const amount = parseEur(o.amount); if (!String(o.name).trim() || !(amount > 0)) { toast('Escribe el concepto y el importe.'); return false; } putMoney(sid, 'bills', rid(), { name: o.name.trim(), amount, month, ...(o.who ? { who: o.who } : {}) }); } });
-  },
-  'sh.copym'(el) {
-    const sid = el.dataset.s, m = curMonth();
-    for (const b of listOf(sid, 'bills').filter((x) => x.month === addMonth(m, -1))) putMoney(sid, 'bills', `${m}-${b.id}`.slice(0, 100), { ...b, month: m });
-  },
-  'sh.contrib'(el) {
-    const sid = el.dataset.s, month = curMonth(), my = myMoney();
-    openSheet({ title: 'Mi ingreso a la cuenta', submit: 'Guardar',
-      body: field('Tu nombre', inp('who', my.who || store.settings.name, 'maxlength="30"'))
-        + field('Cuánto ingresas', `<select name="mode"><option value="fixed">Cantidad fija</option><option value="pct" ${my.mode === 'pct' ? 'selected' : ''}>% de mi sueldo</option></select>`)
-        + '<div data-m="fixed">' + field('Cantidad fija (€)', inp('fixed', my.fixed, dec)) + '</div><div data-m="pct">'
-        + '<div class="grid2">' + field('Mi sueldo (€)', inp('salary', my.salary, `${dec} placeholder="Ej.: 1500"`)) + field('% que aporto', inp('pct', my.pct, `${dec} placeholder="Ej.: 40"`)) + '</div><p class="small" data-pctout aria-live="polite"></p><small class="hint">El sueldo y el % se quedan en este dispositivo. Solo se comparte el importe.</small></div>',
-    onOpen(form) {
-      const sel = form.elements.mode, out = form.querySelector('[data-pctout]');
-      const draw = () => { form.querySelectorAll('[data-m]').forEach((d) => { d.hidden = d.dataset.m !== sel.value; }); const v = Math.round(parseEur(form.elements.salary.value) * parseEur(form.elements.pct.value)) / 100; out.textContent = v > 0 ? `Ingresas ${money(v)}.` : ''; };
-      form.addEventListener('input', draw); sel.addEventListener('change', draw); draw();
-    },
-      onSubmit(o) {
-        const who = String(o.who || '').trim();
-        const amount = o.mode === 'pct' ? Math.round(parseEur(o.salary) * parseEur(o.pct)) / 100 : parseEur(o.fixed);
-        if (!who || !(amount >= 0) || (o.mode === 'pct' && !(parseEur(o.pct) <= 100))) { toast('Revisa el nombre y las cantidades.'); return false; }
-        store.setLocal('shareMoney', { who, mode: o.mode, fixed: o.fixed, salary: o.salary, pct: o.pct }, { silent: true });
-        putMoney(sid, 'contrib', `${month}-${slug(who)}`, { who, amount, month });
-      } });
-  },
   'sh.save'(el) {
     const sid = el.dataset.s, g = el.dataset.g && el.dataset.g !== 'goal' ? el.dataset.g : '', goal = g && recOf(sid, 'goal', g);
     openSheet({ title: goal?.name ? `Aportar a ${goal.name}` : 'Aportar al bote', body: field('Tu nombre', inp('who', myMoney().who || store.settings.name, 'maxlength="30"')) + field('Importe (€)', inp('amount', '', dec), 'Para sacar dinero, pon un signo menos.'), submit: 'Guardar',
@@ -771,6 +717,6 @@ window.__sharedRecipes = () => guests().flatMap((sp) => {
   const from = listOf(sp.sid, 'members').map((m) => m.name).find((n) => norm(n) !== norm(store.settings.name || '')) || nameOf(sp);
   return listOf(sp.sid, 'recipes').map((r) => ({ ...r, key: `sh:${sp.sid}:${r.id}`, from }));
 });
-return { View, shareField, spaces, guests, targets, pid, seen, listOf, recOf, edit, whoOf, leisureWith, whoSees, flagOn, patchSpace, spaceById };
+return { View, shareField, spaces, guests, targets, pid, seen, listOf, recOf, edit, putMoney, shapeOf: shape, whoOf, leisureWith, whoSees, flagOn, patchSpace, spaceById };
 })();
 

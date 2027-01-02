@@ -437,7 +437,7 @@ class Store {
 
   // ---------- Copia de seguridad ----------
   exportJSON() {
-    return { app: 'BrainHouse', version: 1, appVersion: 'V3.6.0.0', exportedAt: new Date().toISOString(), data: this.data };
+    return { app: 'BrainHouse', version: 1, appVersion: 'V3.7.0.0', exportedAt: new Date().toISOString(), data: this.data };
   }
   importJSON(obj) {
     if (!obj?.data) throw new Error('Archivo no válido');
@@ -1644,6 +1644,7 @@ const N = {
   mensajitos: ['Mensajitos', 'Frecuencia Corazón', 'Flores prensadas', 'Flechas de Eros'],
   donde: ['¿Dónde puse…?', 'Baliza', 'El escondite de la ardilla', 'Los cien ojos de Argos'],
   amigos: ['Planes con amigos', 'Salidas de la tripulación', 'Tardes en el jardín', 'Los argonautas'],
+  prox: ['Los próximos días con mi gente', 'Los próximos días con la tripulación', 'Los próximos días en mi enredadera', 'Los próximos días en el ágora'],
   hitos: ['Hitos', 'Hitos de la misión', 'Hitos en flor', 'Nuestra epopeya'],
   circulos: ['Círculos', 'Escuadrones', 'Ramos', 'Las polis'], circulo: ['Círculo', 'Escuadrón', 'Ramo', 'Polis'],
 };
@@ -7304,9 +7305,11 @@ function repeatHTML(i, k) {
     const ws = weekStart(d), has = menuRec(ws).days?.[diffDays(ws, d)]?.[k]?.name;
     return d === cur ? `<span class="rp on">${label}</span>` : `<label class="rp" title="${has ? esc(has) : 'Libre'}"><input type="checkbox" name="d" value="${d}">${label}${has ? '•' : ''}</label>`;
   };
-  const week = 'LMXJVSD'.split('').map((l, n) => box(addDays(ui.ws, n), l)).join('');
-  const next = Array.from({ length: 35 }, (_, n) => { const d = addDays(ui.ws, n + 7); return box(d, Number(d.slice(8))); }).join('');
-  return `<p class="label">Repetir en esta semana</p><div class="rp-grid">${week}</div>
+  // A semana vista, como el menú: ocho días. Las otras cinco semanas, en su calendario de lunes a domingo
+  const view = menuDates().includes(cur) ? menuDates() : Array.from({ length: 8 }, (_, n) => addDays(cur, n)), from = addDays(view[7], 1), mon = weekStart(from);
+  const week = view.map((d) => box(d, `<small>${m_utils.DAYS_LETTER[weekday(d)]}</small>${Number(d.slice(8))}`)).join('');
+  const next = Array.from({ length: 42 }, (_, n) => { const d = addDays(mon, n); return d < from ? '<span></span>' : box(d, Number(d.slice(8))); }).join('');
+  return `<p class="label">Repetir en los próximos días</p><div class="rp-grid rp-8">${week}</div>
     <details><summary>Otras fechas (próximas 5 semanas)</summary><div class="rp-grid">${'LMXJVSD'.split('').map((l) => `<small>${l}</small>`).join('')}${next}</div></details>
     <label class="check-line"><input type="checkbox" name="frz"> <span>Lo cocino una vez y congelo (las repeticiones no suman a la compra)</span></label>
     <label class="check-line"><input type="checkbox" name="over"> <span>Sustituir los platos que ya haya (•)</span></label>`;
@@ -8359,12 +8362,26 @@ const rate = {
   of(v, c = rate.cfg()) { const s = c.half ? 2 : 1; return Math.min(c.stars, Math.round((Number(v) || 0) / 5 * c.stars * s) / s); },
   save: (n) => Math.round(Number(n) / rate.cfg().stars * 5 * 1000) / 1000,
   say: (n) => String(n).replace('.', ','),
+  // Una por persona (V3.7). La mía, en lo mío, es `mia` y no viaja en la ficha; en lo compartido, cada cual tiene su apunte en `valora`
+  // («<id>-o», quien creó el espacio; «<id>-g», la otra persona). `rating` es la de antes: vale para los dos hasta que cada uno ponga la suya.
+  place(m) { const X = m_share, sid = m?.sp, own = X.spaces().filter((x) => x.role === 'owner' && x.leisure), sp = sid ? X.spaceById(sid) : own.length === 1 ? own[0] : null; return sp ? { sid: sp.sid, me: sp.role === 'owner' ? 'o' : 'g', you: sp.role === 'owner' ? 'g' : 'o', can: sp.role !== 'reader', con: X.whoOf(sp.sid) } : null; },
+  noted(sp, id, r) { const x = sp && m_share.recOf(sp.sid, 'valora', `${id}-${r}`); return x && !x.deleted ? Number(x.n) || 0 : null; },
+  mine(m) { const sp = rate.place(m); return Number((m.sp ? null : m.mia) ?? rate.noted(sp, m.id, sp?.me) ?? m.rating) || 0; },
+  theirs(m) { const sp = rate.place(m); return sp ? Number(rate.noted(sp, m.id, sp.you) ?? m.rating) || 0 : 0; },
+  put(m, n) { const sp = rate.place(m); if (sp?.can && rate.noted(sp, m.id, sp.me) !== n) m_share.putMoney(sp.sid, 'valora', `${m.id}-${sp.me}`, { n }); },
+  // Lo que ya había valorado antes de compartir, para que la otra persona lo vea
+  publish() { const own = m_share.spaces().filter((x) => x.role === 'owner' && x.leisure); if (own.length === 1) store.all('media', (m) => m.mia != null && rate.noted({ sid: own[0].sid }, m.id, 'o') !== Number(m.mia)).slice(0, 25).forEach((m) => rate.put(m, Number(m.mia) || 0)); },
+  // Si los dos coinciden porque aún es la de antes, sale una sola vez
+  both(m) {
+    const a = rate.mine(m), b = rate.theirs(m), sp = rate.place(m); if (sp && !sp.can) return [...new Set([b, a])].map(rate.line).filter(Boolean).join(' · ');
+    const same = sp && rate.noted(sp, m.id, 'o') == null && rate.noted(sp, m.id, 'g') == null && m.mia == null; return same ? rate.line(a) : [rate.line(a), b ? `${esc(sp.con)} ${rate.line(b)}` : ''].filter(Boolean).join(' · ');
+  },
   line: (v) => (Number(v) > 0 ? `<span class="rt" role="img" aria-label="Valoración: ${rate.say(rate.of(v))} de ${rate.cfg().stars}">★ ${rate.say(rate.of(v))}<small>/${rate.cfg().stars}</small></span>` : ''),
-  field(v) {
-    const c = rate.cfg(), n = rate.of(v);
-    return `<div class="rt-f" data-rt>${field('Valoración', `<div class="rt-row"><button type="button" class="icon-btn" data-rt-d="-1" aria-label="Quitar ${c.half ? 'media estrella' : 'una estrella'}">−</button>
+  field(m) {
+    const c = rate.cfg(), n = rate.of(m ? rate.mine(m) : 0), sp = rate.place(m), b = m ? rate.theirs(m) : 0;
+    return `<div class="rt-f" data-rt>${field('Tu valoración', `<div class="rt-row"><button type="button" class="icon-btn" data-rt-d="-1" aria-label="Quitar ${c.half ? 'media estrella' : 'una estrella'}">−</button>
       <span class="rt-stars" style="--n:${n};--t:${c.stars}"><i></i><b></b><input type="range" name="rating" min="0" max="${c.stars}" step="${rate.step()}" value="${n}" aria-label="Valoración" aria-valuetext="${n ? `${rate.say(n)} de ${c.stars}` : 'Sin valorar'}"></span>
-      <button type="button" class="icon-btn" data-rt-d="1" aria-label="Añadir ${c.half ? 'media estrella' : 'una estrella'}">+</button></div><output class="rt-out">${n ? `<strong>${rate.say(n)}</strong> de ${c.stars}` : 'Sin valorar'}</output>`)}</div>`;
+      <button type="button" class="icon-btn" data-rt-d="1" aria-label="Añadir ${c.half ? 'media estrella' : 'una estrella'}">+</button></div><output class="rt-out">${n ? `<strong>${rate.say(n)}</strong> de ${c.stars}` : 'Sin valorar'}</output>`, sp ? `${b ? `${esc(sp.con)}: ${rate.line(b)}. ` : ''}Cada cual pone la suya.` : '')}</div>`;
   },
   bind(form) {
     const box = form.querySelector('[data-rt]'); if (!box) return;
@@ -8480,7 +8497,7 @@ function mediaEditor(m = null, into = null) {
       <div class="ocio-platform">${field('Plataforma', chips('platform', platformsNow().map((x) => ({ v: x, l: esc(x) })), v.type === 'juego' ? '' : v.platform || '') + '<input name="platformOther" maxlength="30" placeholder="Otra plataforma" autocomplete="off">')}</div></div>
       ${m ? `<div class="hint-card calm" id="ocio-prev">${mediaLines(m).map((x) => esc(x)).join('<br>') || 'Rellena total, inicio y avance para ver la previsión.'}</div>` : ''}
       ${withWho.field(m, into)}
-      ${rate.field(v.rating)}
+      ${rate.field(m || (into ? { sp: into.sid } : null))}
       ${field('Notas', `<input name="notes" value="${esc(v.notes || '')}" placeholder="Por dónde voy, quién me lo recomendó…">`)}`,
     footer: m ? '<button type="button" class="btn ghost danger-text" data-act="media.del">Quitar</button>' : '',
     onAction(act) { if (act === 'media.del') { if (into) into.del(); else store.del('media', m.id); closeSheet(); return true; } return false; },
@@ -8508,13 +8525,15 @@ function mediaEditor(m = null, into = null) {
       const platform = game ? clean(o.consolaOther) || o.consola || '' : book || where === 'cine' ? '' : clean(o.platformOther) || o.platform || '';
       const justDone = o.status === 'visto' && m?.status !== 'visto';
       const gen = m_fichas.gens([].concat(o.gen || [])), seen = !book && !game;
+      const was = m ? rate.mine(m) : 0, nota = ratingOf(o.rating, was), voted = !m ? nota > 0 : nota !== was, id = m?.id || uid();
       (into ? into.save : (r) => store.put('media', r))({
-        ...(m || {}), ...(seen && (gen.length || Array.isArray(m?.gen) || ficha.known()) ? { gen, genMine: ficha.genMine() } : m?.gen ? { gen: null, genMine: false } : {}), type: o.type || 'serie', title: o.title, status: o.status || 'pendiente', rating: ratingOf(o.rating, m?.rating), notes: o.notes, quien: withWho.read(o, m, into),
+        ...(m || {}), id, ...(voted && !into ? { mia: nota } : {}), ...(seen && (gen.length || Array.isArray(m?.gen) || ficha.known()) ? { gen, genMine: ficha.genMine() } : m?.gen ? { gen: null, genMine: false } : {}), type: o.type || 'serie', title: o.title, status: o.status || 'pendiente', rating: Number(m?.rating) || 0, notes: o.notes, quien: withWho.read(o, m, into),
         where: where || (platform && !game ? 'casa' : ''), platform,
         ...(m ? { author: '', src: '', temp: 0, fd: '' } : {}), ...ficha.data(), ...(book ? { author: String(o.author || '').trim() } : {}),
         startDate: o.startDate || null, endDate: o.endDate || (justDone ? today() : null),
         total: game ? num(o.totalG) || '' : book ? num(o.totalP) || '' : num(o.totalH) / 60 || '', used: game ? num(o.usedG) || '' : book ? num(o.usedP) || '' : num(o.usedH) / 60 || '',
       });
+      if (voted) rate.put({ id, ...(into ? { sp: into.sid } : {}) }, nota);
     },
   });
 }
@@ -8573,7 +8592,7 @@ function leisureStats() {
   for (const m of seen) if (m.platform) (byPlat[m.platform] ||= []).push(m);
   const plats = Object.entries(byPlat).sort((a, b) => b[1].length - a[1].length);
   const unused = platformsNow().filter((x) => !byPlat[x] && all.some((m) => m.platform === x));
-  const best = done.filter((m) => m.rating >= 4).sort((a, b) => b.rating - a.rating).slice(0, 5);
+  const best = done.map((m) => ({ m, n: rate.mine(m) })).filter((x) => x.n >= 4).sort((a, b) => b.n - a.n).slice(0, 5);
   const count = (t) => done.filter((m) => m.type === t);
   const sec = (t, body) => `<section class="block"><h3 class="section-title">${t}</h3>${body}</section>`;
   const none = (t) => `<p class="muted small">${t}</p>`;
@@ -8585,7 +8604,7 @@ function leisureStats() {
     ${sec('Plataformas', plats.length ? `<div class="list">${plats.map(([n, l]) => bar(n, l, plats[0][1].length)).join('')}</div>` : none('Elige la plataforma al apuntar una serie, una película o un anime.'))}
     ${played.some((m) => m.platform) ? sec('Dónde juegas', `<div class="list">${Object.entries(played.filter((m) => m.platform).reduce((a, m) => { (a[m.platform] ||= []).push(m); return a; }, {})).sort((a, b) => b[1].length - a[1].length).map(([n, l]) => `<div class="row"><span class="row-main">${esc(n)}</span><strong>${l.length} · ${f1n(l.reduce((a, m) => a + num(m.used), 0))} h</strong></div>`).join('')}</div>`) : ''}
     ${plats.length && unused.length ? none(`Sin usar en este periodo: ${esc(unused.join(', '))}.`) : ''}
-    ${sec('Lo mejor valorado', best.length ? `<div class="list">${best.map((m) => `<div class="row"><span class="row-main">${MTYPE[m.type].split(' ')[0]} ${esc(m.title)}</span>${rate.line(m.rating)}</div>`).join('')}</div>` : none(`Aún no hay nada con ${rate.cfg().stars === 10 ? '8 estrellas' : '4 estrellas'} o más en este periodo.`))}
+    ${sec('Lo mejor valorado', best.length ? `<div class="list">${best.map(({ m, n }) => `<div class="row"><span class="row-main">${MTYPE[m.type].split(' ')[0]} ${esc(m.title)}</span>${rate.line(n)}</div>`).join('')}</div>` : none(`Aún no hay nada con ${rate.cfg().stars === 10 ? '8 estrellas' : '4 estrellas'} o más en este periodo.`))}
     ${none('Los minutos, páginas y horas cuentan en la fecha en que terminas cada título; lo que está en curso suma en el periodo actual.')}`;
 }
 reg({
@@ -8602,7 +8621,7 @@ const Leisure = {
   render({ params }) {
     const tab = params[0] || 'cultura';
     let body = '';
-    setTimeout(m_fichas.renew, 1500);
+    setTimeout(() => { m_fichas.renew(); rate.publish(); }, 1500);
     // Los planes están en Mi gente. Solo si ese módulo está apagado se quedan aquí, para que nadie los pierda de vista
     const noPeople = !globalThis.__modOn('gente');
     if (tab === 'planes' && !noPeople) { setTimeout(() => { if (/^#\/ocio\/planes/.test(location.hash)) location.replace('#/gente/amigos'); }, 0); return ''; }
@@ -8628,7 +8647,7 @@ const Leisure = {
           return `<h3 class="section-title">${l} <span class="muted small">(${list.length})</span></h3>
           ${list.length ? `<div class="list">${list.map((m) => `<div class="row media-row">${m_fichas.cover(m)}
             <button class="row-main" ${m.sp ? (m.can ? `data-act="sh.item2" ${X.at(m, 'media')}` : 'disabled') : `data-act="media.edit" data-id="${m.id}"`}><span class="row-title">${esc(m.title)}</span>
-            <span class="row-meta">${m.sp ? `${X.tag(m)} · ` : ''}${m_fichas.byline(m) || MTYPE[m.type].split(' ')[1]}${withWho.text(m) ? ` · ${esc(withWho.text(m))}` : ''}${m.rating ? ` · ${rate.line(m.rating)}` : ''}${m.notes ? ` · ${esc(m.notes)}` : ''}</span></button>
+            <span class="row-meta">${m.sp ? `${X.tag(m)} · ` : ''}${m_fichas.byline(m) || MTYPE[m.type].split(' ')[1]}${withWho.text(m) ? ` · ${esc(withWho.text(m))}` : ''}${rate.both(m) ? ` · ${rate.both(m)}` : ''}${m.notes ? ` · ${esc(m.notes)}` : ''}</span></button>
             ${k !== 'visto' && (!m.sp || m.can) ? `<button class="btn ghost sm" ${m.sp ? `data-act="sh.mnext" ${X.at(m)}` : `data-act="media.next" data-id="${m.id}"`}>${k === 'pendiente' ? '▶ Empezar' : '✓ Terminar'}</button>` : ''}</div>`).join('')}</div>` : ''}`;
         }).join('')}`;
     }
@@ -8993,7 +9012,7 @@ const __default = {
         <button class="btn ghost sm" data-act="welcome.sample">Cargar datos de ejemplo</button>
         <button class="btn ghost sm danger-text" data-act="data.reset">Borrar todos mis datos</button></div>`)}`)}
 
-      <footer class="bh-foot">${m_logo.full()}<p class="center small muted">BrainHouse · V3.6.0.0 · Hecha con cariño, sin culpa 💛</p>${m_fichas.about()}</footer>`;
+      <footer class="bh-foot">${m_logo.full()}<p class="center small muted">BrainHouse · V3.7.0.0 · Hecha con cariño, sin culpa 💛</p>${m_fichas.about()}</footer>`;
   },
 };
 
@@ -9237,6 +9256,7 @@ reg({
 // «¿Repasamos el presupuesto?» a principios de mes y «¿Has hecho este pago?» el último día
 const askItem = (q) => (q.left
   ? { k: 'dinero', t: globalThis.__eris.leftText(q), w: '', act: 'data-act="nav" data-href="#/gastos/control"', extra: `<div class="ck-ask">${globalThis.__eris.leftBtns(q)}</div>` }
+  : q.bote ? { k: 'dinero', t: globalThis.__eris.fundText(q), w: '', act: 'data-act="nav" data-href="#/gastos/misiones"', extra: `<div class="ck-ask">${globalThis.__eris.fundBtns()}</div>` }
   : q.review
   ? { k: 'dinero', t: `¿Confirmamos el presupuesto de ${globalThis.__eris.monthName(q.key)}?`, w: '', act: 'data-act="nav" data-href="#/gastos/control"', extra: `<div class="ck-ask"><button type="button" class="btn soft sm" data-act="nav" data-href="#/gastos/control">Abrir ${globalThis.__eris.on() ? 'Control' : 'el resumen'}</button></div>` }
   : { k: 'dinero', t: `¿Has hecho este pago? ${globalThis.__eris.nameOf(q.i)}, ${globalThis.__eris.money(q.i.unit)}`, w: '', act: `data-act="pay.edit" data-id="${esc(q.i.id)}"`, extra: `<div class="ck-ask">${globalThis.__eris.askBtns(q.i)}</div>` });
@@ -9274,6 +9294,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V3.7.0.0', 'La Estación (la cuenta común): ya no son solo facturas. Apunta cualquier pago, presupuesto o ingreso, y se ve como lo personal, por grupos y con lo que queda libre · Presupuesto conjunto: lo que suma lo previsto, o la cantidad que pongáis. A partir de ahí, cuánto pone cada parte: a medias, por porcentaje o según lo que gana cada uno (los sueldos no salen de tu dispositivo) · Lo que se paga una vez al año se va dejando poco a poco · Misiones prioritarias: un bote para tus pagos anuales, con una sola cantidad al mes. Se activa en los Ajustes de Mi dinero · Bitácora: lo tuyo y lo de la Estación, cada uno de su color, y puedes ver solo una parte · Ocio compartido: cada cual pone su valoración y se ven las dos · «Los próximos días con mi gente»: siete días justos, con el nombre de cada temática · En el menú, «Repetir en los próximos días».'],
   ['V3.6.0.0', 'Ocio: valora con 10 estrellas y con medias (7,5); en los Ajustes de Ocio puedes volver a 5 o a enteras, y lo ya valorado se pasa solo · Apunta con quién la viste: si compartes el ocio, a la otra persona también le sale, con tu nombre · Pega un enlace (TMDB, IMDb, Letterboxd, una librería…) y se rellenan los datos que falten y el cartel; si no está en ninguna base, el cartel se guarda en tu lista. También puedes poner una imagen tuya · Al buscar salen más resultados, y puedes añadir el año · «Pelis» pasa a ser «Películas» · «¿La vemos?»: «Ahora no» ya no las aparta un mes. Vuelven al elegir su género, en otra ronda o al día siguiente · Los planes están solo en Mi gente, con los que tenías sueltos en Ocio · Mi gente y Hoy: «Esta semana» es solo lo de esta semana; lo demás va en «Dentro de poco», con cuánto falta.'],
   ['V3.5.0.0', 'Ocio compartido: «¿La vemos?» Cada cual dice qué pelis le apetecen y salen las que os apetecen a los dos, por géneros · La cuenta común se planifica entre los dos, hasta 12 meses, y ya sale el % del sueldo · La compra: cuánto trae cada envase y a cómo sale el kilo, el litro o la unidad · Leer ticket: el botón se bloquea mientras lee · En la Espacial, «Escuadrón» en vez de «Constelación»'],
   ['V3.4.0.0', 'La compra: en «Comprar hoy» escribes directamente lo de hoy, o lo marcas, y la foto de la lista sale con un toque · Si no marcas nada, la foto es de toda la lista · Lo marcado para hoy lo veis los dos si compartís la compra · En la app de Android, la foto se guarda en la galería'],
@@ -9488,7 +9509,7 @@ regChange({ 'rd.setcat'(el) { const d = el.dataset; if (d.kind === 'notice') sto
 const rdLoad = () => { try { return JSON.parse(localStorage.getItem('tdah.rdSeen')) || {}; } catch { return {}; } };
 function rdState(active) {
   const now = Date.now(), old = rdLoad(), map = {};
-  const keys = [...boardDays(0, 7).flatMap(({ d, items }) => items.filter((i) => !i.done && !i.ref?.done).map((i) => `${rdKey(i)}:${d}`)), ...monthlyPays().filter((p) => !p.done).map((p) => `payment:${p.id}:${p.date}`), ...erisAsks().map((q) => `ask:${q.left ? `left-${q.key}` : q.review ? q.key : q.i.id}`), ...noticeAsks().map((n) => `nq:${n.id}:${n.date}`)];
+  const keys = [...boardDays(0, 7).flatMap(({ d, items }) => items.filter((i) => !i.done && !i.ref?.done).map((i) => `${rdKey(i)}:${d}`)), ...monthlyPays().filter((p) => !p.done).map((p) => `payment:${p.id}:${p.date}`), ...erisAsks().map((q) => `ask:${q.left || q.bote ? `${q.left ? 'left' : 'bote'}-${q.key}` : q.review ? q.key : q.i.id}`), ...noticeAsks().map((n) => `nq:${n.id}:${n.date}`)];
   keys.forEach((k) => { map[k] = old[k] || { t: now }; if (active === 'avisos') map[k].v = 1; });
   try { localStorage.setItem('tdah.rdSeen', JSON.stringify(map)); } catch {}
   return map;
@@ -11271,10 +11292,18 @@ const looseOf = (sc, key) => mrec(sc, key).variable.filter((v) => v.loose).flatM
 globalThis.__homeNames = () => uniqNames(householdPeople());
 // ---------- Apartar poco a poco para lo que no es de cada mes ----------
 const reserves = () => store.settings.erisReserve || [];
-const savedFor = (p, k) => r2(reserves().filter((a) => a.p === p && a.k === k).reduce((t, a) => t + a.v, 0));
+const savedRaw = (p, k) => r2(reserves().filter((a) => a.p === p && a.k === k).reduce((t, a) => t + a.v, 0));
+// Si un pago anual costó menos de lo apartado, lo que sobró pasa al del año siguiente
+function savedFor(id, k, deep = 0) {
+  const own = savedRaw(id, k), k0 = addMonths(k, -12), p = store.get('plan', id);
+  if (deep > 4 || !isYear(p) || k0 > now() || !reserves().some((a) => a.p === id && a.k <= k0)) return own;
+  const was = savedFor(id, k0, deep + 1); if (!(was > 0) || (k0 === now() && !p.done?.[k0])) return own;
+  const cost = p.type === 'variable' ? budgetsOf('personal', k0).find((b) => b.p?.id === id)?.acc || 0 : p.done?.[k0] ? [...itemsOf('personal', k0), ...itemsOf('casa', k0)].find((i) => i.p?.id === id)?.mine ?? was : 0;
+  return r2(own + Math.max(0, was - cost));
+}
 function reserveOffers() {
   const num = (k) => Number(k.slice(0, 4)) * 12 + Number(k.slice(5, 7)), m = now();
-  return radarItems().filter((i) => i.key > m && i.mine > 0 && (i.p.cur || 'EUR') === 'EUR').map((i) => {
+  return radarItems().filter((i) => !inFund(i.p) && i.key > m && i.mine > 0 && (i.p.cur || 'EUR') === 'EUR').map((i) => {
     const mine = reserves().find((a) => a.p === i.p.id && a.k === i.key && a.m === m), saved = savedFor(i.p.id, i.key), left = r2(i.mine - saved);
     return { i, mine, saved, left, share: r2(left / (num(i.key) - num(m))) };
   }).filter((o) => (o.mine ? o.mine.v > 0 : o.left > 0));
@@ -11287,6 +11316,100 @@ function reserveSet(id, yes) {
   const o = reserveOffers().find((x) => x.i.id === id); if (!o) return;
   store.setSettings({ erisReserve: [...reserves(), { p: o.i.p.id, k: o.i.key, m: now(), v: yes ? o.share : 0, name: nameOf(o.i) }] });
   toast(yes ? 'Guardado para más adelante ✨' : 'Sin problema, lo vemos otro mes.');
+}
+// ---------- Misiones prioritarias: un solo bote para los pagos de una vez al año (V3.7) ----------
+// Lo apartado sigue en `erisReserve`: { p: pago, k: mes en que toca, m: mes en que se aparta, v }. Lo del bote lleva `b: 1`, y `m: ''` si no sale
+// de ningún mes (lo que ya se tenía, o lo que se saca). Así, al llegar el pago, `status` ya sabe que ese dinero estaba: nunca cuenta dos veces.
+const fundCfg = () => ({ on: false, no: [], ...(store.settings.erisFund || {}) }), fundName = () => T('Misiones prioritarias', 'Reserva para lo anual');
+const isYear = (p) => !!p && !p.debt && !p.rep && Number(p.every) === 12 && (p.type === 'fixed' || p.type === 'variable');
+const inFund = (p) => fundCfg().on && isYear(p) && !fundCfg().no.includes(p.id);
+// El próximo de cada pago anual, mío o de la Estación si es mi parte la que sale de mi dinero
+const yearItems = () => memo('years', () => {
+  const out = [], seen = new Set(), push = (p, x) => { if (!isYear(p) || seen.has(p.id) || (p.yr && x.key < p.yr) || !(x.need > 0)) return; seen.add(p.id); out.push({ id: p.id, p, ...x }); };
+  for (let n = 0; n <= 12; n++) for (const sc of homeMode() === 'parte' ? ['personal', 'casa'] : ['personal']) {
+    const key = addMonths(now(), n);
+    for (const i of itemsOf(sc, key)) if (i.p && i.type === 'fixed' && open(i)) push(i.p, { key, sc, need: i.mine, name: nameOf(i) });
+    if (sc === 'personal' && n) for (const b of budgetsOf(sc, key)) if (b.p) push(b.p, { key, sc, need: b.budget, name: b.name });
+  }
+  return out.sort((a, b) => a.key.localeCompare(b.key) || b.need - a.need);
+});
+// Cuánto toca este mes para llegar a cada uno a tiempo
+const fundRows = () => memo('fund', () => (fundCfg().on ? yearItems().filter((y) => inFund(y.p)) : []).map((y) => {
+  const saved = Math.min(y.need, savedFor(y.id, y.key)), left = r2(y.need - saved), gap = monthNum(y.key) - monthNum(now()), did = reserves().some((a) => a.b && a.p === y.id && a.k === y.key && a.m === now());
+  const rest = did ? gap - 1 : gap; // meses que quedan para apartar
+  return { ...y, saved, left, gap, did, share: did || gap <= 0 ? 0 : r2(left / gap), pace: rest > 0 ? r2(left / rest) : 0 };
+}));
+const fundDue = () => r2(sum(fundRows(), (y) => y.share)), fundGave = (m = now()) => r2(sum(reserves().filter((a) => a.b && a.m === m), (a) => a.v));
+const fundSaved = () => r2(sum(fundRows(), (y) => y.saved) + fundLoose());
+// Lo que se apartó para algo que ya no está o que se ha quitado del bote
+const looseKeys = () => { const live = new Set(fundRows().map((y) => `${y.id}|${y.key}`)), t = new Map(); for (const a of reserves()) if (a.b && a.k >= now()) { const p = store.get('plan', a.p), key = `${a.p}|${a.k}`; if (!live.has(key) && !p?.done?.[a.k] && (!p || p.state === 'dropped' || !inFund(p) || !activeIn(p, a.k))) t.set(key, r2((t.get(key) || 0) + a.v)); } return [...t].filter(([, v]) => v > 0); };
+const fundLoose = () => (fundCfg().on ? r2(sum(looseKeys(), ([, v]) => v)) : 0);
+// Lo previsto en un mes: lo que habrá que apartar y lo que ya estará guardado cuando llegue el pago
+function fundAt(key) {
+  let give = 0; const use = new Map();
+  if (key < now()) return { give, use };
+  for (const y of fundRows()) {
+    if (key === now()) give += y.share;
+    else if (key < y.key) give += y.pace;
+    else { if (key === y.key) use.set(y.id, y.left); give += y.need / 12; }
+  }
+  return { give: r2(give), use };
+}
+// Reparte una cantidad: si es la que toca, cada pago lo suyo; si no, primero el más cercano
+function fundPut(amount, m, t = uid()) {
+  const rows = fundRows(), exact = m === now() && Math.abs(amount - fundDue()) < 0.005, out = [], near2 = rows.filter((y) => y.gap >= 0);
+  let rest = r2(amount);
+  for (const y of near2) { const v = exact ? y.share : Math.min(rest, y.left); if (v > 0) { out.push({ p: y.id, k: y.key, m, v: r2(v), name: y.name, b: 1, t }); rest = r2(rest - v); } }
+  store.setSettings({ erisReserve: [...reserves(), ...out] });
+  return r2(amount - Math.max(0, rest));
+}
+// Saca dinero del bote: primero, de lo que más falta para que llegue
+function fundTake(amount, t) {
+  let rest = r2(amount); const out = [];
+  for (const [key, v] of looseKeys()) { const x = Math.min(rest, v), [p, k] = key.split('|'); if (x > 0) { out.push({ p, k, m: '', v: -x, name: '', b: 1, t }); rest = r2(rest - x); } }
+  for (const y of fundRows().slice().reverse()) { const x = Math.min(rest, y.saved); if (x > 0) { out.push({ p: y.id, k: y.key, m: '', v: -x, name: y.name, b: 1, t }); rest = r2(rest - x); } }
+  store.setSettings({ erisReserve: [...reserves(), ...out] });
+}
+// «Este mes no»: queda dicho, para no volver a preguntar; lo que falta se reparte solo entre los meses que quedan
+const fundSkip = () => store.setSettings({ erisReserve: [...reserves(), ...fundRows().filter((y) => y.share > 0).map((y) => ({ p: y.id, k: y.key, m: now(), v: 0, name: y.name, b: 1 }))] });
+const fundDrop = (t) => store.setSettings({ erisReserve: reserves().filter((a) => a.t !== t) });
+function fundLine(y) {
+  const when = y.gap <= 0 ? (y.left > 0 ? `Toca este mes · faltan ${money(y.left)}` : 'Toca este mes: lo tienes todo ✓') : `${m_utils.cap(monthName(y.key))}${y.key.slice(0, 4) === now().slice(0, 4) ? '' : ` de ${y.key.slice(0, 4)}`} · ${y.left > 0 ? (y.pace ? `${money(y.pace)} al mes` : `faltan ${money(y.left)}`) : 'ya lo tienes todo ✓'}`;
+  return `<div class="er-year"><button type="button" class="er-budget-top" data-act="er.planedit" data-id="${esc(y.id)}"><strong>${y.sc === 'casa' ? '<i class="er-dot sc-casa"></i>' : ''}${esc(y.name)}</strong><span>${money(y.saved)} de ${money(y.need)}</span></button>${meter((y.saved / y.need) * 100, 'mis', `${y.name}: ${money(y.saved)} de ${money(y.need)}`)}<p class="small muted">${when}${y.sc === 'casa' ? ` · tu parte de ${esc(T('la Estación', homeName()))}` : ''}</p></div>`;
+}
+function fundCard() {
+  if (!fundCfg().on) return '';
+  const rows = fundRows(), due = fundDue(), gave = fundGave(), loose = fundLoose(), all = yearItems();
+  const top = due > 0 ? `<div class="er-fund-top"><div><span class="small muted">${gave ? 'Aún puedes apartar' : 'Aparta este mes'}</span><b>${money(due)}</b></div>${btn('fd.ok', '', 'Apartado', 'primary')}</div>`
+    : gave > 0 ? `<div class="er-fund-top"><div><span class="small muted">Apartado este mes ✨</span><b>${money(gave)}</b></div>${btn('fd.undo', '', 'Deshacer', 'ghost')}</div>` : rows.length ? '<p><b>Lo tienes todo cubierto ✨</b></p>' : '';
+  return `<section class="card er-year-box">${head(fundName(), 'Un poco cada mes para los pagos de una vez al año')}
+    ${rows.length ? `${top}<p class="small muted">Llevas guardados <b>${money(fundSaved())}</b></p>${rows.map(fundLine).join('')}` : `<p class="small muted">${all.length ? 'No hay ninguno elegido.' : 'Cuando apuntes un pago «Anual», aparecerá aquí con lo que toca apartar.'}</p>`}
+    ${loose ? `<div class="er-q"><b>${money(loose)} sin destino</b><p class="small muted">Eran para un pago que ya no está aquí.</p><div class="quick-row">${rows.some((y) => y.left > 0) ? btn('fd.spread', '', 'Repartirlo entre los demás', 'primary') : ''}${btn('fd.free', '', 'Devolverlo a este mes')}</div></div>` : ''}
+    <div class="quick-row">${rows.length ? btn('fd.other', '', 'Otra cantidad') : btn('fd.new', '', 'Añadir un pago anual', 'primary')}${all.length ? btn('fd.pick', '', 'Elegir pagos', 'ghost') : ''}</div></section>`;
+}
+function fundOther() {
+  const left = r2(sum(fundRows(), (y) => y.left)), saved = fundSaved();
+  openSheet({
+    title: 'Otra cantidad', submit: 'Guardar', size: 'compact',
+    body: `${field('¿Qué quieres hacer?', chips('how', [{ v: 'mes', l: 'Apartar de este mes' }, { v: 'antes', l: 'Ya lo tenía guardado' }, ...(saved > 0 ? [{ v: 'sacar', l: 'Sacar del bote' }] : [])], 'mes'))}${eurField('Importe (€)', 'amount', fundDue() || '', 'required')}<small class="hint" data-fdh aria-live="polite"></small>`,
+    onOpen(form) { const h = form.querySelector('[data-fdh]'), draw = () => { const k = picked(form, 'how'); h.textContent = k === 'sacar' ? `Hay ${money(saved)}. Entra como ingreso de este mes, y la cuota se recalcula sola.` : k === 'antes' ? 'Se suma al bote sin restarlo de este mes.' : `Va primero al pago más cercano. Para cubrirlos todos faltan ${money(left)}.`; }; form.addEventListener('change', draw); draw(); },
+    onSubmit(o) {
+      const a = r2(euros(o.amount) || 0); if (!(a > 0)) return bad('Falta el importe.');
+      if (o.how === 'sacar') {
+        if (a > saved) return bad(`En el bote hay ${money(saved)}.`);
+        const undo = undoable(() => fundPull(a, now())); toast(`${money(a)} de vuelta a ${monthName(now())}.`, { emoji: '🪙', undo }); return true;
+      }
+      if (a > left + 0.005) return bad(left ? `Con ${money(left)} ya los cubres todos.` : 'Ya los tienes todos cubiertos.');
+      const undo = undoable(() => fundPut(a, o.how === 'antes' ? '' : now())); toast(`${money(a)} guardados ✨`, { undo }); return true;
+    },
+  });
+}
+// Del bote al mes, como ingreso: si se borra ese ingreso, vuelve al bote
+function fundPull(a, key) { const id = uid(), m = mrec('personal', key); fundTake(a, id); putMonth('personal', { ...m, income: [...m.income, { id, name: `De ${fundName()}`, amount: a, date: today(), once: true, pull: '@bote' }] }); }
+function fundPick() {
+  const c = fundCfg(), l = yearItems();
+  openSheet({ title: 'Elegir pagos', submit: 'Guardar', size: 'compact', body: `<p class="small muted">Los que marques entran en el bote. Son los que tienes puestos como «Anual».</p><div class="list">${l.map((y) => `<label class="row check-row"><input type="checkbox" name="y[]" value="${esc(y.id)}" ${c.no.includes(y.id) ? '' : 'checked'}><span class="row-main"><span class="row-title">${esc(y.name)}</span><span class="row-meta">${m_utils.cap(monthName(y.key))} · ${money(y.need)}</span></span></label>`).join('')}</div>`,
+    onSubmit(o) { const on = [].concat(o.y || []); store.setSettings({ erisFund: { ...c, no: [...c.no.filter((id) => !l.some((y) => y.id === id)), ...l.filter((y) => !on.includes(y.id)).map((y) => y.id)] } }); return true; } });
 }
 // ---------- Provisional: preparar los próximos meses sin tocar este ----------
 const isProv = (p, k) => (k > now() || (k === now() && store.settings.erisReviewed !== k)) && !!(p.prov?.m?.[k] || (p.prov?.from && k >= p.prov.from));
@@ -11513,8 +11636,8 @@ function houseOf(key) {
       if (x.kind !== 'pay' || linked.has(x.id) || joint(x) || (x.month || periodOf(x.date)) !== key || !(x.sid || householdPeople().some((n) => nk(n) === nk(x.payer)))) continue;
       push(x.name || 'Gasto de casa', x.amount, shareOf(x), 'sv');
     }
-    if (store.settings.billsMode === 'who') for (const sp of spaces()) for (const b of gx().listOf(sp.sid, 'bills')) if (b.month === key && b.who && (isMe(b.who) || nk(b.who) === nk(get('shareMoney', {}).who || '-'))) push(b.name, b.amount, b.amount, 'sv');
-    myPlan(key).filter((p) => p.kind === 'bill').forEach((p) => push(p.name, p.v, p.v, 'sv', false));
+    if (store.settings.billsMode === 'who') for (const sp of spaces()) for (const b of gx().listOf(sp.sid, 'bills')) if (b.month === key && b.who && (isMe(b.who) || nk(b.who) === nk(get('shareMoney', {}).who || '-'))) push(b.name, b.amount, b.amount, b.g || 'sv');
+    myPlan(key).filter((p) => p.kind === 'bill').forEach((p) => push(p.name, p.v, p.v, p.g || 'sv', false));
     if (mode === 'cuenta') {
       const mine = myJoint(key);
       mine.forEach((c) => push('Mi ingreso a la cuenta común', c.amount, c.amount, 'sv'));
@@ -11555,8 +11678,15 @@ function status(key) {
     for (const [k, l] of Object.entries(loose)) g[k].also.push({ name: plural(l.length, 'gasto suelto', 'gastos sueltos'), amount: r2(sum(l, (e) => e.amount)) });
     for (const x of houseOf(key)) { tot[x.g] += x.mine; g[x.g].house.push(x); }
     // Lo apartado sale este mes; el mes del pago se usa lo que ya estaba guardado
-    for (const a of reserves()) if (a.m === key && a.v > 0 && !wiped(key)) { tot.mis += a.v; g.mis.also.push({ name: `Apartado para ${a.name}`, amount: a.v }); }
+    for (const a of reserves()) if (!a.b && a.m === key && a.v > 0 && !wiped(key)) { tot.mis += a.v; g.mis.also.push({ name: `Apartado para ${a.name}`, amount: a.v }); }
     for (const i of items) if (i.type !== 'income' && i.p) { const used = Math.min(i.mine, savedFor(i.p.id, i.key)); if (used > 0) { const k = grpItem(i); tot[k] -= used; g[k].also.push({ name: `${i.name}: ya lo tenías apartado`, amount: -used }); } }
+    // El bote de los pagos anuales: lo apartado de verdad, lo que falta por apartar y lo que ya estará cuando toque
+    const fd = fundAt(key), gave = wiped(key) ? 0 : fundGave(key), cut = (x, k, v, name) => { if (v > 0) { tot[k] -= v; g[k].also.push({ name: `${name}: ya lo tenías apartado`, amount: -v, fund: true }); } };
+    if (r2(gave + fd.give)) { tot.mis += gave + fd.give; g.mis.also.push({ name: fundName(), amount: r2(gave + fd.give), fund: true }); }
+    for (const i of items) if (i.type !== 'income' && i.p && fd.use.has(i.p.id)) cut(i, grpItem(i), Math.min(r2(i.mine - Math.min(i.mine, savedFor(i.p.id, i.key))), fd.use.get(i.p.id)), i.name);
+    for (const b of budgetsOf('personal', key)) if (isYear(b.p)) cut(b, b.g, Math.min(b.commit, r2(savedFor(b.p.id, key) + (fd.use.get(b.p.id) || 0))), b.name);
+    const hm = homeMode(key), casa = itemsOf('casa', key).filter((i) => i.type === 'fixed' && isYear(i.p) && !i.skip && i.pay?.payer !== JOINT && (hm === 'parte' || (hm === 'cuenta' && i.done && i.pay)));
+    for (const i of casa) cut(i, grpItem(i), Math.min(i.mine, r2(savedFor(i.p.id, i.key) + (fd.use.get(i.p.id) || 0))), i.name);
     // Aportaciones a mano hechas con la versión anterior: también salieron de la cuenta
     for (const x of oldGives(key)) { tot.mis += x.amount; g.mis.also.push({ name: `Aportación a ${x.w.name}`, amount: x.amount }); }
     for (const k of Object.keys(tot)) tot[k] = r2(tot[k]);
@@ -11807,6 +11937,7 @@ const questions = () => memo('questions', () => {
   const t = today(), cur = now(), d = diffDays(startOf(cur), t) + 1, out = [];
   if (store.settings.erisReviewed !== cur && (allPlans().some((p) => isProv(p, cur)) || (d <= 7 && (allPlans().length || store.all('months').length)))) out.push({ review: true, key: cur });
   const l = leftInfo(); if (l) out.push({ left: true, ...l });
+  if (fundDue() > 0 && !fundGave() && diffDays(t, lastDay(cur)) <= 2) out.push({ bote: true, key: cur, v: fundDue() });
   const ask = t === lastDay(cur) ? cur : d <= 3 ? addMonths(cur, -1) : '';
   if (ask) for (const i of allItems(ask)) if (open(i) && !i.due && i.type !== 'income') out.push({ i, key: ask });
   return out;
@@ -12512,7 +12643,7 @@ function delMove(id) {
   } else if (f.x.pull) {
     const m = mrec(f.sc, f.key);
     putMonth(f.sc, { ...m, income: m.income.filter((y) => y.id !== f.x.id) });
-    walletUndo(f.x.pull, (l) => l.ref === f.x.id, -f.x.amount); // vuelve a su misión
+    if (f.x.pull === '@bote') fundDrop(f.x.id); else walletUndo(f.x.pull, (l) => l.ref === f.x.id, -f.x.amount); // vuelve a su misión
   } else if (f.x.extra) {
     const m = mrec(f.sc, f.key);
     putMonth(f.sc, { ...m, savings: m.savings.filter((y) => y.id !== f.x.id) });
@@ -12567,7 +12698,7 @@ function moveForm(id) {
         addEntry(f.sc, key, to?.id || '', e);
       } else {
         const x = { ...f.x, name: o.name || f.x.name, amount: a, date: o.date, method: o.method || f.x.method || '', ...ofPay };
-        if (f.x.pull && diff) {
+        if (f.x.pull === '@bote' && diff) { if (diff > fundSaved()) return bad('En el bote no queda tanto.'); fundDrop(x.id); fundTake(a, x.id); } else if (f.x.pull && diff) {
           if (diff > (store.get('wallets', f.x.pull)?.saved || 0)) return bad('En esa misión no queda tanto.');
           walletFix(f.x.pull, x.id, -diff, `Para ${monthName(f.key)}`, o.date);
         }
@@ -12723,10 +12854,12 @@ function budgetCard(b) {
 
 // ---------- Preguntas: repaso del mes y pagos sin día ----------
 function questionCards(left = null) { // null: todas · true: solo la del sobrante · false: las demás
-  return questions().filter((q) => left === null || !!q.left === left).map((q) => (q.left ? leftCard(q) : q.review
+  return questions().filter((q) => left === null || !!q.left === left).map((q) => (q.left ? leftCard(q) : q.bote ? `<section class="card er-ask"><h3>${fundText(q)}</h3><p class="small muted">Para tus pagos de una vez al año.</p><div class="quick-row">${fundBtns()}</div></section>` : q.review
     ? `<section class="card er-ask"><h3>¿Confirmamos el presupuesto de ${monthName(q.key)}?</h3><p class="small muted">Libre con lo previsto: <b>${money(status(q.key).fuel)}</b>. Modifica lo que haga falta y confírmalo.</p><div class="quick-row">${btn('er.reviewed', '', 'Confirmar presupuesto', 'primary')}${btn('sim.open', `data-k="${q.key}"`, 'Modificar')}</div></section>`
     : `<section class="card er-ask"><h3>¿Has hecho este pago?</h3><p>${esc(nameOf(q.i))}, ${money(q.i.unit)}${q.key < now() ? ` <span class="muted">(${monthName(q.key)})</span>` : ''}</p><div class="quick-row">${askBtns(q.i)}</div></section>`)).join('');
 }
+const fundText = (q) => `¿Has apartado los ${money(q.v)} de ${monthName(q.key)}?`;
+const fundBtns = () => `${btn('fd.ok', '', 'Apartado', 'primary')}${btn('fd.skip', '', 'Este mes no')}`;
 const askBtns = (i) => `${btn('pay.ok', `data-id="${esc(i.id)}"`, 'Sí', 'primary')}${isOnce(i) ? btn('pay.later', `data-id="${esc(i.id)}"`, 'Pasar al mes que viene') : btn('pay.skip', `data-id="${esc(i.id)}"`, 'No, este mes no')}`;
 
 // ---------- Control ----------
@@ -12863,13 +12996,13 @@ function replanSheet() {
 
 // ---------- Bitácora ----------
 function movesOf(key) {
-  const out = [], house = T('Estación', homeName());
+  const out = [];
   // Si es compartido y está apuntado entero, dice cuánto te toca a ti
   const partOf = (sec, x, sc) => { const p = sec === 'fixed' ? planOf(x, sc, sec) : null, pay = sec === 'entry' ? payFor(x) : isShared(p) ? payOf(p.id, x.k || key) : null, v = pay ? shareOf(pay) : 0; return pay && pay.payer !== JOINT && r2(v) !== r2(x.amount) ? `tu parte: ${money(v)}` : ''; };
   let n = 0;
   for (const sc of ['personal', 'casa']) {
     const m = store.get(coll(sc), key); if (!m) continue;
-    const push = (sec, x, name, sign, meta) => out.push({ n: n++, id: moveId([sc, key, sec, x.id]), sc, sign, name, amount: Number(x.amount) || 0, date: x.date || (x.day ? dayIn(key, Number(x.day), sc) : ''), meta: [x.method, ...meta, x.total != null && r2(x.total) !== r2(x.amount) ? `tu parte de ${money(x.total)}` : partOf(sec, x, sc), sc === 'casa' ? house : ''] });
+    const push = (sec, x, name, sign, meta) => out.push({ n: n++, id: moveId([sc, key, sec, x.id]), sc, sign, name, amount: Number(x.amount) || 0, date: x.date || (x.day ? dayIn(key, Number(x.day), sc) : ''), meta: [x.method, ...meta, x.total != null && r2(x.total) !== r2(x.amount) ? `tu parte de ${money(x.total)}` : partOf(sec, x, sc)] });
     for (const x of m.income || []) push('income', x, x.name || 'Ingreso', 1, []);
     for (const x of m.fixed || []) if (x.paid) push('fixed', x, x.name, -1, [catName(x.cat)]);
     for (const x of m.savings || []) { const w = x.wid && store.get('wallets', x.wid); push('savings', x, w ? misName(w.name) : x.name, -1, [T('misión', 'ahorro')]); }
@@ -12881,24 +13014,30 @@ function movesOf(key) {
   if (!wiped(key)) store.all('wallets').forEach((w) => (w.log || []).forEach((l, idx) => { if (!l.ref && l.amount > 0 && l.note === 'Aportación' && periodOf(l.date) === key) out.push({ n: n++, id: moveId(['w', key, w.id, String(idx)]), sc: 'personal', sign: -1, name: `Aportación a ${misName(w.name)}`, amount: l.amount, cur: w.cur, date: l.date, meta: [T('misión', 'ahorro')] }); }));
   return out.sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.n - a.n);
 }
+// Lo mío y lo de la Estación, cada uno de su color (V3.7). Siempre con la palabra al lado: el color solo no basta
+let logSc = '';
+const scName = (sc) => (sc === 'casa' ? T('la Estación', homeName()) : 'lo mío');
+const scBar = (l) => (l.some((x) => x.sc === 'casa') ? `<div class="chips er-scs" role="group" aria-label="Qué movimientos ver">${[['', 'Todo'], ['personal', 'Lo mío'], ['casa', m_utils.cap(esc(scName('casa')))]].map(([v, t]) => `<button type="button" class="chip-btn ${logSc === v ? 'on' : ''}" aria-pressed="${logSc === v}" data-act="bi.sc" data-v="${v}">${v ? `<i class="er-dot sc-${v}"></i>` : ''}${t}</button>`).join('')}</div>` : '');
+const moveRow = (x, mix, pre = '', day = '') => row(`${pre}${esc(x.name)}`, [day, ...x.meta].filter(Boolean).map(esc).concat(mix ? `<span class="er-sct">${esc(scName(x.sc))}</span>` : []).join(' · '), `${x.sign > 0 ? '+' : '−'}${money(x.amount, x.cur || 'EUR')}`, { act: `data-act="mv.edit" data-id="${esc(x.id)}"`, right: `<button type="button" class="icon-btn sm" data-act="mv.del" data-id="${esc(x.id)}" aria-label="Borrar ${esc(x.name)}">${svg('x')}</button>`, cls: `${x.sign > 0 ? 'er-in' : ''} ${mix ? `er-sc sc-${x.sc}` : ''}` });
 function bitacoraView(key) {
-  const l = movesOf(key), mine = l.filter((x) => x.sc === 'personal' && (x.cur || 'EUR') === 'EUR'), inn = sum(mine.filter((x) => x.sign > 0), (x) => x.amount), out = sum(mine.filter((x) => x.sign < 0), (x) => x.amount), casa = sum(l.filter((x) => x.sc === 'casa' && x.sign < 0), (x) => x.amount);
-  if (eris()) return erisLog(key, { l, inn, out, casa });
+  const l = movesOf(key), mix = l.some((x) => x.sc === 'casa'), seen = mix && logSc ? l.filter((x) => x.sc === logSc) : l, mine = l.filter((x) => x.sc === 'personal' && (x.cur || 'EUR') === 'EUR'), inn = sum(mine.filter((x) => x.sign > 0), (x) => x.amount), out = sum(mine.filter((x) => x.sign < 0), (x) => x.amount), casa = sum(l.filter((x) => x.sc === 'casa' && x.sign < 0), (x) => x.amount);
+  if (eris()) return erisLog(key, { l, seen, mix, inn, out, casa });
   return `${monthNav('bitacora', key)}${head(logName())}
     ${l.length ? `<p class="small muted">Han entrado ${money(inn)} y han salido ${money(out)}.${casa ? ` De casa: ${money(casa)}.` : ''}</p>
-      <div class="list">${l.map((x) => row(esc(x.name), [x.date ? fmtShort(x.date) : 'Sin día', ...x.meta].filter(Boolean).map(esc).join(' · '), `${x.sign > 0 ? '+' : '−'}${money(x.amount, x.cur || 'EUR')}`, { act: `data-act="mv.edit" data-id="${esc(x.id)}"`, right: `<button type="button" class="icon-btn sm" data-act="mv.del" data-id="${esc(x.id)}" aria-label="Borrar ${esc(x.name)}">${svg('x')}</button>`, cls: x.sign > 0 ? 'er-in' : '' })).join('')}</div>`
+      ${scBar(l)}<div class="list">${seen.map((x) => moveRow(x, mix, '', x.date ? fmtShort(x.date) : 'Sin día')).join('')}</div>`
       : empty('📓', key === now() ? 'Aún no hay movimientos este mes. Apunta el primero con el botón +.' : 'No hay movimientos en este mes.')}
     ${fold('stats', 'Estadísticas', statsView(key))}`;
 }
-function erisLog(key, { l, inn, out, casa }) {
+function erisLog(key, { l, seen, mix, inn, out, casa }) {
   const arrow = (d, label, ico) => `<button type="button" class="er-mbtn" data-act="er.go" data-h="#/gastos/bitacora/${addMonths(key, d)}" aria-label="${label}" ${d > 0 && key >= lastKey() ? 'disabled' : ''}>${svg(ico)}</button>`;
   const days = new Map();
-  for (const x of l) days.set(x.date || '', [...(days.get(x.date || '') || []), x]);
-  const item = (x) => row(`${x.sign > 0 ? '<span data-noemo>☀️</span> ' : ''}${esc(x.name)}`, x.meta.filter(Boolean).map(esc).join(' · '), `${x.sign > 0 ? '+' : '−'}${money(x.amount, x.cur || 'EUR')}`, { act: `data-act="mv.edit" data-id="${esc(x.id)}"`, right: `<button type="button" class="icon-btn sm" data-act="mv.del" data-id="${esc(x.id)}" aria-label="Borrar ${esc(x.name)}">${svg('x')}</button>`, cls: x.sign > 0 ? 'er-in' : '' });
+  for (const x of seen) days.set(x.date || '', [...(days.get(x.date || '') || []), x]);
+  const item = (x) => moveRow(x, mix, x.sign > 0 ? '<span data-noemo>☀️</span> ' : '');
   const range = startDayOf('personal') > 1 ? ` · ${fmtShort(startOf(key))} al ${fmtShort(lastDay(key))}` : '';
   return `<header class="er-top"><a class="er-back" href="#/inicio" aria-label="Volver a Mi espacio">${svg('left')}</a><div class="er-title"><h1>Bitácora</h1>
     <div class="er-month">${arrow(-1, 'Mes anterior', 'left')}<span><b>${esc(fmtMonth(key).replace(/ de /i, ' '))}</b>${range}</span>${arrow(1, 'Mes siguiente', 'right')}</div></div></header>
     <section class="card er-sum"><div><span><span data-noemo>☀️</span> Energía solar</span><b class="in">${money(inn)}</b></div><div><span><span data-noemo>🚀</span> Ha salido</span><b>${money(out)}</b></div>${casa ? `<p class="small muted">Gastos de la Estación: ${money(casa)}</p>` : ''}</section>
+    ${scBar(l)}
     ${[...days].map(([d, list]) => `<section class="block"><h3 class="er-day">${d ? (d === today() ? 'Hoy' : fmtShort(d)) : 'Sin día'}</h3><div class="list">${list.map(item).join('')}</div></section>`).join('') || empty('🌌', 'Aquí se irá escribiendo tu viaje. Apunta con el botón + cuando quieras.')}
     ${fold('stats', 'Estadísticas', statsView(key))}`;
 }
@@ -12940,14 +13079,6 @@ function avatarForm() {
   });
 }
 globalThis.__crew = () => crew();
-globalThis.__erisFund = (bills, contrib, plan = 0) => {
-  if (!eris()) return '';
-  const who = store.settings.billsMode === 'who', total = (l) => r2(l.reduce((t, x) => t + (Number(x.amount) || 0), 0));
-  const goal = Math.max(total(bills), plan), have = r2(total(contrib) + (who ? total(bills.filter((b) => b.who && b.who !== 'Cuenta conjunta')) : 0));
-  const sums = new Map(); contrib.forEach((c) => sums.set(c.who, r2((sums.get(c.who) || 0) + (Number(c.amount) || 0))));
-  return `<section class="card er-fund"><div class="er-line"><h3>Fondo común</h3><b class="er-green">${money(have)}</b></div>${goal ? meter((have / goal) * 100, 'fuel', `Fondo común: ${money(have)} de ${money(goal)}`) : ''}<p class="small muted">${goal ? `de ${money(goal)} para este mes` : 'Aún no hay facturas este mes'}</p></section>
-    ${!who && sums.size ? `<section class="card er-fund"><h3>Aportaciones</h3>${[...sums].map(([n, v]) => `<div class="er-line"><span><span data-noemo>${(store.settings.erisAvatars || [])[(globalThis.__crew?.() || []).indexOf(n)] || '🧑‍🚀'}</span> ${esc(n)}</span><b>${money(v)}</b></div>`).join('')}</section>` : ''}`;
-};
 // ---------- Hangar: tu nave, a tu gusto ----------
 const HULL = ['#eef0ff', '#ffd66b', '#ff9fc6', '#8ff0c2', '#8fb4ff'], FINS = ['#ff8a5c', '#c168ff', '#4fd1e0', '#ff5f7e', '#5fe39a', '#ffc24d'];
 const PILOTS = [['', '➖', 'Nadie'], ['🐶', '🐶', 'Perro'], ['🐱', '🐱', 'Gato'], ['🤖', '🤖', 'Robot'], ['👽', '👽', 'Alien']];
@@ -13051,7 +13182,7 @@ function manualSheet(i) {
 }
 
 // ---------- Deshacer de verdad: guarda cómo estaba todo lo que cambia una acción ----------
-const TOUCH = ['plan', 'months', 'monthsCasa', 'wallets', 'tasks'], TOUCH_SET = ['erisWiped', 'erisReserve', 'erisAnnual', 'erisLeft'];
+const TOUCH = ['plan', 'months', 'monthsCasa', 'wallets', 'tasks'], TOUCH_SET = ['erisWiped', 'erisFund', 'erisReserve', 'erisAnnual', 'erisLeft'];
 function undoable(run) {
   const was = TOUCH.map((c) => [c, { ...store.data[c] }]), set = store.settings;
   run();
@@ -13067,9 +13198,10 @@ function undoable(run) {
 const inEuros = (w) => (w.cur || 'EUR') === 'EUR';
 const idleMissions = (ids) => wallets().filter((w) => inEuros(w) && !(w.target > 0 && w.saved >= w.target) && !ids.includes(w.id));
 function missionBlock(key) {
-  const s = status(key), g = s.g.mis, extras = g.also.filter((x) => x.extra).map((x) => x.extra), rest = g.also.filter((x) => !x.extra && r2(x.amount)), cur = key === now();
+  const s = status(key), g = s.g.mis, extras = g.also.filter((x) => x.extra).map((x) => x.extra), rest = g.also.filter((x) => !x.extra && !x.fund && r2(x.amount)), cur = key === now(), fd = r2(sum(g.also.filter((x) => x.fund), (x) => x.amount)), due = cur ? fundDue() : 0;
   const idle = key < now() ? [] : idleMissions([...g.lines.map((i) => walletTarget(i.p || i.from)?.id), ...extras.map((i) => i.paid[0]?.wid)]);
   const body = [
+    fd > 0 ? row(fundName(), cur ? (due ? (fundGave() ? `falta apartar ${money(due)}` : 'Para los pagos de una vez al año') : 'Para los pagos de una vez al año · apartado ✓') : 'Para los pagos de una vez al año', money(fd), { act: 'data-act="er.go" data-h="#/gastos/misiones"', right: due ? btn('fd.ok', '', 'Apartado', 'primary') : '' }) : '',
     payLines(g.lines),
     ...extras.map((i) => row(esc(nameOf(i)), [i.date ? fmtShort(i.date) : '', 'aportación suelta'].filter(Boolean).join(' · '), money(i.mine), { act: `data-act="pay.edit" data-id="${esc(i.id)}"` })),
     ...g.house.map((x) => row(esc(x.name), T('compartida, en la Estación', 'compartido'), money(x.mine))),
@@ -13084,25 +13216,28 @@ function missionBlock(key) {
 // Solo las tuyas y en euros: lo compartido también es de otras personas
 const pullable = (key) => ({ waits: itemsOf('personal', key).filter((i) => i.type === 'savings' && i.p && open(i) && !sharedGoal(i.p) && i.unit > 0).reverse(), saved: wallets().filter((w) => inEuros(w) && w.saved > 0).reverse() });
 const waitOf = (i) => r2(i.unit * (i.times - i.n));
+// El bote de lo anual es lo último de lo que tirar: primero, dejar de apartar ese mes y, al final, sacar
+const lastResort = (key) => { const cur = key === now(), v = cur ? fundDue() : 0, b = cur && fundCfg().on ? fundSaved() : 0; return { wait: v > 0 ? [{ bote: true, type: 'fixed', name: `${fundName()} (apartar)`, unit: v, times: 1, n: 0 }] : [], pot: b > 0 ? [{ id: '@bote', name: fundName(), saved: b, bote: true }] : [], v, b }; };
 function shortCard(key) {
   const s = status(key); if (key < now() || !s.inc || !(s.fuel < 0)) return '';
-  const need = r2(-s.fuel), { waits, saved } = pullable(key), a = r2(sum(waits, waitOf)), b = r2(sum(saved, (w) => w.saved)), have = r2(a + b), cur = key === now();
+  const need = r2(-s.fuel), { waits, saved } = pullable(key), a = r2(sum(waits, waitOf)), b = r2(sum(saved, (w) => w.saved)), have = r2(a + b), cur = key === now(), lr = lastResort(key), extra = r2(lr.v + lr.b);
   const from = [b ? `${money(b)} guardados` : '', a ? `${money(a)} que ibas a aportar` : ''].filter(Boolean).join(' y '), mis = T('tus misiones', 'tu ahorro');
   const txt = !have ? `No tienes dinero en ${mis} del que tirar.`
     : have >= need ? `<b>Tirando de ${mis}, llegas a todo el mes.</b> Tienes ${from}${have > need ? `, y te quedarían ${money(have - need)}` : ''}.`
       : `<b>Ni tirando de ${mis} llegas a todo el mes.</b> Tienes ${from}: aún faltarían ${money(need - have)}.`;
-  return `<section class="card er-ask er-short"><h3>Te faltan ${money(need)} para todo ${monthName(key)}</h3><p class="small">${txt}${!cur && b ? ` Cuando llegue ${monthName(key)}, podrás sacarlo desde aquí.` : ''}</p>
-    <div class="quick-row">${cur ? (have ? btn('er.pull', `data-k="${key}"`, T('Tirar de misiones', 'Tirar del ahorro'), 'primary') : '') : a ? btn('er.pull', `data-k="${key}"`, 'No aportar ese mes', 'primary') : ''}${btn('sim.open', `data-k="${key}"`, 'Ajustar el presupuesto')}</div></section>`;
+  return `<section class="card er-ask er-short"><h3>Te faltan ${money(need)} para todo ${monthName(key)}</h3><p class="small">${txt}${!cur && b ? ` Cuando llegue ${monthName(key)}, podrás sacarlo desde aquí.` : ''}${extra && have < need ? ` Queda ${fundName()}, con ${money(extra)}: mejor lo último, que es para tus pagos anuales.` : ''}</p>
+    <div class="quick-row">${cur ? (have || extra ? btn('er.pull', `data-k="${key}"`, T('Tirar de misiones', 'Tirar del ahorro'), 'primary') : '') : a ? btn('er.pull', `data-k="${key}"`, 'No aportar ese mes', 'primary') : ''}${btn('sim.open', `data-k="${key}"`, 'Ajustar el presupuesto')}</div></section>`;
 }
 function pullSheet(key) {
-  const need = r2(-status(key).fuel), cur = key === now(), { waits, saved } = pullable(key), ws = cur ? saved : []; if (!(need > 0)) return;
+  const need = r2(-status(key).fuel), cur = key === now(), pl = pullable(key), lr = lastResort(key), waits = [...pl.waits, ...lr.wait], ws = cur ? [...pl.saved, ...lr.pot] : []; if (!(need > 0)) return;
   let left = need; // propuesta: primero dejar de aportar y después sacar, empezando por lo menos prioritario
-  const pre = waits.map((i) => { const on = left > 0; if (on) left = r2(left - waitOf(i)); return on; }), take = ws.map((w) => { const v = Math.max(0, Math.min(left, w.saved)); left = r2(left - v); return r2(v); });
+  const stop = (i) => { const on = left > 0; if (on) left = r2(left - waitOf(i)); return on; }, out = (w) => { const v = Math.max(0, Math.min(left, w.saved)); left = r2(left - v); return r2(v); };
+  const preA = pl.waits.map(stop), takeA = (cur ? pl.saved : []).map(out), pre = [...preA, ...lr.wait.map(stop)], take = [...takeA, ...(cur ? lr.pot : []).map(out)];
   openSheet({
     title: T('Tirar de misiones', 'Tirar del ahorro'), submit: 'Aplicar',
     body: `<p>Te faltan <b>${money(need)}</b> para todo ${monthName(key)}, contando lo que queda por pagar y tus presupuestos.</p><p class="lead" data-verdict aria-live="polite"></p>
       ${waits.length ? `<p class="label">No aportar este mes</p>${waits.map((i, n) => `<label class="check-line"><input type="checkbox" name="s${n}" ${pre[n] ? 'checked' : ''}> <span>${esc(nameOf(i))}: ${money(waitOf(i))}</span></label>`).join('')}` : ''}
-      ${ws.length ? `<p class="label">Sacar de lo guardado</p>${ws.map((w, n) => `<label class="row er-row"><span class="row-main"><span class="row-title">${esc(misName(w.name))}</span><span class="row-meta">Tienes ${money(w.saved)}</span></span><input class="er-num" name="w${n}" value="${take[n] ? inEur(take[n]) : ''}" placeholder="0" ${DEC} aria-label="Cuánto sacar de ${esc(misName(w.name))}"></label>`).join('')}` : ''}
+      ${ws.length ? `<p class="label">Sacar de lo guardado</p>${ws.map((w, n) => `<label class="row er-row"><span class="row-main"><span class="row-title">${esc(misName(w.name))}</span><span class="row-meta">Tienes ${money(w.saved)}${w.bote ? ' · es para tus pagos anuales: mejor lo último' : ''}</span></span><input class="er-num" name="w${n}" value="${take[n] ? inEur(take[n]) : ''}" placeholder="0" ${DEC} aria-label="Cuánto sacar de ${esc(misName(w.name))}"></label>`).join('')}` : ''}
       ${sharedMissions().length ? '<p class="small muted">Las compartidas no salen aquí: ese dinero también es de otras personas.</p>' : ''}`,
     onOpen(form) {
       const draw = () => {
@@ -13116,8 +13251,9 @@ function pullSheet(key) {
       if (over) return bad(`En ${misName(over.w.name)} solo hay ${money(over.w.saved)}.`);
       if (!skips.length && !outs.length) return bad('Elige de dónde sale.');
       const undo = undoable(() => {
-        for (const i of skips) { const p = store.get('plan', i.p.id); store.put('plan', { ...p, skip: { ...(p.skip || {}), [i.k]: true } }); }
+        for (const i of skips) if (i.bote) fundSkip(); else { const p = store.get('plan', i.p.id); store.put('plan', { ...p, skip: { ...(p.skip || {}), [i.k]: true } }); }
         for (const { w, a } of outs) {
+          if (w.bote) { fundPull(a, key); continue; }
           const id = uid(), m = mrec('personal', key);
           walletMove(w.id, -a, `Para ${monthName(key)}`, today(), id);
           putMonth('personal', { ...m, income: [...m.income, { id, name: `De ${misName(w.name)}`, amount: a, date: today(), once: true, pull: w.id }] });
@@ -13153,23 +13289,25 @@ function leftUse() {
 }
 function leftSheet() {
   const l = leftInfo(), ws = wallets().filter(inEuros); if (!l) return;
-  if (!ws.length) { missionForm(); toast(T('Crea primero la misión. Después te lo vuelvo a preguntar.', 'Crea primero la meta. Después te lo vuelvo a preguntar.'), { ms: 6000 }); return; }
+  const lr = fundCfg().on ? r2(sum(fundRows(), (y) => y.left)) : 0;
+  if (!ws.length && !lr) { missionForm(); toast(T('Crea primero la misión. Después te lo vuelvo a preguntar.', 'Crea primero la meta. Después te lo vuelvo a preguntar.'), { ms: 6000 }); return; }
   openSheet({
     title: T('A una misión', 'A mi ahorro'), submit: 'Guardar', size: 'compact',
-    body: `<p>Te sobraron <b>${money(l.amount)}</b> en ${monthName(l.key)}.</p>${field(T('¿A qué misión?', '¿A qué meta?'), `<select name="wid">${ws.map((w) => `<option value="${w.id}">${esc(misName(w.name))} · ${money(w.saved)}</option>`).join('')}</select>`)}${eurField('¿Cuánto?', 'amount', l.amount, 'required')}
+    body: `<p>Te sobraron <b>${money(l.amount)}</b> en ${monthName(l.key)}.</p>${field(T('¿A qué misión?', '¿A qué meta?'), `<select name="wid">${lr ? `<option value="@bote">${fundName()} · faltan ${money(lr)}</option>` : ''}${ws.map((w) => `<option value="${w.id}">${esc(misName(w.name))} · ${money(w.saved)}</option>`).join('')}</select>`)}${eurField('¿Cuánto?', 'amount', l.amount, 'required')}
       <label class="check-line" data-rest hidden><input type="checkbox" name="rest" value="1" checked> <span></span></label>`,
     onOpen(form) {
       const box = form.querySelector('[data-rest]'), draw = () => { const r = r2(l.amount - (euros(form.elements.amount.value) || 0)); box.hidden = !(r > 0); box.querySelector('span').textContent = `Usar los otros ${money(r)} en ${monthName(now())}`; };
       form.addEventListener('input', draw); draw();
     },
     onSubmit(o) {
-      const a = r2(euros(o.amount) || 0), w = store.get('wallets', o.wid); if (!w || !(a > 0)) return bad('Falta el importe.');
+      const a = r2(euros(o.amount) || 0), bote = o.wid === '@bote', w = bote ? { name: fundName() } : store.get('wallets', o.wid); if (!w || !(a > 0)) return bad('Falta el importe.');
       if (a > l.amount) return bad(`Como mucho, ${money(l.amount)}.`);
+      if (bote && a > lr) return bad(`Con ${money(lr)} ya cubres todos tus pagos anuales.`);
       const undo = undoable(() => {
         // Cuenta como ahorro del mes que lo sobró, no del que empieza
         const id = uid(), m = mrec('personal', l.key);
-        walletMove(w.id, a, `Sobrante de ${monthName(l.key)}`, today(), id);
-        putMonth('personal', { ...m, savings: [...m.savings, { id, name: w.name, amount: a, date: lastDay(l.key), wid: w.id, wamt: a, extra: true }] });
+        if (bote) fundPut(a, l.key); else walletMove(w.id, a, `Sobrante de ${monthName(l.key)}`, today(), id);
+        if (!bote) putMonth('personal', { ...m, savings: [...m.savings, { id, name: w.name, amount: a, date: lastDay(l.key), wid: w.id, wamt: a, extra: true }] });
         if (a < l.amount && o.rest) leftAdd(l, l.amount - a);
         leftDone(l.key, 'mision');
       });
@@ -13211,8 +13349,8 @@ function misView() {
   const ws = wallets(), sh = sharedMissions(), done = store.all('wallets', (w) => w.doneAt).sort((a, b) => b.doneAt.localeCompare(a.doneAt)), shDone = spaces().flatMap((sp) => gx().goalsOf(sp.sid).filter((g) => g.done).map((g) => ({ sp, g })));
   const lone = [...new Map(itemsOf('personal', now()).filter((i) => i.type === 'savings' && i.p && !walletTarget(i.p) && !sharedGoal(i.p)).map((i) => [i.p.id, i])).values()];
   return `${eris() ? erHead('Misiones', 'Tu ahorro, rumbo a cada destino') : head('Ahorro', 'Lo que apartas para tus metas')}
-    ${ws.map((w, n) => missionCard(w, n, ws.length)).join('')}${sh.map(sharedCard).join('')}
-    ${ws.length || sh.length ? '' : empty('🌙', T('Crea tu primera misión con el botón +: un portátil, un viaje, un colchón…', 'Crea tu primera meta con el botón +: un portátil, un viaje, un colchón…'))}
+    ${fundCard()}${ws.map((w, n) => missionCard(w, n, ws.length)).join('')}${sh.map(sharedCard).join('')}
+    ${ws.length || sh.length || fundCfg().on ? '' : empty('🌙', T('Crea tu primera misión con el botón +: un portátil, un viaje, un colchón…', 'Crea tu primera meta con el botón +: un portátil, un viaje, un colchón…'))}
     ${lone.length ? `<section class="block"><h3 class="section-title">${T('Ahorro sin misión', 'Ahorro sin meta')}</h3><div class="list">${lone.map((i) => row(esc(i.name), i.due ? `Día ${Number(i.due.slice(8, 10))}` : 'Sin día', money(i.unit), { act: `data-act="pay.edit" data-id="${esc(i.id)}"`, right: open(i) ? btn('mi.from', `data-id="${esc(i.p.id)}"`, T('Crear misión', 'Crear meta')) : okMark(i) })).join('')}</div></section>` : ''}
     ${eris() && done.length + shDone.length ? `<section class="card er-galaxy"><h3><span data-noemo>🌌</span> Mi galaxia conquistada</h3><div>${[...done.map((w) => w.id), ...shDone.map((x) => x.g.id)].map((id) => erPlanet(id)).join('')}</div></section>` : ''}
     <section class="block"><h3 class="section-title">${T('Archivo de misiones', 'Metas conseguidas')}</h3>${done.length || shDone.length ? `<div class="list">${done.map((w) => row(`<span data-noemo>✨</span> ${esc(misName(w.name))}`, longDay(w.doneAt), money(w.saved, w.cur || 'EUR'), { right: btn('mi.back', `data-id="${w.id}"`, 'Recuperar', 'ghost') })).join('')}${shDone.map(({ sp, g }) => row(`<span data-noemo>✨</span> ${esc(misName(g.name))} <span data-noemo>🤝</span>`, longDay(g.done), money(g.pot))).join('')}</div>` : '<p class="small muted">Aquí aparecerán las que completes.</p>'}</section>`;
@@ -13359,6 +13497,15 @@ const go = (h) => { if (location.hash === h) store.emit({ ui: true }); else loca
 const budgetFrom = (id) => { const [sc, key, bid] = String(id).split('~').map(decodeURIComponent); return budgetsOf(sc, key).find((b) => b.id === bid); };
 const withItem = (el, f) => { const i = findItem(el.dataset.id); if (i) f(i); else store.emit({ ui: true }); };
 reg({
+  'fd.ok'() { const v = fundDue(); if (!v) return; const undo = undoable(() => fundPut(v, now())); toast(`${money(v)} apartados ✨`, { undo }); },
+  'fd.undo'() { const undo = undoable(() => store.setSettings({ erisReserve: reserves().filter((a) => !(a.b && a.m === now())) })); toast('Vuelve a este mes.', { undo }); },
+  'fd.skip'() { const undo = undoable(fundSkip); toast('Sin problema. Se reparte entre los meses que quedan.', { undo }); },
+  'fd.other'() { fundOther(); },
+  'fd.pick'() { fundPick(); },
+  'fd.new'() { planForm('fixed', null, { rep: '12' }); },
+  'fd.spread'() { const undo = undoable(() => { const l = looseKeys(), v = r2(sum(l, ([, x]) => x)), put = fundPut(Math.min(v, r2(sum(fundRows(), (y) => y.left))), ''); let rest = put; const t = uid(); store.setSettings({ erisReserve: [...reserves(), ...l.flatMap(([key, x]) => { const [p, k] = key.split('|'), q = Math.min(rest, x); rest = r2(rest - q); return q > 0 ? [{ p, k, m: '', v: -q, name: '', b: 1, t }] : []; })] }); }); toast('Repartido, empezando por el más cercano.', { emoji: '✨', undo }); },
+  'fd.free'() { const v = fundLoose(), undo = undoable(() => fundPull(v, now())); toast(`${money(v)} de vuelta a ${monthName(now())}.`, { undo }); },
+  'bi.sc'(el) { logSc = el.dataset.v; store.emit({ ui: true }); },
   'er.go'(el) { go(el.dataset.h); },
   'er.tab'(el) { go(`#/gastos/${el.dataset.v}`); },
   'er.reviewed'() { store.setSettings({ erisReviewed: now() }); toast(`Presupuesto de ${monthName(now())} confirmado.`, { emoji: '✅' }); },
@@ -13645,8 +13792,9 @@ globalThis.__gastosSet = () => {
   return sec('Cuándo empieza tu mes', field('Tu mes', `<select data-change="er.start">${days(startDayOf('personal'))}</select>`, range('personal')) + field(`El mes de ${T('la Estación', 'casa')}`, `<select data-change="er.startcasa">${days(startDayOf('casa'))}</select>`, range('casa')) + '<small class="hint">Lo que ya tenías apuntado se queda en el mes donde está.</small>')
   + sec('Tema', `<p class="small muted">La temática (clásica o espacial) se elige en Personalización › Apariencia.</p>` + setToggle('eris.radar', radarOn(), T('En ruta (próximos pagos)', 'Próximos pagos'), 'Su pestaña, y el impacto de cada pago'))
     + sec('Recordatorio de los pagos de cada mes', `<div class="ag-modes gx-tabs gx-two">${tabs([{ id: 'dia', label: 'El día del cargo' }, { id: 'semana', label: 'Semanal' }, { id: 'quincena', label: 'Quincenal' }, { id: 'mes', label: 'Mensual' }], get('moneyFreq', 'dia'), 'er.freq')}</div><small class="hint">Cuándo salen en Avisos. Los pagos sueltos, semanales y quincenales salen siempre en su día, y los diarios se quedan fijos.</small>`)
+    + sec(fundName(), setToggle('er.fund', fundCfg().on, 'Apartar cada mes para los pagos anuales', `Sale arriba en ${T('Misiones', 'Ahorro')}: una sola cantidad al mes. Si lo apagas, lo guardado no se pierde.`))
     + sec(`Lo de casa en mi ${fuelName()}`, `<select data-change="eris.home" aria-label="Qué se descuenta de lo de casa">${optList(HOME_MODE, homeMode())}</select>`)
-    + sec(`Facturas de ${T('la Estación', 'casa')}`, `<select data-change="eris.bills" aria-label="Cómo se pagan las facturas">${optList([['joint', 'Salen de la cuenta conjunta'], ['who', 'Cada factura dice quién la paga']], store.settings.billsMode || 'joint')}</select>${store.settings.billsMode === 'who' ? setToggle('eris.owe', !!store.settings.billsOwe, 'Calcular cómo igualarlo', 'A partes iguales, solo como orientación') : ''}`)
+    + sec(`Pagos de ${T('la Estación', 'casa')}`, `<select data-change="eris.bills" aria-label="Cómo se hacen los pagos">${optList([['joint', 'Salen de la cuenta conjunta'], ['who', 'Cada pago dice quién lo paga']], store.settings.billsMode || 'joint')}</select>`)
   + sec('Quiénes sois en la Estación', `<input data-change="er.crew" value="${esc(store.settings.erisCrew || '')}" placeholder="${esc(crew().join(', '))}" maxlength="90" aria-label="Nombres separados por comas"><small class="hint">Nombres separados por comas, el tuyo primero.</small>`)
   + sec('Categorías', `<div class="chips">${catList().map((c) => `<button type="button" class="chip-btn" data-act="cat.edit" data-id="${c.id}">${esc(c.emoji)} ${esc(c.name)}</button>`).join('')}</div>${catBox()}<small class="hint">Toca una para cambiar su emoji, su color o dónde cuenta.</small>`)
     + sec('Con quién compartes', `${field('Tu nombre', `<input value="${esc(me())}" maxlength="30" data-change="gx.name">`)}
@@ -13665,7 +13813,7 @@ regChange({
   'eris.radar'(el) { store.setSettings({ erisRadar: el.checked }); },
   'eris.home'(el) { store.setSettings({ erisHome: el.value }); },
   'eris.bills'(el) { store.setSettings({ billsMode: el.value }); reopen(); },
-  'eris.owe'(el) { store.setSettings({ billsOwe: el.checked }); },
+  'er.fund'(el) { store.setSettings({ erisFund: { ...fundCfg(), on: el.checked } }); },
   'er.start'(el) { store.setSettings({ startCasa: startDayOf('casa'), startDay: Number(el.value) }); reopen(); },
   'er.startcasa'(el) { store.setSettings({ startCasa: Number(el.value) }); reopen(); },
   'gx.homename'(el) { const n = cleanName(el.value); if (n) put('homeName', n); },
@@ -13714,7 +13862,7 @@ window.__ticketAsk = (total, shop, bought = '') => {
 // ---------- Lo que usa el resto de la app ----------
 // «Hecho» desde una notificación de pago
 function payDone(tag) { const i = findItem(tag.replace(/^p:/, '')); if (!i || i.done) return false; payOk(i.id); return true; }
-globalThis.__eris = { name: appName, on: eris, add, kinds: KINDS, fuel: () => { const s = status(now()); return s.inc || Object.values(s.tot).some(Boolean) ? `${fuelName()}: ${money(s.fuel)}` : 'Empieza por tu ingreso y tus gastos'; }, paysOn, upcoming, schedule, payDone, pays: boardPays, questions, askBtns, leftText, leftBtns, nameOf, monthName, euros, money };
+globalThis.__eris = { name: appName, on: eris, add, kinds: KINDS, fuel: () => { const s = status(now()); return s.inc || Object.values(s.tot).some(Boolean) ? `${fuelName()}: ${money(s.fuel)}` : 'Empieza por tu ingreso y tus gastos'; }, paysOn, upcoming, schedule, payDone, pays: boardPays, questions, askBtns, leftText, leftBtns, fundText, fundBtns, nameOf, monthName, euros, money };
 globalThis.__catList = () => catList();
 // Lo que el diseño necesita saber de la pantalla en la que estás
 globalThis.__skinBody = () => {
@@ -13723,7 +13871,9 @@ globalThis.__skinBody = () => {
 };
 window.__gpayReconcile = reconcile;
 window.__station = station;
-return { status, itemsOf, budgetsOf, impacts, movesOf, adopt, euros, houseOf };
+// Las piezas de lo personal, para pintar igual la cuenta común (34b_previsto.js)
+const ui = { row, head, meter, btn, ring: erisRing, GRP, SHORT: ERIS_SHORT, eris };
+return { status, itemsOf, budgetsOf, impacts, movesOf, adopt, euros, houseOf, ui };
 })();
 
 // ===== js/basic.js · V2.4.1.8 MODO BÁSICO =====
@@ -14380,12 +14530,13 @@ const pid = () => { if (!store.settings.pid) store.setSettings({ pid: uid() }); 
 const by = (r) => (r.bid ? { bid: word(r.bid), by: str(r.by, 30) } : {});
 const date = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
 const time = (v) => (/^\d{2}:\d{2}$/.test(v) ? v : null);
+const GR = ['sv', 'art', 'esc', 'deu']; // dónde cuenta un pago, como en Mi dinero
 const stars = (v) => Math.max(0, Math.min(5, Math.round((Number(v) || 0) * 1000) / 1000));
 const int = (v) => (Number(v) > 0 ? Math.round(Number(v)) : null);
 const eurNum = (v) => { const n = Number(v); return Number.isFinite(n) ? Math.round(Math.max(-1e9, Math.min(1e9, n)) * 100) / 100 : 0; };
 const face = (v) => (int(v) >= 1 && int(v) <= 5 ? int(v) : 0);
 const ym = (v) => (/^\d{4}-\d{2}$/.test(v) ? v : null);
-const MONEY = ['bills', 'contrib', 'saving', 'goal', 'members', 'gpay', 'gplan', 'previsto', 'votos'];
+const MONEY = ['bills', 'contrib', 'saving', 'goal', 'members', 'gpay', 'gplan', 'previsto', 'votos', 'valora', 'reparto'];
 const long = (v, n) => String(v || '').slice(0, n);
 const MEALKEYS = ['desayuno', 'almuerzo', 'comida', 'merienda', 'cena'];
 const menuDays = (d) => {
@@ -14415,11 +14566,15 @@ const SHAPE = {
   media: (r) => ({ where: r.where === 'cine' || r.where === 'casa' ? r.where : '', platform: str(r.platform, 30), type: word(r.type), title: str(r.title), ...(r.author ? { author: str(r.author, 120) } : {}), ...(int(r.year) ? { year: int(r.year) } : {}), ...(m_fichas.isCover(r.cover) ? { cover: r.cover } : {}), ...(m_fichas.SRC.test(r.src || '') ? { src: r.src } : {}), ...(m_utils.linkOf(r.web) ? { web: str(m_utils.linkOf(r.web), 600) } : {}), ...(int(r.temp) ? { temp: int(r.temp) } : {}), ...(Array.isArray(r.gen) ? { gen: m_fichas.gens(r.gen) } : {}), ...(r.genMine ? { genMine: true } : {}), status: word(r.status), rating: stars(r.rating), ...(Array.isArray(r.quien) ? { quien: m_fichas.withOf(r.quien) } : {}), notes: long(r.notes, 2000), startDate: date(r.startDate), endDate: date(r.endDate), total: str(r.total, 12), used: str(r.used, 12) }),
   plans: (r) => ({ title: str(r.title), date: date(r.date), time: time(r.time), notes: long(r.notes, 2000), done: !!r.done, ...(r.pair ? { pair: true, idea: word(r.idea), by: str(r.by, 30), ...(int(r.num) ? { num: Math.min(99999, int(r.num)) } : {}), ...(face(r.rate?.o) || face(r.rate?.g) ? { rate: { ...(face(r.rate.o) ? { o: face(r.rate.o) } : {}), ...(face(r.rate.g) ? { g: face(r.rate.g) } : {}) } } : {}), ...(Array.isArray(r.steps) ? { steps: r.steps.slice(0, 30).map((x) => ({ id: word(x?.id), text: str(x?.text, 120), day: date(x?.day) || '', time: time(x?.time) || '', who: ['o', 'g'].includes(x?.who) ? x.who : '', done: !!x?.done })) } : {}) } : {}) }),
   meta: (r) => ({ name: str(r.name, 40), ...(Array.isArray(r.on) ? { on: r.on.slice(0, 20).map(word) } : {}) }),
-  bills: (r) => ({ ...(r.who ? { who: str(r.who, 30) } : {}), name: str(r.name, 60), amount: eurNum(r.amount), month: ym(r.month), ...(r.pid ? { pid: word(r.pid) } : {}) }),
+  bills: (r) => ({ ...(r.who ? { who: str(r.who, 30) } : {}), name: str(r.name, 60), amount: eurNum(r.amount), month: ym(r.month), ...(r.pid ? { pid: word(r.pid) } : {}), ...(GR.includes(r.g) ? { g: r.g } : {}), ...(date(r.date) ? { date: date(r.date) } : {}) }),
+  // Lo que valora cada cual en Ocio: un apunte por persona («<id>-o» y «<id>-g»), para que dos a la vez no se pisen
+  valora: (r) => ({ n: stars(r.n) }),
+  // Cómo se reparte el presupuesto conjunto (34b_previsto.js). Viaja el porcentaje, nunca un sueldo
+  reparto: (r) => ({ mode: ['igual', 'pct'].includes(r.mode) ? r.mode : '', who: (Array.isArray(r.who) ? r.who : []).slice(0, 8).map((x) => ({ n: str(x?.n, 30), p: Math.max(0, Math.min(100, Math.round((Number(x?.p) || 0) * 100) / 100)) })).filter((x) => x.n), base: eurNum(r.base) || 0, from: ym(r.from) || '2000-01' }),
   // «¿La vemos?» (34c_vemos.js): solo viajan los síes, uno por persona y peli, y cuál toca hoy
   votos: (r) => ({ m: word(r.m), d: date(r.d) || '', by: str(r.by, 30) }),
   // Lo previsto en la cuenta común (34b_previsto.js)
-  previsto: (r) => ({ kind: ['in', 'bill', 'pot'].includes(r.kind) ? r.kind : 'bill', name: str(r.name, 60), who: str(r.who, 30), amount: eurNum(r.amount), from: ym(r.from) || '2000-01', to: ym(r.to) || '', every: int(r.every) === 12 ? 12 : 1, ov: months(r.ov), steps: months(r.steps), off: (Array.isArray(r.off) ? r.off : []).filter((k) => ym(k)).slice(-40) }),
+  previsto: (r) => ({ ...(GR.includes(r.g) ? { g: r.g } : {}), ...(int(r.day) && int(r.day) < 32 ? { day: int(r.day) } : {}), kind: ['in', 'bill', 'pot'].includes(r.kind) ? r.kind : 'bill', name: str(r.name, 60), who: str(r.who, 30), amount: eurNum(r.amount), from: ym(r.from) || '2000-01', to: ym(r.to) || '', every: int(r.every) === 12 ? 12 : 1, ...(ym(r.at) ? { at: ym(r.at) } : {}), ov: months(r.ov), steps: months(r.steps), off: (Array.isArray(r.off) ? r.off : []).filter((k) => ym(k)).slice(-40) }),
   contrib: (r) => ({ who: str(r.who, 30), amount: eurNum(r.amount), month: ym(r.month) }),
   saving: (r) => ({ who: str(r.who, 30), amount: eurNum(r.amount), date: date(r.date), ...(r.g ? { g: word(r.g) } : {}) }),
   goal: (r) => ({ name: str(r.name, 60), amount: eurNum(r.amount), ...(r.term ? { term: word(r.term) } : {}), ...(r.review ? { review: true } : {}), ...Object.fromEntries(['deadline', 'snooze', 'done'].filter((k) => date(r[k])).map((k) => [k, r[k]])) }),
@@ -14455,7 +14610,7 @@ function merge(c, records) {
 // ---------- Quien creó el espacio: sus datos <-> espacio ----------
 // Lo que se elige pieza a pieza (LIVE) puede compartirlo cualquiera que pueda cambiar cosas; lo demás son listas enteras de quien creó el espacio
 const LIVE = ['notebooks', 'sections', 'notes', 'chores', 'events', 'cosas'];
-const NEWER = ['notebooks', 'sections', 'dates', 'mensajes', 'cosas', 'hitos', 'previsto', 'votos']; // colecciones nuevas (V2.48 y V2.49): van en un envío aparte
+const NEWER = ['notebooks', 'sections', 'dates', 'mensajes', 'cosas', 'hitos', 'previsto', 'votos', 'valora', 'reparto']; // colecciones nuevas (V2.48 y V2.49): van en un envío aparte
 const FLAG = { dates: 'pair', mensajes: 'pair', hitos: 'pair', shopping: 'shop', pantry: 'pantry', menus: 'menus', recipes: 'recipes', media: 'leisure', plans: 'leisure' };
 const collOn = (sp, c) => !!sp[FLAG[c]];
 // Los planes en pareja viajan solo con «Pareja»: quien ve tu ocio no ve tus citas
@@ -14579,7 +14734,7 @@ async function send(sp, since, changes) {
 }
 async function syncSpace(sp) {
   const before = JSON.stringify(cacheOf(sp.sid));
-  if (cacheOf(sp.sid).v !== 7) putCache(sp.sid, { ...cacheOf(sp.sid), seq: 0, v: 7 }); // con colecciones nuevas, se pide todo una vez
+  if (cacheOf(sp.sid).v !== 8) putCache(sp.sid, { ...cacheOf(sp.sid), seq: 0, v: 8 }); // con colecciones nuevas, se pide todo una vez
   try {
     publishMine(spaceById(sp.sid) || sp);
     if (sp.role === 'reader') {
@@ -14691,43 +14846,14 @@ function goalsOf(sid) {
   const list = [...(goals.some((g) => g.id === 'goal') || saving.some((s) => of(s) === 'goal') || !goals.length ? [goals.find((g) => g.id === 'goal') || { id: 'goal', name: '', amount: 0 }] : []), ...goals.filter((g) => g.id !== 'goal')];
   return list.map((g) => { const l = saving.filter((s) => of(s) === g.id).sort((a, b) => (b.date || '').localeCompare(a.date || '')); return { ...g, saving: l, pot: Math.round(sumOf(l) * 100) / 100 }; });
 }
-// Lo que pone cada parte: ingresos a la cuenta y facturas pagadas directamente
-function partsView(bills, contrib) {
-  if (store.settings.billsMode !== 'who') return '';
-  const paid = bills.filter((b) => b.who && b.who !== 'Cuenta conjunta');
-  const sums = new Map(), add = (who, v) => sums.set(who, (sums.get(who) || 0) + v);
-  contrib.forEach((c) => add(c.who, c.amount)); paid.forEach((b) => add(b.who, b.amount));
-  if (!sums.size) return '';
-  let owe = '';
-  if (store.settings.billsOwe) {
-    const own = new Map((globalThis.__homeNames?.() || []).concat(myMoney().who || store.settings.name || []).map((n) => [n, 0]));
-    paid.forEach((b) => own.set(b.who, (own.get(b.who) || 0) + b.amount));
-    const avg = sumOf(paid) / (own.size || 1);
-    owe = `<p class="muted small">Para ir a partes iguales en las facturas: ${[...own].map(([n, v]) => `${esc(n)} ${v >= avg ? 'ha adelantado' : 'puede completar'} ${money(Math.abs(v - avg))}`).join(' · ')}</p>`;
-  }
-  return `<p class="label">Lo que pone cada parte</p><div class="list">${[...sums].map(([n, v]) => `<div class="row"><span class="row-main">${esc(n)}</span><strong>${money(v)}</strong></div>`).join('')}</div>${owe}`;
-}
+// La cuenta común la pinta 34b_previsto.js; aquí, debajo, el ahorro en común
 function moneyView(sp) {
-  const sid = sp.sid, can = sp.role !== 'reader', m = curMonth();
-  const bills = listOf(sid, 'bills').filter((b) => b.month === m);
-  const contrib = listOf(sid, 'contrib').filter((b) => b.month === m);
-  const fromJoint = bills.filter((b) => store.settings.billsMode !== 'who' || !b.who || b.who === 'Cuenta conjunta');
-  const diff = Math.round((sumOf(contrib) - sumOf(fromJoint)) * 100) / 100, goals = goalsOf(sid).filter((g) => !g.done);
+  const sid = sp.sid, can = sp.role !== 'reader', m = curMonth(), goals = goalsOf(sid).filter((g) => !g.done);
   const del = (c, id) => (can ? `<button class="icon-btn sm" data-act="sh.mdel" data-s="${sid}" data-c="${c}" data-id="${id}" aria-label="Quitar">${svg('x')}</button>` : '');
   const row = (title, meta, amount, c, id) => `<div class="row"><span class="row-main"><span class="row-title">${esc(title)}</span>${meta ? `<span class="row-meta">${esc(meta)}</span>` : ''}</span><strong>${money(amount)}</strong>${del(c, id)}</div>`;
   const btn = (act, label, cls = 'soft', g = '') => (can ? `<button class="btn ${cls} sm" data-act="${act}" data-s="${sid}" data-g="${g}">${label}</button>` : '');
   const list = (rows) => (rows ? `<div class="list">${rows}</div>` : '<p class="muted small">Nada por aquí todavía.</p>');
-  const pv = m_previsto.month(sid, m), wait = (k) => pv.wait.filter((p) => p.kind === k).map(m_previsto.waitRow(sid, m, can)).join('');
-  const sums = pv.any ? `<p><b>${pv.left < 0 ? `Faltan ${money(-pv.left)}` : `Sobran ${money(pv.left)}`}</b> <span class="muted">${pv.wait.length || pv.pots.length ? 'contando lo previsto' : ''}</span></p><p class="muted small">Entran ${money(pv.inn)} · Salen ${money(pv.out)}${pv.wait.length && sumOf(contrib) + sumOf(bills) ? ` · Ya apuntado: ${money(sumOf(contrib))} de ingresos y ${money(sumOf(bills))} de gastos` : ''}</p>`
-    : `<p class="muted small">Facturas: ${money(sumOf(bills))} · Ingresado: ${money(sumOf(contrib))} · ${diff < 0 ? `Faltan ${money(-diff)}` : `Sobran ${money(diff)}`}</p>`;
-  return `${globalThis.__erisFund?.(bills, contrib, pv.any ? pv.out : 0) || ''}<section class="block pv-top"><h3 class="section-title">Cuenta común</h3>
-      <div class="quick-row"><button class="btn ghost sm" data-act="sh.month" data-d="-1" aria-label="Mes anterior">‹</button><strong>${monthName(m)}</strong><button class="btn ghost sm" data-act="sh.month" data-d="1" aria-label="Mes siguiente">›</button></div>
-      ${sums}
-      <p class="label">Cargos en la cuenta (facturas)</p>${list(pv.bills.map((b) => row(b.name, store.settings.billsMode === 'who' && b.who ? `Paga ${b.who}` : '', b.amount, 'bills', b.id)).join('') + wait('bill'))}
-      ${pv.pots.length ? `<p class="label">Presupuestos</p><div class="list">${pv.pots.map(m_previsto.potCard(sid, m, can, del)).join('')}</div>` : ''}
-      ${partsView(bills, contrib)}<p class="label">Ingresos a la cuenta</p>${list(contrib.map((c) => row(c.who, '', c.amount, 'contrib', c.id)).join('') + wait('in'))}
-      <div class="quick-row">${btn('sh.bill', 'Añadir factura')}${btn('sh.contrib', 'Mi ingreso a la cuenta')}${!pv.any && !bills.length && listOf(sid, 'bills').some((b) => b.month === addMonth(m, -1)) ? btn('sh.copym', 'Copiar mes anterior', 'ghost') : ''}</div>
-      ${m_previsto.prepBtn(sid, m, can)}</section>${m_previsto.ahead(sid, can)}
+  return `${m_previsto.view(sp, m)}
     <section class="block"><h3 class="section-title">Ahorro en común</h3>${goals.map((g) => `
       <p><strong>${money(g.pot)}</strong>${g.amount > 0 ? ` de ${money(g.amount)}${g.name ? ` · ${esc(g.name)}` : ''}` : ''}</p>
       ${g.amount > 0 ? `<div class="er-bar" role="progressbar" aria-label="${esc(g.name || 'Ahorro en común')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(Math.max(0, Math.min(100, (g.pot / g.amount) * 100)))}"><i style="width:${Math.max(0, Math.min(100, (g.pot / g.amount) * 100))}%;background:var(--er-mis)"></i></div>` : ''}
@@ -14740,36 +14866,6 @@ const dec = 'inputmode="decimal" autocomplete="off"';
 reg({
   'sh.month'(el) { monthShown = addMonth(curMonth(), Number(el.dataset.d)); store.emit({ ui: true }); },
   'sh.mdel'(el) { putMoney(el.dataset.s, el.dataset.c, el.dataset.id, { deleted: true }); },
-  'sh.bill'(el) {
-    const sid = el.dataset.s, month = curMonth();
-    openSheet({ title: 'Añadir factura', body: field('Concepto', inp('name', '', 'maxlength="60" placeholder="Ej.: Luz"')) + field('Importe (€)', inp('amount', '', dec))
-      + (store.settings.billsMode === 'who' ? field('¿Quién la paga?', `<select name="who">${[...new Set([myMoney().who || store.settings.name, ...(globalThis.__homeNames?.() || []), 'Cuenta conjunta'])].filter(Boolean).map((n) => `<option>${esc(n)}</option>`).join('')}</select>`) : ''), submit: 'Añadir',
-      onSubmit(o) { const amount = parseEur(o.amount); if (!String(o.name).trim() || !(amount > 0)) { toast('Escribe el concepto y el importe.'); return false; } putMoney(sid, 'bills', rid(), { name: o.name.trim(), amount, month, ...(o.who ? { who: o.who } : {}) }); } });
-  },
-  'sh.copym'(el) {
-    const sid = el.dataset.s, m = curMonth();
-    for (const b of listOf(sid, 'bills').filter((x) => x.month === addMonth(m, -1))) putMoney(sid, 'bills', `${m}-${b.id}`.slice(0, 100), { ...b, month: m });
-  },
-  'sh.contrib'(el) {
-    const sid = el.dataset.s, month = curMonth(), my = myMoney();
-    openSheet({ title: 'Mi ingreso a la cuenta', submit: 'Guardar',
-      body: field('Tu nombre', inp('who', my.who || store.settings.name, 'maxlength="30"'))
-        + field('Cuánto ingresas', `<select name="mode"><option value="fixed">Cantidad fija</option><option value="pct" ${my.mode === 'pct' ? 'selected' : ''}>% de mi sueldo</option></select>`)
-        + '<div data-m="fixed">' + field('Cantidad fija (€)', inp('fixed', my.fixed, dec)) + '</div><div data-m="pct">'
-        + '<div class="grid2">' + field('Mi sueldo (€)', inp('salary', my.salary, `${dec} placeholder="Ej.: 1500"`)) + field('% que aporto', inp('pct', my.pct, `${dec} placeholder="Ej.: 40"`)) + '</div><p class="small" data-pctout aria-live="polite"></p><small class="hint">El sueldo y el % se quedan en este dispositivo. Solo se comparte el importe.</small></div>',
-    onOpen(form) {
-      const sel = form.elements.mode, out = form.querySelector('[data-pctout]');
-      const draw = () => { form.querySelectorAll('[data-m]').forEach((d) => { d.hidden = d.dataset.m !== sel.value; }); const v = Math.round(parseEur(form.elements.salary.value) * parseEur(form.elements.pct.value)) / 100; out.textContent = v > 0 ? `Ingresas ${money(v)}.` : ''; };
-      form.addEventListener('input', draw); sel.addEventListener('change', draw); draw();
-    },
-      onSubmit(o) {
-        const who = String(o.who || '').trim();
-        const amount = o.mode === 'pct' ? Math.round(parseEur(o.salary) * parseEur(o.pct)) / 100 : parseEur(o.fixed);
-        if (!who || !(amount >= 0) || (o.mode === 'pct' && !(parseEur(o.pct) <= 100))) { toast('Revisa el nombre y las cantidades.'); return false; }
-        store.setLocal('shareMoney', { who, mode: o.mode, fixed: o.fixed, salary: o.salary, pct: o.pct }, { silent: true });
-        putMoney(sid, 'contrib', `${month}-${slug(who)}`, { who, amount, month });
-      } });
-  },
   'sh.save'(el) {
     const sid = el.dataset.s, g = el.dataset.g && el.dataset.g !== 'goal' ? el.dataset.g : '', goal = g && recOf(sid, 'goal', g);
     openSheet({ title: goal?.name ? `Aportar a ${goal.name}` : 'Aportar al bote', body: field('Tu nombre', inp('who', myMoney().who || store.settings.name, 'maxlength="30"')) + field('Importe (€)', inp('amount', '', dec), 'Para sacar dinero, pon un signo menos.'), submit: 'Guardar',
@@ -15126,28 +15222,32 @@ window.__sharedRecipes = () => guests().flatMap((sp) => {
   const from = listOf(sp.sid, 'members').map((m) => m.name).find((n) => norm(n) !== norm(store.settings.name || '')) || nameOf(sp);
   return listOf(sp.sid, 'recipes').map((r) => ({ ...r, key: `sh:${sp.sid}:${r.id}`, from }));
 });
-return { View, shareField, spaces, guests, targets, pid, seen, listOf, recOf, edit, whoOf, leisureWith, whoSees, flagOn, patchSpace, spaceById };
+return { View, shareField, spaces, guests, targets, pid, seen, listOf, recOf, edit, putMoney, shapeOf: shape, whoOf, leisureWith, whoSees, flagOn, patchSpace, spaceById };
 })();
 
-// ===== V3.5 · LO PREVISTO EN LA ESTACIÓN (la cuenta común, hasta 12 meses vista) =====
-// Ingresos, facturas y presupuestos que se repiten o que vienen, para los dos: los ven y los cambian ambos.
-// Colección `previsto` de cada espacio: { kind: 'in' | 'bill' | 'pot', name, who, amount, from, to, every: 1 | 12, ov, steps, off }.
-// Lo de verdad sigue en `bills` y `contrib`: al llegar, se confirma y queda apuntado allí con `pid`. Así lo previsto nunca cuenta dos veces.
+// ===== V3.5 · LA CUENTA COMÚN DE LA ESTACIÓN (hasta 12 meses vista) =====
+// Ingresos, pagos y presupuestos que se repiten o que vienen, para los dos: los ven y los cambian ambos.
+// Colección `previsto` de cada espacio: { kind: 'in' | 'bill' | 'pot', name, who, amount, g, day, from, to, every: 1 | 12, at, ov, steps, off }.
+// Lo de verdad sigue en `bills` (cualquier pago, no solo facturas: `g` dice dónde cuenta) y `contrib`: al llegar, se confirma y queda apuntado
+// allí con `pid`. Así lo previsto nunca cuenta dos veces.
+// V3.7: se ve como lo personal (las piezas son las de Mi dinero, `m_eris.ui`) y lo que pone cada parte sale del presupuesto conjunto (`reparto`).
 const m_previsto = (() => {
 const { store } = m_store;
-const { esc, norm, plural } = m_utils;
+const { esc, norm, plural, fmtShort, today } = m_utils;
 const { reg, openSheet, closeSheet, toast, field, chips } = m_ui;
-const gx = () => window.__gx, JOINT = 'Cuenta conjunta';
+const gx = () => window.__gx, U = () => m_eris.ui, JOINT = 'Cuenta conjunta', GRS = ['sv', 'art', 'esc', 'deu'];
 const r2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100, sum = (l, f) => r2(l.reduce((t, x) => t + (Number(f(x)) || 0), 0));
 const money = (n) => (Number(n) || 0).toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
 const addM = (k, d) => { const [y, n] = k.split('-').map(Number), x = new Date(Date.UTC(y, n - 1 + d, 1)); return x.toISOString().slice(0, 7); };
+const mnum = (k) => Number(k.slice(0, 4)) * 12 + Number(k.slice(5, 7)), maxM = (...l) => l.filter(Boolean).sort().at(-1);
 const monthName = (k) => new Date(`${k}-15T12:00:00`).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
-const cur = () => globalThis.__periodCasa?.(m_utils.today()) || m_utils.today().slice(0, 7);
+const cur = () => globalThis.__periodCasa?.(today()) || today().slice(0, 7);
 const rid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
-const KIND = { in: 'Ingreso', bill: 'Factura', pot: 'Presupuesto' }, ORDER = ['in', 'bill', 'pot'];
+const KIND = { in: 'Ingreso', bill: 'Pago', pot: 'Presupuesto' }, ORDER = ['in', 'bill', 'pot'];
 const REP = [['una', 'Solo ese mes'], ['mes', 'Cada mes'], ['anual', 'Cada año, en ese mes']];
 const who = () => store.settings.billsMode === 'who';
 const isJoint = (x) => !who() || !x.who || x.who === JOINT;
+const gOf = (x) => (GRS.includes(x.g) ? x.g : 'sv');
 
 const plans = (sid) => gx().listOf(sid, 'previsto').sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || a.name.localeCompare(b.name, 'es'));
 const inRange = (p, k) => p.from <= k && (!p.to || k <= p.to) && (p.every !== 12 || p.from.slice(5) === k.slice(5));
@@ -15156,67 +15256,262 @@ const amt = (p, k) => { if (p.ov?.[k] != null) return p.ov[k]; const s = Object.
 const repOf = (p) => (p.every === 12 ? 'anual' : p.to && p.to === p.from ? 'una' : 'mes');
 const nameOf = (p) => (p.kind === 'in' ? p.who || p.name : p.name);
 
+// ---------- Quién es quién ----------
+const myName = () => String(store.getLocal('shareMoney', {}).who || store.settings.name || '').trim();
+const mates = (sid) => { const mine = [store.settings.name, myName()].map((x) => norm(x || '')); return gx().listOf(sid, 'members').map((m) => String(m.name || '').trim()).filter((n) => n && !mine.includes(norm(n))); };
+const names = (sid) => { const m = mates(sid), l = [myName(), ...(m.length ? m : [gx().partnerOf(sid)])].map((x) => String(x || '').trim()).filter(Boolean); return l.filter((x, i) => l.findIndex((y) => norm(y) === norm(x)) === i); };
+function isMine(sid, n) {
+  if ([store.settings.name, myName(), globalThis.__myName?.()].some((x) => x && norm(x) === norm(n))) return true;
+  // Si me apuntaron con otro nombre: en un reparto de dos, quien no es la otra persona soy yo
+  const r = split(sid), m = mates(sid).map(norm), two = r?.who.length === 2 && r.who.find((x) => norm(x.n) !== norm(n));
+  return !!two && m.includes(norm(two.n)) && !m.includes(norm(n));
+}
+
+// ---------- El presupuesto conjunto y cuánto pone cada parte ----------
+const split = (sid) => { const r = gx().listOf(sid, 'reparto').find((x) => x.id === 'reparto'); return r?.mode && r.who.length ? r : null; };
+// Lo anual se va dejando poco a poco, desde que se reparte o desde que se apuntó. Devuelve { now: lo que hay que dejar este mes, has: lo que ya estará si toca }
+function yearly(p, k, from) {
+  const mm = p.from.slice(5), start = (o) => maxM(addM(o, -12), from, p.at || ''), ok = (o) => o >= p.from && (!p.to || o <= p.to) && !isOff(p, o);
+  let o = Array.from({ length: 12 }, (_, n) => addM(k, n + 1)).find((x) => x.slice(5) === mm); if (o < p.from) o = p.from;
+  const s = start(o), now = ok(o) && s <= k ? r2(amt(p, o) / (mnum(o) - mnum(s))) : 0;
+  return { now, has: k.slice(5) === mm && ok(k) && start(k) < k ? r2(amt(p, k)) : 0 };
+}
+// Lo que cuesta un mes, con lo anual repartido. `list`, para calcularlo antes de guardar
+function budget(sid, k, list = plans(sid), from = split(sid)?.from || cur()) {
+  const l = list.filter((p) => p.kind !== 'in' && !p.gone); let month = 0, year = 0;
+  for (const p of l) {
+    if (p.every === 12) { const y = yearly(p, k, from); year += y.now + (inRange(p, k) && !isOff(p, k) ? Math.max(0, amt(p, k) - y.has) : 0); } else if (inRange(p, k) && !isOff(p, k)) month += Number(amt(p, k)) || 0;
+  }
+  // Sin nada previsto, se parte de lo que se pagó el último mes
+  const seen = !l.length && [k, addM(k, -1)].map((m) => gx().listOf(sid, 'bills').filter((b) => b.month === m)).find((b) => b.length);
+  if (seen) month = sum(seen, (b) => b.amount);
+  return { month: r2(month), year: r2(year), sum: r2(month + year), seen: !!seen };
+}
+const pcts = (r) => (r.mode === 'igual' ? r.who.map(() => 100 / r.who.length) : r.who.map((x) => x.p));
+function shares(r, total) { const P = pcts(r); let left = r2(total); return r.who.map((x, i) => { const v = i === r.who.length - 1 ? left : r2((total * P[i]) / 100); left = r2(left - v); return { n: x.n, p: P[i], v: Math.max(0, v) }; }); }
+// Lo que le toca a cada cual un mes. Lo que alguien paga directamente, ya lo ha puesto
+function parts(sid, k) {
+  const r = split(sid); if (!r || k < r.from) return null;
+  const b = budget(sid, k), total = r.base || b.sum, direct = (n) => (who() ? r2(sum(gx().listOf(sid, 'bills').filter((x) => x.month === k && !isJoint(x) && norm(x.who) === norm(n)), (x) => x.amount) + sum(plans(sid).filter((p) => p.kind === 'bill' && !isJoint(p) && norm(p.who) === norm(n) && inRange(p, k) && !isOff(p, k) && !gx().listOf(sid, 'bills').some((x) => x.month === k && (x.pid === p.id || norm(x.name) === norm(p.name)))), (p) => amt(p, k))) : 0);
+  return { r, b, total, l: shares(r, total).map((x) => { const d = direct(x.n); return { ...x, d, due: Math.max(0, r2(x.v - d)) }; }) };
+}
+
 // Un mes: lo apuntado de verdad, lo que aún se espera y los presupuestos con lo que llevan
 function month(sid, k) {
-  const bills = gx().listOf(sid, 'bills').filter((b) => b.month === k), contrib = gx().listOf(sid, 'contrib').filter((c) => c.month === k);
+  const bills = gx().listOf(sid, 'bills').filter((b) => b.month === k), contrib = gx().listOf(sid, 'contrib').filter((c) => c.month === k), pt = parts(sid, k);
   const act = plans(sid).filter((p) => inRange(p, k) && !isOff(p, k)).map((p) => ({ ...p, v: r2(amt(p, k)) })), used = new Set(), pots = [], wait = [];
   const take = (p, all) => { // primero lo enlazado y luego lo que se llama igual
     const free = bills.filter((b) => !used.has(b.id)), l = free.filter((b) => b.pid === p.id), same = l.length ? l : free.filter((b) => !b.pid && norm(b.name) === norm(p.name)), hit = all ? same : same.slice(0, 1);
     hit.forEach((b) => used.add(b.id)); return hit;
   };
   for (const p of act.filter((x) => x.kind === 'pot')) { const l = take(p, true); pots.push({ p, l, spent: sum(l, (b) => b.amount) }); }
-  const potBills = new Set(used);
-  for (const p of act.filter((x) => x.kind === 'bill')) if (!take(p, false).length) wait.push(p);
-  for (const p of act.filter((x) => x.kind === 'in')) if (!contrib.some((c) => norm(c.who) === norm(p.who))) wait.push(p);
-  const past = k < cur(), w = past ? [] : wait, rest = bills.filter((b) => !potBills.has(b.id));
-  const inn = r2(sum(contrib, (c) => c.amount) + sum(w.filter((p) => p.kind === 'in'), (p) => p.v));
-  const out = r2(sum(rest.filter(isJoint), (b) => b.amount) + sum(w.filter((p) => p.kind === 'bill' && isJoint(p)), (p) => p.v) + sum(pots, (x) => (past ? x.spent : Math.max(x.p.v, x.spent))));
-  return { bills: rest, contrib, wait: w, pots, inn, out, left: r2(inn - out), any: act.length > 0 };
+  const potBills = new Set(used), past = k < cur();
+  let res = 0; const hasG = { sv: 0, art: 0, esc: 0, deu: 0 }; // de lo anual: lo que se guarda este mes y lo que ya estaba guardado
+  for (const p of act.filter((x) => x.kind === 'bill')) { const [b] = take(p, false); if (!b) wait.push(p); if (pt && p.every === 12 && isJoint(p)) hasG[gOf(p)] += Math.min(yearly(p, k, pt.r.from).has, b ? b.amount : past ? 0 : p.v); }
+  if (pt) for (const p of plans(sid)) if (p.every === 12 && p.kind !== 'in' && isJoint(p)) { res += yearly(p, k, pt.r.from).now; if (p.kind === 'pot') { const x = pots.find((y) => y.p.id === p.id); if (x) hasG[gOf(p)] += Math.min(yearly(p, k, pt.r.from).has, past ? x.spent : Math.max(x.p.v, x.spent)); } }
+  const inList = (n) => pt?.l.some((x) => norm(x.n) === norm(n));
+  for (const p of act.filter((x) => x.kind === 'in')) if (!inList(p.who) && !contrib.some((c) => norm(c.who) === norm(p.who))) wait.push(p);
+  if (pt) for (const x of pt.l) if (x.due > 0 && !contrib.some((c) => norm(c.who) === norm(x.n))) wait.push({ id: `rep-${gx().slug(x.n)}`, kind: 'in', who: x.n, name: 'Ingreso', v: x.due, auto: true });
+  const w = past ? [] : wait, rest = bills.filter((b) => !potBills.has(b.id)), tot = { sv: 0, art: 0, esc: 0, deu: 0 };
+  const potOut = (x) => (past ? x.spent : Math.max(x.p.v, x.spent));
+  rest.filter(isJoint).forEach((b) => { tot[gOf(b)] += b.amount; }); w.filter((p) => p.kind === 'bill' && isJoint(p)).forEach((p) => { tot[gOf(p)] += p.v; }); pots.forEach((x) => { tot[gOf(x.p)] += potOut(x); });
+  GRS.forEach((g) => { tot[g] = r2(tot[g]); });
+  const has = r2(GRS.reduce((t, g) => t + hasG[g], 0));
+  const inn = r2(sum(contrib, (c) => c.amount) + sum(w.filter((p) => p.kind === 'in'), (p) => p.v)), out = r2(GRS.reduce((t, g) => t + tot[g], 0) - has + res);
+  return { bills: rest, contrib, wait: w, pots, inn, out, tot, has, hasG, res: r2(res), parts: pt, left: r2(inn - out), any: act.length > 0 || !!pt };
 }
 // Lo que tengo previsto ingresar yo: así Control lo cuenta en los meses que vienen
 function mine(k) {
   if (!gx() || k < cur()) return [];
-  const me = [store.settings.name, store.getLocal('shareMoney', {}).who, globalThis.__myName?.()].map((x) => norm(x || '')).filter(Boolean);
-  return gx().spaces().flatMap((sp) => month(sp.sid, k).wait.filter((p) => me.includes(norm(p.who || '')) && (p.kind === 'in' || (who() && p.who !== JOINT))));
+  return gx().spaces().flatMap((sp) => month(sp.sid, k).wait.filter((p) => p.who && isMine(sp.sid, p.who) && (p.kind === 'in' || (who() && p.who !== JOINT))));
 }
 
-// ---------- En la pantalla de la Estación ----------
-const btn = (act, sid, label, cls = 'soft', x = '') => `<button type="button" class="btn ${cls} sm" data-act="${act}" data-s="${sid}" ${x}>${label}</button>`;
-const waitRow = (sid, k, can) => (p) => `<div class="row pv-wait"><${can ? `button type="button" data-act="pv.open" data-s="${sid}" data-k="${k}"` : 'span'} class="row-main"><span class="row-title">${esc(nameOf(p))}</span><span class="row-meta">previsto${p.kind === 'bill' && who() && p.who ? ` · paga ${esc(p.who)}` : ''}</span></${can ? 'button' : 'span'}><strong>${money(p.v)}</strong>${can ? btn('pv.ok', sid, 'Ya está', 'soft', `data-k="${k}" data-id="${p.id}" aria-label="Ya está: ${esc(nameOf(p))}"`) : ''}</div>`;
-function potCard(sid, k, can, del) {
+// ---------- En la pantalla de la Estación: como Control, pero de los dos ----------
+const at = (sid, k, id = '') => `data-s="${sid}" data-k="${k}"${id ? ` data-id="${esc(id)}"` : ''}`;
+const tick = (sid, k, id, c, label, name) => `<button type="button" class="er-done" data-act="pv.undo" ${at(sid, k, id)} data-c="${c}" aria-label="${esc(name)}: ${label}. Toca para desmarcarlo">✓ ${m_utils.cap(label)}</button>`;
+const okBtn = (sid, k, p, label) => U().btn('pv.ok', `${at(sid, k, p.id)} aria-label="${label}: ${esc(nameOf(p))}"`, label, k <= cur() ? 'primary' : 'soft');
+const dayTxt = (p) => (p.day ? `Día ${p.day}` : 'Sin día'), payer = (x) => (who() && x.who ? `paga ${esc(x.who)}` : '');
+const waitRow = (sid, k, can) => (p) => U().row(esc(p.name), [dayTxt(p), p.every === 12 ? 'cada año' : '', payer(p)].filter(Boolean).join(' · '), money(p.v), { act: can ? `data-act="pv.edit" ${at(sid, k, p.id)}` : '', right: can ? okBtn(sid, k, p, 'Hecho') : '', cls: 'pv-wait' });
+const billRow = (sid, k, can) => (b) => U().row(esc(b.name), [b.date ? fmtShort(b.date) : '', payer(b)].filter(Boolean).join(' · '), money(b.amount), { act: can ? `data-act="pv.bill" ${at(sid, k, b.id)}` : '', right: can ? tick(sid, k, b.id, 'bills', 'hecho', b.name) : '' });
+function potCard(sid, k, can) {
   return ({ p, l, spent }) => {
-    const left = r2(p.v - spent), pct = p.v ? Math.max(0, Math.min(100, (spent / p.v) * 100)) : 0;
-    return `<div class="er-budget"><div class="er-budget-top"><strong>${esc(p.name)}</strong><span>${money(spent)} de ${money(p.v)}</span></div>
-      <div class="er-bar" role="progressbar" aria-label="${esc(p.name)}: ${money(spent)} de ${money(p.v)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}"><i style="width:${pct}%;background:var(--er-art)"></i></div>
+    const left = r2(p.v - spent);
+    return `<div class="er-budget"><${can ? `button type="button" data-act="pv.edit" ${at(sid, k, p.id)}` : 'div'} class="er-budget-top"><strong>${esc(p.name)}</strong><span>${money(spent)} de ${money(p.v)}</span></${can ? 'button' : 'div'}>
+      ${U().meter(p.v ? (spent / p.v) * 100 : spent ? 100 : 0, left < 0 ? 'bad' : gOf(p), `${p.name}: gastado ${money(spent)} de ${money(p.v)}`)}
       <p class="small muted">${left < 0 ? `${money(-left)} por encima. Pasa, no pasa nada.` : `Quedan ${money(left)}`}</p>
-      ${l.length ? `<details class="pv-det"><summary>${plural(l.length, 'gasto', 'gastos')}</summary><div class="list">${l.map((b) => `<div class="row"><span class="row-main"><span class="row-title">${esc(b.name)}</span></span><strong>${money(b.amount)}</strong>${del('bills', b.id)}</div>`).join('')}</div></details>` : ''}
-      ${can ? `<div class="quick-row">${btn('pv.add', sid, 'Apuntar gasto', 'soft', `data-k="${k}" data-id="${p.id}"`)}</div>` : ''}</div>`;
+      ${l.length ? `<details class="pv-det"><summary>${plural(l.length, 'gasto', 'gastos')}</summary><div class="list">${l.map((b) => U().row(esc(b.name), b.date ? fmtShort(b.date) : '', money(b.amount), { act: can ? `data-act="pv.bill" ${at(sid, k, b.id)}` : '' })).join('')}</div></details>` : ''}
+      ${can ? `<div class="quick-row">${U().btn('pv.add', at(sid, k, p.id), 'Apuntar gasto')}</div>` : ''}</div>`;
   };
 }
+// Cuánto pone cada parte, a partir del presupuesto conjunto
+const pctTxt = (n) => `${String(Math.round(n * 10) / 10).replace('.', ',')} %`;
+// Sin reparto, si cada pago dice quién lo paga: lo que ha puesto cada cual
+function paidBy(m) {
+  if (!who()) return ''; const t = new Map(), add = (n, v) => t.set(n, r2((t.get(n) || 0) + v)); m.contrib.forEach((c) => add(c.who, c.amount)); m.bills.filter((b) => !isJoint(b)).forEach((b) => add(b.who, b.amount));
+  return t.size ? `<p class="label">Lo que ha puesto cada cual</p><div class="list">${[...t].map(([n, v]) => U().row(esc(n), '', money(v))).join('')}</div>` : '';
+}
+function partsCard(sid, k, can, m) {
+  const pt = m.parts, b = pt?.b || budget(sid, k); if (!pt && !b.sum && !can) return '';
+  const top = (v, side) => `<div class="er-fund-top"><div><span class="small muted">Presupuesto conjunto${k === cur() ? '' : ` de ${monthName(k).split(' ')[0]}`}</span><b>${money(v)}</b></div>${side}</div>`, sp = (act, label, cls) => (can ? U().btn(act, at(sid, k), label, cls) : '');
+  const year = b.year ? ` Incluye ${money(b.year)} para lo que se paga una vez al año.` : '';
+  if (!pt) return `<section class="card pv-split">${top(b.sum, '')}<p class="small muted">${b.sum ? `${b.seen ? 'Lo que pagasteis. ' : 'Lo que suman los pagos y los presupuestos previstos.'}${year}` : 'Apuntad lo que pagáis entre los dos, o poned una cantidad.'} Elegid cómo lo repartís y os digo cuánto pone cada parte.</p>${paidBy(m)}${can ? `<div class="quick-row">${sp('pv.split', 'Elegir el reparto', 'primary')}</div>` : ''}</section>`;
+  const line = (x) => { const c = m.contrib.find((y) => norm(y.who) === norm(x.n)), d = c ? r2(c.amount - x.due) : 0, w = m.wait.find((p) => p.auto && norm(p.who) === norm(x.n)); return U().row(`${esc(x.n)} <span class="pv-p">${pctTxt(x.p)}</span>`, [x.d ? `${money(x.d)} los paga directamente` : '', c ? (d < 0 ? `ha puesto ${money(c.amount)}, faltan ${money(-d)}` : d > 0 ? `ha puesto ${money(c.amount)}` : '') : ''].filter(Boolean).join(' · '), money(x.due), { act: can ? `data-act="pv.in" ${at(sid, k)} data-n="${esc(x.n)}"` : '', right: !can ? '' : c ? tick(sid, k, c.id, 'contrib', 'ingresado', x.n) : w ? okBtn(sid, k, w, 'Ingresado') : '' }); };
+  return `<section class="card pv-split">${top(pt.total, sp('pv.split', 'Cambiar', 'ghost'))}<p class="small muted">${pt.r.base ? `Puesto a mano: lo previsto suma ${money(b.sum)}.` : 'Lo que suman los pagos y los presupuestos previstos.'}${year}</p><p class="label">Lo que pone cada parte</p><div class="list">${pt.l.map(line).join('')}</div></section>`;
+}
+function view(sp, k) {
+  const sid = sp.sid, can = sp.role !== 'reader', m = month(sid, k), u = U(), G = u.GRP(), eris = u.eris(), T = (a, b) => (eris ? a : b), past = k < cur(), some = m.bills.length || m.pots.length || m.contrib.length || m.wait.length;
+  const nav = `<div class="week-nav pv-nav"><button type="button" class="icon-btn" data-act="sh.month" data-d="-1" aria-label="Mes anterior">‹</button><strong>${m_utils.cap(monthName(k))}</strong><button type="button" class="icon-btn" data-act="sh.month" data-d="1" aria-label="Mes siguiente">›</button></div>`;
+  const seg = [...GRS.map((g) => [G[g][0], Math.max(0, r2(m.tot[g] - m.hasG[g])), g]), ...(m.res ? [['Para lo anual', m.res, 'mis']] : []), [T('Libre', 'Disponible'), Math.max(0, m.left), 'fuel']];
+  const none = !past && !m.inn, big = none ? money(m.out) : money(m.left), neg = !none && m.left < 0; // sin ingresos todavía, lo que cuesta: no un número en rojo
+  const about = none ? 'Es lo que cuesta este mes entre los dos' : past ? `Lo que quedó de ${money(m.inn)}` : m.left < 0 ? `Es lo que falta para cubrir todo, con ${money(m.inn)} de ingresos` : `${T('combustible común', 'Libre en la cuenta común')}, de ${money(m.inn)} que entran`;
+  const hero = eris ? `<section class="er-hero"><div class="er-dial">${u.ring(seg, Math.max(m.inn, m.out, 1))}${m_espacio.nave({ fuel: m.inn ? Math.max(0, m.left) / m.inn * 2.2 : .3 })}</div><div class="er-big ${neg ? 'neg' : ''}">${big}</div><p class="er-about">${about}</p><div class="er-legend">${seg.map((x) => `<span><i style="background:var(--er-${x[2]})"></i>${u.SHORT[x[2]] && x[2] !== 'mis' ? u.SHORT[x[2]] : x[0]}</span>`).join('')}</div></section>`
+    : `<section class="card er-fuel"><div class="er-fuel-t">${none ? 'Entre los dos' : 'Disponible en común'}</div><div class="big-money ${neg ? 'gx-neg' : ''}">${big}</div><p class="small muted">${about}</p><div class="er-tank" role="img" aria-label="${esc(seg.map((x) => `${x[0]}: ${money(x[1])}`).join(', '))}">${seg.map((x) => (x[1] > 0 ? `<i style="width:${(x[1] / Math.max(m.inn, m.out, 1)) * 100}%;background:var(--er-${x[2]})"></i>` : '')).join('')}</div><div class="er-key">${seg.map((x) => `<span><i style="background:var(--er-${x[2]})"></i>${esc(x[0])} <b>${money(x[1])}</b></span>`).join('')}</div></section>`;
+  const group = (g) => {
+    const l = [...m.bills.filter((b) => gOf(b) === g).sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(billRow(sid, k, can)), ...m.wait.filter((p) => p.kind === 'bill' && gOf(p) === g).sort((a, b) => (a.day || 99) - (b.day || 99)).map(waitRow(sid, k, can)), ...m.pots.filter((x) => gOf(x.p) === g).map(potCard(sid, k, can))];
+    return l.length ? `<section class="block er-g" style="--g:var(--er-${g})">${u.head(esc(G[g][0]), G[g][1], money(m.tot[g]))}<div class="list">${l.join('')}</div></section>` : '';
+  };
+  const ins = m.contrib.filter((c) => !m.parts?.l.some((x) => norm(x.n) === norm(c.who))), winn = m.wait.filter((p) => p.kind === 'in' && !p.auto);
+  const incomes = ins.length || winn.length ? `<section class="block">${u.head(T('Energía solar', 'Ingresos'), '', money(sum(ins, (c) => c.amount) + sum(winn, (p) => p.v)))}<div class="list">${ins.map((c) => u.row(esc(c.who), '', money(c.amount), { act: can ? `data-act="pv.in" ${at(sid, k)} data-n="${esc(c.who)}"` : '', right: can ? tick(sid, k, c.id, 'contrib', 'ingresado', c.who) : '' })).join('')}${winn.map((p) => u.row(esc(nameOf(p)), 'por entrar', money(p.v), { act: can ? `data-act="pv.edit" ${at(sid, k, p.id)}` : '', right: can ? okBtn(sid, k, p, 'Ingresado') : '', cls: 'pv-wait' })).join('')}</div></section>` : '';
+  const had = m.has ? `<p class="small muted">${money(m.has)} de lo que se paga este mes ya los habíais ido dejando.</p>` : '', b = (act, label, x = '', cls = 'soft') => u.btn(act, `${at(sid, k)} ${x}`, label, cls);
+  return `<section class="pv-top">${u.head(T('Cuenta común', 'Cuenta común'), 'La veis y la cambiáis los dos')}${nav}
+      ${some ? hero : m_ui.empty('🛰️', 'Aún no hay nada este mes. Apuntad un pago, un presupuesto o preparad los próximos meses.', '')}${had}
+      ${partsCard(sid, k, can, m)}
+      ${GRS.map(group).join('')}${incomes}
+      ${can ? `<div class="quick-row pv-adds">${b('pv.new', '+ Pago', 'data-v="bill"')}${b('pv.new', '+ Presupuesto', 'data-v="pot"')}${b('pv.in', '+ Ingreso')}</div><button type="button" class="btn primary wide" data-act="pv.open" data-s="${sid}" data-k="${k > cur() ? k : addM(cur(), 1)}">Preparar próximos meses</button>` : ''}</section>${ahead(sid)}`;
+}
 // Los doce meses que vienen, de un vistazo
-function ahead(sid, can) {
+function ahead(sid) {
   if (!plans(sid).length) return '';
   return `<details class="card er-fold" data-er="pv-next"><summary>Los próximos 12 meses</summary><div class="er-fold-in"><div class="list">${Array.from({ length: 13 }, (_, n) => { const k = addM(cur(), n), m = month(sid, k); return `<div class="row"><button type="button" class="row-main" data-act="pv.go" data-k="${k}"><span class="row-title">${m_utils.cap(monthName(k))}</span><span class="row-meta">Entran ${money(m.inn)} · Salen ${money(m.out)}</span></button><strong class="${m.left < 0 ? 'gx-neg' : 'gx-pos'}">${m.left < 0 ? '−' : ''}${money(Math.abs(m.left))}</strong></div>`; }).join('')}</div></div></details>`;
 }
-const prepBtn = (sid, k, can) => (can ? `<button type="button" class="btn primary wide" data-act="pv.open" data-s="${sid}" data-k="${k > cur() ? k : addM(cur(), 1)}">Preparar próximos meses</button>` : '');
 
-// ---------- Preparar los meses ----------
-const names = (sid) => { const l = [store.getLocal('shareMoney', {}).who || store.settings.name, ...gx().listOf(sid, 'members').map((m) => m.name), gx().partnerOf(sid)].map((x) => String(x || '').trim()).filter(Boolean); return l.filter((x, i) => l.findIndex((y) => norm(y) === norm(x)) === i); };
+// ---------- Apuntar y cambiar ----------
 const euros = (v) => gx().parseEur(v);
 const num = (n) => String(r2(n)).replace('.', ',');
 const opts = (l, v) => l.map(([k, t]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(t)}</option>`).join('');
-const pctBox = () => { const my = store.getLocal('shareMoney', {}); return `<details class="pv-pct" data-pct hidden><summary>Calcularlo con un % del sueldo</summary><div class="grid2"><label><span>Sueldo (€)</span><input data-p="salary" inputmode="decimal" autocomplete="off" value="${esc(my.salary || '')}" placeholder="Ej.: 1500"></label><label><span>% que aporta</span><input data-p="pct" inputmode="decimal" autocomplete="off" value="${esc(my.pct || '')}" placeholder="Ej.: 40"></label></div><small class="hint">El sueldo y el % se quedan en este dispositivo.</small></details>`; };
+const DEC = 'inputmode="decimal" autocomplete="off"', bad = (t) => { toast(t); return false; };
+const gList = () => GRS.map((g) => [g, U().GRP()[g][0]]);
+const payers = (sid) => [JOINT, ...names(sid)].map((x) => [x, x]);
+const put = (sid, l, msg, emoji = '📝') => { if (!l.length) return; const old = l.map(([c, id]) => [c, id, m_share.recOf(sid, c, id)]); l.forEach(([c, id, r]) => gx().putMoney(sid, c, id, r)); toast(msg, { emoji, undo: () => old.forEach(([c, id, r]) => gx().putMoney(sid, c, id, r && !r.deleted ? r : { deleted: true })) }); };
+// Cambios de algo previsto a partir de un mes: lo de antes se queda como estaba
+function edited(p, key, { name = p.name, a, rep = repOf(p), off = isOff(p, key), from = false, g = gOf(p), day = p.day, payer: pw = p.who }) {
+  const cut = (x, f) => Object.fromEntries(Object.entries(x || {}).filter(([k]) => f(k))), prev = addM(key, -1), extra = { ...(p.kind === 'in' ? {} : { g }), ...(day ? { day } : {}), who: pw };
+  const offs = [...(p.off || []).filter((k) => k !== key), ...(off ? [key] : [])];
+  if (rep !== repOf(p)) { // cambia cada cuánto
+    const rec = { kind: p.kind, name, amount: a, from: key, to: rep === 'una' ? key : '', every: rep === 'anual' ? 12 : 1, at: cur(), ov: {}, steps: {}, off: off ? [key] : [], ...extra };
+    return p.from < key ? [[p.id, { ...p, to: prev }], [rid(), rec]] : [[p.id, rec]];
+  }
+  const { day: _, ...base } = p, rec = { ...base, name, off: offs, ...extra };
+  if (!off && a !== r2(amt(p, key))) { if (from && rep !== 'una') { rec.ov = cut(p.ov, (k) => k < key); rec.steps = { ...cut(p.steps, (k) => k < key), [key]: a }; } else rec.ov = { ...(p.ov || {}), [key]: a }; }
+  return JSON.stringify(m_share.shapeOf('previsto', rec)) !== JSON.stringify(m_share.shapeOf('previsto', p)) ? [[p.id, rec]] : [];
+}
+const gone = (p, key) => [p.id, p.from >= key ? { deleted: true } : { ...p, to: addM(key, -1) }];
+// Un pago o un presupuesto, con lo mismo que en lo personal: importe, día, cada cuánto y dónde cuenta
+function payForm(sid, k, kind, p = null) {
+  const pot = kind === 'pot', inc = kind === 'in', rep = p ? repOf(p) : pot ? 'mes' : 'una', date0 = k === cur() ? today() : `${k}-01`, was = p ? r2(amt(p, k)) : 0;
+  openSheet({
+    title: p ? `Cambiar ${KIND[kind].toLowerCase()}` : pot ? 'Nuevo presupuesto' : 'Nuevo pago', submit: p ? 'Guardar cambios' : 'Guardar',
+    body: `${p ? `<p class="small muted">${m_utils.cap(monthName(k))} · de los dos</p>` : ''}${inc ? `<p><b>${esc(p.who)}</b></p>` : field('Concepto', `<input name="name" maxlength="60" required value="${esc(p?.name || '')}" placeholder="${pot ? 'Ej.: la compra' : 'Ej.: luz, entradas, dentista'}" ${p ? '' : 'autofocus'}>`)}
+      <div class="grid2">${field('Importe (€)', `<input name="amount" ${DEC} required value="${p ? num(was) : ''}">`)}${pot || inc ? '' : p ? field('Día (opcional)', `<input type="number" name="day" min="1" max="31" value="${p.day || ''}" placeholder="Sin día">`) : field('Día', `<input type="date" name="date" value="${date0}">`)}</div>
+      ${p && rep !== 'una' ? `<div data-when hidden>${field('¿Cuánto dura este importe?', chips('when', [{ v: 'one', l: 'Solo ese mes' }, { v: 'from', l: 'Desde ese mes en adelante' }], 'one'))}</div>` : ''}
+      ${field('¿Se repite?', chips('rep', REP.map(([v, l]) => ({ v, l })), rep))}
+      ${inc ? '' : field('Dónde cuenta', chips('g', gList().map(([v, l]) => ({ v, l: esc(l) })), p ? gOf(p) : 'sv'))}
+      ${who() && kind === 'bill' ? field('¿Quién lo paga?', `<select name="payer">${opts(payers(sid), p?.who || JOINT)}</select>`) : ''}
+      ${p ? (inRange(p, k) ? `<label class="check-line"><input type="checkbox" name="off" ${isOff(p, k) ? 'checked' : ''}> <span>Este mes no</span></label>` : '') : pot ? '' : `<label class="check-line"><input type="checkbox" name="done" ${k <= cur() ? 'checked' : ''}> <span>Ya está pagado</span></label>`}`,
+    footer: p ? '<button type="button" class="btn ghost danger-text" data-act="pv.quit">Quitar</button>' : '',
+    onOpen(form) {
+      const w = form.querySelector('[data-when]'); if (w) form.elements.amount.addEventListener('input', () => { w.hidden = euros(form.elements.amount.value) === was; });
+      const d = form.elements.done; if (d) form.elements.date.addEventListener('change', (e) => { d.checked = !!e.target.value && e.target.value <= today(); });
+    },
+    onAction(act) { if (act !== 'pv.quit') return false; closeSheet(); const [id, r] = gone(p, k); put(sid, [['previsto', id, r]], p.from >= k ? `«${nameOf(p)}», quitado.` : `«${nameOf(p)}» ya no sale desde ${monthName(k)}.`, '🗑️'); return true; },
+    onSubmit(o) {
+      const a = euros(o.amount), name = inc ? p.name : String(o.name || '').trim(); if (!name || !(a > 0 || (p && a === 0))) return bad('Escribe el concepto y el importe.');
+      if (p) { put(sid, edited(p, k, { name, a: r2(a), rep: o.rep, off: !!o.off, from: o.when === 'from', g: o.g, day: pot || inc ? p.day : Number(o.day) || 0, payer: o.payer ?? p.who }).map(([id, r]) => ['previsto', id, r]), 'Cambiado. Lo veis los dos.'); return true; }
+      const date = o.date || '', key = date ? globalThis.__periodCasa?.(date) || date.slice(0, 7) : k, id = rid(), day = Number(date.slice(8, 10)) || 0, w = who() && o.payer ? { who: o.payer } : {}, paid = !pot && !!o.done, l = [];
+      const rec = { kind, name, amount: r2(a), g: o.g, ...(day ? { day } : {}), from: key, to: o.rep === 'una' ? key : '', every: o.rep === 'anual' ? 12 : 1, at: cur(), ov: {}, steps: {}, off: [], who: '', ...w };
+      if (o.rep !== 'una' || !paid) l.push(['previsto', id, rec]);
+      if (paid) l.push(['bills', rid(), { name, amount: r2(a), month: key, g: o.g, date, ...w, ...(o.rep === 'una' ? {} : { pid: id }) }]);
+      put(sid, l, paid ? `«${name}», apuntado.` : `«${name}», guardado. Lo veis los dos.`, paid ? '✅' : '📝'); return true;
+    },
+  });
+}
+// Algo ya pagado
+function billForm(sid, k, b) {
+  const pot = plans(sid).find((p) => p.id === b.pid && p.kind === 'pot');
+  openSheet({
+    title: 'Cambiar pago', submit: 'Guardar cambios', size: 'compact',
+    body: `${field('Concepto', `<input name="name" maxlength="60" required value="${esc(b.name)}">`)}<div class="grid2">${field('Importe (€)', `<input name="amount" ${DEC} required value="${num(b.amount)}">`)}${field('Día', `<input type="date" name="date" value="${b.date || ''}">`)}</div>${pot ? `<p class="small muted">Del presupuesto «${esc(pot.name)}».</p>` : field('Dónde cuenta', chips('g', gList().map(([v, l]) => ({ v, l: esc(l) })), gOf(b)))}${who() ? field('¿Quién lo paga?', `<select name="payer">${opts(payers(sid), b.who || JOINT)}</select>`) : ''}`,
+    footer: '<button type="button" class="btn ghost danger-text" data-act="pv.quit">Borrar</button>',
+    onAction(act) { if (act !== 'pv.quit') return false; closeSheet(); put(sid, [['bills', b.id, { deleted: true }]], 'Borrado.', '🗑️'); return true; },
+    onSubmit(o) { const a = euros(o.amount), name = String(o.name || '').trim(); if (!name || !(a > 0)) return bad('Escribe el concepto y el importe.'); put(sid, [['bills', b.id, { ...b, name, amount: r2(a), date: o.date || '', month: o.date ? globalThis.__periodCasa?.(o.date) || o.date.slice(0, 7) : b.month, ...(pot ? {} : { g: o.g }), ...(o.payer ? { who: o.payer } : {}) }]], 'Cambiado.'); return true; },
+  });
+}
+// Lo que ingresa alguien. Si hay reparto, ya viene puesto lo que le toca
+function inForm(sid, k, n = '') {
+  const pt = parts(sid, k), l = names(sid), c = (x) => gx().listOf(sid, 'contrib').find((y) => y.month === k && norm(y.who) === norm(x)), due = (x) => c(x)?.amount ?? pt?.l.find((y) => norm(y.n) === norm(x))?.due ?? '', all = [...new Set([...(pt?.l.map((x) => x.n) || []), ...l, ...(n ? [n] : [])])], first = n || all.find((x) => isMine(sid, x)) || all[0] || '';
+  openSheet({
+    title: 'Ingreso a la cuenta común', submit: 'Guardar', size: 'compact',
+    body: `${all.length ? field('¿Quién lo ingresa?', chips('who', all.map((x) => ({ v: x, l: esc(x) })), first)) : field('Tu nombre', '<input name="who" maxlength="30" required>')}${field('Importe (€)', `<input name="amount" ${DEC} required value="${due(first) === '' ? '' : num(due(first))}">`, pt ? '<span data-due></span>' : '')}${pt ? '' : field('¿Se repite?', chips('rep', REP.slice(0, 2).map(([v, t]) => ({ v, l: t })), 'una'))}`,
+    onOpen(form) { const h = form.querySelector('[data-due]'), pick = () => form.querySelector('[name=who]:checked')?.value || first, draw = () => { const x = pt?.l.find((y) => norm(y.n) === norm(pick())); if (h) h.textContent = x ? `Según el reparto, le tocan ${money(x.due)}.` : ''; }; form.addEventListener('change', (e) => { if (e.target.name === 'who') { const v = due(pick()); form.elements.amount.value = v === '' ? '' : num(v); } draw(); }); draw(); },
+    onSubmit(o) {
+      const a = euros(o.amount), w = String(o.who || '').trim(); if (!w || !(a >= 0)) return bad('Revisa el nombre y el importe.');
+      if (isMine(sid, w)) store.setLocal('shareMoney', { ...store.getLocal('shareMoney', {}), who: w }, { silent: true });
+      const rec = ['contrib', c(w)?.id || `${k}-${gx().slug(w)}`, { who: w, amount: r2(a), month: k }];
+      put(sid, [rec, ...(o.rep === 'mes' ? [['previsto', rid(), { kind: 'in', name: 'Ingreso', who: w, amount: r2(a), from: k, to: '', every: 1, at: cur(), ov: {}, steps: {}, off: [] }]] : [])], `${w}: ${money(a)}, apuntado.`, '✅'); return true;
+    },
+  });
+}
+// Cómo se reparte. Viajan los porcentajes; los sueldos se quedan en este dispositivo
+function splitForm(sid, k) {
+  const old = split(sid), mem = store.getLocal('shareMoney', {}), auto = budget(sid, k).sum, mates2 = names(sid), ppl = old ? [...old.who.map((x) => x.n), ...mates2.filter((n) => mates(sid).includes(n) && !old.who.some((x) => norm(x.n) === norm(n)) && old.who.length < 2)] : mates2;
+  const P = old ? pcts(old) : [], sal = mem.sal || {}, start = old ? (old.mode === 'igual' ? 'igual' : mem.by === 'sueldo' ? 'sueldo' : 'pct') : 'igual', even = (i) => (ppl.length === 2 ? 50 : i ? Math.round(10000 / ppl.length) / 100 : r2(100 - Math.round(10000 / ppl.length) / 100 * (ppl.length - 1)));
+  openSheet({
+    title: 'Cuánto pone cada parte', submit: 'Guardar',
+    body: `${field('Presupuesto conjunto al mes (€)', `<input name="base" ${DEC} value="${old?.base ? num(old.base) : ''}" placeholder="${auto ? auto.toFixed(2).replace('.', ',') : 'Ej.: 1200'}">`, auto ? `Vacío, es lo que suma lo previsto: ahora ${money(auto)}. Se ajusta solo si cambia.` : 'Aún no hay nada previsto: pon una cantidad o apunta antes los pagos.')}
+      ${ppl.length < 2 ? field('¿Con quién lo repartes?', '<input name="other" maxlength="30" required placeholder="Su nombre">') : ''}
+      ${field('¿Cómo lo repartís?', chips('mode', [{ v: 'igual', l: ppl.length > 2 ? 'A partes iguales' : 'A medias' }, { v: 'pct', l: 'Por porcentaje' }, { v: 'sueldo', l: 'Según lo que gana cada uno' }], start))}
+      ${['pct', 'sueldo'].map((w) => `<div data-w="${w}" class="grid2">${(ppl.length < 2 ? [...ppl, 'La otra persona'] : ppl).map((n, i) => field(w === 'pct' ? `${esc(n)} (%)` : `Sueldo de ${esc(n)} (€)`, `<input name="${w}${i}" ${DEC} value="${w === 'pct' ? num(P[i] ?? even(i)) : esc(sal[norm(n)] || (i ? '' : mem.salary || ''))}">`)).join('')}</div>`).join('')}
+      <p class="lead" data-see aria-live="polite"></p><small class="hint">El reparto lo veis los dos. Los sueldos se quedan en este dispositivo.</small>`,
+    footer: old ? '<button type="button" class="btn ghost danger-text" data-act="pv.nosplit">Quitar el reparto</button>' : '',
+    onOpen(form) {
+      const f = form.elements, n = Math.max(2, ppl.length), see = form.querySelector('[data-see]');
+      form._calc = () => {
+        const mode = form.querySelector('[name=mode]:checked').value, who2 = [...ppl, ...(ppl.length < 2 ? [String(f.other?.value || '').trim() || 'La otra persona'] : [])], total = euros(f.base.value) > 0 ? r2(euros(f.base.value)) : auto;
+        let p = who2.map(() => 100 / n), s = [];
+        if (mode === 'pct') p = who2.map((_, i) => euros(f[`pct${i}`].value) || 0);
+        if (mode === 'sueldo') { s = who2.map((_, i) => euros(f[`sueldo${i}`].value) || 0); const t = s.reduce((a, b) => a + b, 0); p = s.map((x) => (t ? Math.round((x / t) * 10000) / 100 : 0)); if (t) p[n - 1] = r2(100 - p.slice(0, -1).reduce((a, b) => a + b, 0)); }
+        return { mode, who2, total, p, s, ok: Math.abs(p.reduce((a, b) => a + b, 0) - 100) < 0.02 };
+      };
+      const draw = () => { const c = form._calc(); form.querySelectorAll('[data-w]').forEach((d) => { d.hidden = d.dataset.w !== c.mode; }); see.innerHTML = !c.ok ? (c.mode === 'pct' ? 'Los porcentajes tienen que sumar 100.' : 'Pon lo que gana cada uno.') : shares({ mode: 'pct', who: c.who2.map((x, i) => ({ n: x, p: c.p[i] })) }, c.total).map((x, i) => `${esc(x.n)}: <b>${money(x.v)}</b> <span class="muted">(${pctTxt(x.p)}${c.s[i] ? `, el ${pctTxt((x.v / c.s[i]) * 100)} de su sueldo` : ''})</span>`).join('<br>'); };
+      // Con dos, al poner un porcentaje se ajusta el otro
+      form.addEventListener('input', (e) => { const m = /^pct([01])$/.exec(e.target.name); if (m && n === 2) { const v = euros(e.target.value); if (v >= 0 && v <= 100) f[`pct${1 - m[1]}`].value = num(100 - v); } draw(); }); form.addEventListener('change', draw); draw();
+    },
+    onAction(act) { if (act !== 'pv.nosplit') return false; closeSheet(); put(sid, [['reparto', 'reparto', { deleted: true }]], 'Sin reparto. Lo ya ingresado se queda.'); return true; },
+    onSubmit(o, form) {
+      const c = form._calc(); if (!c.ok) return bad(c.mode === 'pct' ? 'Los porcentajes tienen que sumar 100.' : 'Pon lo que gana cada uno.');
+      if (!(c.total > 0)) return bad('Pon el presupuesto conjunto o apunta antes algún pago.');
+      if (c.who2.some((n) => !n || n === 'La otra persona')) return bad('Falta el nombre de la otra persona.');
+      store.setLocal('shareMoney', { ...store.getLocal('shareMoney', {}), by: c.mode, ...(c.mode === 'sueldo' ? { sal: Object.fromEntries(c.who2.map((n, i) => [norm(n), c.s[i]])) } : {}) }, { silent: true });
+      // Lo que cada cual tenía previsto ingresar a mano deja paso al reparto
+      const ins = plans(sid).filter((p) => p.kind === 'in' && (!p.to || p.to >= cur()) && c.who2.some((n) => norm(n) === norm(p.who))).map((p) => ['previsto', ...gone(p, cur())]);
+      put(sid, [['reparto', 'reparto', { mode: c.mode === 'igual' ? 'igual' : 'pct', who: c.who2.map((n, i) => ({ n, p: c.p[i] })), base: euros(o.base) > 0 ? r2(euros(o.base)) : 0, from: old?.from || cur() }], ...ins], 'Reparto guardado. Lo veis los dos.', '🤝'); return true;
+    },
+  });
+}
+
+// ---------- Preparar los meses ----------
 function prep(sid, key, mode = 'one') {
-  const l = plans(sid).filter((p) => inRange(p, key)), people = names(sid), months = Array.from({ length: 13 }, (_, n) => addM(cur(), n)), gone = new Set();
+  const l = plans(sid).filter((p) => inRange(p, key)), people = names(sid), sp = split(sid), months = Array.from({ length: 13 }, (_, n) => addM(cur(), n)), gone2 = new Set();
   const payers = [JOINT, ...people];
   const line = (p, i) => `<div class="card" data-row="${i}"><div class="er-rowhead"><b>${esc(nameOf(p))} <small class="muted">${KIND[p.kind]}</small></b><button type="button" class="er-x" data-x="${i}" aria-label="Quitar ${esc(nameOf(p))}">✕</button></div>
     <p class="small muted" data-goneline hidden>Se quitará ${p.from >= key ? '' : `desde ${monthName(key)} `}al guardar. <button type="button" class="btn ghost sm" data-unx="${i}">Deshacer</button></p>
-    <div data-fields>${p.kind === 'in' ? '' : `<label><span>Concepto</span><input name="n${i}" maxlength="60" value="${esc(p.name)}"></label>`}<div class="grid2"><label><span>Importe (€)</span><input name="a${i}" data-amt inputmode="decimal" autocomplete="off" value="${num(amt(p, key))}"></label><label><span>¿Se repite?</span><select name="r${i}">${opts(REP, repOf(p))}</select></label></div>${p.kind === 'in' ? pctBox().replace(' hidden', '') : ''}<label class="check-line"><input type="checkbox" name="x${i}" ${isOff(p, key) ? 'checked' : ''}> <span>Este mes no</span></label></div></div>`;
+    <div data-fields>${p.kind === 'in' ? '' : `<label><span>Concepto</span><input name="n${i}" maxlength="60" value="${esc(p.name)}"></label>`}<div class="grid2"><label><span>Importe (€)</span><input name="a${i}" data-amt inputmode="decimal" autocomplete="off" value="${num(amt(p, key))}"></label><label><span>¿Se repite?</span><select name="r${i}">${opts(REP, repOf(p))}</select></label></div>${p.kind === 'in' ? '' : `<label><span>Dónde cuenta</span><select name="g${i}">${opts(gList(), gOf(p))}</select></label>`}<label class="check-line"><input type="checkbox" name="x${i}" ${isOff(p, key) ? 'checked' : ''}> <span>Este mes no</span></label></div></div>`;
   const fresh = (v = {}) => `<div class="card" data-new><div class="grid2"><label><span>Qué es</span><select data-f="kind">${opts(Object.entries(KIND), v.kind || 'bill')}</select></label><label><span>¿Se repite?</span><select data-f="rep">${opts(REP, v.rep || 'mes')}</select></label></div>
     <label data-for="bill pot"><span>Concepto</span><input data-f="name" maxlength="60" value="${esc(v.name || '')}" placeholder="Ej.: luz, la compra"></label>
     <label data-for="in" hidden><span>¿Quién lo ingresa?</span><select data-f="who">${opts(people.map((x) => [x, x]), v.who)}</select></label>
     ${who() ? `<label data-for="bill"><span>¿Quién la paga?</span><select data-f="payer">${opts(payers.map((x) => [x, x]), v.payer || JOINT)}</select></label>` : ''}
-    <label><span>Importe (€)</span><input data-f="amt" data-amt inputmode="decimal" autocomplete="off" value="${v.amount ? num(v.amount) : ''}" placeholder="0"></label>${pctBox()}</div>`;
+    <label><span>Importe (€)</span><input data-f="amt" data-amt inputmode="decimal" autocomplete="off" value="${v.amount ? num(v.amount) : ''}" placeholder="0"></label>
+    <label data-for="bill pot"><span>Dónde cuenta</span><select data-f="g">${opts(gList(), v.g || 'sv')}</select></label></div>`;
   // Si aún no hay nada previsto, se puede partir de lo del último mes apuntado
   const base = plans(sid).length ? null : [cur(), addM(cur(), -1)].map((k) => month(sid, k)).find((m) => m.bills.length || m.contrib.length);
   openSheet({
@@ -15227,18 +15522,18 @@ function prep(sid, key, mode = 'one') {
       ${l.map(line).join('')}<div data-news>${l.length ? '' : fresh()}</div><button type="button" class="btn soft sm" data-plus>+ Añadir ${l.length ? 'algo' : 'otro'}</button>`,
     onOpen(form) {
       const news = form.querySelector('[data-news]');
-      const show = (c) => { const k = c.querySelector('[data-f=kind]').value; c.querySelectorAll('[data-for]').forEach((e) => { e.hidden = !e.dataset.for.split(' ').includes(k); }); c.querySelector('[data-pct]').hidden = k !== 'in'; };
+      const show = (c) => { const k = c.querySelector('[data-f=kind]').value; c.querySelectorAll('[data-for]').forEach((e) => { e.hidden = !e.dataset.for.split(' ').includes(k); }); };
       const tot = () => {
         let inn = 0, out = 0; const add = (k, v, joint = true) => { if (k === 'in') inn += v; else if (joint) out += v; };
-        l.forEach((p, i) => { if (!gone.has(i) && !form.elements[`x${i}`].checked) add(p.kind, euros(form.elements[`a${i}`].value) || 0, isJoint(p)); });
+        l.forEach((p, i) => { if (!gone2.has(i) && !form.elements[`x${i}`].checked) add(p.kind, euros(form.elements[`a${i}`].value) || 0, isJoint(p)); });
         news.querySelectorAll('[data-new]').forEach((c) => add(c.querySelector('[data-f=kind]').value, euros(c.querySelector('[data-f=amt]').value) || 0, (c.querySelector('[data-f=payer]')?.value || JOINT) === JOINT));
+        if (sp && key >= sp.from) { // con reparto: el presupuesto conjunto y lo que toca a cada parte
+          const val = (c, f) => c.querySelector(`[data-f=${f}]`)?.value, list = [...plans(sid).filter((p) => !l.includes(p)), ...l.map((p, i) => ({ ...p, gone: gone2.has(i) || form.elements[`x${i}`].checked, ov: { ...(p.ov || {}), [key]: euros(form.elements[`a${i}`].value) || 0 } })), ...[...news.querySelectorAll('[data-new]')].map((c) => ({ kind: val(c, 'kind'), amount: euros(val(c, 'amt')) || 0, from: key, to: val(c, 'rep') === 'una' ? key : '', every: val(c, 'rep') === 'anual' ? 12 : 1, who: val(c, 'payer') || '', at: cur() }))];
+          const b = budget(sid, key, list, sp.from), t = sp.base || b.sum; form.querySelector('[data-tot]').innerHTML = `Presupuesto conjunto: <b>${money(t)}</b>${b.year ? ` <span class="muted">(${money(b.year)} para lo anual)</span>` : ''}<br>${shares(sp, t).map((x) => `${esc(x.n)} <b>${money(x.v)}</b>`).join(' · ')}`; return;
+        }
         const d = r2(inn - out); form.querySelector('[data-tot]').innerHTML = `Entran <b>${money(inn)}</b> · Salen <b>${money(out)}</b><br>${d < 0 ? 'Faltan' : 'Sobran'} <b>${money(Math.abs(d))}</b>`;
       };
-      form.addEventListener('input', (e) => {
-        const box = e.target.closest('[data-pct]');
-        if (box) { const g = (k) => euros(box.querySelector(`[data-p=${k}]`).value), v = r2((g('salary') * g('pct')) / 100); if (v > 0) box.closest('.card').querySelector('[data-amt]').value = num(v); }
-        tot();
-      });
+      form.addEventListener('input', tot);
       form.addEventListener('change', (e) => {
         if (e.target.name === 'month') { const k = e.target.value, m = form.querySelector('[name=mode]:checked')?.value || mode; closeSheet(); setTimeout(() => prep(sid, k, m), 60); return; }
         const c = e.target.closest('[data-new]'); if (c) show(c); tot();
@@ -15246,49 +15541,33 @@ function prep(sid, key, mode = 'one') {
       form.addEventListener('click', (e) => {
         if (e.target.closest('[data-plus]')) { news.insertAdjacentHTML('beforeend', fresh()); show(news.lastElementChild); tot(); return; }
         if (e.target.closest('[data-base]')) {
-          news.innerHTML = [...base.contrib.map((c) => fresh({ kind: 'in', who: people.find((x) => norm(x) === norm(c.who)) || c.who, amount: c.amount })), ...base.bills.map((b) => fresh({ kind: 'bill', name: b.name, payer: b.who || JOINT, amount: b.amount }))].join('');
-          base.contrib.forEach((c, i) => { const s = news.children[i].querySelector('[data-f=who]'); if (s.value !== c.who && !people.some((x) => norm(x) === norm(c.who))) s.insertAdjacentHTML('beforeend', `<option selected>${esc(c.who)}</option>`); });
+          news.innerHTML = [...base.contrib.map((c) => fresh({ kind: 'in', who: people.find((x) => norm(x) === norm(c.who)) || c.who, amount: c.amount })).slice(0, sp ? 0 : undefined), ...base.bills.map((b) => fresh({ kind: 'bill', name: b.name, payer: b.who || JOINT, amount: b.amount, g: gOf(b) }))].join('');
+          if (!sp) base.contrib.forEach((c, i) => { const s = news.children[i].querySelector('[data-f=who]'); if (s.value !== c.who && !people.some((x) => norm(x) === norm(c.who))) s.insertAdjacentHTML('beforeend', `<option selected>${esc(c.who)}</option>`); });
           [...news.children].forEach(show); e.target.closest('[data-base]').remove(); tot(); return;
         }
         const b = e.target.closest('[data-x], [data-unx]'); if (!b) return;
         const i = Number(b.dataset.x ?? b.dataset.unx), off = 'x' in b.dataset, c = form.querySelector(`[data-row="${i}"]`);
-        if (off) gone.add(i); else gone.delete(i);
+        if (off) gone2.add(i); else gone2.delete(i);
         c.querySelector('[data-fields]').hidden = off; c.querySelector('[data-goneline]').hidden = !off; c.querySelector('[data-x]').hidden = off; tot();
       });
       news.querySelectorAll('[data-new]').forEach(show); tot();
     },
     onSubmit(o, form) {
-      const bad = (t) => { toast(t); return false; }, put = [], prev = addM(key, -1), from = o.mode === 'from';
-      const cut = (x, f) => Object.fromEntries(Object.entries(x || {}).filter(([k]) => f(k)));
+      const l2 = [], from = o.mode === 'from';
       for (const [i, p] of l.entries()) {
-        if (gone.has(i)) { put.push([p.id, p.from >= key ? { deleted: true } : { ...p, to: prev }]); continue; }
-        const a = euros(form.elements[`a${i}`].value), off = form.elements[`x${i}`].checked, name = p.kind === 'in' ? p.name : form.elements[`n${i}`].value.trim(), rep = form.elements[`r${i}`].value;
+        if (gone2.has(i)) { l2.push(gone(p, key)); continue; }
+        const f = form.elements, a = euros(f[`a${i}`].value), name = p.kind === 'in' ? p.name : f[`n${i}`].value.trim();
         if (!name && p.kind !== 'in') return bad('A algo le falta el concepto.');
         if (!(a >= 0)) return bad(`Revisa el importe de ${nameOf(p)}.`);
-        const offs = [...(p.off || []).filter((k) => k !== key), ...(off ? [key] : [])];
-        if (rep !== repOf(p)) { // cambia cada cuánto: lo de antes de este mes se queda como estaba
-          const rec = { kind: p.kind, name, who: p.who, amount: a, from: key, to: rep === 'una' ? key : '', every: rep === 'anual' ? 12 : 1, ov: {}, steps: {}, off: off ? [key] : [] };
-          if (p.from < key) { put.push([p.id, { ...p, to: prev }]); put.push([rid(), rec]); } else put.push([p.id, rec]);
-          continue;
-        }
-        const rec = { ...p, name, off: offs };
-        if (!off && a !== r2(amt(p, key))) {
-          if (from && rep !== 'una') { rec.ov = cut(p.ov, (k) => k < key); rec.steps = { ...cut(p.steps, (k) => k < key), [key]: a }; } else rec.ov = { ...(p.ov || {}), [key]: a };
-        }
-        if (JSON.stringify(rec) !== JSON.stringify({ ...p, off: p.off || [] })) put.push([p.id, rec]);
+        l2.push(...edited(p, key, { name, a, rep: f[`r${i}`].value, off: f[`x${i}`].checked, from, g: f[`g${i}`]?.value }));
       }
       for (const c of form.querySelectorAll('[data-new]')) {
         const v = (f) => String(c.querySelector(`[data-f=${f}]`)?.value || '').trim(), kind = v('kind'), a = euros(v('amt'));
         if (!v('amt') && (kind === 'in' || !v('name'))) continue;
         if (!(a > 0) || (kind !== 'in' && !v('name')) || (kind === 'in' && !v('who'))) return bad('A lo nuevo le falta el concepto o el importe.');
-        put.push([rid(), { kind, name: kind === 'in' ? 'Ingreso' : v('name'), who: kind === 'in' ? v('who') : kind === 'bill' && who() ? v('payer') : '', amount: a, from: key, to: v('rep') === 'una' ? key : '', every: v('rep') === 'anual' ? 12 : 1, ov: {}, steps: {}, off: [] }]);
+        l2.push([rid(), { kind, name: kind === 'in' ? 'Ingreso' : v('name'), who: kind === 'in' ? v('who') : kind === 'bill' && who() ? v('payer') : '', amount: a, ...(kind === 'in' ? {} : { g: v('g') }), from: key, to: v('rep') === 'una' ? key : '', every: v('rep') === 'anual' ? 12 : 1, at: cur(), ov: {}, steps: {}, off: [] }]);
       }
-      const box = [...form.querySelectorAll('[data-pct]')].find((b) => !b.hidden && b.open && euros(b.querySelector('[data-p=salary]').value) > 0);
-      if (box) store.setLocal('shareMoney', { ...store.getLocal('shareMoney', {}), salary: box.querySelector('[data-p=salary]').value, pct: box.querySelector('[data-p=pct]').value, mode: 'pct' }, { silent: true });
-      if (!put.length) return true;
-      const old = put.map(([id]) => [id, plans(sid).find((p) => p.id === id)]);
-      put.forEach(([id, r]) => gx().putMoney(sid, 'previsto', id, r));
-      toast(`Guardado desde ${monthName(key)}. Lo veis los dos.`, { emoji: '📝', undo: () => old.forEach(([id, r]) => gx().putMoney(sid, 'previsto', id, r || { deleted: true })) });
+      put(sid, l2.map(([id, r]) => ['previsto', id, r]), `Guardado desde ${monthName(key)}. Lo veis los dos.`);
       return true;
     },
   });
@@ -15297,20 +15576,30 @@ const canIn = (sid) => gx().spaces().find((s) => s.sid === sid)?.role !== 'reade
 reg({
   'pv.open'(el) { if (canIn(el.dataset.s)) prep(el.dataset.s, el.dataset.k); },
   'pv.go'(el) { gx().setMonth(el.dataset.k); document.querySelector('.pv-top')?.scrollIntoView({ block: 'start' }); },
+  'pv.new'(el) { if (canIn(el.dataset.s)) payForm(el.dataset.s, el.dataset.k, el.dataset.v); },
+  'pv.edit'(el) { const { s, k, id } = el.dataset, p = plans(s).find((x) => x.id === id); if (p && canIn(s)) payForm(s, k, p.kind, p); },
+  'pv.bill'(el) { const { s, k, id } = el.dataset, b = gx().listOf(s, 'bills').find((x) => x.id === id); if (b && canIn(s)) billForm(s, k, b); },
+  'pv.in'(el) { if (canIn(el.dataset.s)) inForm(el.dataset.s, el.dataset.k, el.dataset.n || ''); },
+  'pv.split'(el) { if (canIn(el.dataset.s)) splitForm(el.dataset.s, el.dataset.k); },
   // Ha llegado: pasa a estar apuntado de verdad
   'pv.ok'(el) {
     const { s: sid, k, id } = el.dataset, p = month(sid, k).wait.find((x) => x.id === id); if (!p) return;
-    const [c, rec, rr] = p.kind === 'in' ? ['contrib', `${k}-${gx().slug(p.who)}`, { who: p.who, amount: p.v, month: k }] : ['bills', rid(), { name: p.name, amount: p.v, month: k, pid: p.id, ...(p.who ? { who: p.who } : {}) }];
-    gx().putMoney(sid, c, rec, rr);
-    toast(`«${nameOf(p)}», apuntado: ${money(p.v)}.`, { emoji: '✅', undo: () => gx().putMoney(sid, c, rec, { deleted: true }) });
+    const date = k === cur() ? today() : p.day ? `${k}-${String(Math.min(p.day, new Date(Number(k.slice(0, 4)), Number(k.slice(5, 7)), 0).getDate())).padStart(2, '0')}` : '';
+    put(sid, [p.kind === 'in' ? ['contrib', `${k}-${gx().slug(p.who)}`, { who: p.who, amount: p.v, month: k }] : ['bills', rid(), { name: p.name, amount: p.v, month: k, pid: p.id, g: gOf(p), date, ...(p.who ? { who: p.who } : {}) }]], `«${nameOf(p)}», apuntado: ${money(p.v)}.`, '✅');
+  },
+  // Lo contrario: vuelve a estar por hacer
+  'pv.undo'(el) {
+    const { s: sid, k, id, c } = el.dataset, x = gx().listOf(sid, c).find((y) => y.id === id); if (!x || !canIn(sid)) return;
+    const back = c === 'contrib' ? !parts(sid, k)?.l.some((y) => norm(y.n) === norm(x.who)) && !plans(sid).some((p) => p.kind === 'in' && norm(p.who) === norm(x.who) && inRange(p, k)) : !plans(sid).some((p) => inRange(p, k) && (p.id === x.pid || norm(p.name) === norm(x.name)));
+    put(sid, [[c, id, { deleted: true }], ...(back ? [['previsto', rid(), { kind: c === 'contrib' ? 'in' : 'bill', name: x.name || 'Ingreso', who: x.who || '', amount: x.amount, ...(c === 'contrib' ? {} : { g: gOf(x) }), ...(x.date ? { day: Number(x.date.slice(8, 10)) } : {}), from: k, to: k, every: 1, at: cur(), ov: {}, steps: {}, off: [] }]] : [])], `«${x.name || x.who}», por hacer otra vez.`, '↩️');
   },
   'pv.add'(el) {
     const { s: sid, k, id } = el.dataset, p = plans(sid).find((x) => x.id === id); if (!p) return;
-    openSheet({ title: `Gasto de «${p.name}»`, size: 'compact', submit: 'Apuntar', body: field('Importe (€)', '<input name="amount" inputmode="decimal" autocomplete="off" required autofocus>') + field('Concepto (opcional)', `<input name="name" maxlength="60" placeholder="${esc(p.name)}">`),
-      onSubmit(o) { const a = euros(o.amount); if (!(a > 0)) { toast('Escribe el importe.'); return false; } gx().putMoney(sid, 'bills', rid(), { name: o.name || p.name, amount: a, month: k, pid: p.id }); toast('Apuntado.', { emoji: '🧾' }); return true; } });
+    openSheet({ title: `Gasto de «${p.name}»`, size: 'compact', submit: 'Apuntar', body: `<div class="grid2">${field('Importe (€)', `<input name="amount" ${DEC} required autofocus>`)}${field('Día', `<input type="date" name="date" value="${k === cur() ? today() : ''}">`)}</div>${field('Concepto (opcional)', `<input name="name" maxlength="60" placeholder="${esc(p.name)}">`)}`,
+      onSubmit(o) { const a = euros(o.amount); if (!(a > 0)) return bad('Escribe el importe.'); put(sid, [['bills', rid(), { name: o.name || p.name, amount: r2(a), month: k, pid: p.id, g: gOf(p), date: o.date || '' }]], 'Apuntado.', '🧾'); return true; } });
   },
 });
-return { month, mine, waitRow, potCard, ahead, prepBtn, plans, prep };
+return { month, mine, view, plans, prep, split, budget, parts };
 })();
 // ===== V3.5 · ¿LA VEMOS? (elegir película entre los dos) =====
 // Las películas pendientes de lo compartido, una a una: «Me apetece» o «Ahora no». Salen las que apetecen a los dos.
@@ -15545,11 +15834,11 @@ function softWishes() {
 }
 // «Ya está» en un cumpleaños o un aniversario: antes de su día, descansa hasta que llegue; el mismo día, hasta el año que viene
 const greeted = (x) => { const v = x.emoji && store.get('people', x.pid)?.ok?.[x.kind]; return !!v && v.date === x.date && (v.on === x.date || x.date !== today()); };
-// «Esta semana» es de hoy al domingo. Lo que viene después (los próximos siete días, y los cumpleaños con la antelación elegida) va aparte
-const sunday = () => addDays(m_utils.weekStart(today()), 6);
+// A semana vista: de hoy al mismo día de la semana siguiente (V3.7). Los cumpleaños con más antelación (lo elegido en Ajustes) van aparte
+const inWeek = (x) => diffDays(today(), x.date) <= 7;
 function soonItems() {
   const limit = Math.max(7, Number(cfg().days) || 7);
-  return between(0, limit).filter((x) => (x.emoji || diffDays(today(), x.date) <= 7) && !greeted(x));
+  return between(0, limit).filter((x) => (x.emoji || inWeek(x)) && !greeted(x));
 }
 const when = (d) => (d === today() ? 'Hoy' : d === addDays(today(), 1) ? 'Mañana' : cap(fmtShort(d)));
 // En lo que se puede marcar, también cuánto falta: así no parece de ya
@@ -15568,7 +15857,7 @@ function todayCard() {
   const dated = soonItems(), now = dated.filter((x) => x.date === today()), rest = [m_pair.todayRow() || m_friends.todayRow(), ...softWishes().map(wishRow).slice(0, 1), ...dated.filter((x) => x.date !== today()).map(itemRow)].filter(Boolean);
   if (!now.length && !rest.length) return '';
   const show = rest.slice(0, Math.max(1, 3 - now.length)), more = rest.length - show.length + Math.max(0, softWishes().length - 1);
-  return `<section class="block gt-today"><h3 class="section-title">💛 Con tu gente</h3><div class="list">${now.map(itemRow).join('')}${show.join('')}</div>${more ? `<p class="small more-note"><a href="#/gente">Y ${more} más en ${esc(globalThis.__name('gente'))}</a></p>` : ''}</section>`;
+  return `<section class="block gt-today"><h3 class="section-title">💛 ${globalThis.__name('prox')}</h3><div class="list">${now.map(itemRow).join('')}${show.join('')}</div>${more ? `<p class="small more-note"><a href="#/gente">Y ${more} más en ${esc(globalThis.__name('gente'))}</a></p>` : ''}</section>`;
 }
 
 // ---------- editores ----------
@@ -15680,15 +15969,14 @@ const View = {
     if (tab === 'pareja' && params[1] === 'hitos') return m_pair.hitosView();
     if (tab === 'pareja' && params[1] === 'mensajitos') return m_pair.notesView();
     if (tab === 'pareja') return `${head('💛 Mi gente', '#/inicio', 'Mi espacio', '')}${bar}<div class="tab-body">${m_pair.view()}</div>`;
-    const near = soonItems(), week = near.filter((x) => x.date <= sunday()), soon = near.filter((x) => x.date > sunday()), soft = softWishes(), ids = new Set(near.map((x) => x.pid + x.date + x.title));
+    const near = soonItems(), week = near.filter(inWeek), soon = near.filter((x) => !inWeek(x)), soft = softWishes(), ids = new Set(near.map((x) => x.pid + x.date + x.title));
     const later = between(8, 60).filter((x) => !ids.has(x.pid + x.date + x.title));
     const list = people();
     return `${head('💛 Mi gente', '#/inicio', 'Mi espacio', '<button class="btn primary sm" data-act="gt.new">+ Persona</button>')}${bar}
-      ${week.length ? `<section class="block"><h3 class="section-title">Esta semana</h3><div class="list">${week.map(itemRow).join('')}</div></section>` : ''}
+      ${week.length ? `<section class="block"><h3 class="section-title">${globalThis.__name('prox')}</h3><div class="list">${week.map(itemRow).join('')}</div></section>` : ''}
       ${soft.length || m_pair.todayRow() ? `<section class="block"><h3 class="section-title">Cuando te apetezca</h3><div class="list">${soft.map(wishRow).join('')}${m_pair.todayRow()}</div></section>` : ''}
-      ${soon.length ? `<section class="block"><h3 class="section-title">Dentro de poco</h3><div class="list">${soon.map(itemRow).join('')}</div></section>` : ''}
       ${list.length ? m_friends.card() : ''}
-      ${later.length ? `<section class="block"><h3 class="section-title">Más adelante</h3><div class="list">${later.slice(0, 12).map(laterRow).join('')}</div></section>` : ''}
+      ${soon.length || later.length ? `<section class="block"><h3 class="section-title">Más adelante</h3><div class="list">${[...soon.map((x) => [x, itemRow]), ...later.slice(0, 12).map((x) => [x, laterRow])].sort((a, b) => a[0].date.localeCompare(b[0].date)).map(([x, f]) => f(x)).join('')}</div></section>` : ''}
       ${list.length ? m_circles.block(list) : empty('💛', 'Un sitio para cuidar a tu gente: cumpleaños, cosas que quieres preguntar y ganas de llamar.', '<button class="btn primary" data-act="gt.new">Añadir a alguien</button>')}${m_pair.offer()}`;
   },
 };
@@ -18691,7 +18979,7 @@ const ART = {
 };
 const SHIP = { 'wi-espacial_noche': [0.5, 0.4], 'wi-espacial_alba': [0.44, 0.26], 'wi-espacial_dia': [0.33, 0.46], 'wi-espacial_ocaso': [0.56, 0.3] }; // dónde va tu nave en cada cielo
 const style = (cls) => { const e = document.createElement('i'); e.className = cls; e.style.cssText = 'position:absolute;width:0;height:0'; document.body.append(e); const u = getComputedStyle(e).backgroundImage.match(/^url\(["']?(.*?)["']?\)$/)?.[1] || ''; e.remove(); return u; };
-const stamp = (u) => (u.match(/\?v=(\w+)/)?.[1] || 'V3.6.0.0'.replace(/\W/g, '')).slice(0, 12);
+const stamp = (u) => (u.match(/\?v=(\w+)/)?.[1] || 'V3.7.0.0'.replace(/\W/g, '')).slice(0, 12);
 const ship = () => { const c = globalThis.__hangar?.() || {}; return [c.hull, c.fins, c.trail].join('').replace(/\W/g, ''); };
 const nameOf = (cls) => `${cls}-${stamp(style(cls))}${SHIP[cls] ? `-${ship()}` : ''}`;
 function look(skin) {

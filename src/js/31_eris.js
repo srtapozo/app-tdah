@@ -313,10 +313,18 @@ const looseOf = (sc, key) => mrec(sc, key).variable.filter((v) => v.loose).flatM
 globalThis.__homeNames = () => uniqNames(householdPeople());
 // ---------- Apartar poco a poco para lo que no es de cada mes ----------
 const reserves = () => store.settings.erisReserve || [];
-const savedFor = (p, k) => r2(reserves().filter((a) => a.p === p && a.k === k).reduce((t, a) => t + a.v, 0));
+const savedRaw = (p, k) => r2(reserves().filter((a) => a.p === p && a.k === k).reduce((t, a) => t + a.v, 0));
+// Si un pago anual costó menos de lo apartado, lo que sobró pasa al del año siguiente
+function savedFor(id, k, deep = 0) {
+  const own = savedRaw(id, k), k0 = addMonths(k, -12), p = store.get('plan', id);
+  if (deep > 4 || !isYear(p) || k0 > now() || !reserves().some((a) => a.p === id && a.k <= k0)) return own;
+  const was = savedFor(id, k0, deep + 1); if (!(was > 0) || (k0 === now() && !p.done?.[k0])) return own;
+  const cost = p.type === 'variable' ? budgetsOf('personal', k0).find((b) => b.p?.id === id)?.acc || 0 : p.done?.[k0] ? [...itemsOf('personal', k0), ...itemsOf('casa', k0)].find((i) => i.p?.id === id)?.mine ?? was : 0;
+  return r2(own + Math.max(0, was - cost));
+}
 function reserveOffers() {
   const num = (k) => Number(k.slice(0, 4)) * 12 + Number(k.slice(5, 7)), m = now();
-  return radarItems().filter((i) => i.key > m && i.mine > 0 && (i.p.cur || 'EUR') === 'EUR').map((i) => {
+  return radarItems().filter((i) => !inFund(i.p) && i.key > m && i.mine > 0 && (i.p.cur || 'EUR') === 'EUR').map((i) => {
     const mine = reserves().find((a) => a.p === i.p.id && a.k === i.key && a.m === m), saved = savedFor(i.p.id, i.key), left = r2(i.mine - saved);
     return { i, mine, saved, left, share: r2(left / (num(i.key) - num(m))) };
   }).filter((o) => (o.mine ? o.mine.v > 0 : o.left > 0));
@@ -329,6 +337,100 @@ function reserveSet(id, yes) {
   const o = reserveOffers().find((x) => x.i.id === id); if (!o) return;
   store.setSettings({ erisReserve: [...reserves(), { p: o.i.p.id, k: o.i.key, m: now(), v: yes ? o.share : 0, name: nameOf(o.i) }] });
   toast(yes ? 'Guardado para más adelante ✨' : 'Sin problema, lo vemos otro mes.');
+}
+// ---------- Misiones prioritarias: un solo bote para los pagos de una vez al año (V3.7) ----------
+// Lo apartado sigue en `erisReserve`: { p: pago, k: mes en que toca, m: mes en que se aparta, v }. Lo del bote lleva `b: 1`, y `m: ''` si no sale
+// de ningún mes (lo que ya se tenía, o lo que se saca). Así, al llegar el pago, `status` ya sabe que ese dinero estaba: nunca cuenta dos veces.
+const fundCfg = () => ({ on: false, no: [], ...(store.settings.erisFund || {}) }), fundName = () => T('Misiones prioritarias', 'Reserva para lo anual');
+const isYear = (p) => !!p && !p.debt && !p.rep && Number(p.every) === 12 && (p.type === 'fixed' || p.type === 'variable');
+const inFund = (p) => fundCfg().on && isYear(p) && !fundCfg().no.includes(p.id);
+// El próximo de cada pago anual, mío o de la Estación si es mi parte la que sale de mi dinero
+const yearItems = () => memo('years', () => {
+  const out = [], seen = new Set(), push = (p, x) => { if (!isYear(p) || seen.has(p.id) || (p.yr && x.key < p.yr) || !(x.need > 0)) return; seen.add(p.id); out.push({ id: p.id, p, ...x }); };
+  for (let n = 0; n <= 12; n++) for (const sc of homeMode() === 'parte' ? ['personal', 'casa'] : ['personal']) {
+    const key = addMonths(now(), n);
+    for (const i of itemsOf(sc, key)) if (i.p && i.type === 'fixed' && open(i)) push(i.p, { key, sc, need: i.mine, name: nameOf(i) });
+    if (sc === 'personal' && n) for (const b of budgetsOf(sc, key)) if (b.p) push(b.p, { key, sc, need: b.budget, name: b.name });
+  }
+  return out.sort((a, b) => a.key.localeCompare(b.key) || b.need - a.need);
+});
+// Cuánto toca este mes para llegar a cada uno a tiempo
+const fundRows = () => memo('fund', () => (fundCfg().on ? yearItems().filter((y) => inFund(y.p)) : []).map((y) => {
+  const saved = Math.min(y.need, savedFor(y.id, y.key)), left = r2(y.need - saved), gap = monthNum(y.key) - monthNum(now()), did = reserves().some((a) => a.b && a.p === y.id && a.k === y.key && a.m === now());
+  const rest = did ? gap - 1 : gap; // meses que quedan para apartar
+  return { ...y, saved, left, gap, did, share: did || gap <= 0 ? 0 : r2(left / gap), pace: rest > 0 ? r2(left / rest) : 0 };
+}));
+const fundDue = () => r2(sum(fundRows(), (y) => y.share)), fundGave = (m = now()) => r2(sum(reserves().filter((a) => a.b && a.m === m), (a) => a.v));
+const fundSaved = () => r2(sum(fundRows(), (y) => y.saved) + fundLoose());
+// Lo que se apartó para algo que ya no está o que se ha quitado del bote
+const looseKeys = () => { const live = new Set(fundRows().map((y) => `${y.id}|${y.key}`)), t = new Map(); for (const a of reserves()) if (a.b && a.k >= now()) { const p = store.get('plan', a.p), key = `${a.p}|${a.k}`; if (!live.has(key) && !p?.done?.[a.k] && (!p || p.state === 'dropped' || !inFund(p) || !activeIn(p, a.k))) t.set(key, r2((t.get(key) || 0) + a.v)); } return [...t].filter(([, v]) => v > 0); };
+const fundLoose = () => (fundCfg().on ? r2(sum(looseKeys(), ([, v]) => v)) : 0);
+// Lo previsto en un mes: lo que habrá que apartar y lo que ya estará guardado cuando llegue el pago
+function fundAt(key) {
+  let give = 0; const use = new Map();
+  if (key < now()) return { give, use };
+  for (const y of fundRows()) {
+    if (key === now()) give += y.share;
+    else if (key < y.key) give += y.pace;
+    else { if (key === y.key) use.set(y.id, y.left); give += y.need / 12; }
+  }
+  return { give: r2(give), use };
+}
+// Reparte una cantidad: si es la que toca, cada pago lo suyo; si no, primero el más cercano
+function fundPut(amount, m, t = uid()) {
+  const rows = fundRows(), exact = m === now() && Math.abs(amount - fundDue()) < 0.005, out = [], near2 = rows.filter((y) => y.gap >= 0);
+  let rest = r2(amount);
+  for (const y of near2) { const v = exact ? y.share : Math.min(rest, y.left); if (v > 0) { out.push({ p: y.id, k: y.key, m, v: r2(v), name: y.name, b: 1, t }); rest = r2(rest - v); } }
+  store.setSettings({ erisReserve: [...reserves(), ...out] });
+  return r2(amount - Math.max(0, rest));
+}
+// Saca dinero del bote: primero, de lo que más falta para que llegue
+function fundTake(amount, t) {
+  let rest = r2(amount); const out = [];
+  for (const [key, v] of looseKeys()) { const x = Math.min(rest, v), [p, k] = key.split('|'); if (x > 0) { out.push({ p, k, m: '', v: -x, name: '', b: 1, t }); rest = r2(rest - x); } }
+  for (const y of fundRows().slice().reverse()) { const x = Math.min(rest, y.saved); if (x > 0) { out.push({ p: y.id, k: y.key, m: '', v: -x, name: y.name, b: 1, t }); rest = r2(rest - x); } }
+  store.setSettings({ erisReserve: [...reserves(), ...out] });
+}
+// «Este mes no»: queda dicho, para no volver a preguntar; lo que falta se reparte solo entre los meses que quedan
+const fundSkip = () => store.setSettings({ erisReserve: [...reserves(), ...fundRows().filter((y) => y.share > 0).map((y) => ({ p: y.id, k: y.key, m: now(), v: 0, name: y.name, b: 1 }))] });
+const fundDrop = (t) => store.setSettings({ erisReserve: reserves().filter((a) => a.t !== t) });
+function fundLine(y) {
+  const when = y.gap <= 0 ? (y.left > 0 ? `Toca este mes · faltan ${money(y.left)}` : 'Toca este mes: lo tienes todo ✓') : `${m_utils.cap(monthName(y.key))}${y.key.slice(0, 4) === now().slice(0, 4) ? '' : ` de ${y.key.slice(0, 4)}`} · ${y.left > 0 ? (y.pace ? `${money(y.pace)} al mes` : `faltan ${money(y.left)}`) : 'ya lo tienes todo ✓'}`;
+  return `<div class="er-year"><button type="button" class="er-budget-top" data-act="er.planedit" data-id="${esc(y.id)}"><strong>${y.sc === 'casa' ? '<i class="er-dot sc-casa"></i>' : ''}${esc(y.name)}</strong><span>${money(y.saved)} de ${money(y.need)}</span></button>${meter((y.saved / y.need) * 100, 'mis', `${y.name}: ${money(y.saved)} de ${money(y.need)}`)}<p class="small muted">${when}${y.sc === 'casa' ? ` · tu parte de ${esc(T('la Estación', homeName()))}` : ''}</p></div>`;
+}
+function fundCard() {
+  if (!fundCfg().on) return '';
+  const rows = fundRows(), due = fundDue(), gave = fundGave(), loose = fundLoose(), all = yearItems();
+  const top = due > 0 ? `<div class="er-fund-top"><div><span class="small muted">${gave ? 'Aún puedes apartar' : 'Aparta este mes'}</span><b>${money(due)}</b></div>${btn('fd.ok', '', 'Apartado', 'primary')}</div>`
+    : gave > 0 ? `<div class="er-fund-top"><div><span class="small muted">Apartado este mes ✨</span><b>${money(gave)}</b></div>${btn('fd.undo', '', 'Deshacer', 'ghost')}</div>` : rows.length ? '<p><b>Lo tienes todo cubierto ✨</b></p>' : '';
+  return `<section class="card er-year-box">${head(fundName(), 'Un poco cada mes para los pagos de una vez al año')}
+    ${rows.length ? `${top}<p class="small muted">Llevas guardados <b>${money(fundSaved())}</b></p>${rows.map(fundLine).join('')}` : `<p class="small muted">${all.length ? 'No hay ninguno elegido.' : 'Cuando apuntes un pago «Anual», aparecerá aquí con lo que toca apartar.'}</p>`}
+    ${loose ? `<div class="er-q"><b>${money(loose)} sin destino</b><p class="small muted">Eran para un pago que ya no está aquí.</p><div class="quick-row">${rows.some((y) => y.left > 0) ? btn('fd.spread', '', 'Repartirlo entre los demás', 'primary') : ''}${btn('fd.free', '', 'Devolverlo a este mes')}</div></div>` : ''}
+    <div class="quick-row">${rows.length ? btn('fd.other', '', 'Otra cantidad') : btn('fd.new', '', 'Añadir un pago anual', 'primary')}${all.length ? btn('fd.pick', '', 'Elegir pagos', 'ghost') : ''}</div></section>`;
+}
+function fundOther() {
+  const left = r2(sum(fundRows(), (y) => y.left)), saved = fundSaved();
+  openSheet({
+    title: 'Otra cantidad', submit: 'Guardar', size: 'compact',
+    body: `${field('¿Qué quieres hacer?', chips('how', [{ v: 'mes', l: 'Apartar de este mes' }, { v: 'antes', l: 'Ya lo tenía guardado' }, ...(saved > 0 ? [{ v: 'sacar', l: 'Sacar del bote' }] : [])], 'mes'))}${eurField('Importe (€)', 'amount', fundDue() || '', 'required')}<small class="hint" data-fdh aria-live="polite"></small>`,
+    onOpen(form) { const h = form.querySelector('[data-fdh]'), draw = () => { const k = picked(form, 'how'); h.textContent = k === 'sacar' ? `Hay ${money(saved)}. Entra como ingreso de este mes, y la cuota se recalcula sola.` : k === 'antes' ? 'Se suma al bote sin restarlo de este mes.' : `Va primero al pago más cercano. Para cubrirlos todos faltan ${money(left)}.`; }; form.addEventListener('change', draw); draw(); },
+    onSubmit(o) {
+      const a = r2(euros(o.amount) || 0); if (!(a > 0)) return bad('Falta el importe.');
+      if (o.how === 'sacar') {
+        if (a > saved) return bad(`En el bote hay ${money(saved)}.`);
+        const undo = undoable(() => fundPull(a, now())); toast(`${money(a)} de vuelta a ${monthName(now())}.`, { emoji: '🪙', undo }); return true;
+      }
+      if (a > left + 0.005) return bad(left ? `Con ${money(left)} ya los cubres todos.` : 'Ya los tienes todos cubiertos.');
+      const undo = undoable(() => fundPut(a, o.how === 'antes' ? '' : now())); toast(`${money(a)} guardados ✨`, { undo }); return true;
+    },
+  });
+}
+// Del bote al mes, como ingreso: si se borra ese ingreso, vuelve al bote
+function fundPull(a, key) { const id = uid(), m = mrec('personal', key); fundTake(a, id); putMonth('personal', { ...m, income: [...m.income, { id, name: `De ${fundName()}`, amount: a, date: today(), once: true, pull: '@bote' }] }); }
+function fundPick() {
+  const c = fundCfg(), l = yearItems();
+  openSheet({ title: 'Elegir pagos', submit: 'Guardar', size: 'compact', body: `<p class="small muted">Los que marques entran en el bote. Son los que tienes puestos como «Anual».</p><div class="list">${l.map((y) => `<label class="row check-row"><input type="checkbox" name="y[]" value="${esc(y.id)}" ${c.no.includes(y.id) ? '' : 'checked'}><span class="row-main"><span class="row-title">${esc(y.name)}</span><span class="row-meta">${m_utils.cap(monthName(y.key))} · ${money(y.need)}</span></span></label>`).join('')}</div>`,
+    onSubmit(o) { const on = [].concat(o.y || []); store.setSettings({ erisFund: { ...c, no: [...c.no.filter((id) => !l.some((y) => y.id === id)), ...l.filter((y) => !on.includes(y.id)).map((y) => y.id)] } }); return true; } });
 }
 // ---------- Provisional: preparar los próximos meses sin tocar este ----------
 const isProv = (p, k) => (k > now() || (k === now() && store.settings.erisReviewed !== k)) && !!(p.prov?.m?.[k] || (p.prov?.from && k >= p.prov.from));
@@ -555,8 +657,8 @@ function houseOf(key) {
       if (x.kind !== 'pay' || linked.has(x.id) || joint(x) || (x.month || periodOf(x.date)) !== key || !(x.sid || householdPeople().some((n) => nk(n) === nk(x.payer)))) continue;
       push(x.name || 'Gasto de casa', x.amount, shareOf(x), 'sv');
     }
-    if (store.settings.billsMode === 'who') for (const sp of spaces()) for (const b of gx().listOf(sp.sid, 'bills')) if (b.month === key && b.who && (isMe(b.who) || nk(b.who) === nk(get('shareMoney', {}).who || '-'))) push(b.name, b.amount, b.amount, 'sv');
-    myPlan(key).filter((p) => p.kind === 'bill').forEach((p) => push(p.name, p.v, p.v, 'sv', false));
+    if (store.settings.billsMode === 'who') for (const sp of spaces()) for (const b of gx().listOf(sp.sid, 'bills')) if (b.month === key && b.who && (isMe(b.who) || nk(b.who) === nk(get('shareMoney', {}).who || '-'))) push(b.name, b.amount, b.amount, b.g || 'sv');
+    myPlan(key).filter((p) => p.kind === 'bill').forEach((p) => push(p.name, p.v, p.v, p.g || 'sv', false));
     if (mode === 'cuenta') {
       const mine = myJoint(key);
       mine.forEach((c) => push('Mi ingreso a la cuenta común', c.amount, c.amount, 'sv'));
@@ -597,8 +699,15 @@ function status(key) {
     for (const [k, l] of Object.entries(loose)) g[k].also.push({ name: plural(l.length, 'gasto suelto', 'gastos sueltos'), amount: r2(sum(l, (e) => e.amount)) });
     for (const x of houseOf(key)) { tot[x.g] += x.mine; g[x.g].house.push(x); }
     // Lo apartado sale este mes; el mes del pago se usa lo que ya estaba guardado
-    for (const a of reserves()) if (a.m === key && a.v > 0 && !wiped(key)) { tot.mis += a.v; g.mis.also.push({ name: `Apartado para ${a.name}`, amount: a.v }); }
+    for (const a of reserves()) if (!a.b && a.m === key && a.v > 0 && !wiped(key)) { tot.mis += a.v; g.mis.also.push({ name: `Apartado para ${a.name}`, amount: a.v }); }
     for (const i of items) if (i.type !== 'income' && i.p) { const used = Math.min(i.mine, savedFor(i.p.id, i.key)); if (used > 0) { const k = grpItem(i); tot[k] -= used; g[k].also.push({ name: `${i.name}: ya lo tenías apartado`, amount: -used }); } }
+    // El bote de los pagos anuales: lo apartado de verdad, lo que falta por apartar y lo que ya estará cuando toque
+    const fd = fundAt(key), gave = wiped(key) ? 0 : fundGave(key), cut = (x, k, v, name) => { if (v > 0) { tot[k] -= v; g[k].also.push({ name: `${name}: ya lo tenías apartado`, amount: -v, fund: true }); } };
+    if (r2(gave + fd.give)) { tot.mis += gave + fd.give; g.mis.also.push({ name: fundName(), amount: r2(gave + fd.give), fund: true }); }
+    for (const i of items) if (i.type !== 'income' && i.p && fd.use.has(i.p.id)) cut(i, grpItem(i), Math.min(r2(i.mine - Math.min(i.mine, savedFor(i.p.id, i.key))), fd.use.get(i.p.id)), i.name);
+    for (const b of budgetsOf('personal', key)) if (isYear(b.p)) cut(b, b.g, Math.min(b.commit, r2(savedFor(b.p.id, key) + (fd.use.get(b.p.id) || 0))), b.name);
+    const hm = homeMode(key), casa = itemsOf('casa', key).filter((i) => i.type === 'fixed' && isYear(i.p) && !i.skip && i.pay?.payer !== JOINT && (hm === 'parte' || (hm === 'cuenta' && i.done && i.pay)));
+    for (const i of casa) cut(i, grpItem(i), Math.min(i.mine, r2(savedFor(i.p.id, i.key) + (fd.use.get(i.p.id) || 0))), i.name);
     // Aportaciones a mano hechas con la versión anterior: también salieron de la cuenta
     for (const x of oldGives(key)) { tot.mis += x.amount; g.mis.also.push({ name: `Aportación a ${x.w.name}`, amount: x.amount }); }
     for (const k of Object.keys(tot)) tot[k] = r2(tot[k]);
@@ -849,6 +958,7 @@ const questions = () => memo('questions', () => {
   const t = today(), cur = now(), d = diffDays(startOf(cur), t) + 1, out = [];
   if (store.settings.erisReviewed !== cur && (allPlans().some((p) => isProv(p, cur)) || (d <= 7 && (allPlans().length || store.all('months').length)))) out.push({ review: true, key: cur });
   const l = leftInfo(); if (l) out.push({ left: true, ...l });
+  if (fundDue() > 0 && !fundGave() && diffDays(t, lastDay(cur)) <= 2) out.push({ bote: true, key: cur, v: fundDue() });
   const ask = t === lastDay(cur) ? cur : d <= 3 ? addMonths(cur, -1) : '';
   if (ask) for (const i of allItems(ask)) if (open(i) && !i.due && i.type !== 'income') out.push({ i, key: ask });
   return out;
@@ -1554,7 +1664,7 @@ function delMove(id) {
   } else if (f.x.pull) {
     const m = mrec(f.sc, f.key);
     putMonth(f.sc, { ...m, income: m.income.filter((y) => y.id !== f.x.id) });
-    walletUndo(f.x.pull, (l) => l.ref === f.x.id, -f.x.amount); // vuelve a su misión
+    if (f.x.pull === '@bote') fundDrop(f.x.id); else walletUndo(f.x.pull, (l) => l.ref === f.x.id, -f.x.amount); // vuelve a su misión
   } else if (f.x.extra) {
     const m = mrec(f.sc, f.key);
     putMonth(f.sc, { ...m, savings: m.savings.filter((y) => y.id !== f.x.id) });
@@ -1609,7 +1719,7 @@ function moveForm(id) {
         addEntry(f.sc, key, to?.id || '', e);
       } else {
         const x = { ...f.x, name: o.name || f.x.name, amount: a, date: o.date, method: o.method || f.x.method || '', ...ofPay };
-        if (f.x.pull && diff) {
+        if (f.x.pull === '@bote' && diff) { if (diff > fundSaved()) return bad('En el bote no queda tanto.'); fundDrop(x.id); fundTake(a, x.id); } else if (f.x.pull && diff) {
           if (diff > (store.get('wallets', f.x.pull)?.saved || 0)) return bad('En esa misión no queda tanto.');
           walletFix(f.x.pull, x.id, -diff, `Para ${monthName(f.key)}`, o.date);
         }
@@ -1765,10 +1875,12 @@ function budgetCard(b) {
 
 // ---------- Preguntas: repaso del mes y pagos sin día ----------
 function questionCards(left = null) { // null: todas · true: solo la del sobrante · false: las demás
-  return questions().filter((q) => left === null || !!q.left === left).map((q) => (q.left ? leftCard(q) : q.review
+  return questions().filter((q) => left === null || !!q.left === left).map((q) => (q.left ? leftCard(q) : q.bote ? `<section class="card er-ask"><h3>${fundText(q)}</h3><p class="small muted">Para tus pagos de una vez al año.</p><div class="quick-row">${fundBtns()}</div></section>` : q.review
     ? `<section class="card er-ask"><h3>¿Confirmamos el presupuesto de ${monthName(q.key)}?</h3><p class="small muted">Libre con lo previsto: <b>${money(status(q.key).fuel)}</b>. Modifica lo que haga falta y confírmalo.</p><div class="quick-row">${btn('er.reviewed', '', 'Confirmar presupuesto', 'primary')}${btn('sim.open', `data-k="${q.key}"`, 'Modificar')}</div></section>`
     : `<section class="card er-ask"><h3>¿Has hecho este pago?</h3><p>${esc(nameOf(q.i))}, ${money(q.i.unit)}${q.key < now() ? ` <span class="muted">(${monthName(q.key)})</span>` : ''}</p><div class="quick-row">${askBtns(q.i)}</div></section>`)).join('');
 }
+const fundText = (q) => `¿Has apartado los ${money(q.v)} de ${monthName(q.key)}?`;
+const fundBtns = () => `${btn('fd.ok', '', 'Apartado', 'primary')}${btn('fd.skip', '', 'Este mes no')}`;
 const askBtns = (i) => `${btn('pay.ok', `data-id="${esc(i.id)}"`, 'Sí', 'primary')}${isOnce(i) ? btn('pay.later', `data-id="${esc(i.id)}"`, 'Pasar al mes que viene') : btn('pay.skip', `data-id="${esc(i.id)}"`, 'No, este mes no')}`;
 
 // ---------- Control ----------
@@ -1905,13 +2017,13 @@ function replanSheet() {
 
 // ---------- Bitácora ----------
 function movesOf(key) {
-  const out = [], house = T('Estación', homeName());
+  const out = [];
   // Si es compartido y está apuntado entero, dice cuánto te toca a ti
   const partOf = (sec, x, sc) => { const p = sec === 'fixed' ? planOf(x, sc, sec) : null, pay = sec === 'entry' ? payFor(x) : isShared(p) ? payOf(p.id, x.k || key) : null, v = pay ? shareOf(pay) : 0; return pay && pay.payer !== JOINT && r2(v) !== r2(x.amount) ? `tu parte: ${money(v)}` : ''; };
   let n = 0;
   for (const sc of ['personal', 'casa']) {
     const m = store.get(coll(sc), key); if (!m) continue;
-    const push = (sec, x, name, sign, meta) => out.push({ n: n++, id: moveId([sc, key, sec, x.id]), sc, sign, name, amount: Number(x.amount) || 0, date: x.date || (x.day ? dayIn(key, Number(x.day), sc) : ''), meta: [x.method, ...meta, x.total != null && r2(x.total) !== r2(x.amount) ? `tu parte de ${money(x.total)}` : partOf(sec, x, sc), sc === 'casa' ? house : ''] });
+    const push = (sec, x, name, sign, meta) => out.push({ n: n++, id: moveId([sc, key, sec, x.id]), sc, sign, name, amount: Number(x.amount) || 0, date: x.date || (x.day ? dayIn(key, Number(x.day), sc) : ''), meta: [x.method, ...meta, x.total != null && r2(x.total) !== r2(x.amount) ? `tu parte de ${money(x.total)}` : partOf(sec, x, sc)] });
     for (const x of m.income || []) push('income', x, x.name || 'Ingreso', 1, []);
     for (const x of m.fixed || []) if (x.paid) push('fixed', x, x.name, -1, [catName(x.cat)]);
     for (const x of m.savings || []) { const w = x.wid && store.get('wallets', x.wid); push('savings', x, w ? misName(w.name) : x.name, -1, [T('misión', 'ahorro')]); }
@@ -1923,24 +2035,30 @@ function movesOf(key) {
   if (!wiped(key)) store.all('wallets').forEach((w) => (w.log || []).forEach((l, idx) => { if (!l.ref && l.amount > 0 && l.note === 'Aportación' && periodOf(l.date) === key) out.push({ n: n++, id: moveId(['w', key, w.id, String(idx)]), sc: 'personal', sign: -1, name: `Aportación a ${misName(w.name)}`, amount: l.amount, cur: w.cur, date: l.date, meta: [T('misión', 'ahorro')] }); }));
   return out.sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.n - a.n);
 }
+// Lo mío y lo de la Estación, cada uno de su color (V3.7). Siempre con la palabra al lado: el color solo no basta
+let logSc = '';
+const scName = (sc) => (sc === 'casa' ? T('la Estación', homeName()) : 'lo mío');
+const scBar = (l) => (l.some((x) => x.sc === 'casa') ? `<div class="chips er-scs" role="group" aria-label="Qué movimientos ver">${[['', 'Todo'], ['personal', 'Lo mío'], ['casa', m_utils.cap(esc(scName('casa')))]].map(([v, t]) => `<button type="button" class="chip-btn ${logSc === v ? 'on' : ''}" aria-pressed="${logSc === v}" data-act="bi.sc" data-v="${v}">${v ? `<i class="er-dot sc-${v}"></i>` : ''}${t}</button>`).join('')}</div>` : '');
+const moveRow = (x, mix, pre = '', day = '') => row(`${pre}${esc(x.name)}`, [day, ...x.meta].filter(Boolean).map(esc).concat(mix ? `<span class="er-sct">${esc(scName(x.sc))}</span>` : []).join(' · '), `${x.sign > 0 ? '+' : '−'}${money(x.amount, x.cur || 'EUR')}`, { act: `data-act="mv.edit" data-id="${esc(x.id)}"`, right: `<button type="button" class="icon-btn sm" data-act="mv.del" data-id="${esc(x.id)}" aria-label="Borrar ${esc(x.name)}">${svg('x')}</button>`, cls: `${x.sign > 0 ? 'er-in' : ''} ${mix ? `er-sc sc-${x.sc}` : ''}` });
 function bitacoraView(key) {
-  const l = movesOf(key), mine = l.filter((x) => x.sc === 'personal' && (x.cur || 'EUR') === 'EUR'), inn = sum(mine.filter((x) => x.sign > 0), (x) => x.amount), out = sum(mine.filter((x) => x.sign < 0), (x) => x.amount), casa = sum(l.filter((x) => x.sc === 'casa' && x.sign < 0), (x) => x.amount);
-  if (eris()) return erisLog(key, { l, inn, out, casa });
+  const l = movesOf(key), mix = l.some((x) => x.sc === 'casa'), seen = mix && logSc ? l.filter((x) => x.sc === logSc) : l, mine = l.filter((x) => x.sc === 'personal' && (x.cur || 'EUR') === 'EUR'), inn = sum(mine.filter((x) => x.sign > 0), (x) => x.amount), out = sum(mine.filter((x) => x.sign < 0), (x) => x.amount), casa = sum(l.filter((x) => x.sc === 'casa' && x.sign < 0), (x) => x.amount);
+  if (eris()) return erisLog(key, { l, seen, mix, inn, out, casa });
   return `${monthNav('bitacora', key)}${head(logName())}
     ${l.length ? `<p class="small muted">Han entrado ${money(inn)} y han salido ${money(out)}.${casa ? ` De casa: ${money(casa)}.` : ''}</p>
-      <div class="list">${l.map((x) => row(esc(x.name), [x.date ? fmtShort(x.date) : 'Sin día', ...x.meta].filter(Boolean).map(esc).join(' · '), `${x.sign > 0 ? '+' : '−'}${money(x.amount, x.cur || 'EUR')}`, { act: `data-act="mv.edit" data-id="${esc(x.id)}"`, right: `<button type="button" class="icon-btn sm" data-act="mv.del" data-id="${esc(x.id)}" aria-label="Borrar ${esc(x.name)}">${svg('x')}</button>`, cls: x.sign > 0 ? 'er-in' : '' })).join('')}</div>`
+      ${scBar(l)}<div class="list">${seen.map((x) => moveRow(x, mix, '', x.date ? fmtShort(x.date) : 'Sin día')).join('')}</div>`
       : empty('📓', key === now() ? 'Aún no hay movimientos este mes. Apunta el primero con el botón +.' : 'No hay movimientos en este mes.')}
     ${fold('stats', 'Estadísticas', statsView(key))}`;
 }
-function erisLog(key, { l, inn, out, casa }) {
+function erisLog(key, { l, seen, mix, inn, out, casa }) {
   const arrow = (d, label, ico) => `<button type="button" class="er-mbtn" data-act="er.go" data-h="#/gastos/bitacora/${addMonths(key, d)}" aria-label="${label}" ${d > 0 && key >= lastKey() ? 'disabled' : ''}>${svg(ico)}</button>`;
   const days = new Map();
-  for (const x of l) days.set(x.date || '', [...(days.get(x.date || '') || []), x]);
-  const item = (x) => row(`${x.sign > 0 ? '<span data-noemo>☀️</span> ' : ''}${esc(x.name)}`, x.meta.filter(Boolean).map(esc).join(' · '), `${x.sign > 0 ? '+' : '−'}${money(x.amount, x.cur || 'EUR')}`, { act: `data-act="mv.edit" data-id="${esc(x.id)}"`, right: `<button type="button" class="icon-btn sm" data-act="mv.del" data-id="${esc(x.id)}" aria-label="Borrar ${esc(x.name)}">${svg('x')}</button>`, cls: x.sign > 0 ? 'er-in' : '' });
+  for (const x of seen) days.set(x.date || '', [...(days.get(x.date || '') || []), x]);
+  const item = (x) => moveRow(x, mix, x.sign > 0 ? '<span data-noemo>☀️</span> ' : '');
   const range = startDayOf('personal') > 1 ? ` · ${fmtShort(startOf(key))} al ${fmtShort(lastDay(key))}` : '';
   return `<header class="er-top"><a class="er-back" href="#/inicio" aria-label="Volver a Mi espacio">${svg('left')}</a><div class="er-title"><h1>Bitácora</h1>
     <div class="er-month">${arrow(-1, 'Mes anterior', 'left')}<span><b>${esc(fmtMonth(key).replace(/ de /i, ' '))}</b>${range}</span>${arrow(1, 'Mes siguiente', 'right')}</div></div></header>
     <section class="card er-sum"><div><span><span data-noemo>☀️</span> Energía solar</span><b class="in">${money(inn)}</b></div><div><span><span data-noemo>🚀</span> Ha salido</span><b>${money(out)}</b></div>${casa ? `<p class="small muted">Gastos de la Estación: ${money(casa)}</p>` : ''}</section>
+    ${scBar(l)}
     ${[...days].map(([d, list]) => `<section class="block"><h3 class="er-day">${d ? (d === today() ? 'Hoy' : fmtShort(d)) : 'Sin día'}</h3><div class="list">${list.map(item).join('')}</div></section>`).join('') || empty('🌌', 'Aquí se irá escribiendo tu viaje. Apunta con el botón + cuando quieras.')}
     ${fold('stats', 'Estadísticas', statsView(key))}`;
 }
@@ -1982,14 +2100,6 @@ function avatarForm() {
   });
 }
 globalThis.__crew = () => crew();
-globalThis.__erisFund = (bills, contrib, plan = 0) => {
-  if (!eris()) return '';
-  const who = store.settings.billsMode === 'who', total = (l) => r2(l.reduce((t, x) => t + (Number(x.amount) || 0), 0));
-  const goal = Math.max(total(bills), plan), have = r2(total(contrib) + (who ? total(bills.filter((b) => b.who && b.who !== 'Cuenta conjunta')) : 0));
-  const sums = new Map(); contrib.forEach((c) => sums.set(c.who, r2((sums.get(c.who) || 0) + (Number(c.amount) || 0))));
-  return `<section class="card er-fund"><div class="er-line"><h3>Fondo común</h3><b class="er-green">${money(have)}</b></div>${goal ? meter((have / goal) * 100, 'fuel', `Fondo común: ${money(have)} de ${money(goal)}`) : ''}<p class="small muted">${goal ? `de ${money(goal)} para este mes` : 'Aún no hay facturas este mes'}</p></section>
-    ${!who && sums.size ? `<section class="card er-fund"><h3>Aportaciones</h3>${[...sums].map(([n, v]) => `<div class="er-line"><span><span data-noemo>${(store.settings.erisAvatars || [])[(globalThis.__crew?.() || []).indexOf(n)] || '🧑‍🚀'}</span> ${esc(n)}</span><b>${money(v)}</b></div>`).join('')}</section>` : ''}`;
-};
 // ---------- Hangar: tu nave, a tu gusto ----------
 const HULL = ['#eef0ff', '#ffd66b', '#ff9fc6', '#8ff0c2', '#8fb4ff'], FINS = ['#ff8a5c', '#c168ff', '#4fd1e0', '#ff5f7e', '#5fe39a', '#ffc24d'];
 const PILOTS = [['', '➖', 'Nadie'], ['🐶', '🐶', 'Perro'], ['🐱', '🐱', 'Gato'], ['🤖', '🤖', 'Robot'], ['👽', '👽', 'Alien']];
@@ -2093,7 +2203,7 @@ function manualSheet(i) {
 }
 
 // ---------- Deshacer de verdad: guarda cómo estaba todo lo que cambia una acción ----------
-const TOUCH = ['plan', 'months', 'monthsCasa', 'wallets', 'tasks'], TOUCH_SET = ['erisWiped', 'erisReserve', 'erisAnnual', 'erisLeft'];
+const TOUCH = ['plan', 'months', 'monthsCasa', 'wallets', 'tasks'], TOUCH_SET = ['erisWiped', 'erisFund', 'erisReserve', 'erisAnnual', 'erisLeft'];
 function undoable(run) {
   const was = TOUCH.map((c) => [c, { ...store.data[c] }]), set = store.settings;
   run();
@@ -2109,9 +2219,10 @@ function undoable(run) {
 const inEuros = (w) => (w.cur || 'EUR') === 'EUR';
 const idleMissions = (ids) => wallets().filter((w) => inEuros(w) && !(w.target > 0 && w.saved >= w.target) && !ids.includes(w.id));
 function missionBlock(key) {
-  const s = status(key), g = s.g.mis, extras = g.also.filter((x) => x.extra).map((x) => x.extra), rest = g.also.filter((x) => !x.extra && r2(x.amount)), cur = key === now();
+  const s = status(key), g = s.g.mis, extras = g.also.filter((x) => x.extra).map((x) => x.extra), rest = g.also.filter((x) => !x.extra && !x.fund && r2(x.amount)), cur = key === now(), fd = r2(sum(g.also.filter((x) => x.fund), (x) => x.amount)), due = cur ? fundDue() : 0;
   const idle = key < now() ? [] : idleMissions([...g.lines.map((i) => walletTarget(i.p || i.from)?.id), ...extras.map((i) => i.paid[0]?.wid)]);
   const body = [
+    fd > 0 ? row(fundName(), cur ? (due ? (fundGave() ? `falta apartar ${money(due)}` : 'Para los pagos de una vez al año') : 'Para los pagos de una vez al año · apartado ✓') : 'Para los pagos de una vez al año', money(fd), { act: 'data-act="er.go" data-h="#/gastos/misiones"', right: due ? btn('fd.ok', '', 'Apartado', 'primary') : '' }) : '',
     payLines(g.lines),
     ...extras.map((i) => row(esc(nameOf(i)), [i.date ? fmtShort(i.date) : '', 'aportación suelta'].filter(Boolean).join(' · '), money(i.mine), { act: `data-act="pay.edit" data-id="${esc(i.id)}"` })),
     ...g.house.map((x) => row(esc(x.name), T('compartida, en la Estación', 'compartido'), money(x.mine))),
@@ -2126,25 +2237,28 @@ function missionBlock(key) {
 // Solo las tuyas y en euros: lo compartido también es de otras personas
 const pullable = (key) => ({ waits: itemsOf('personal', key).filter((i) => i.type === 'savings' && i.p && open(i) && !sharedGoal(i.p) && i.unit > 0).reverse(), saved: wallets().filter((w) => inEuros(w) && w.saved > 0).reverse() });
 const waitOf = (i) => r2(i.unit * (i.times - i.n));
+// El bote de lo anual es lo último de lo que tirar: primero, dejar de apartar ese mes y, al final, sacar
+const lastResort = (key) => { const cur = key === now(), v = cur ? fundDue() : 0, b = cur && fundCfg().on ? fundSaved() : 0; return { wait: v > 0 ? [{ bote: true, type: 'fixed', name: `${fundName()} (apartar)`, unit: v, times: 1, n: 0 }] : [], pot: b > 0 ? [{ id: '@bote', name: fundName(), saved: b, bote: true }] : [], v, b }; };
 function shortCard(key) {
   const s = status(key); if (key < now() || !s.inc || !(s.fuel < 0)) return '';
-  const need = r2(-s.fuel), { waits, saved } = pullable(key), a = r2(sum(waits, waitOf)), b = r2(sum(saved, (w) => w.saved)), have = r2(a + b), cur = key === now();
+  const need = r2(-s.fuel), { waits, saved } = pullable(key), a = r2(sum(waits, waitOf)), b = r2(sum(saved, (w) => w.saved)), have = r2(a + b), cur = key === now(), lr = lastResort(key), extra = r2(lr.v + lr.b);
   const from = [b ? `${money(b)} guardados` : '', a ? `${money(a)} que ibas a aportar` : ''].filter(Boolean).join(' y '), mis = T('tus misiones', 'tu ahorro');
   const txt = !have ? `No tienes dinero en ${mis} del que tirar.`
     : have >= need ? `<b>Tirando de ${mis}, llegas a todo el mes.</b> Tienes ${from}${have > need ? `, y te quedarían ${money(have - need)}` : ''}.`
       : `<b>Ni tirando de ${mis} llegas a todo el mes.</b> Tienes ${from}: aún faltarían ${money(need - have)}.`;
-  return `<section class="card er-ask er-short"><h3>Te faltan ${money(need)} para todo ${monthName(key)}</h3><p class="small">${txt}${!cur && b ? ` Cuando llegue ${monthName(key)}, podrás sacarlo desde aquí.` : ''}</p>
-    <div class="quick-row">${cur ? (have ? btn('er.pull', `data-k="${key}"`, T('Tirar de misiones', 'Tirar del ahorro'), 'primary') : '') : a ? btn('er.pull', `data-k="${key}"`, 'No aportar ese mes', 'primary') : ''}${btn('sim.open', `data-k="${key}"`, 'Ajustar el presupuesto')}</div></section>`;
+  return `<section class="card er-ask er-short"><h3>Te faltan ${money(need)} para todo ${monthName(key)}</h3><p class="small">${txt}${!cur && b ? ` Cuando llegue ${monthName(key)}, podrás sacarlo desde aquí.` : ''}${extra && have < need ? ` Queda ${fundName()}, con ${money(extra)}: mejor lo último, que es para tus pagos anuales.` : ''}</p>
+    <div class="quick-row">${cur ? (have || extra ? btn('er.pull', `data-k="${key}"`, T('Tirar de misiones', 'Tirar del ahorro'), 'primary') : '') : a ? btn('er.pull', `data-k="${key}"`, 'No aportar ese mes', 'primary') : ''}${btn('sim.open', `data-k="${key}"`, 'Ajustar el presupuesto')}</div></section>`;
 }
 function pullSheet(key) {
-  const need = r2(-status(key).fuel), cur = key === now(), { waits, saved } = pullable(key), ws = cur ? saved : []; if (!(need > 0)) return;
+  const need = r2(-status(key).fuel), cur = key === now(), pl = pullable(key), lr = lastResort(key), waits = [...pl.waits, ...lr.wait], ws = cur ? [...pl.saved, ...lr.pot] : []; if (!(need > 0)) return;
   let left = need; // propuesta: primero dejar de aportar y después sacar, empezando por lo menos prioritario
-  const pre = waits.map((i) => { const on = left > 0; if (on) left = r2(left - waitOf(i)); return on; }), take = ws.map((w) => { const v = Math.max(0, Math.min(left, w.saved)); left = r2(left - v); return r2(v); });
+  const stop = (i) => { const on = left > 0; if (on) left = r2(left - waitOf(i)); return on; }, out = (w) => { const v = Math.max(0, Math.min(left, w.saved)); left = r2(left - v); return r2(v); };
+  const preA = pl.waits.map(stop), takeA = (cur ? pl.saved : []).map(out), pre = [...preA, ...lr.wait.map(stop)], take = [...takeA, ...(cur ? lr.pot : []).map(out)];
   openSheet({
     title: T('Tirar de misiones', 'Tirar del ahorro'), submit: 'Aplicar',
     body: `<p>Te faltan <b>${money(need)}</b> para todo ${monthName(key)}, contando lo que queda por pagar y tus presupuestos.</p><p class="lead" data-verdict aria-live="polite"></p>
       ${waits.length ? `<p class="label">No aportar este mes</p>${waits.map((i, n) => `<label class="check-line"><input type="checkbox" name="s${n}" ${pre[n] ? 'checked' : ''}> <span>${esc(nameOf(i))}: ${money(waitOf(i))}</span></label>`).join('')}` : ''}
-      ${ws.length ? `<p class="label">Sacar de lo guardado</p>${ws.map((w, n) => `<label class="row er-row"><span class="row-main"><span class="row-title">${esc(misName(w.name))}</span><span class="row-meta">Tienes ${money(w.saved)}</span></span><input class="er-num" name="w${n}" value="${take[n] ? inEur(take[n]) : ''}" placeholder="0" ${DEC} aria-label="Cuánto sacar de ${esc(misName(w.name))}"></label>`).join('')}` : ''}
+      ${ws.length ? `<p class="label">Sacar de lo guardado</p>${ws.map((w, n) => `<label class="row er-row"><span class="row-main"><span class="row-title">${esc(misName(w.name))}</span><span class="row-meta">Tienes ${money(w.saved)}${w.bote ? ' · es para tus pagos anuales: mejor lo último' : ''}</span></span><input class="er-num" name="w${n}" value="${take[n] ? inEur(take[n]) : ''}" placeholder="0" ${DEC} aria-label="Cuánto sacar de ${esc(misName(w.name))}"></label>`).join('')}` : ''}
       ${sharedMissions().length ? '<p class="small muted">Las compartidas no salen aquí: ese dinero también es de otras personas.</p>' : ''}`,
     onOpen(form) {
       const draw = () => {
@@ -2158,8 +2272,9 @@ function pullSheet(key) {
       if (over) return bad(`En ${misName(over.w.name)} solo hay ${money(over.w.saved)}.`);
       if (!skips.length && !outs.length) return bad('Elige de dónde sale.');
       const undo = undoable(() => {
-        for (const i of skips) { const p = store.get('plan', i.p.id); store.put('plan', { ...p, skip: { ...(p.skip || {}), [i.k]: true } }); }
+        for (const i of skips) if (i.bote) fundSkip(); else { const p = store.get('plan', i.p.id); store.put('plan', { ...p, skip: { ...(p.skip || {}), [i.k]: true } }); }
         for (const { w, a } of outs) {
+          if (w.bote) { fundPull(a, key); continue; }
           const id = uid(), m = mrec('personal', key);
           walletMove(w.id, -a, `Para ${monthName(key)}`, today(), id);
           putMonth('personal', { ...m, income: [...m.income, { id, name: `De ${misName(w.name)}`, amount: a, date: today(), once: true, pull: w.id }] });
@@ -2195,23 +2310,25 @@ function leftUse() {
 }
 function leftSheet() {
   const l = leftInfo(), ws = wallets().filter(inEuros); if (!l) return;
-  if (!ws.length) { missionForm(); toast(T('Crea primero la misión. Después te lo vuelvo a preguntar.', 'Crea primero la meta. Después te lo vuelvo a preguntar.'), { ms: 6000 }); return; }
+  const lr = fundCfg().on ? r2(sum(fundRows(), (y) => y.left)) : 0;
+  if (!ws.length && !lr) { missionForm(); toast(T('Crea primero la misión. Después te lo vuelvo a preguntar.', 'Crea primero la meta. Después te lo vuelvo a preguntar.'), { ms: 6000 }); return; }
   openSheet({
     title: T('A una misión', 'A mi ahorro'), submit: 'Guardar', size: 'compact',
-    body: `<p>Te sobraron <b>${money(l.amount)}</b> en ${monthName(l.key)}.</p>${field(T('¿A qué misión?', '¿A qué meta?'), `<select name="wid">${ws.map((w) => `<option value="${w.id}">${esc(misName(w.name))} · ${money(w.saved)}</option>`).join('')}</select>`)}${eurField('¿Cuánto?', 'amount', l.amount, 'required')}
+    body: `<p>Te sobraron <b>${money(l.amount)}</b> en ${monthName(l.key)}.</p>${field(T('¿A qué misión?', '¿A qué meta?'), `<select name="wid">${lr ? `<option value="@bote">${fundName()} · faltan ${money(lr)}</option>` : ''}${ws.map((w) => `<option value="${w.id}">${esc(misName(w.name))} · ${money(w.saved)}</option>`).join('')}</select>`)}${eurField('¿Cuánto?', 'amount', l.amount, 'required')}
       <label class="check-line" data-rest hidden><input type="checkbox" name="rest" value="1" checked> <span></span></label>`,
     onOpen(form) {
       const box = form.querySelector('[data-rest]'), draw = () => { const r = r2(l.amount - (euros(form.elements.amount.value) || 0)); box.hidden = !(r > 0); box.querySelector('span').textContent = `Usar los otros ${money(r)} en ${monthName(now())}`; };
       form.addEventListener('input', draw); draw();
     },
     onSubmit(o) {
-      const a = r2(euros(o.amount) || 0), w = store.get('wallets', o.wid); if (!w || !(a > 0)) return bad('Falta el importe.');
+      const a = r2(euros(o.amount) || 0), bote = o.wid === '@bote', w = bote ? { name: fundName() } : store.get('wallets', o.wid); if (!w || !(a > 0)) return bad('Falta el importe.');
       if (a > l.amount) return bad(`Como mucho, ${money(l.amount)}.`);
+      if (bote && a > lr) return bad(`Con ${money(lr)} ya cubres todos tus pagos anuales.`);
       const undo = undoable(() => {
         // Cuenta como ahorro del mes que lo sobró, no del que empieza
         const id = uid(), m = mrec('personal', l.key);
-        walletMove(w.id, a, `Sobrante de ${monthName(l.key)}`, today(), id);
-        putMonth('personal', { ...m, savings: [...m.savings, { id, name: w.name, amount: a, date: lastDay(l.key), wid: w.id, wamt: a, extra: true }] });
+        if (bote) fundPut(a, l.key); else walletMove(w.id, a, `Sobrante de ${monthName(l.key)}`, today(), id);
+        if (!bote) putMonth('personal', { ...m, savings: [...m.savings, { id, name: w.name, amount: a, date: lastDay(l.key), wid: w.id, wamt: a, extra: true }] });
         if (a < l.amount && o.rest) leftAdd(l, l.amount - a);
         leftDone(l.key, 'mision');
       });
@@ -2253,8 +2370,8 @@ function misView() {
   const ws = wallets(), sh = sharedMissions(), done = store.all('wallets', (w) => w.doneAt).sort((a, b) => b.doneAt.localeCompare(a.doneAt)), shDone = spaces().flatMap((sp) => gx().goalsOf(sp.sid).filter((g) => g.done).map((g) => ({ sp, g })));
   const lone = [...new Map(itemsOf('personal', now()).filter((i) => i.type === 'savings' && i.p && !walletTarget(i.p) && !sharedGoal(i.p)).map((i) => [i.p.id, i])).values()];
   return `${eris() ? erHead('Misiones', 'Tu ahorro, rumbo a cada destino') : head('Ahorro', 'Lo que apartas para tus metas')}
-    ${ws.map((w, n) => missionCard(w, n, ws.length)).join('')}${sh.map(sharedCard).join('')}
-    ${ws.length || sh.length ? '' : empty('🌙', T('Crea tu primera misión con el botón +: un portátil, un viaje, un colchón…', 'Crea tu primera meta con el botón +: un portátil, un viaje, un colchón…'))}
+    ${fundCard()}${ws.map((w, n) => missionCard(w, n, ws.length)).join('')}${sh.map(sharedCard).join('')}
+    ${ws.length || sh.length || fundCfg().on ? '' : empty('🌙', T('Crea tu primera misión con el botón +: un portátil, un viaje, un colchón…', 'Crea tu primera meta con el botón +: un portátil, un viaje, un colchón…'))}
     ${lone.length ? `<section class="block"><h3 class="section-title">${T('Ahorro sin misión', 'Ahorro sin meta')}</h3><div class="list">${lone.map((i) => row(esc(i.name), i.due ? `Día ${Number(i.due.slice(8, 10))}` : 'Sin día', money(i.unit), { act: `data-act="pay.edit" data-id="${esc(i.id)}"`, right: open(i) ? btn('mi.from', `data-id="${esc(i.p.id)}"`, T('Crear misión', 'Crear meta')) : okMark(i) })).join('')}</div></section>` : ''}
     ${eris() && done.length + shDone.length ? `<section class="card er-galaxy"><h3><span data-noemo>🌌</span> Mi galaxia conquistada</h3><div>${[...done.map((w) => w.id), ...shDone.map((x) => x.g.id)].map((id) => erPlanet(id)).join('')}</div></section>` : ''}
     <section class="block"><h3 class="section-title">${T('Archivo de misiones', 'Metas conseguidas')}</h3>${done.length || shDone.length ? `<div class="list">${done.map((w) => row(`<span data-noemo>✨</span> ${esc(misName(w.name))}`, longDay(w.doneAt), money(w.saved, w.cur || 'EUR'), { right: btn('mi.back', `data-id="${w.id}"`, 'Recuperar', 'ghost') })).join('')}${shDone.map(({ sp, g }) => row(`<span data-noemo>✨</span> ${esc(misName(g.name))} <span data-noemo>🤝</span>`, longDay(g.done), money(g.pot))).join('')}</div>` : '<p class="small muted">Aquí aparecerán las que completes.</p>'}</section>`;
@@ -2401,6 +2518,15 @@ const go = (h) => { if (location.hash === h) store.emit({ ui: true }); else loca
 const budgetFrom = (id) => { const [sc, key, bid] = String(id).split('~').map(decodeURIComponent); return budgetsOf(sc, key).find((b) => b.id === bid); };
 const withItem = (el, f) => { const i = findItem(el.dataset.id); if (i) f(i); else store.emit({ ui: true }); };
 reg({
+  'fd.ok'() { const v = fundDue(); if (!v) return; const undo = undoable(() => fundPut(v, now())); toast(`${money(v)} apartados ✨`, { undo }); },
+  'fd.undo'() { const undo = undoable(() => store.setSettings({ erisReserve: reserves().filter((a) => !(a.b && a.m === now())) })); toast('Vuelve a este mes.', { undo }); },
+  'fd.skip'() { const undo = undoable(fundSkip); toast('Sin problema. Se reparte entre los meses que quedan.', { undo }); },
+  'fd.other'() { fundOther(); },
+  'fd.pick'() { fundPick(); },
+  'fd.new'() { planForm('fixed', null, { rep: '12' }); },
+  'fd.spread'() { const undo = undoable(() => { const l = looseKeys(), v = r2(sum(l, ([, x]) => x)), put = fundPut(Math.min(v, r2(sum(fundRows(), (y) => y.left))), ''); let rest = put; const t = uid(); store.setSettings({ erisReserve: [...reserves(), ...l.flatMap(([key, x]) => { const [p, k] = key.split('|'), q = Math.min(rest, x); rest = r2(rest - q); return q > 0 ? [{ p, k, m: '', v: -q, name: '', b: 1, t }] : []; })] }); }); toast('Repartido, empezando por el más cercano.', { emoji: '✨', undo }); },
+  'fd.free'() { const v = fundLoose(), undo = undoable(() => fundPull(v, now())); toast(`${money(v)} de vuelta a ${monthName(now())}.`, { undo }); },
+  'bi.sc'(el) { logSc = el.dataset.v; store.emit({ ui: true }); },
   'er.go'(el) { go(el.dataset.h); },
   'er.tab'(el) { go(`#/gastos/${el.dataset.v}`); },
   'er.reviewed'() { store.setSettings({ erisReviewed: now() }); toast(`Presupuesto de ${monthName(now())} confirmado.`, { emoji: '✅' }); },
@@ -2687,8 +2813,9 @@ globalThis.__gastosSet = () => {
   return sec('Cuándo empieza tu mes', field('Tu mes', `<select data-change="er.start">${days(startDayOf('personal'))}</select>`, range('personal')) + field(`El mes de ${T('la Estación', 'casa')}`, `<select data-change="er.startcasa">${days(startDayOf('casa'))}</select>`, range('casa')) + '<small class="hint">Lo que ya tenías apuntado se queda en el mes donde está.</small>')
   + sec('Tema', `<p class="small muted">La temática (clásica o espacial) se elige en Personalización › Apariencia.</p>` + setToggle('eris.radar', radarOn(), T('En ruta (próximos pagos)', 'Próximos pagos'), 'Su pestaña, y el impacto de cada pago'))
     + sec('Recordatorio de los pagos de cada mes', `<div class="ag-modes gx-tabs gx-two">${tabs([{ id: 'dia', label: 'El día del cargo' }, { id: 'semana', label: 'Semanal' }, { id: 'quincena', label: 'Quincenal' }, { id: 'mes', label: 'Mensual' }], get('moneyFreq', 'dia'), 'er.freq')}</div><small class="hint">Cuándo salen en Avisos. Los pagos sueltos, semanales y quincenales salen siempre en su día, y los diarios se quedan fijos.</small>`)
+    + sec(fundName(), setToggle('er.fund', fundCfg().on, 'Apartar cada mes para los pagos anuales', `Sale arriba en ${T('Misiones', 'Ahorro')}: una sola cantidad al mes. Si lo apagas, lo guardado no se pierde.`))
     + sec(`Lo de casa en mi ${fuelName()}`, `<select data-change="eris.home" aria-label="Qué se descuenta de lo de casa">${optList(HOME_MODE, homeMode())}</select>`)
-    + sec(`Facturas de ${T('la Estación', 'casa')}`, `<select data-change="eris.bills" aria-label="Cómo se pagan las facturas">${optList([['joint', 'Salen de la cuenta conjunta'], ['who', 'Cada factura dice quién la paga']], store.settings.billsMode || 'joint')}</select>${store.settings.billsMode === 'who' ? setToggle('eris.owe', !!store.settings.billsOwe, 'Calcular cómo igualarlo', 'A partes iguales, solo como orientación') : ''}`)
+    + sec(`Pagos de ${T('la Estación', 'casa')}`, `<select data-change="eris.bills" aria-label="Cómo se hacen los pagos">${optList([['joint', 'Salen de la cuenta conjunta'], ['who', 'Cada pago dice quién lo paga']], store.settings.billsMode || 'joint')}</select>`)
   + sec('Quiénes sois en la Estación', `<input data-change="er.crew" value="${esc(store.settings.erisCrew || '')}" placeholder="${esc(crew().join(', '))}" maxlength="90" aria-label="Nombres separados por comas"><small class="hint">Nombres separados por comas, el tuyo primero.</small>`)
   + sec('Categorías', `<div class="chips">${catList().map((c) => `<button type="button" class="chip-btn" data-act="cat.edit" data-id="${c.id}">${esc(c.emoji)} ${esc(c.name)}</button>`).join('')}</div>${catBox()}<small class="hint">Toca una para cambiar su emoji, su color o dónde cuenta.</small>`)
     + sec('Con quién compartes', `${field('Tu nombre', `<input value="${esc(me())}" maxlength="30" data-change="gx.name">`)}
@@ -2707,7 +2834,7 @@ regChange({
   'eris.radar'(el) { store.setSettings({ erisRadar: el.checked }); },
   'eris.home'(el) { store.setSettings({ erisHome: el.value }); },
   'eris.bills'(el) { store.setSettings({ billsMode: el.value }); reopen(); },
-  'eris.owe'(el) { store.setSettings({ billsOwe: el.checked }); },
+  'er.fund'(el) { store.setSettings({ erisFund: { ...fundCfg(), on: el.checked } }); },
   'er.start'(el) { store.setSettings({ startCasa: startDayOf('casa'), startDay: Number(el.value) }); reopen(); },
   'er.startcasa'(el) { store.setSettings({ startCasa: Number(el.value) }); reopen(); },
   'gx.homename'(el) { const n = cleanName(el.value); if (n) put('homeName', n); },
@@ -2756,7 +2883,7 @@ window.__ticketAsk = (total, shop, bought = '') => {
 // ---------- Lo que usa el resto de la app ----------
 // «Hecho» desde una notificación de pago
 function payDone(tag) { const i = findItem(tag.replace(/^p:/, '')); if (!i || i.done) return false; payOk(i.id); return true; }
-globalThis.__eris = { name: appName, on: eris, add, kinds: KINDS, fuel: () => { const s = status(now()); return s.inc || Object.values(s.tot).some(Boolean) ? `${fuelName()}: ${money(s.fuel)}` : 'Empieza por tu ingreso y tus gastos'; }, paysOn, upcoming, schedule, payDone, pays: boardPays, questions, askBtns, leftText, leftBtns, nameOf, monthName, euros, money };
+globalThis.__eris = { name: appName, on: eris, add, kinds: KINDS, fuel: () => { const s = status(now()); return s.inc || Object.values(s.tot).some(Boolean) ? `${fuelName()}: ${money(s.fuel)}` : 'Empieza por tu ingreso y tus gastos'; }, paysOn, upcoming, schedule, payDone, pays: boardPays, questions, askBtns, leftText, leftBtns, fundText, fundBtns, nameOf, monthName, euros, money };
 globalThis.__catList = () => catList();
 // Lo que el diseño necesita saber de la pantalla en la que estás
 globalThis.__skinBody = () => {
@@ -2765,6 +2892,8 @@ globalThis.__skinBody = () => {
 };
 window.__gpayReconcile = reconcile;
 window.__station = station;
-return { status, itemsOf, budgetsOf, impacts, movesOf, adopt, euros, houseOf };
+// Las piezas de lo personal, para pintar igual la cuenta común (34b_previsto.js)
+const ui = { row, head, meter, btn, ring: erisRing, GRP, SHORT: ERIS_SHORT, eris };
+return { status, itemsOf, budgetsOf, impacts, movesOf, adopt, euros, houseOf, ui };
 })();
 

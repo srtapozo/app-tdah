@@ -100,6 +100,7 @@ reg({
 // «¿Repasamos el presupuesto?» a principios de mes y «¿Has hecho este pago?» el último día
 const askItem = (q) => (q.left
   ? { k: 'dinero', t: globalThis.__eris.leftText(q), w: '', act: 'data-act="nav" data-href="#/gastos/control"', extra: `<div class="ck-ask">${globalThis.__eris.leftBtns(q)}</div>` }
+  : q.bote ? { k: 'dinero', t: globalThis.__eris.fundText(q), w: '', act: 'data-act="nav" data-href="#/gastos/misiones"', extra: `<div class="ck-ask">${globalThis.__eris.fundBtns()}</div>` }
   : q.review
   ? { k: 'dinero', t: `¿Confirmamos el presupuesto de ${globalThis.__eris.monthName(q.key)}?`, w: '', act: 'data-act="nav" data-href="#/gastos/control"', extra: `<div class="ck-ask"><button type="button" class="btn soft sm" data-act="nav" data-href="#/gastos/control">Abrir ${globalThis.__eris.on() ? 'Control' : 'el resumen'}</button></div>` }
   : { k: 'dinero', t: `¿Has hecho este pago? ${globalThis.__eris.nameOf(q.i)}, ${globalThis.__eris.money(q.i.unit)}`, w: '', act: `data-act="pay.edit" data-id="${esc(q.i.id)}"`, extra: `<div class="ck-ask">${globalThis.__eris.askBtns(q.i)}</div>` });
@@ -137,6 +138,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V3.7.0.0', 'La Estación (la cuenta común): ya no son solo facturas. Apunta cualquier pago, presupuesto o ingreso, y se ve como lo personal, por grupos y con lo que queda libre · Presupuesto conjunto: lo que suma lo previsto, o la cantidad que pongáis. A partir de ahí, cuánto pone cada parte: a medias, por porcentaje o según lo que gana cada uno (los sueldos no salen de tu dispositivo) · Lo que se paga una vez al año se va dejando poco a poco · Misiones prioritarias: un bote para tus pagos anuales, con una sola cantidad al mes. Se activa en los Ajustes de Mi dinero · Bitácora: lo tuyo y lo de la Estación, cada uno de su color, y puedes ver solo una parte · Ocio compartido: cada cual pone su valoración y se ven las dos · «Los próximos días con mi gente»: siete días justos, con el nombre de cada temática · En el menú, «Repetir en los próximos días».'],
   ['V3.6.0.0', 'Ocio: valora con 10 estrellas y con medias (7,5); en los Ajustes de Ocio puedes volver a 5 o a enteras, y lo ya valorado se pasa solo · Apunta con quién la viste: si compartes el ocio, a la otra persona también le sale, con tu nombre · Pega un enlace (TMDB, IMDb, Letterboxd, una librería…) y se rellenan los datos que falten y el cartel; si no está en ninguna base, el cartel se guarda en tu lista. También puedes poner una imagen tuya · Al buscar salen más resultados, y puedes añadir el año · «Pelis» pasa a ser «Películas» · «¿La vemos?»: «Ahora no» ya no las aparta un mes. Vuelven al elegir su género, en otra ronda o al día siguiente · Los planes están solo en Mi gente, con los que tenías sueltos en Ocio · Mi gente y Hoy: «Esta semana» es solo lo de esta semana; lo demás va en «Dentro de poco», con cuánto falta.'],
   ['V3.5.0.0', 'Ocio compartido: «¿La vemos?» Cada cual dice qué pelis le apetecen y salen las que os apetecen a los dos, por géneros · La cuenta común se planifica entre los dos, hasta 12 meses, y ya sale el % del sueldo · La compra: cuánto trae cada envase y a cómo sale el kilo, el litro o la unidad · Leer ticket: el botón se bloquea mientras lee · En la Espacial, «Escuadrón» en vez de «Constelación»'],
   ['V3.4.0.0', 'La compra: en «Comprar hoy» escribes directamente lo de hoy, o lo marcas, y la foto de la lista sale con un toque · Si no marcas nada, la foto es de toda la lista · Lo marcado para hoy lo veis los dos si compartís la compra · En la app de Android, la foto se guarda en la galería'],
@@ -351,7 +353,7 @@ regChange({ 'rd.setcat'(el) { const d = el.dataset; if (d.kind === 'notice') sto
 const rdLoad = () => { try { return JSON.parse(localStorage.getItem('tdah.rdSeen')) || {}; } catch { return {}; } };
 function rdState(active) {
   const now = Date.now(), old = rdLoad(), map = {};
-  const keys = [...boardDays(0, 7).flatMap(({ d, items }) => items.filter((i) => !i.done && !i.ref?.done).map((i) => `${rdKey(i)}:${d}`)), ...monthlyPays().filter((p) => !p.done).map((p) => `payment:${p.id}:${p.date}`), ...erisAsks().map((q) => `ask:${q.left ? `left-${q.key}` : q.review ? q.key : q.i.id}`), ...noticeAsks().map((n) => `nq:${n.id}:${n.date}`)];
+  const keys = [...boardDays(0, 7).flatMap(({ d, items }) => items.filter((i) => !i.done && !i.ref?.done).map((i) => `${rdKey(i)}:${d}`)), ...monthlyPays().filter((p) => !p.done).map((p) => `payment:${p.id}:${p.date}`), ...erisAsks().map((q) => `ask:${q.left || q.bote ? `${q.left ? 'left' : 'bote'}-${q.key}` : q.review ? q.key : q.i.id}`), ...noticeAsks().map((n) => `nq:${n.id}:${n.date}`)];
   keys.forEach((k) => { map[k] = old[k] || { t: now }; if (active === 'avisos') map[k].v = 1; });
   try { localStorage.setItem('tdah.rdSeen', JSON.stringify(map)); } catch {}
   return map;

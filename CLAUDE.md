@@ -12,18 +12,7 @@
 - Volver a una versión: `git revert`, o traer los archivos de su etiqueta (`git checkout v2.48.1.0 -- src`), y publicar como versión nueva. Nunca reescribir `main`.
 
 ## Para la próxima versión (apuntado, sin programar)
-Siguiente número: V3.7.
-- **Mi gente y Hoy**: a semana vista, de hoy al mismo día de la semana siguiente (ahora corta en el domingo: `sunday`, `35_gente.js`). «Esta semana» y «Dentro de poco» se juntan en un solo bloque; los cumpleaños con más antelación, en «Más adelante», con su «Ya está» (en Hoy siguen saliendo, con cuánto falta). «Cuando te apetezca» se queda.
-  - Título con el nombre de la temática (ahora es igual en todas), en Hoy y dentro: «Los próximos días con mi gente», «… con la tripulación», «… en mi enredadera» y «… en el ágora». Con «nombres normales», el primero: añadirlos a `MAP` (`07_theme.js`).
-- **El menú**: «Repetir en esta semana» (`repeatHTML`, `23_v_food.js`) va de lunes a domingo: pasarlo a semana vista. Agenda, Avisos, el menú y Mi semana ya van así.
-- **Ocio compartido: una valoración por persona** (confirmado). Ahora hay una sola (`media.rating`) y quien la cambia, la cambia para los dos. Cada cual pone la suya y se ven las dos, con el nombre de quién es; en «Lo mejor valorado» cuenta la propia. La que ya haya vale para los dos hasta que cada uno ponga la suya. Campo nuevo en lo compartido: `SHAPE` y subir `v` en `syncSpace`.
-- **Bitácora (Movimientos)**: lo propio y lo de la Estación, cada uno con su color, para distinguirlos de un vistazo. Ahora solo lo dice una palabra en gris al final (`movesOf`, `sc`, `31_eris.js`). Franja de color a la izquierda y la palabra en el mismo color (nunca solo el color); arriba, la leyenda, que al tocarla deja ver solo una parte. Los ingresos siguen en verde. En las dos formas de pintarla (`bitacoraView` y `erisLog`) y en todas las temáticas. Colores que no sean los de los grupos (`--er-sv` y compañía) y que se lean de día y de noche.
-- **Dinero apartado para los pagos de una vez al año** (propuesta; por confirmar antes de programar): un apartado arriba en Misiones, apagado de serie, que se activa en Ajustes del módulo. «Misiones prioritarias» en la espacial y «Reserva para lo anual» en las demás.
-  - Un solo bote con todos los pagos anuales dentro (los que ya están con `every: 12`; se elige cuáles entran). Calcula cuánto apartar al mes para llegar a cada uno a tiempo y lo enseña en una sola cifra, con un solo «Apartado». Lo guardado cuenta primero para el más cercano.
-  - Al llegar el pago, sale del bote y no del mes: solo cuenta lo que falte. Después, la cuota se vuelve a calcular. Nunca puede contar dos veces (ni al apartar y al pagar, ni en las estadísticas).
-  - «Prioritaria»: va la primera en lo que se aparta cada mes y es la última de la que se propone tirar en un mes en negativo (`shortCard`), avisando de qué pago se queda corto. Sin culpa si un mes no se aparta: se reparte entre los que quedan.
-  - No es lo mismo que «Presupuestos anuales» (`erisAnnual`), que es un tope de gasto para el año.
-  - Por confirmar: un bote para todo o uno por pago, y si entra su parte de los anuales de la Estación.
+Siguiente número: V3.8.
 - **Leer tickets**: vuelve a leer, pero reconoce mal algunos. A la espera de dos tickets de ejemplo; se prueban en el ordenador y no se suben.
 
 ## Quien llega nuevo (otra persona u otro ordenador)
@@ -136,7 +125,7 @@ Siguiente número: V3.7.
 - Una colección nueva: añadirla a `COLLECTIONS` (`02_store.js`). El servidor admite cualquier nombre en minúsculas de hasta 20 letras.
 
 ## Cuadernos, Pareja y compartir (V2.48)
-- Colecciones que viven solo en el espacio, no en los datos de nadie (`MONEY`, `putMoney`): el dinero, `previsto` y `votos`. Una colección o un campo nuevo en lo compartido: añadirlo a `SHAPE` y subir el número de `v` en `syncSpace` (7 desde la V3.6), o quien tenía una versión anterior no lo recibiría nunca.
+- Colecciones que viven solo en el espacio, no en los datos de nadie (`MONEY`, `putMoney`): el dinero, `previsto`, `reparto`, `votos` y `valora`. Una colección o un campo nuevo en lo compartido: añadirlo a `SHAPE` y subir el número de `v` en `syncSpace` (8 desde la V3.7), o quien tenía una versión anterior no lo recibiría nunca.
 - Cuadernos (`33_cuaderno.js`, estilo Notejoy): cuaderno → apartados → notas, los tres con nombre. Colecciones `notebooks` y `sections`; cada nota lleva `nbId` y `secId`. Las notas de antes, sin `nbId`, salen en «Mis notas». Rutas `#/bandeja/cuaderno/<libro>/<nota>`.
 - Se comparte el cuaderno, el apartado o la nota suelta (`shareId`, se hereda hacia dentro: `inScope`, `34_compartido.js`). Las notas del psicólogo (`psi`) no se comparten nunca, tampoco dentro de un cuaderno compartido.
 - Lo compartido se ve solo en su módulo (V2.52), mezclado con lo propio y con la marca «Con …» (`__shared`, `34_compartido.js`): Hogar, La nevera, Ocio, Cuadernos, Mi dinero, Pareja, Agenda, Hoy y Avisos. En Compartido no hay contenido: con quién, qué se comparte, los códigos y, si falta algún módulo por activar, el botón para activarlo.
@@ -168,6 +157,7 @@ Siguiente número: V3.7.
   - El cartel de una página así, o una imagen propia, se guarda en el apunte, en pequeño (`data:image/jpeg`, unos 15 KB; `MINE`, `shrink`), con un tope en total (`full`): los datos van en `localStorage`, que es pequeño. El servidor solo deja pasar las imágenes que ha encontrado él (`sello`). `renew` no toca las propias.
 - Buscar: hasta 20 resultados y, con el año detrás («Título 1999»), también los de ese año (`conAnyo`).
 - **Valoración** (V3.6, `rate`, `26_v_personal.js`): se guarda siempre de 0 a 5 con decimales (7,5 de 10 es 3,75), así vale lo de antes y lo compartido. Cómo se ve lo elige cada persona (`settings.ocio`: `stars` 10 o 5, `half`; de serie, 10 con medias). Si no se toca, no se redondea.
+  - Una por persona (V3.7): la mía, en lo mío, es `media.mia` (no viaja en la ficha); en lo compartido, cada cual tiene su apunte en `valora` (`<id>-o` y `<id>-g`), para que dos a la vez no se pisen. `media.rating` es la de antes: vale para los dos hasta que cada uno ponga la suya, y ya no se escribe. Leer siempre con `rate.mine` y `rate.theirs`.
 - **Con quién** (V3.6, `media.quien`, `withWho`): nombres sueltos, nunca la ficha ni su número. Con quien se comparte va como «@o:Nombre» (quien creó el espacio) o «@g:Nombre» (la otra persona), para que cada cual lea el nombre del otro. Si la vio solo una, a la otra le sale «Vista por …», y valorarla no la mete ahí. El campo `con` no se puede usar: en lo compartido ya es «con quién es».
 - Se dice «Películas», no «Pelis» (V3.6). Por dentro el tipo sigue siendo `peli`.
 - Los planes no están en Ocio (V3.6): solo en Mi gente. Con Mi gente apagado, la pestaña Planes vuelve a salir en Ocio para no perderlos.
@@ -181,7 +171,7 @@ Siguiente número: V3.7.
 ## Mi gente (V2.52, `35_gente.js`)
 - Cada ficha tiene notas (`people.notas`: le gusta, no le gusta, regalo, otra) y aniversario (`anniv`). Salen donde los cumpleaños. No se comparten nunca.
 - Pareja se vincula con una ficha (`settings.gente.parejaPid`): enseña su cumpleaños, el aniversario y cuántas notas hay. Cada persona vincula la suya.
-- «Esta semana» es de hoy al domingo, nada más (V3.6). Lo que viene después y ya se avisa (siete días; cumpleaños y aniversarios, lo elegido en Ajustes) va en «Dentro de poco», con cuánto falta; «Me gustaría» y las propuestas, en «Cuando te apetezca». En Hoy la tarjeta se llama «Con tu gente».
+- «Los próximos días con mi gente» (V3.7, `prox` en `m_names`, un nombre por temática; en Hoy y dentro): a semana vista. Los cumpleaños con más antelación (Ajustes), en «Más adelante», con su «Ya está» y cuánto falta; «Me gustaría» y las propuestas, en «Cuando te apetezca».
 - Recordatorios de la gente (V2.56, `askRow`): todos iguales, con «Ya está 💛» (con fecha, de cada semana, cosas que tener presentes, cumpleaños y aniversarios). En un cumpleaños, antes de su día solo descansa: ese día vuelve (`people.ok`).
 - Planes con amigos (`35c_amigos.js`): «Planes con amigos» en la clásica, «Salidas de la tripulación» en la espacial y «Tardes en el jardín» en el Jardín. En Mi gente es solo un botón (V2.55); dentro (`#/gente/amigos`) hay tres apartados: sacar un plan, ideas y ya hechos, con quién. Las ideas van en `ideas`; un plan es un `plans` con `amigos: true` y `con` (las personas). La pareja vinculada no sale en el sorteo.
 - Aquí van también los planes sueltos, los de Ocio de antes (V3.6, `loose`; sin `amigos` ni `pair`), y los que comparten conmigo, con su casilla (`__planRow`). Un plan nuevo es de amigos (privado) salvo que se marque «Que lo vea también …», que lo guarda suelto: esos sí viajan con el ocio.
@@ -221,10 +211,19 @@ Siguiente número: V3.7.
 - Mes en negativo (`shortCard`): lo primero es decir si tirando de misiones se llega a todo el mes. Solo las propias y en euros; nunca las compartidas. Lo sacado entra como ingreso con `pull`: si se borra, vuelve a su misión.
 - Sobrante (`leftInfo`): se pregunta los primeros 15 días del mes siguiente, en Mi dinero y en Avisos. La respuesta se guarda en `erisLeft`.
 
-- Estación compartida (V3.5, `34b_previsto.js`, `m_previsto`): lo previsto en la cuenta común, hasta 12 meses. Lo ven y lo cambian los dos. `previsto`: ingreso (`in`), factura (`bill`) o presupuesto (`pot`), con `from`, `to`, `every` (1 o 12), `ov` (un mes), `steps` (desde un mes) y `off`.
-  - Lo de verdad sigue en `bills` y `contrib`. «Ya está» lo apunta allí con `pid`; lo que se llama igual también cuenta como llegado. Así nada suma dos veces. En los meses pasados no se enseña lo que no se confirmó.
-  - Lo que una persona tiene previsto ingresar cuenta en su Control (`myPlan`, `houseOf`).
-  - El sueldo y el % no salen del dispositivo (`shareMoney`): solo viaja el importe.
+- **Misiones prioritarias** («Reserva para lo anual» fuera de la espacial; V3.7, `fundRows`, `fundAt`, `31_eris.js`): un solo bote para los pagos con `every: 12`. Apagado de serie, en Ajustes del módulo (`erisFund`: `on`, `no`). Un bote y no uno por pago, para que sea una cantidad y un toque al mes.
+  - Lo apartado sigue en `erisReserve`, con `b: 1` (`m: ''` si no sale de ningún mes). `status` ya lo descuenta cuando llega el pago, así que nunca cuenta dos veces; los meses que vienen cuentan lo que se irá apartando. Apartar no sale en la Bitácora: el gasto es el pago.
+  - Si un mes no se aparta, se reparte entre los que quedan. Si el pago costó menos, lo que sobra pasa al del año siguiente (`savedFor`). Lo de un pago que ya no está queda «sin destino» y se reparte o se devuelve. Apagarlo no borra lo guardado.
+  - Es lo último de lo que se propone tirar en un mes en negativo (`lastResort`). Entra la parte de los anuales de casa solo si lo de casa se descuenta por partes (`homeMode` `parte`): en la cuenta común ya van en el reparto.
+  - No es lo mismo que «Presupuestos anuales» (`erisAnnual`), que es un tope para el año.
+- **Bitácora** (V3.7): lo mío y lo de la Estación, cada uno con su color (`--sc-personal`, `--sc-casa`) y siempre con la palabra al lado. La leyenda filtra (`logSc`). Solo sale si hay algo de los dos.
+- **La cuenta común** (V3.5; rehecha en la V3.7, `34b_previsto.js`, `m_previsto`): cualquier pago, no solo facturas. Se ve como Control, con las mismas piezas (`m_eris.ui`): si cambia lo personal, cambia aquí. Hasta 12 meses; lo ven y lo cambian los dos.
+  - `previsto`: ingreso (`in`), pago (`bill`) o presupuesto (`pot`), con `g` (dónde cuenta: `sv`, `art`, `esc`, `deu`), `day`, `from`, `to`, `every` (1 o 12), `at` (mes en que se apuntó), `ov` (un mes), `steps` (desde un mes) y `off`.
+  - Lo de verdad sigue en `bills` y `contrib`. «Hecho» lo apunta allí con `pid`; lo que se llama igual también cuenta como llegado. Así nada suma dos veces. En los meses pasados no se enseña lo que no se confirmó.
+  - **Presupuesto conjunto** (`budget`): lo que suman los pagos y presupuestos previstos, o una cantidad puesta a mano. De ahí sale cuánto pone cada parte (`reparto`, un solo registro: a medias o por porcentaje; «según lo que gana cada uno» se guarda como porcentaje). Un % del sueldo suelto no servía: no decía si llegaba.
+  - Con reparto, lo anual se va dejando mes a mes (`yearly`), y lo que alguien paga directamente ya cuenta como puesto.
+  - Lo que me toca ingresar cuenta en mi Control (`mine`, `myPlan`, `houseOf`).
+  - Los sueldos no salen del dispositivo (`shareMoney.sal`): solo viajan el porcentaje y los importes.
 
 ## Avisos, Salud y La nevera (V2.51)
 - Radar y Avisos: el dinero nunca va en «Todo», en las tres temáticas (V2.54.1): mezclado, confirmar pagos agobiaba. Tiene su propio botón, junto a «Todo», y no se combina con las demás categorías. Su número (`toConfirm`) cuenta solo lo que hay que confirmar ya. En Ajustes, cada persona elige si además salen las otras categorías, varias a la vez (marcarlas todas es «Todo»), o solo esos dos botones (`rdMode`). Lo marcado se recuerda en cada dispositivo.

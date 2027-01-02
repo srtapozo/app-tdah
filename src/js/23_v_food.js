@@ -839,9 +839,11 @@ function repeatHTML(i, k) {
     const ws = weekStart(d), has = menuRec(ws).days?.[diffDays(ws, d)]?.[k]?.name;
     return d === cur ? `<span class="rp on">${label}</span>` : `<label class="rp" title="${has ? esc(has) : 'Libre'}"><input type="checkbox" name="d" value="${d}">${label}${has ? '•' : ''}</label>`;
   };
-  const week = 'LMXJVSD'.split('').map((l, n) => box(addDays(ui.ws, n), l)).join('');
-  const next = Array.from({ length: 35 }, (_, n) => { const d = addDays(ui.ws, n + 7); return box(d, Number(d.slice(8))); }).join('');
-  return `<p class="label">Repetir en esta semana</p><div class="rp-grid">${week}</div>
+  // A semana vista, como el menú: ocho días. Las otras cinco semanas, en su calendario de lunes a domingo
+  const view = menuDates().includes(cur) ? menuDates() : Array.from({ length: 8 }, (_, n) => addDays(cur, n)), from = addDays(view[7], 1), mon = weekStart(from);
+  const week = view.map((d) => box(d, `<small>${m_utils.DAYS_LETTER[weekday(d)]}</small>${Number(d.slice(8))}`)).join('');
+  const next = Array.from({ length: 42 }, (_, n) => { const d = addDays(mon, n); return d < from ? '<span></span>' : box(d, Number(d.slice(8))); }).join('');
+  return `<p class="label">Repetir en los próximos días</p><div class="rp-grid rp-8">${week}</div>
     <details><summary>Otras fechas (próximas 5 semanas)</summary><div class="rp-grid">${'LMXJVSD'.split('').map((l) => `<small>${l}</small>`).join('')}${next}</div></details>
     <label class="check-line"><input type="checkbox" name="frz"> <span>Lo cocino una vez y congelo (las repeticiones no suman a la compra)</span></label>
     <label class="check-line"><input type="checkbox" name="over"> <span>Sustituir los platos que ya haya (•)</span></label>`;

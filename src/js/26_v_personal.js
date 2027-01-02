@@ -112,12 +112,26 @@ const rate = {
   of(v, c = rate.cfg()) { const s = c.half ? 2 : 1; return Math.min(c.stars, Math.round((Number(v) || 0) / 5 * c.stars * s) / s); },
   save: (n) => Math.round(Number(n) / rate.cfg().stars * 5 * 1000) / 1000,
   say: (n) => String(n).replace('.', ','),
+  // Una por persona (V3.7). La mía, en lo mío, es `mia` y no viaja en la ficha; en lo compartido, cada cual tiene su apunte en `valora`
+  // («<id>-o», quien creó el espacio; «<id>-g», la otra persona). `rating` es la de antes: vale para los dos hasta que cada uno ponga la suya.
+  place(m) { const X = m_share, sid = m?.sp, own = X.spaces().filter((x) => x.role === 'owner' && x.leisure), sp = sid ? X.spaceById(sid) : own.length === 1 ? own[0] : null; return sp ? { sid: sp.sid, me: sp.role === 'owner' ? 'o' : 'g', you: sp.role === 'owner' ? 'g' : 'o', can: sp.role !== 'reader', con: X.whoOf(sp.sid) } : null; },
+  noted(sp, id, r) { const x = sp && m_share.recOf(sp.sid, 'valora', `${id}-${r}`); return x && !x.deleted ? Number(x.n) || 0 : null; },
+  mine(m) { const sp = rate.place(m); return Number((m.sp ? null : m.mia) ?? rate.noted(sp, m.id, sp?.me) ?? m.rating) || 0; },
+  theirs(m) { const sp = rate.place(m); return sp ? Number(rate.noted(sp, m.id, sp.you) ?? m.rating) || 0 : 0; },
+  put(m, n) { const sp = rate.place(m); if (sp?.can && rate.noted(sp, m.id, sp.me) !== n) m_share.putMoney(sp.sid, 'valora', `${m.id}-${sp.me}`, { n }); },
+  // Lo que ya había valorado antes de compartir, para que la otra persona lo vea
+  publish() { const own = m_share.spaces().filter((x) => x.role === 'owner' && x.leisure); if (own.length === 1) store.all('media', (m) => m.mia != null && rate.noted({ sid: own[0].sid }, m.id, 'o') !== Number(m.mia)).slice(0, 25).forEach((m) => rate.put(m, Number(m.mia) || 0)); },
+  // Si los dos coinciden porque aún es la de antes, sale una sola vez
+  both(m) {
+    const a = rate.mine(m), b = rate.theirs(m), sp = rate.place(m); if (sp && !sp.can) return [...new Set([b, a])].map(rate.line).filter(Boolean).join(' · ');
+    const same = sp && rate.noted(sp, m.id, 'o') == null && rate.noted(sp, m.id, 'g') == null && m.mia == null; return same ? rate.line(a) : [rate.line(a), b ? `${esc(sp.con)} ${rate.line(b)}` : ''].filter(Boolean).join(' · ');
+  },
   line: (v) => (Number(v) > 0 ? `<span class="rt" role="img" aria-label="Valoración: ${rate.say(rate.of(v))} de ${rate.cfg().stars}">★ ${rate.say(rate.of(v))}<small>/${rate.cfg().stars}</small></span>` : ''),
-  field(v) {
-    const c = rate.cfg(), n = rate.of(v);
-    return `<div class="rt-f" data-rt>${field('Valoración', `<div class="rt-row"><button type="button" class="icon-btn" data-rt-d="-1" aria-label="Quitar ${c.half ? 'media estrella' : 'una estrella'}">−</button>
+  field(m) {
+    const c = rate.cfg(), n = rate.of(m ? rate.mine(m) : 0), sp = rate.place(m), b = m ? rate.theirs(m) : 0;
+    return `<div class="rt-f" data-rt>${field('Tu valoración', `<div class="rt-row"><button type="button" class="icon-btn" data-rt-d="-1" aria-label="Quitar ${c.half ? 'media estrella' : 'una estrella'}">−</button>
       <span class="rt-stars" style="--n:${n};--t:${c.stars}"><i></i><b></b><input type="range" name="rating" min="0" max="${c.stars}" step="${rate.step()}" value="${n}" aria-label="Valoración" aria-valuetext="${n ? `${rate.say(n)} de ${c.stars}` : 'Sin valorar'}"></span>
-      <button type="button" class="icon-btn" data-rt-d="1" aria-label="Añadir ${c.half ? 'media estrella' : 'una estrella'}">+</button></div><output class="rt-out">${n ? `<strong>${rate.say(n)}</strong> de ${c.stars}` : 'Sin valorar'}</output>`)}</div>`;
+      <button type="button" class="icon-btn" data-rt-d="1" aria-label="Añadir ${c.half ? 'media estrella' : 'una estrella'}">+</button></div><output class="rt-out">${n ? `<strong>${rate.say(n)}</strong> de ${c.stars}` : 'Sin valorar'}</output>`, sp ? `${b ? `${esc(sp.con)}: ${rate.line(b)}. ` : ''}Cada cual pone la suya.` : '')}</div>`;
   },
   bind(form) {
     const box = form.querySelector('[data-rt]'); if (!box) return;
@@ -233,7 +247,7 @@ function mediaEditor(m = null, into = null) {
       <div class="ocio-platform">${field('Plataforma', chips('platform', platformsNow().map((x) => ({ v: x, l: esc(x) })), v.type === 'juego' ? '' : v.platform || '') + '<input name="platformOther" maxlength="30" placeholder="Otra plataforma" autocomplete="off">')}</div></div>
       ${m ? `<div class="hint-card calm" id="ocio-prev">${mediaLines(m).map((x) => esc(x)).join('<br>') || 'Rellena total, inicio y avance para ver la previsión.'}</div>` : ''}
       ${withWho.field(m, into)}
-      ${rate.field(v.rating)}
+      ${rate.field(m || (into ? { sp: into.sid } : null))}
       ${field('Notas', `<input name="notes" value="${esc(v.notes || '')}" placeholder="Por dónde voy, quién me lo recomendó…">`)}`,
     footer: m ? '<button type="button" class="btn ghost danger-text" data-act="media.del">Quitar</button>' : '',
     onAction(act) { if (act === 'media.del') { if (into) into.del(); else store.del('media', m.id); closeSheet(); return true; } return false; },
@@ -261,13 +275,15 @@ function mediaEditor(m = null, into = null) {
       const platform = game ? clean(o.consolaOther) || o.consola || '' : book || where === 'cine' ? '' : clean(o.platformOther) || o.platform || '';
       const justDone = o.status === 'visto' && m?.status !== 'visto';
       const gen = m_fichas.gens([].concat(o.gen || [])), seen = !book && !game;
+      const was = m ? rate.mine(m) : 0, nota = ratingOf(o.rating, was), voted = !m ? nota > 0 : nota !== was, id = m?.id || uid();
       (into ? into.save : (r) => store.put('media', r))({
-        ...(m || {}), ...(seen && (gen.length || Array.isArray(m?.gen) || ficha.known()) ? { gen, genMine: ficha.genMine() } : m?.gen ? { gen: null, genMine: false } : {}), type: o.type || 'serie', title: o.title, status: o.status || 'pendiente', rating: ratingOf(o.rating, m?.rating), notes: o.notes, quien: withWho.read(o, m, into),
+        ...(m || {}), id, ...(voted && !into ? { mia: nota } : {}), ...(seen && (gen.length || Array.isArray(m?.gen) || ficha.known()) ? { gen, genMine: ficha.genMine() } : m?.gen ? { gen: null, genMine: false } : {}), type: o.type || 'serie', title: o.title, status: o.status || 'pendiente', rating: Number(m?.rating) || 0, notes: o.notes, quien: withWho.read(o, m, into),
         where: where || (platform && !game ? 'casa' : ''), platform,
         ...(m ? { author: '', src: '', temp: 0, fd: '' } : {}), ...ficha.data(), ...(book ? { author: String(o.author || '').trim() } : {}),
         startDate: o.startDate || null, endDate: o.endDate || (justDone ? today() : null),
         total: game ? num(o.totalG) || '' : book ? num(o.totalP) || '' : num(o.totalH) / 60 || '', used: game ? num(o.usedG) || '' : book ? num(o.usedP) || '' : num(o.usedH) / 60 || '',
       });
+      if (voted) rate.put({ id, ...(into ? { sp: into.sid } : {}) }, nota);
     },
   });
 }
@@ -326,7 +342,7 @@ function leisureStats() {
   for (const m of seen) if (m.platform) (byPlat[m.platform] ||= []).push(m);
   const plats = Object.entries(byPlat).sort((a, b) => b[1].length - a[1].length);
   const unused = platformsNow().filter((x) => !byPlat[x] && all.some((m) => m.platform === x));
-  const best = done.filter((m) => m.rating >= 4).sort((a, b) => b.rating - a.rating).slice(0, 5);
+  const best = done.map((m) => ({ m, n: rate.mine(m) })).filter((x) => x.n >= 4).sort((a, b) => b.n - a.n).slice(0, 5);
   const count = (t) => done.filter((m) => m.type === t);
   const sec = (t, body) => `<section class="block"><h3 class="section-title">${t}</h3>${body}</section>`;
   const none = (t) => `<p class="muted small">${t}</p>`;
@@ -338,7 +354,7 @@ function leisureStats() {
     ${sec('Plataformas', plats.length ? `<div class="list">${plats.map(([n, l]) => bar(n, l, plats[0][1].length)).join('')}</div>` : none('Elige la plataforma al apuntar una serie, una película o un anime.'))}
     ${played.some((m) => m.platform) ? sec('Dónde juegas', `<div class="list">${Object.entries(played.filter((m) => m.platform).reduce((a, m) => { (a[m.platform] ||= []).push(m); return a; }, {})).sort((a, b) => b[1].length - a[1].length).map(([n, l]) => `<div class="row"><span class="row-main">${esc(n)}</span><strong>${l.length} · ${f1n(l.reduce((a, m) => a + num(m.used), 0))} h</strong></div>`).join('')}</div>`) : ''}
     ${plats.length && unused.length ? none(`Sin usar en este periodo: ${esc(unused.join(', '))}.`) : ''}
-    ${sec('Lo mejor valorado', best.length ? `<div class="list">${best.map((m) => `<div class="row"><span class="row-main">${MTYPE[m.type].split(' ')[0]} ${esc(m.title)}</span>${rate.line(m.rating)}</div>`).join('')}</div>` : none(`Aún no hay nada con ${rate.cfg().stars === 10 ? '8 estrellas' : '4 estrellas'} o más en este periodo.`))}
+    ${sec('Lo mejor valorado', best.length ? `<div class="list">${best.map(({ m, n }) => `<div class="row"><span class="row-main">${MTYPE[m.type].split(' ')[0]} ${esc(m.title)}</span>${rate.line(n)}</div>`).join('')}</div>` : none(`Aún no hay nada con ${rate.cfg().stars === 10 ? '8 estrellas' : '4 estrellas'} o más en este periodo.`))}
     ${none('Los minutos, páginas y horas cuentan en la fecha en que terminas cada título; lo que está en curso suma en el periodo actual.')}`;
 }
 reg({
@@ -355,7 +371,7 @@ const Leisure = {
   render({ params }) {
     const tab = params[0] || 'cultura';
     let body = '';
-    setTimeout(m_fichas.renew, 1500);
+    setTimeout(() => { m_fichas.renew(); rate.publish(); }, 1500);
     // Los planes están en Mi gente. Solo si ese módulo está apagado se quedan aquí, para que nadie los pierda de vista
     const noPeople = !globalThis.__modOn('gente');
     if (tab === 'planes' && !noPeople) { setTimeout(() => { if (/^#\/ocio\/planes/.test(location.hash)) location.replace('#/gente/amigos'); }, 0); return ''; }
@@ -381,7 +397,7 @@ const Leisure = {
           return `<h3 class="section-title">${l} <span class="muted small">(${list.length})</span></h3>
           ${list.length ? `<div class="list">${list.map((m) => `<div class="row media-row">${m_fichas.cover(m)}
             <button class="row-main" ${m.sp ? (m.can ? `data-act="sh.item2" ${X.at(m, 'media')}` : 'disabled') : `data-act="media.edit" data-id="${m.id}"`}><span class="row-title">${esc(m.title)}</span>
-            <span class="row-meta">${m.sp ? `${X.tag(m)} · ` : ''}${m_fichas.byline(m) || MTYPE[m.type].split(' ')[1]}${withWho.text(m) ? ` · ${esc(withWho.text(m))}` : ''}${m.rating ? ` · ${rate.line(m.rating)}` : ''}${m.notes ? ` · ${esc(m.notes)}` : ''}</span></button>
+            <span class="row-meta">${m.sp ? `${X.tag(m)} · ` : ''}${m_fichas.byline(m) || MTYPE[m.type].split(' ')[1]}${withWho.text(m) ? ` · ${esc(withWho.text(m))}` : ''}${rate.both(m) ? ` · ${rate.both(m)}` : ''}${m.notes ? ` · ${esc(m.notes)}` : ''}</span></button>
             ${k !== 'visto' && (!m.sp || m.can) ? `<button class="btn ghost sm" ${m.sp ? `data-act="sh.mnext" ${X.at(m)}` : `data-act="media.next" data-id="${m.id}"`}>${k === 'pendiente' ? '▶ Empezar' : '✓ Terminar'}</button>` : ''}</div>`).join('')}</div>` : ''}`;
         }).join('')}`;
     }

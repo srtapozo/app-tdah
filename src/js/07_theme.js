@@ -106,6 +106,7 @@ const N = {
   mensajitos: ['Mensajitos', 'Frecuencia Corazón', 'Flores prensadas', 'Flechas de Eros'],
   donde: ['¿Dónde puse…?', 'Baliza', 'El escondite de la ardilla', 'Los cien ojos de Argos'],
   amigos: ['Planes con amigos', 'Salidas de la tripulación', 'Tardes en el jardín', 'Los argonautas'],
+  prox: ['Los próximos días con mi gente', 'Los próximos días con la tripulación', 'Los próximos días en mi enredadera', 'Los próximos días en el ágora'],
   hitos: ['Hitos', 'Hitos de la misión', 'Hitos en flor', 'Nuestra epopeya'],
   circulos: ['Círculos', 'Escuadrones', 'Ramos', 'Las polis'], circulo: ['Círculo', 'Escuadrón', 'Ramo', 'Polis'],
 };

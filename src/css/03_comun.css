@@ -196,7 +196,7 @@ body:not(.eris-space) .shop-nb .row.hoy-row { padding-left:0; padding-right:0; }
 /* ---------- Lo previsto en la Estación (V3.5) ---------- */
 .pv-wait { border-style:dashed; } .pv-wait .row-title { font-weight:500; }
 .pv-det summary { min-height:44px; display:flex; align-items:center; cursor:pointer; font-size:var(--t2); }
-.pv-pct { margin:4px 0 8px; } .pv-pct summary { min-height:44px; display:flex; align-items:center; cursor:pointer; font-size:var(--t2); color:var(--primary); }
+.pv-nav { margin:8px 0 12px; } .pv-p { color:var(--muted); font-weight:500; margin-left:4px; } .pv-split .label { margin:12px 0 6px; } .pv-adds { margin-top:18px; }
 .pv-top > .btn.wide { margin-top:10px; }
 
 /* ---------- ¿La vemos? (V3.5) ---------- */
@@ -237,3 +237,15 @@ body:not(.eris-space) .shop-nb .row.hoy-row { padding-left:0; padding-right:0; }
 .tk-same { display:flex; align-items:center; gap:8px; min-height:44px; } .tk-row .tk-same input { width:20px; height:20px; flex:none; }
 .pr-row { flex-wrap:wrap; } .pr-row .row-main { flex:1 1 130px; } .pr-row > .icon-btn { margin-left:auto; }
 .add-one .add-more > div { display:grid; grid-template-columns:1fr 1fr; gap:8px; } .add-one .add-more .env { grid-column:1/-1; } .add-one .add-more :is(.xs-input,.sm-input) { width:100%; max-width:none; min-width:0; }
+
+/* Mi dinero: lo mío y lo de la Estación, cada uno de su color (V3.7) */
+body { --sc-personal:#6350c4; --sc-casa:#b4490f; }
+body:is(.theme-noche,.theme-contraste,.eris-space,.theme-griega-noche,.theme-jardin-noche,.vid-noche) { --sc-personal:#b6a8ff; --sc-casa:#ffab7a; }
+.sc-personal { --sc:var(--sc-personal); } .sc-casa { --sc:var(--sc-casa); }
+.row.er-sc { border-left:6px solid var(--sc) !important; } .er-sct { color:var(--sc); font-weight:600; }
+.er-dot { display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--sc); margin-right:7px; flex:none; } .chip-btn.on .er-dot { box-shadow:0 0 0 2px var(--surface); }
+.er-scs { margin:0 0 12px; }
+/* Misiones prioritarias: un bote para los pagos anuales */
+.er-year-box { border-top:5px solid var(--er-mis); } .er-fund-top { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:4px 0 8px; } .er-fund-top > div { display:grid; } .er-fund-top b { font-size:var(--t5); line-height:1.2; }
+.er-year { margin:14px 0 0; } .er-year .er-budget-top { width:100%; min-height:32px; } .er-year p { margin:4px 0 0; }
+.er-year-box > .quick-row { margin-top:16px; } .er-year-box > .er-head { margin-top:0; }
