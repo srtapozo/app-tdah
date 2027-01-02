@@ -13,11 +13,17 @@
 
 ## Para la próxima versión (apuntado, sin programar)
 Siguiente número: V3.5. Apuntado el 2-ene-2027:
-1. **Estación compartida: planificar hasta 12 meses**, como «Preparar próximos meses» en Control. Ahora lo compartido (`moneyView`, `34_compartido.js`) solo apunta facturas e ingresos mes a mes, y «Presupuesto de casa» (`homeBudget`, `31_eris.js`) es solo de quien lo lleva. En todas las temáticas. Por confirmar: si lo planificado lo ven y lo cambian los dos (propuesta: sí; con código de lector, solo ver).
+1. **Estación compartida: planificar hasta 12 meses**, como «Preparar próximos meses» en Control. Ahora lo compartido (`moneyView`, `34_compartido.js`) solo apunta facturas e ingresos mes a mes, y «Presupuesto de casa» (`homeBudget`, `31_eris.js`) es solo de quien lo lleva. En todas las temáticas. Lo planificado lo ven y lo cambian los dos (con código de lector, solo ver).
 2. **Estación, «Mi ingreso a la cuenta» con «% de mi sueldo»: no salen el sueldo ni el %.** Fallo encontrado: en `sh.contrib` (`34_compartido.js`) hay un `+ +` de más delante de `field(…)`, que convierte los dos campos en `NaN`. El sueldo y el % no salen nunca del dispositivo: solo se comparte el importe.
 3. **Compra: tamaño del envase, aparte de la cantidad** (500 g, 1 L, 6 uds) y precio por kilo, litro o unidad, para saber dónde es más barato. Ahora `prodmem.prices` guarda un solo precio por supermercado y «Más barato» compara el precio a secas, sin saber cuánto trae. Enseñarlo como en las etiquetas del súper (€/kg, €/L, €/ud), comparar solo lo comparable y que lo ya apuntado sin tamaño siga valiendo. Si el ticket dice el tamaño («1KG»), cogerlo de ahí. También en lo compartido.
 4. **Leer ticket: «Leer» en gris y bloqueado mientras lee**, con «Leyendo…» en el propio botón; si falla, vuelve a estar disponible. Ahora los toques de más no hacen nada (`busy`, `ticketStart`), pero no se nota.
 5. **Solo en la Espacial: «Constelación» pasa a «Escuadrón»** (y «Constelaciones», a «Escuadrones»): `circulos` y `circulo` en `07_theme.js`. Ojo con el género: `fem()` en `35a_circulos.js` lo trata como femenino. Las demás temáticas no cambian.
+6. **Ocio compartido: elegir peli entre los dos** («un Tinder de películas», pero sin usar ese nombre en la app). Con las pelis pendientes que hay en lo compartido: cada persona las va pasando, una a una, y dice si le apetece o no; salen las que apetecen a los dos y se elige cuál se ve. Antes se puede elegir género (acción, comedia, romcom = romance y comedia a la vez, terror…). En todas las temáticas.
+   - Cada cual vota en su móvil y cuando pueda. Lo que no apetece no se enseña nunca a la otra persona: solo las coincidencias. Se puede deslizar o usar botones.
+   - Propuesto, sin comentar todavía: un «ahora no» descansa un mes y vuelve solo, sin que nadie lo pida; botón «Elegid por nosotros» que saca una al azar entre las coincidencias; nombre «¿La vemos?»; con series y animes, como opción.
+   - Falta ahora: el género no se guarda. TMDB lo da, pero hay que pedirlo en `/api/fichas` (servidor nuevo, cf-2.6) y guardarlo en `media`; en lo apuntado a mano, poder ponerlo. Lo ya apuntado con ficha (`src`) se completa solo.
+   - Falta ahora: quien entra con código añade pelis con una hoja sencilla (`sh.item2`, `KINDS.media`), sin buscar cartel ni datos. Tiene que poder buscarlas igual que quien creó el espacio.
+   - El voto, por persona (`o` y `g`, como en `plans.rate`), dentro de lo compartido. Con código de lector, solo mirar.
 
 ## Quien llega nuevo (otra persona u otro ordenador)
 - Hace falta Git y Node 24, nada más. Clonar `https://github.com/srtapozo/app-tdah.git` en una carpeta propia y abrir **esa carpeta** como proyecto: así estas notas se leen solas en cada sesión.
