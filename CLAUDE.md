@@ -13,7 +13,15 @@
 
 ## Para la próxima versión (apuntado, sin programar)
 Siguiente número: V3.8.
-- **Leer tickets**: vuelve a leer, pero reconoce mal algunos. A la espera de dos tickets de ejemplo; se prueban en el ordenador y no se suben.
+- **Leer tickets** (V3.8; estudiado el 2-ene-2027 con dos tickets arrugados de Mercadona, que no se suben). Hoy: de uno no sale nada y del otro, tres productos de diez. La culpa es de las sombras y arrugas, y de los renglones torcidos: el precio queda casi un renglón por encima de su nombre. Con esta receta, probada fuera de la app, salen los doce productos y cuadran los dos totales:
+  - Limpiar la foto antes de leerla: umbral local (Sauvola con imagen integral; lado largo 2576, radio 0,025 del ancho, k 0,2), no solo contraste.
+  - Encadenar las letras hacia la derecha para encontrar cada trozo de renglón y su pendiente, quitar manchas y código de barras, y unir cada nombre con su precio siguiendo esa pendiente.
+  - Componer una hoja nueva con los renglones rectos y a la misma altura (38 px; lo que va a doble altura, ensanchado) y leer esa hoja como un solo bloque (`tessedit_pageseg_mode` 6).
+  - Cuatro pasadas (en blanco y negro y en gris, con más y menos margen). Con los precios dudosos, los que sumen el total, que sale varias veces en el ticket. Si no cuadra, decirlo y señalar la fila dudosa, nunca inventar.
+  - La forma de leer de ahora se queda para capturas y tickets lisos (Dia): gana la que cuadre. Tarda más: que se vea por dónde va.
+- **Aportar al bote, cada mes** (Estación, «Ahorro en común»): en «Aportar al bote», si es una vez o cada mes, y qué día. Ese día pregunta si se han hecho los ingresos, persona por persona («Ya está», «Todavía no»: vuelve al día siguiente). Al decir que sí queda apuntado en el bote, y a la otra persona ya no le pregunta por ese. La parte propia cuenta como prevista en Control, igual que ahora lo ya aportado.
+  - Entendido así, a la espera de que lo confirme: la misma pregunta vale para lo que cada parte ingresa en la cuenta común (`reparto`, `contrib`), que hoy no tiene día: habría que pedirlo también ahí.
+- **La Estación, al poner pagos y hacer previsiones**: el mensaje llegó cortado («me gustaría que a la hora de poner pagos, hacer previsiones, etc, se…»). Falta saber el final: no suponerlo.
 
 ## Quien llega nuevo (otra persona u otro ordenador)
 - Hace falta Git y Node 24, nada más. Clonar `https://github.com/srtapozo/app-tdah.git` en una carpeta propia y abrir **esa carpeta** como proyecto: así estas notas se leen solas en cada sesión.
