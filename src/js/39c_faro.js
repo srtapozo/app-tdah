@@ -35,7 +35,7 @@ const TOURS = {
     { r: 'salud', t: 'Cuando suene, márcala', d: MOVIL ? 'Desde el aviso, el widget o aquí. Comprueba también que tu móvil deja sonar los avisos.' : 'Desde el aviso o aquí. Al marcarla, deja de avisarte.', extra: MOVIL && ['av.open', 'Comprobarlo'] }] },
   compra: { n: 'La compra y la despensa', mod: 'cocina', p: [
     { r: 'cocina/compra', s: '#shop-in', t: 'Escribe lo que falta', d: 'Se ordena solo por secciones. Con la ✕ lo quitas.' },
-    { r: 'cocina/compra', s: '#view .shop-tabs', t: 'Para el día de la compra', d: '«Comprar hoy» hace una lista para llevar. «Subir ticket» lo apunta todo de una foto.' },
+    { r: 'cocina/compra', s: '#view .shop-tabs', t: 'Para el día de la compra', d: 'En «Comprar hoy» escribes o marcas lo de hoy y te lo saco en foto. «Subir ticket» lo apunta todo de una foto.' },
     { r: 'cocina/compra', s: A('food.tab', 'despensa'), t: 'Lo comprado pasa a la despensa', d: 'Cuando algo se acabe, te pregunto si lo vuelves a comprar.' }] },
   compartir: { n: 'Compartir con alguien', p: [
     { r: 'compartido', s: A('sh.new'), t: 'Crea un espacio y pasa el código', d: 'Tú eliges qué se comparte: la compra, la casa, los planes…' },

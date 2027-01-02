@@ -264,7 +264,10 @@ function pantryTab() {
     ${pantryStats()}`;
 }
 
-function ticketCanvas(list) {
+// Una sección que no existe (datos antiguos o de otra persona) cuenta como «Otros»: antes ese producto no salía ni en la lista ni en la foto
+const secOf = (x) => (SECTIONS.some((s) => s.id === x.section) ? x.section : 'otros');
+const bySec = (list) => SECTIONS.map((sec) => ({ l: sec.l, items: list.filter((x) => secOf(x) === sec.id).sort((a, b) => String(a.name).localeCompare(String(b.name), 'es')) })).filter((g) => g.items.length);
+function ticketCanvas(list, head) {
   const W = 720, P = 48, F = 'ui-monospace, Menlo, Consolas, "Courier New", monospace';
   const m = document.createElement('canvas').getContext('2d');
   const wrap = (t, w, font) => { m.font = font; const out = []; let l = ''; for (let word of String(t).split(/\s+/)) {
@@ -274,12 +277,11 @@ function ticketCanvas(list) {
   const text = (t, size, o = {}) => ops.push({ t, y, x: o.x ?? (o.center ? W / 2 : P), a: o.center ? 'center' : o.right ? 'right' : 'left', f: `${o.b ? 'bold ' : ''}${size}px ${F}` });
   const rule = () => { ops.push({ rule: y }); y += 40; };
   text('LA NEVERA', 46, { center: true, b: true }); y += 46;
-  text('Comprar hoy', 30, { center: true }); y += 38;
+  text(head, 30, { center: true }); y += 38;
   text(fmtDate(today()), 24, { center: true }); y += 34; rule();
-  const groups = SECTIONS.map((sec) => ({ l: sec.l, items: list.filter((x) => (x.section || 'otros') === sec.id) })).filter((g) => g.items.length);
-  for (const g of groups) {
+  for (const g of bySec(list)) {
     text(g.l.toUpperCase(), 24, { b: true }); y += 40;
-    for (const it of g.items.sort((a, b) => a.name.localeCompare(b.name, 'es'))) {
+    for (const it of g.items) {
       const price = num(it.price) ? fmtMoney(num(it.price)) : '';
       const lines = wrap(`${it.name}${it.qty ? ` x ${it.qty}` : ''}`, W - P * 2 - 46 - (price ? 150 : 0), `30px ${F}`);
       ops.push({ box: y - 23 });
@@ -292,8 +294,9 @@ function ticketCanvas(list) {
   const total = list.reduce((a, x) => a + num(x.price), 0);
   text(plural(list.length, 'producto', 'productos'), 26); if (total) text(`Aprox. ${fmtMoney(total)}`, 30, { x: W - P, right: true, b: true }); y += 56;
   text('¡Buena compra!', 26, { center: true }); y += 50;
-  const c = document.createElement('canvas'); c.width = W; c.height = y;
-  const x = c.getContext('2d');
+  // Una lista larguísima se encoge un poco: hay móviles que no pintan una imagen tan alta
+  const c = document.createElement('canvas'), k = Math.min(1, 12000 / y); c.width = Math.round(W * k); c.height = Math.round(y * k);
+  const x = c.getContext('2d'); x.scale(k, k);
   x.fillStyle = '#fffdf8'; x.beginPath(); x.moveTo(0, 14);
   for (let i = 0; i < W; i += 24) { x.lineTo(i + 12, 0); x.lineTo(i + 24, 14); }
   x.lineTo(W, y - 14);
@@ -307,49 +310,73 @@ function ticketCanvas(list) {
   }
   return c;
 }
-function showTicket(list) {
-  ticketCanvas(list).toBlob((blob) => {
-    if (!blob) { toast('No he podido crear la imagen.'); return; }
-    const file = new File([blob], `comprar-hoy-${today()}.png`, { type: 'image/png' });
-    const url = URL.createObjectURL(blob);
-    const canShare = !!navigator.canShare?.({ files: [file] });
-    openSheet({
-      title: '🧾 Tu ticket',
-      body: `<img class="tk-img" src="${url}" alt="Lista para comprar hoy">`,
-      footer: `<button type="button" class="btn ${canShare ? 'ghost' : 'primary'}" data-act="tk.save">⬇️ Guardar</button>${canShare ? '<button type="button" class="btn primary" data-act="tk.share">📤 Compartir</button>' : ''}`,
-      onAction(act) {
-        if (act === 'tk.save' && MOVIL) { m_movil.save(file.name, blob).then((ok) => toast(ok ? 'Guardado en Descargas.' : 'No se ha podido guardar.')); return true; }
-        if (act === 'tk.save') { const a = document.createElement('a'); a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); return true; }
-        if (act === 'tk.share') { navigator.share({ files: [file], title: 'Comprar hoy' }).catch((e) => { if (e?.name !== 'AbortError') toast('No se pudo compartir. Usa «Guardar».'); }); return true; }
-        return false;
-      },
-    });
-  }, 'image/png');
-}
-function pickToday() {
-  const list = [...store.all('shopping'), ...X().list('shopping')].filter((x) => !x.bought);
-  if (!list.length) { toast('No hay nada pendiente en la lista.'); return; }
-  const groups = SECTIONS.map((sec) => ({ l: sec.l, items: list.filter((x) => (x.section || 'otros') === sec.id) })).filter((g) => g.items.length);
+async function showTicket(list, head = 'Comprar hoy') {
+  let blob = null;
+  try { const c = ticketCanvas(list, head); blob = await new Promise((ok) => c.toBlob(ok, 'image/png')) || await (await fetch(c.toDataURL('image/png'))).blob(); } catch (e) { console.error(e); }
+  if (!blob) { toast('No he podido hacer la foto. Prueba otra vez.'); return; }
+  const file = new File([blob], `${norm(head).replace(/\s+/g, '-')}-${today()}.png`, { type: 'image/png' }), url = URL.createObjectURL(blob);
+  const canShare = !!navigator.canShare?.({ files: [file] });
   openSheet({
-    title: 'Comprar hoy',
-    submit: 'Crear la lista',
-    body: `<p class="small muted">Marca lo que vas a comprar hoy. El resto se queda en la lista.</p>
-      <div class="quick-row"><button type="button" class="btn soft sm" data-act="tk.all">Marcar todo</button><button type="button" class="btn ghost sm" data-act="tk.none">Quitar todo</button></div>
-      ${groups.map((g) => `<p class="label">${g.l}</p><div class="list compact">${g.items.map((x) => `<label class="row mini check-row"><input type="checkbox" name="hoy[]" value="${x.id}" ${x.today === today() ? 'checked' : ''}><span class="row-main"><span class="row-title">${esc(x.name)}${x.qty ? ` <span class="muted">· ${esc(x.qty)}</span>` : ''}</span></span></label>`).join('')}</div>`).join('')}`,
+    title: '🧾 Tu lista, en foto',
+    body: `<img class="tk-img" src="${url}" alt="${esc(head)}: ${esc(list.map((x) => x.name).join(', '))}">`,
+    footer: `<button type="button" class="btn ${canShare ? 'soft' : 'primary'}" data-act="tk.save">⬇️ Guardar</button>${canShare ? '<button type="button" class="btn primary" data-act="tk.share">📤 Compartir</button>' : ''}`,
     onAction(act) {
-      if (act !== 'tk.all' && act !== 'tk.none') return false;
-      document.querySelectorAll('#sheet-root input[name="hoy[]"]').forEach((i) => { i.checked = act === 'tk.all'; });
-      return true;
-    },
-    onSubmit(o) {
-      const ids = new Set([].concat(o.hoy || o['hoy[]'] || []));
-      if (!ids.size) { toast('Marca al menos un producto.'); return false; }
-      list.filter((x) => !x.sp).forEach((x) => { const t = ids.has(x.id) ? today() : ''; if ((x.today || '') !== t) store.patch('shopping', x.id, { today: t }); });
-      setTimeout(() => showTicket(list.filter((x) => ids.has(x.id))), 60);
+      if (act === 'tk.save' && MOVIL) { m_movil.photo(file.name, blob).then((to) => toast(to ? `Guardada en ${to}.` : `No se ha podido guardar.${canShare ? ' Prueba con «Compartir».' : ''}`, { emoji: '🧾' })); return true; }
+      if (act === 'tk.save') { const a = document.createElement('a'); a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); toast('Descargada. La tienes en Descargas.', { emoji: '🧾' }); return true; }
+      if (act === 'tk.share') { navigator.share({ files: [file], title: head }).catch((e) => { if (e?.name !== 'AbortError') toast('No se ha podido compartir. Usa «Guardar».'); }); return true; }
+      return false;
     },
   });
 }
-reg({ 'shop.today'() { pickToday(); } });
+// ---------- Comprar hoy (V3.4) ----------
+// Se escribe aquí mismo y queda marcado para hoy; también está en «Necesito», que es la misma lista. La marca vale solo ese día.
+// Lo compartido viaja con su marca, así lo ven los dos. Con código de lector se marca solo en este dispositivo
+const hoyLocal = () => { const h = store.getLocal('shopHoy', {}); return h.d === today() ? h.ids || [] : []; };
+const isHoy = (x) => x.today === today() || hoyLocal().includes(x.id);
+const pendingShop = () => [...store.all('shopping'), ...X().list('shopping')].filter((x) => !x.bought);
+function markHoy(x, on) {
+  if (isHoy(x) === on) return;
+  if (!x.sp) store.patch('shopping', x.id, { today: on ? today() : '' });
+  else if (x.can) X().hoy(x.sp, x.id, on);
+  else { store.setLocal('shopHoy', { d: today(), ids: on ? [...hoyLocal(), x.id] : hoyLocal().filter((i) => i !== x.id) }, { silent: true }); store.emit({ ui: true }); }
+}
+function todayTab() {
+  const list = pendingShop(), n = list.filter(isHoy).length, sp = globalThis.__space();
+  const row = (x) => { const on = isHoy(x), at = x.sp ? X().at(x, 'shopping') : `data-id="${x.id}"`, mine = !x.sp || x.can;
+    return `<div class="row mini hoy-row"><label class="hoy-l"><input type="checkbox" id="hoy-${x.id}" data-change="shop.hoy" ${at} ${on ? 'checked' : ''}><span class="row-main"><span class="row-title">${esc(x.name)}${x.qty && !(on && mine) ? ` <span class="muted">· ${esc(x.qty)}</span>` : ''}</span>${x.sp ? `<span class="row-meta">${X().tag(x)}</span>` : ''}</span></label>
+      ${mine ? `<span class="hoy-r">${on ? `<span class="sh-n">${[['-1', 'Uno menos', '−'], ['1', 'Uno más', '+']].map(([d, l, t]) => `<button type="button" class="icon-btn sm" data-act="${x.sp ? 'sh.n' : 'shop.n'}" ${at} data-d="${d}" aria-label="${l}: ${esc(x.name)}">${t}</button>`).join(`<b>${globalThis.__units(x.qty)}</b>`)}</span>` : ''}<button type="button" class="icon-btn sm sh-x" data-act="${x.sp ? 'sh.quit' : 'shop.quit'}" ${at} aria-label="Quitar ${esc(x.name)} de la lista" title="Quitar">${svg('x')}</button></span>` : ''}</div>`; };
+  return `<form class="add-form add-one" data-submit="shop.addHoy">
+      <input id="hoy-in" name="name" list="shop-names" placeholder="¿Qué compras hoy?" required aria-label="Añadir a lo de hoy" autocomplete="off" enterkeyhint="done">
+      <button class="btn primary" type="submit" aria-label="Añadir a lo de hoy">${svg('plus')}</button>
+    </form>${X().destChips('shopping')}
+    ${list.length ? `<div class="nbk shop-nb"><h3>${sp ? 'Víveres de hoy' : 'Comprar hoy'}</h3><p class="small muted">${n ? `${plural(n, 'producto', 'productos')} para hoy.` : 'Escribe arriba o marca lo que vas a comprar.'}</p>
+      <button type="button" class="btn primary wide" data-act="shop.today">🧾 ${n ? `Foto de lo de hoy (${n})` : `Foto de toda la lista (${list.length})`}</button>
+      <div class="quick-row">${n < list.length ? '<button type="button" class="btn soft sm" data-act="shop.hoyAll" data-v="1">Marcar todo</button>' : ''}${n ? '<button type="button" class="btn ghost sm" data-act="shop.hoyAll">Quitar marcas</button>' : ''}</div>
+      ${bySec(list).map((g) => `<section class="shop-sec"><h4>${g.l}</h4><div class="list compact">${g.items.map(row).join('')}</div></section>`).join('')}</div>`
+    : empty('🛒', 'Escribe arriba lo que vas a comprar y te lo saco en una foto.')}`;
+}
+reg({
+  // Sin nada marcado, la foto es de toda la lista: nunca se queda en nada
+  'shop.today'() {
+    const all = pendingShop(), on = all.filter(isHoy); if (!all.length) { toast('Escribe antes lo que vas a comprar.'); document.getElementById('hoy-in')?.focus(); return; }
+    return showTicket(on.length ? on : all, on.length ? 'Comprar hoy' : 'Lista de la compra');
+  },
+  'shop.hoyAll'(el) { pendingShop().forEach((x) => markHoy(x, !!el.dataset.v)); },
+});
+regChange({ 'shop.hoy'(el) { const x = pendingShop().find((y) => y.id === el.dataset.id && (y.sp || '') === (el.dataset.s || '')); if (x) markHoy(x, el.checked); } });
+regSubmit({
+  async 'shop.addHoy'(o, form) {
+    if (!o.name) return;
+    form.reset();
+    const had = pendingShop().find((x) => (!x.sp || x.can) && norm(x.name) === norm(o.name));
+    if (had && !isHoy(had)) { markHoy(had, true); toast('Ya estaba en la lista: lo he puesto para hoy.', { emoji: '🛒' }); return; }
+    if (had) { actions[had.sp ? 'sh.n' : 'shop.n']({ dataset: { s: had.sp || '', id: had.id, d: '1' } }); toast('Ya estaba: he sumado uno.'); return; }
+    const to = X().destOf('shopping');
+    if (to) { X().add(to, 'shopping', { name: o.name, price: store.get('prodmem', norm(o.name))?.price || '', today: today() }); return; }
+    if (inPantry(o.name) && !(await confirmSheet(`Ya tienes «${o.name}» en la despensa. ¿Lo apunto igualmente?`, { ok: 'Apuntar' }))) return;
+    addToShopping(o.name, { today: today() });
+  },
+});
 reg({ 'rs.have'(el) { const m = store.get('prodmem', el.dataset.id); if (m) { learn(m.name, { lastIn: today() }); toast('Anotado.'); } } });
 function priceLine(name) {
   const l = Object.entries(store.get('prodmem', norm(name))?.prices || {}).sort((a, b) => a[1] - b[1]);
@@ -376,7 +403,7 @@ function shopTab() {
   const bySuper = ui.shopBy === 'super';
   const groups = bySuper
     ? [...new Set(items.map((s) => s.store || ''))].sort((a, b) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b))).map((k) => ({ l: k ? `🏪 ${esc(k)}` : '🏪 Sin supermercado', list: items.filter((s) => (s.store || '') === k) }))
-    : SECTIONS.map((sec) => ({ l: sec.l, list: items.filter((s) => (s.section || 'otros') === sec.id) })).filter((g) => g.list.length);
+    : SECTIONS.map((sec) => ({ l: sec.l, list: items.filter((s) => secOf(s) === sec.id) })).filter((g) => g.list.length);
   groups.forEach((g) => { g.list = g.list.filter((x) => !x.bought); });
   groups.splice(0, groups.length, ...groups.filter((g) => g.list.length), ...(bought.length ? [{ l: '✓ Marcado (se quita mañana)', list: bought }] : []));
   groups.forEach((g) => g.list.sort((a, b) => Number(a.bought) - Number(b.bought) || a.name.localeCompare(b.name)));
@@ -384,7 +411,7 @@ function shopTab() {
   return `
     <datalist id="shop-names">${names.map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
     <div class="chips shop-tabs">${[['need', 'Necesito'], ['today', 'Comprar hoy'], ['ticket', 'Subir ticket']].map(([v, l]) => `<button type="button" class="chip-btn ${(ui.sub || 'need') === v ? 'on' : ''}" data-act="shop.sub" data-v="${v}">${l}</button>`).join('')}</div>
-    ${ui.sub === 'today' ? `<button type="button" class="btn primary wide" data-act="shop.today">🧾 ${globalThis.__space() ? 'Crear lista de víveres' : 'Crear lista de la compra'}</button>` : ui.sub === 'ticket' ? ticketBtn : `${restockCard()}
+    ${ui.sub === 'today' ? todayTab() : ui.sub === 'ticket' ? ticketBtn : `${restockCard()}
     <form class="add-form add-one" data-submit="shop.add">
       <input id="shop-in" name="name" list="shop-names" oninput="globalThis.__shopFill(this)" placeholder="¿Qué hace falta?" required aria-label="Producto" autocomplete="off">
       <button class="btn primary" type="submit" aria-label="Añadir a la lista">${svg('plus')}</button>

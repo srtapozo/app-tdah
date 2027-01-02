@@ -30,6 +30,8 @@ public final class Puente {
   @JavascriptInterface public void color(final String hex) { a.runOnUiThread(new Runnable() { @Override public void run() { a.color(hex); } }); }
   @JavascriptInterface public void copiar(String t) { ((ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("", t)); }
   @JavascriptInterface public boolean guardar(String nombre, String tipo, String b64) { return descarga(nombre, tipo, b64) != null; }
+  // Una imagen, donde se buscan las fotos: en la galería, en su álbum
+  @JavascriptInterface public boolean galeria(String nombre, String tipo, String b64) { return tipo.startsWith("image/") && guarda("content://media/external/images/media", "Pictures/" + a.getString(R.string.nombre), nombre, tipo, b64) != null; }
   @JavascriptInterface public boolean compartir(String nombre, String tipo, String b64) {
     Uri u = descarga(nombre, tipo, b64);
     if (u == null) return false;
@@ -51,12 +53,13 @@ public final class Puente {
   @JavascriptInterface public boolean widgetPoner(boolean grande) { return Widget.poner(a, grande); }
 
   // A la carpeta Descargas
-  private Uri descarga(String nombre, String tipo, String b64) {
+  private Uri descarga(String nombre, String tipo, String b64) { return guarda("content://media/external/downloads", "Download", nombre, tipo, b64); }
+  private Uri guarda(String donde, String carpeta, String nombre, String tipo, String b64) {
     Uri u = null;
     try {
       ContentValues v = new ContentValues();
-      v.put("_display_name", nombre.replaceAll("[\\\\/:*?\"<>|]", "-")); v.put("mime_type", tipo); v.put("relative_path", "Download"); v.put("is_pending", 1);
-      u = a.getContentResolver().insert(Uri.parse("content://media/external/downloads"), v);
+      v.put("_display_name", nombre.replaceAll("[\\\\/:*?\"<>|]", "-")); v.put("mime_type", tipo); v.put("relative_path", carpeta); v.put("is_pending", 1);
+      u = a.getContentResolver().insert(Uri.parse(donde), v);
       OutputStream o = a.getContentResolver().openOutputStream(u);
       try { o.write(Base64.decode(b64, Base64.DEFAULT)); } finally { o.close(); }
       v.clear(); v.put("is_pending", 0);

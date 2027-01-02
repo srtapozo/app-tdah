@@ -5,6 +5,11 @@ const m_movil = (() => {
 const b64 = (blob) => new Promise((ok, mal) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = mal; r.readAsDataURL(blob); });
 // A la carpeta Descargas
 const save = async (name, blob) => { try { return MOVIL.guardar(name, blob.type || 'application/octet-stream', await b64(blob)); } catch { return false; } };
+// Una imagen, a la galería (álbum BrainHouse). Una apk anterior a la V3.4 solo sabe dejarla en Descargas. Dice dónde está, o nada si no ha podido
+const photo = async (name, blob) => {
+  try { if (typeof MOVIL.galeria === 'function' && MOVIL.galeria(name, blob.type || 'image/png', await b64(blob))) return 'tu galería, en el álbum BrainHouse'; } catch {}
+  return (await save(name, blob)) ? 'Descargas' : '';
+};
 let waiting = [];
 globalThis.__movilPermiso = (p) => { waiting.forEach((f) => f(p)); waiting = []; };
 const ask = () => new Promise((ok) => { waiting.push(ok); MOVIL.pedirPermiso(); });
@@ -17,5 +22,5 @@ if (MOVIL) {
 }
 // Cómo trata el móvil a la app (Avisos.estado). Una apk anterior a la V3.2 no lo dice
 const state = () => { try { return read(MOVIL.estado(), {}); } catch { return {}; } };
-return { save, ask, state, got: () => read(MOVIL.entregados(), { at: 0, keys: {} }), shown: () => read(MOVIL.aLaVista(), []) };
+return { save, photo, ask, state, got: () => read(MOVIL.entregados(), { at: 0, keys: {} }), shown: () => read(MOVIL.aLaVista(), []) };
 })();

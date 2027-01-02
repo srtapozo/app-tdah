@@ -66,7 +66,7 @@ const SHAPE = {
   cosas: (r) => ({ ...by(r), title: str(r.title, 120), place: str(r.place), aka: (Array.isArray(r.aka) ? r.aka : []).slice(0, 12).map((x) => str(x, 40)).filter(Boolean), todo: !!r.todo }),
   notes: (r) => ({ ...by(r), ...('nbId' in r ? { nbId: word(r.nbId), secId: word(r.secId) } : {}), title: str(r.title), kind: r.kind === 'list' ? 'list' : 'text', body: String(r.body || '').slice(0, 20000), items: (Array.isArray(r.items) ? r.items : []).slice(0, 300).map((i) => ({ t: str(i?.t, 300), done: !!i?.done })), links: (Array.isArray(r.links) ? r.links : []).slice(0, 30).map((l) => str(l, 500)) }),
   chores: (r) => ({ ...by(r), ...(r.rota?.every ? { rota: { every: int(r.rota.every), start: date(r.rota.start), people: names(r.rota.people) } } : {}), ...(r.hist?.length ? { hist: r.hist.slice(-40).map((h) => ({ id: word(h.id), give: !!h.give, by: str(h.by, 30), min: int(h.min), diff: Math.min(3, Number(h.diff) || 0), at: date(h.at) })) } : {}), title: str(r.title), emoji: str(r.emoji, 8), who: str(r.who, 30), steps: (Array.isArray(r.steps) ? r.steps : []).slice(0, 40).map((x) => ({ id: word(x?.id), text: str(x?.text, 120) })), prog: { due: date(r.prog?.due), done: (Array.isArray(r.prog?.done) ? r.prog.done : []).slice(0, 40).map(word) }, mode: r.mode === 'weekdays' ? 'weekdays' : 'every', every: int(r.every) || 7, days: (Array.isArray(r.days) ? r.days : []).map(Number).filter((d) => d >= 0 && d <= 7), nextDue: date(r.nextDue), time: time(r.time), duration: int(r.duration), lastDone: date(r.lastDone), archived: !!r.archived }),
-  shopping: (r) => ({ name: str(r.name), section: word(r.section), qty: str(r.qty, 40), price: str(r.price, 20), store: str(r.store, 60), bought: !!r.bought }),
+  shopping: (r) => ({ name: str(r.name), section: word(r.section), qty: str(r.qty, 40), price: str(r.price, 20), store: str(r.store, 60), bought: !!r.bought, ...('today' in r ? { today: date(r.today) || '' } : {}) }),
   pantry: (r) => ({ price: str(r.price, 20), store: str(r.store, 60), name: str(r.name), section: word(r.section), qty: str(r.qty, 40), loc: word(r.loc), expiry: date(r.expiry), addedAt: date(r.addedAt) }),
 };
 const shape = (c, r) => (r?.deleted ? { deleted: true, ...(r.unshared ? { unshared: true } : {}) } : SHAPE[c](r || {}));
@@ -496,6 +496,8 @@ globalThis.__shared = {
     const l = globalThis.__shared.dests(c), cur = globalThis.__shared.destOf(c); if (!l.length) return '';
     return `<div class="chips sh-dest" role="group" aria-label="Dónde se apunta"><span class="small">Apuntarlo</span>${[...l.map((d) => [d.sid, `Con ${esc(d.con)}`]), ['yo', 'Solo para mí']].map(([v, t]) => { const on = (cur || 'yo') === v; return `<button type="button" class="chip-btn ${on ? 'on' : ''}" aria-pressed="${on}" data-act="sh.dest" data-c="${c}" data-v="${v}">${t}</button>`; }).join('')}</div>`;
   },
+  // «Comprar hoy»: la marca la ven los dos
+  hoy(sid, id, on) { const p = recOf(sid, 'shopping', id); if (p) edit(sid, 'shopping', id, { ...p, today: on ? today() : '' }); },
   add(sid, c, r) {
     const name = str(r.name).trim(); if (!name) return;
     const dup = listOf(sid, c).find((p) => norm(p.name) === norm(name) && !p.bought);

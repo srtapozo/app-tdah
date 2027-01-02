@@ -114,6 +114,8 @@ body.eris-space .badge { background:#ffc24d; color:#1b1030; }
 .shop-nb { margin:10px 0; }
 .shop-nb .shop-sec h4 { margin:14px 0 2px; font-size:var(--t3); color:var(--primary); }
 .shop-nb .list { gap:0; }
+.hoy-l { flex:1 1 140px; min-width:0; min-height:44px; display:flex; align-items:center; gap:12px; cursor:pointer; } .hoy-l input { width:22px; height:22px; flex:none; accent-color:var(--primary); } .hoy-l .row-main { padding:0; min-height:0; }
+body:not(.eris-space) .shop-nb .row.hoy-row { padding-left:0; padding-right:0; } .shop-nb .hoy-row > .hoy-l { order:1; flex:1 1 128px; } .hoy-r { order:2; flex:none; margin-left:auto; display:flex; align-items:center; gap:2px; } .hoy-r .sh-n { gap:0; } .hoy-r b { min-width:20px; text-align:center; } .hoy-r .sh-x { color:var(--muted); }
 .shop-nb .row { padding-left:0; padding-right:0; background:transparent; border:0; border-bottom:1px solid var(--border); border-radius:0; box-shadow:none; }
 
 /* ---------- Nueva tarea ---------- */

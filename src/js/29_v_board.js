@@ -137,6 +137,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V3.4.0.0', 'La compra: en «Comprar hoy» escribes directamente lo de hoy, o lo marcas, y la foto de la lista sale con un toque · Si no marcas nada, la foto es de toda la lista · Lo marcado para hoy lo veis los dos si compartís la compra · En la app de Android, la foto se guarda en la galería'],
   ['V3.3.0.0', 'Ocio: series, pelis, animes y videojuegos también se rellenan solos. Escribe el título, toca «Buscar cartel y datos» y elige: pone el cartel, el año y cuánto dura. En las series puedes apuntar la serie entera o una temporada, y te dice de qué va y en qué plataformas está en España. Lo que ya tenías escrito no se toca.'],
   ['V3.2.0.0', 'El faro te enseña la app: cinco primeros pasos y una Guía en Personalización · En Android, avisos que resisten aunque el móvil cierre la app, con una prueba para comprobarlo · Ocio: animes y videojuegos · Compra: quita cosas con la ✕ y elige qué no vuelves a comprar · Al empezar, la temática puede ser al azar'],
   ['V3.1.0.0', 'Tus libros, con portada: busca por el título y se rellenan solos el autor, el año y las páginas. Y «Configuración» pasa a llamarse «Personalización» y está en Hoy, junto a la Bandeja y el Cuaderno'],
