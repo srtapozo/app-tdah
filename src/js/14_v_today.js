@@ -181,6 +181,7 @@ const __default = {
       ${space ? `${m_espacio.orbit({ head, pct: prog.pct, clock: fromMin(nm), txt: prog.txt, from: s.dayStart, to: s.dayEnd })}${dayCtl}` : classic ? `${globalThis.__skin() === 'clasica' ? globalThis.__win({ head, clock: fromMin(nm), txt: prog.txt }) : m_odisea.scene({ head, clock: fromMin(nm), txt: prog.txt, items: timed() })}${dayCtl}` : `${head}
       ${dayCtl}
       ${daybar}`}
+      ${m_avisos.card() || m_faro.card()}
       ${globalThis.__find?.btn(true) || ''}
       ${globalThis.__loveCard?.() || ''}
       ${globalThis.__find?.top() || ''}
@@ -347,6 +348,7 @@ const pastTasks = (d) => store.all('tasks', (t) => t.status === 'todo' && (t.dat
 const pastCare = (d) => (globalThis.__modOn && !globalThis.__modOn('salud') ? [] : healthToday(d).sort((a, b) => a.time.localeCompare(b.time)));
 // Avisos sin activar en este móvil (o en esta dirección) y algo por avisar: se ofrece una vez
 function notifHint() {
+  if (MOVIL) return ''; // en la app de Android va arriba y con guía (m_avisos)
   if (m_notify.permission() !== 'default' || store.getLocal('notifNo') || ONE_FILE && location.protocol !== 'https:') return '';
   return m_notify.computeSchedule(Date.now(), Date.now() + 2 * 86400000).length > 2 ? '<div class="hint-card">🔔 En este móvil los avisos están sin activar. <button class="link" data-act="welcome.notif">Activarlos</button> · <button class="link" data-act="notif.no">Así está bien</button></div>' : '';
 }

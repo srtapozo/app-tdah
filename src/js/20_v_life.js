@@ -36,7 +36,7 @@ const __default = {
       ['salud', 'Salud', h ? `${plural(h, 'recordatorio', 'recordatorios')} hoy` : 'Medicación, citas, hábitos'],
       ['ejercicio', 'Ejercicio', globalThis.__exLine ? globalThis.__exLine() : 'Tu cielo de estrellas'],
       ['proyectos', 'Proyectos', proj ? plural(proj, 'proyecto activo', 'proyectos activos') : 'Iniciativas largas'],
-      ['ocio', 'Ocio', media ? `${media} en curso` : 'Series, libros, pelis y planes'],
+      ['ocio', 'Ocio', media ? `${media} en curso` : 'Series, pelis, animes, libros, juegos y planes'],
       ['gente', 'Mi gente', 'Cumpleaños y ganas de estar'],
       ['donde', '¿Dónde puse…?', globalThis.__find.line()],
       ['objetivos', 'Objetivos del año', goals.length ? `${gAvg}% de media` : 'Metas con avance simple'],

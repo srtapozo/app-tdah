@@ -114,8 +114,8 @@ function openWelcome() {
   openSheet({
     title: 'Empecemos a tu ritmo',
     body: `<div class="bh-hello">${m_logo.full()}</div>${m_store.noSave ? `<p class="hint-card">${m_store.noSave}</p>` : ''}<p class="muted">Aquí no hay prisa ni culpa. Puedes cambiarlo cuando quieras en Personalización.</p>
-      <p class="label">¿Qué aspecto te gusta más?</p>${globalThis.__skinCards(globalThis.__skin())}
-<div class="navq" ${globalThis.__skin() === 'clasica' ? 'hidden' : ''}><p class="label">¿Qué nombres quieres en los menús?</p><div class="chips">${[['', 'Con nombres de la temática'], ['1', 'Con nombres normales']].map(([v, l]) => `<button type="button" class="chip-btn ${!!store.settings.navPlain === !!v ? 'on' : ''}" aria-pressed="${!!store.settings.navPlain === !!v}" data-act="nav.names" data-v="${v}">${l}</button>`).join('')}</div><p class="muted small">Los iconos son los de la temática en los dos casos. Puedes cambiarlo en Personalización.</p></div>
+      <p class="label">¿Qué aspecto te gusta más?</p>${globalThis.__skinCards(globalThis.__skin(), true, m_theme.daily())}
+<div class="navq" ${globalThis.__skin() === 'clasica' && !m_theme.daily() ? 'hidden' : ''}><p class="label">¿Qué nombres quieres en los menús?</p><div class="chips">${[['', 'Con nombres de la temática'], ['1', 'Con nombres normales']].map(([v, l]) => `<button type="button" class="chip-btn ${!!store.settings.navPlain === !!v ? 'on' : ''}" aria-pressed="${!!store.settings.navPlain === !!v}" data-act="nav.names" data-v="${v}">${l}</button>`).join('')}</div><p class="muted small">Los iconos son los de la temática en los dos casos. Puedes cambiarlo en Personalización.</p></div>
       <p class="label">¿Con cuánto empezamos?</p>
       ${card('minimo', 'heart', 'Lo mínimo', 'Con una rutina pequeña')}
       ${card('ritmo', 'plus', 'A mi ritmo', 'Voy sumando cosas poco a poco (sugerido)', true)}
@@ -145,17 +145,20 @@ reg({
     const q = document.querySelector('.navq'); if (q) q.hidden = el.dataset.v === 'clasica';
     // Con el sorteo diario puesto, la que se toca es solo para hoy
     const v = el.dataset.v, dia = store.settings.skinDia;
-    if (dia?.on) { store.setSettings({ skinDia: { ...dia, d: today(), v } }); toast('Solo por hoy. Mañana, otra vez al azar.', { emoji: '🎲' }); }
+    if (v === 'azar') store.setSettings({ skinDia: { ...dia, on: true, d: '', v: '' } });
+    else if (el.dataset.first) store.setSettings({ skin: v, eris: v === 'espacial', skinDia: { ...dia, on: false, d: '', v: '' } }); // en la bienvenida se elige para todos los días
+    else if (dia?.on) { store.setSettings({ skinDia: { ...dia, d: today(), v } }); toast('Solo por hoy. Mañana, otra vez al azar.', { emoji: '🎲' }); }
     else store.setSettings({ skin: v, eris: v === 'espacial' });
     el.parentElement.querySelectorAll('.skin-card').forEach((c) => { c.classList.toggle('on', c === el); c.setAttribute('aria-pressed', c === el); });
   },
   'rt.start'(el) {
     const v = el.dataset.v; closeSheet();
+    m_faro.begin();
     if (v === 'todo') { setMods(true); setRt({ mode: 'todo', start: today(), a: rt()?.a || {} }); toast('Todo activado. Las rutinas pequeñas las tienes en Personalización.', { emoji: '🌱' }); return; }
     setMods(true); setRt({ mode: v, start: today(), a: { ...(rt()?.a || {}), ...startAreas(['manana']) } });
     toast('Listo. Empezamos con una rutina pequeña.', { emoji: '🌱' }); location.hash = '#/hoy';
   },
-  'rt.later'() { closeSheet(); setRt({ mode: 'later', start: today() }); },
+  'rt.later'() { closeSheet(); setRt({ mode: 'later', start: today() }); m_faro.begin(false); },
   'rt.bring'() { closeSheet(); setTimeout(openBring, 60); },
   'rt.check'(el) { const a = A(el.dataset.a), i = Number(el.dataset.i); markDone(a.id, i, !isDone(a, i)); },
   'rt.first'() { actives().forEach((a) => { if (shown(a).includes(0)) markDone(a.id, 0, true); }); toast('Con eso ya cuenta. Lo demás es un extra.', { emoji: '🌱' }); },

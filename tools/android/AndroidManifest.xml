@@ -6,6 +6,7 @@
   <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
   <uses-permission android:name="android.permission.VIBRATE"/>
+  <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
   <application android:label="@string/nombre" android:icon="@mipmap/icono" android:theme="@style/Base" android:allowBackup="false" android:hardwareAccelerated="true">
     <activity android:name="app.tdah.Principal" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
       android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|fontScale|locale|layoutDirection">
@@ -19,6 +20,7 @@
         <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
       </intent-filter>
     </receiver>
+    <service android:name="app.tdah.Ronda" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false"/>
     <receiver android:name="app.tdah.Grande" android:exported="false" android:label="@string/w_grande">
       <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/grande"/>

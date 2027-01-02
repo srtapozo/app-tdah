@@ -149,6 +149,7 @@ function render(fresh = false) {
   try {
     root.innerHTML = view.render({ ...r, fresh: fresh || routeChanged }) + (globalThis.__modSetBtn?.(r) || '');
     unifyHead(root, r);
+    m_faro.greet(root, r);
     view.mount?.(root, r);
   } catch (e) {
     console.error(e);

@@ -53,7 +53,7 @@ const E = {
   tema: ['Tema', () => svg('list'), () => focusIn('topic-in', `#/estudio/${parts()[1]}/temas`)],
   gastos: ['Gasto', () => icon('gastos'), () => globalThis.__eris.add('gasto')],
   otros: ['Otra cosa', () => svg('more'), () => openBox(true)],
-  media: ['Serie, libro o peli', () => icon('ocio'), () => run('media.new')],
+  media: ['Serie, peli, anime, libro o juego', () => icon('ocio'), () => run('media.new')],
   plan: ['Plan', () => svg('heart'), () => run('plan.new')],
   proyectos: ['Proyecto', () => icon('proyectos'), () => run('proj.new')],
   paso: ['Siguiente paso', () => svg('list'), () => focusIn('proj-step')],

@@ -15,5 +15,7 @@ if (MOVIL) {
   put('canShare', (d) => d?.files?.length === 1);
   put('share', async (d) => { const f = d.files[0]; if (!MOVIL.compartir(f.name, f.type, await b64(f))) throw new Error('No se pudo'); });
 }
-return { save, ask, got: () => read(MOVIL.entregados(), { at: 0, keys: {} }), shown: () => read(MOVIL.aLaVista(), []) };
+// Cómo trata el móvil a la app (Avisos.estado). Una apk anterior a la V3.2 no lo dice
+const state = () => { try { return read(MOVIL.estado(), {}); } catch { return {}; } };
+return { save, ask, state, got: () => read(MOVIL.entregados(), { at: 0, keys: {} }), shown: () => read(MOVIL.aLaVista(), []) };
 })();

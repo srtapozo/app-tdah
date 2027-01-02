@@ -7,6 +7,6 @@ import android.os.Bundle;
 
 // El widget «Ahora toca». Lo pinta Widget.java
 public class Grande extends AppWidgetProvider {
-  @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) { Widget.pintar(c); }
+  @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) { Avisos.repasar(c, Avisos.RONDA); Widget.pintar(c); }
   @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle o) { Widget.pintar(c); }
 }

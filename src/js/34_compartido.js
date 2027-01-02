@@ -424,7 +424,7 @@ const F = (k, label, type = 'text') => ({ k, label, type });
 const KINDS = {
   events: { title: 'Eventos y citas', fields: [F('title', 'Nombre'), F('date', 'Día', 'date'), F('time', 'Hora', 'time'), F('duration', 'Duración (min)', 'number'), F('location', 'Lugar'), F('notes', 'Notas', 'area')], need: ['title', 'date'], label: (r) => r.title, meta: (r) => [r.date && fmtShort(r.date), r.time, r.location].filter(Boolean).join(' · '), sort: (r) => `${r.date} ${r.time || ''}` },
   recipes: { title: 'Recetas', fields: [F('name', 'Nombre'), F('servings', 'Raciones', 'number'), F('minutes', 'Tiempo (minutos)', 'number'), F('ingText', 'Ingredientes (uno por línea)', 'area'), F('notes', 'Preparación y notas', 'area')], need: ['name'], label: (r) => r.name, meta: (r) => `${r.minutes ? `${r.minutes} min · ` : ''}${r.servings} raciones`, sort: (r) => r.name },
-  media: { title: 'Series, libros y pelis', fields: [F('title', 'Título'), F('type', 'Tipo', { serie: 'Serie', libro: 'Libro', peli: 'Peli' }), F('status', 'Estado', MSTAT), F('notes', 'Notas', 'area')], need: ['title'], label: (r) => r.title, meta: (r) => [MSTAT[r.status], r.notes].filter(Boolean).join(' · '), sort: (r) => r.title },
+  media: { title: 'Ocio', fields: [F('title', 'Título'), F('type', 'Tipo', { serie: 'Serie', peli: 'Peli', anime: 'Anime', libro: 'Libro', juego: 'Videojuego' }), F('status', 'Estado', MSTAT), F('notes', 'Notas', 'area')], need: ['title'], label: (r) => r.title, meta: (r) => [MSTAT[r.status], r.notes].filter(Boolean).join(' · '), sort: (r) => r.title },
   plans: { title: 'Planes', fields: [F('title', 'Plan'), F('date', 'Día (opcional)', 'date'), F('time', 'Hora', 'time'), F('notes', 'Notas', 'area'), F('done', 'Estado', { '': 'Por hacer', 1: 'Hecho' })], need: ['title'], label: (r) => `${r.done ? '✓ ' : ''}${r.title}`, meta: (r) => [r.date ? fmtShort(r.date) : 'Sin día', r.time, r.pair && 'En pareja', r.done && 'Hecho'].filter(Boolean).join(' · '), sort: (r) => `${r.done ? 1 : 0}${r.date || '9'}` },
 };
 const plusDays = (d, n) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
@@ -693,6 +693,7 @@ reg({
     if (!(await confirmSheet('Dejarás de ver este espacio. Para volver necesitarás el código.', { ok: 'Salir' }))) return;
     keepMine(spaceById(sid)); saveSpaces(spaces().filter((s) => s.sid !== sid)); dropCache(sid); location.hash = '#/compartido';
   },
+  'sh.quit'(el) { const { s, c, id } = el.dataset, old = recOf(s, c, id); if (!old) return; edit(s, c, id, { deleted: true }); toast(`«${old.name}» fuera de la lista.`, { emoji: '🛒', undo: () => edit(s, c, id, { ...old, deleted: false }) }); },
   'sh.del'(el) { edit(el.dataset.s, el.dataset.c, el.dataset.id, { deleted: true }); },
   'sh.done'(el) {
     const c = recOf(el.dataset.s, 'chores', el.dataset.id);
@@ -729,8 +730,14 @@ reg({
   'sh.panout'(el) {
     const { s, id } = el.dataset, p = recOf(s, 'pantry', id); if (!p) return;
     edit(s, 'pantry', id, { deleted: true });
+    const re = globalThis.__buyAgain.of(p.name);
+    if (re === 'no') { toast(`«${p.name}», fuera de la despensa. No lo pongo en la compra.`, { emoji: '🥫' }); return; }
     if (flagOn(spaceById(s), 'shop')) globalThis.__shared.add(s, 'shopping', { name: p.name, price: p.price, store: p.store }); else m_core.addToShopping(p.name, { price: p.price, store: p.store });
-    toast(`«${p.name}» pasa a la lista de la compra.`, { emoji: '🛒' });
+    if (re) { toast(`«${p.name}» pasa a la lista de la compra.`, { emoji: '🛒' }); return; }
+    globalThis.__buyAgain.ask(p.name, () => {
+      const same = (x) => m_utils.norm(x.name) === m_utils.norm(p.name) && !x.bought, y = globalThis.__shared.list('shopping').find((x) => x.sp === s && same(x)), mine = store.all('shopping', same)[0];
+      if (y) edit(s, 'shopping', y.id, { deleted: true }); else if (mine) store.del('shopping', mine.id);
+    });
   },
   'sh.mnext'(el) { const { s, id } = el.dataset, m = recOf(s, 'media', id); if (!m) return; const go = m.status === 'pendiente'; edit(s, 'media', id, { ...m, status: go ? 'encurso' : 'visto', ...(go ? { startDate: m.startDate || today() } : { endDate: today() }) }); if (!go) toast('¡Terminado!', { emoji: '🎬' }); },
 });

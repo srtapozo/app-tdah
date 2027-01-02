@@ -22,6 +22,10 @@ public final class Puente {
   @JavascriptInterface public void avisar(String json) { try { Avisos.ensenar(a, new JSONObject(json)); } catch (Exception e) { android.util.Log.w("Puente", e); } }
   @JavascriptInterface public String entregados() { return Avisos.entregados(a); }
   @JavascriptInterface public String aLaVista() { return Avisos.aLaVista(a); }
+  @JavascriptInterface public String estado() { return Avisos.estado(a); }
+  @JavascriptInterface public void ajuste(final String que) { a.runOnUiThread(new Runnable() { @Override public void run() { a.ajuste(que); } }); }
+  @JavascriptInterface public void despertador(boolean si) { Avisos.despertador(a, si); }
+  @JavascriptInterface public void olvidarTarde() { Avisos.olvidarTarde(a); }
   @JavascriptInterface public void cerrar(String k) { Avisos.cerrar(a, k); }
   @JavascriptInterface public void color(final String hex) { a.runOnUiThread(new Runnable() { @Override public void run() { a.color(hex); } }); }
   @JavascriptInterface public void copiar(String t) { ((ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("", t)); }

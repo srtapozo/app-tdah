@@ -178,7 +178,9 @@ if (MOVIL) {
   put('canShare', (d) => d?.files?.length === 1);
   put('share', async (d) => { const f = d.files[0]; if (!MOVIL.compartir(f.name, f.type, await b64(f))) throw new Error('No se pudo'); });
 }
-return { save, ask, got: () => read(MOVIL.entregados(), { at: 0, keys: {} }), shown: () => read(MOVIL.aLaVista(), []) };
+// Cómo trata el móvil a la app (Avisos.estado). Una apk anterior a la V3.2 no lo dice
+const state = () => { try { return read(MOVIL.estado(), {}); } catch { return {}; } };
+return { save, ask, state, got: () => read(MOVIL.entregados(), { at: 0, keys: {} }), shown: () => read(MOVIL.aLaVista(), []) };
 })();
 // ===== js/store.js =====
 const m_store = (() => {
@@ -430,7 +432,7 @@ class Store {
 
   // ---------- Copia de seguridad ----------
   exportJSON() {
-    return { app: 'BrainHouse', version: 1, appVersion: 'V3.1.0.0', exportedAt: new Date().toISOString(), data: this.data };
+    return { app: 'BrainHouse', version: 1, appVersion: 'V3.2.0.0', exportedAt: new Date().toISOString(), data: this.data };
   }
   importJSON(obj) {
     if (!obj?.data) throw new Error('Archivo no válido');
@@ -1521,6 +1523,7 @@ function addToShopping(name, extra = {}) {
   const exists = store.all('shopping', (s) => !s.bought && norm(s.name) === n)[0];
   if (exists) return false;
   const mem = store.get('prodmem', n);
+  if (extra.auto && mem?.re === 'no') return false; // lo que se acaba solo no vuelve si se dijo que no se compra más
   store.put('shopping', { name: name.trim(), section: extra.section || guessSection(name), qty: extra.qty || '', price: extra.price || mem?.price || '', store: extra.store || mem?.store || '', bought: false });
   return true;
 }
@@ -1847,6 +1850,9 @@ function computeSchedule(from = Date.now() - 60000, to = Date.now() + 7 * 864000
     if (t >= from && t <= to) out.push({ key: `n:${n.id}:${n.remind}`, at: t, title: `📓 Revisar nota: ${n.title || 'sin título'}`, body: 'Cuando quieras, échale un vistazo.', url: '#/bandeja/cuaderno' });
   }
   for (const m of [...(globalThis.__loveSchedule?.() || []), ...(globalThis.__pairSchedule?.() || []), ...(globalThis.__findSchedule?.() || []), ...(globalThis.__caduca?.schedule() || [])]) if (m.at >= from && m.at <= to) out.push(m);
+  // La prueba de «Que los avisos suenen» (m_avisos): un aviso de verdad dentro de un minuto
+  const pr = MOVIL && store.getLocal('avPrueba')?.at;
+  if (pr && pr >= from && pr <= to) out.push({ key: `pr:${pr}`, at: pr, title: '🔔 Ha sonado a su hora', body: 'Toca aquí para volver a la app.', url: '#/hoy' });
   const dd0 = store.get('days', today());
   if (s.remEndOn === false && dd0?.rescue && !dd0.moodEnd) { const t0 = at(today(), '21:00'); if (t0 >= from && t0 <= to) out.push({ key: `me:${today()}`, at: t0, title: '🌙 ¿Cómo cierras el día?', body: 'Un momento para anotar cómo te sientes ahora.', url: '#/hoy' }); }
   // Recordatorios de iniciar y terminar el día (se activan y se eligen las horas en Ajustes)
@@ -1890,7 +1896,7 @@ async function delivered() {
   try { return (await (await (await caches.open('avisos')).match('entregados'))?.json()) || null; } catch { return null; }
 }
 // Al volver a abrir la app: lo que tocó mientras estaba cerrada y nadie enseñó. Uno, tal cual; varios, en un solo aviso
-const LOUD = /^(ds|de|me|nq|love):/;
+const LOUD = /^(ds|de|me|nq|love|pr):/;
 async function catchUp(from, now, keep) {
   const got = await delivered(); if (store.getLocal('push') && !got) return;
   const fired = store.getLocal('fired', {}), l = computeSchedule(Math.max(from, now - 12 * 3600000), now - 10 * 60000).filter((x) => !fired[x.key] && !got?.keys?.[x.key] && !LOUD.test(x.key) && keep(x));
@@ -1923,7 +1929,7 @@ function tick() {
   if (last && now - last > 11 * 60000) catchUp(last, now, (x) => !dayNow?.battery || basicKeep(x));
   for (const it of computeSchedule(now - 10 * 60000, now + (MOVIL ? -5000 : 1000))) { // en Android los enseña el móvil a su hora; esto es por si alguno se escapa
     if (dayNow?.battery && !basicKeep(it)) continue;
-    if (fired[it.key]) continue;
+    if (fired[it.key] || it.key.startsWith('pr:')) continue; // la prueba solo vale si la enseña el móvil
     fired[it.key] = now;
     showNow(it.title, it.body, it.url, it.key);
   }
@@ -2000,7 +2006,11 @@ async function sendSchedule(force = false) {
     note({ ok: r.ok, status: r.status, sig, space: spaceId() });
   } catch { note({ ok: false, status: 0 }); }
 }
-const uploadSchedule = debounce(sendSchedule, 4000);
+const uploadSchedule = debounce(sendSchedule, MOVIL ? 500 : 4000);
+if (MOVIL) document.addEventListener('visibilitychange', () => {
+  // Al salir, la lista se guarda ya: el móvil puede congelar la app antes de que acabe la espera. Al volver, puede que se haya dado el permiso en los ajustes
+  if (document.hidden) sendSchedule(); else if (permission() === 'granted' && !store.getLocal('push')) subscribePush();
+});
 // Al marcar una toma: se avisa al servidor al momento y se retiran sus notificaciones ya mostradas
 async function doseDone(hid, d, time) {
   const h = store.get('health', hid), own = `h:${hid}:${d}:`;
@@ -2032,7 +2042,7 @@ function chime() {
     setTimeout(() => ctx.close(), 1800);
   } catch {}
 }
-return { diffDays, permission, computeSchedule, showNow, tick, requestPermission, subscribePush, uploadSchedule, chime };
+return { diffDays, permission, computeSchedule, showNow, tick, requestPermission, subscribePush, uploadSchedule, sendNow: () => sendSchedule(true), chime };
 })();
 
 // ===== js/ics.js =====
@@ -3081,6 +3091,7 @@ const __default = {
       ${space ? `${m_espacio.orbit({ head, pct: prog.pct, clock: fromMin(nm), txt: prog.txt, from: s.dayStart, to: s.dayEnd })}${dayCtl}` : classic ? `${globalThis.__skin() === 'clasica' ? globalThis.__win({ head, clock: fromMin(nm), txt: prog.txt }) : m_odisea.scene({ head, clock: fromMin(nm), txt: prog.txt, items: timed() })}${dayCtl}` : `${head}
       ${dayCtl}
       ${daybar}`}
+      ${m_avisos.card() || m_faro.card()}
       ${globalThis.__find?.btn(true) || ''}
       ${globalThis.__loveCard?.() || ''}
       ${globalThis.__find?.top() || ''}
@@ -3247,6 +3258,7 @@ const pastTasks = (d) => store.all('tasks', (t) => t.status === 'todo' && (t.dat
 const pastCare = (d) => (globalThis.__modOn && !globalThis.__modOn('salud') ? [] : healthToday(d).sort((a, b) => a.time.localeCompare(b.time)));
 // Avisos sin activar en este móvil (o en esta dirección) y algo por avisar: se ofrece una vez
 function notifHint() {
+  if (MOVIL) return ''; // en la app de Android va arriba y con guía (m_avisos)
   if (m_notify.permission() !== 'default' || store.getLocal('notifNo') || ONE_FILE && location.protocol !== 'https:') return '';
   return m_notify.computeSchedule(Date.now(), Date.now() + 2 * 86400000).length > 2 ? '<div class="hint-card">🔔 En este móvil los avisos están sin activar. <button class="link" data-act="welcome.notif">Activarlos</button> · <button class="link" data-act="notif.no">Así está bien</button></div>' : '';
 }
@@ -5119,7 +5131,7 @@ const __default = {
       ['salud', 'Salud', h ? `${plural(h, 'recordatorio', 'recordatorios')} hoy` : 'Medicación, citas, hábitos'],
       ['ejercicio', 'Ejercicio', globalThis.__exLine ? globalThis.__exLine() : 'Tu cielo de estrellas'],
       ['proyectos', 'Proyectos', proj ? plural(proj, 'proyecto activo', 'proyectos activos') : 'Iniciativas largas'],
-      ['ocio', 'Ocio', media ? `${media} en curso` : 'Series, libros, pelis y planes'],
+      ['ocio', 'Ocio', media ? `${media} en curso` : 'Series, pelis, animes, libros, juegos y planes'],
       ['gente', 'Mi gente', 'Cumpleaños y ganas de estar'],
       ['donde', '¿Dónde puse…?', globalThis.__find.line()],
       ['objetivos', 'Objetivos del año', goals.length ? `${gAvg}% de media` : 'Metas con avance simple'],
@@ -6405,7 +6417,7 @@ const m_views_food = (() => {
 const { store } = m_store;
 const { esc, today, addDays, weekday, weekStart, fmtShort, fmtDate, cap, DAYS_LONG, WEEK_ORDER, diffDays, fmtMoney, num, norm, plural, relDay } = m_utils;
 const { SECTIONS, guessSection, addToShopping, inPantry, ensureGenerated } = m_core;
-const { actions, reg, regChange, regSubmit, openSheet, closeSheet, toast, tabs, field, empty, confirmSheet } = m_ui;
+const { actions, reg, regChange, regSubmit, openSheet, closeSheet, toast, tabs, field, empty, confirmSheet, toggle } = m_ui;
 const { icon, svg } = m_icons;
 // Menú semanal, Despensa y Compra conectados entre sí.
 
@@ -6500,6 +6512,28 @@ function learn(name, patch) {
   if (patch.store && num(patch.price)) patch = { ...patch, prices: { ...(cur.prices || {}), [patch.store]: num(patch.price) } };
   store.put('prodmem', { ...cur, ...patch });
 }
+// ¿Se vuelve a comprar cuando se acaba? `prodmem.re`: 'si', 'no' o sin contestar. Se pregunta la primera vez y se recuerda (V3.2).
+// Se apunta antes de preguntar: si se cierra sin contestar, no se pierde nada.
+const again = (name) => store.get('prodmem', norm(name))?.re || '';
+function askAgain(name, drop, undo) {
+  const opt = (v, t, s) => `<button type="button" class="energy-opt" data-act="re.${v}"><span><strong>${t}</strong><small>${s}</small></span></button>`;
+  openSheet({
+    title: `¿Vuelves a comprar «${name}»?`,
+    body: `<p class="muted">Lo he puesto en la lista de la compra. Te lo pregunto solo esta vez.</p>${opt('si', 'Sí, siempre', 'Cada vez que se acabe, a la lista')}${opt('hoy', 'Esta vez no', 'Lo quito de la lista y ya te preguntaré')}${opt('no', 'No lo compro más', 'No vuelve solo a la lista')}${undo ? '<div class="stack"><button type="button" class="btn ghost" data-act="re.undo">Aún queda: a la despensa otra vez</button></div>' : ''}`,
+    onAction(act) {
+      if (!act.startsWith('re.')) return false;
+      const v = act.slice(3); closeSheet();
+      if (v === 'undo') { undo(); return true; }
+      if (v !== 'hoy') learn(name, { re: v });
+      if (v !== 'si') drop();
+      toast(v === 'si' ? `«${name}», siempre a la lista cuando se acabe.` : v === 'no' ? `Vale, «${name}» no vuelve solo. Se cambia en Ajustes de La nevera.` : 'Vale, esta vez no.', { emoji: '🛒' });
+      return true;
+    },
+  });
+}
+globalThis.__buyAgain = { of: again, ask: askAgain };
+const againToggle = (name) => toggle('re', 'Volver a comprarlo cuando se acabe', again(name) !== 'no', 'Si lo apagas, no vuelve solo a la lista');
+const saveAgain = (name, o) => { const v = o.re ? 'si' : 'no'; if (v === 'no' || again(name) === 'no') learn(name, { re: v }); };
 function expired() { return store.all('pantry', (p) => p.expiry && p.expiry < today()); }
 const parseQ = (txt) => { const m = String(txt || '').replace(',', '.').match(/(\d+(?:\.\d+)?)\s*([a-zA-ZáéíóúñÁÉÍÓÚ]*)/); if (!m) return null; const u = norm(m[2] || ''), f = { kg: 1000, g: 1, l: 1000, ml: 1, cl: 10 }[u]; return f ? { v: parseFloat(m[1]) * f, k: u === 'kg' || u === 'g' ? 'm' : 'v' } : { v: parseFloat(m[1]), k: 'u' }; };
 const fmtQ = (v, k) => (k === 'm' ? (v >= 1000 ? `${Math.round(v / 100) / 10} kg` : `${Math.round(v)} g`) : k === 'v' ? (v >= 1000 ? `${Math.round(v / 100) / 10} l` : `${Math.round(v)} ml`) : `${Math.round(v * 10) / 10}`);
@@ -6529,7 +6563,7 @@ function lasts(m) {
 function suggestions() {
   const t = today(), out = [];
   for (const m of store.all('prodmem')) {
-    const avg = lasts(m); if (!avg || !m.lastIn || (m.snooze && m.snooze > t)) continue;
+    const avg = lasts(m); if (m.re === 'no' || !avg || !m.lastIn || (m.snooze && m.snooze > t)) continue;
     const due = addDays(m.lastIn, avg), left = diffDays(t, due);
     if (left > (avg >= 7 ? 2 : 1) || left < -Math.max(14, avg)) continue;
     if (store.all('shopping', (x) => prodKey(x.name) === prodKey(m.name)).length || store.all('pantry', (x) => prodKey(x.name) === prodKey(m.name)).length) continue;
@@ -6540,7 +6574,7 @@ function suggestions() {
 function restockCard() {
   const l = suggestions();
   if (!l.length) return '';
-  return `<section class="card restock"><h3 class="section-title">🔁 Toca reponer</h3>${l.map(({ m, avg, left }) => `<div class="row mini"><span class="row-main"><span class="row-title">${esc(m.name)}</span><span class="row-meta">Te dura unos ${plural(avg, 'día', 'días')} · ${left > 1 ? `quedarían ${left}` : left === 1 ? 'quedaría 1' : left === 0 ? 'toca hoy' : 'puede que ya no quede'}</span></span><button type="button" class="btn soft sm" data-act="rs.add" data-id="${esc(m.id)}">+ Lista</button><button type="button" class="btn ghost sm" data-act="rs.no" data-id="${esc(m.id)}">Aún queda</button><button type="button" class="btn ghost sm" data-act="rs.have" data-id="${esc(m.id)}">Ya está comprado</button></div>`).join('')}</section>`;
+  return `<section class="card restock"><h3 class="section-title">🔁 Toca reponer</h3>${l.map(({ m, avg, left }) => `<div class="row mini"><span class="row-main"><span class="row-title">${esc(m.name)}</span><span class="row-meta">Te dura unos ${plural(avg, 'día', 'días')} · ${left > 1 ? `quedarían ${left}` : left === 1 ? 'quedaría 1' : left === 0 ? 'toca hoy' : 'puede que ya no quede'}</span></span><button type="button" class="btn soft sm" data-act="rs.add" data-id="${esc(m.id)}">+ Lista</button><button type="button" class="btn ghost sm" data-act="rs.no" data-id="${esc(m.id)}">Aún queda</button><button type="button" class="btn ghost sm" data-act="rs.have" data-id="${esc(m.id)}">Ya está comprado</button><button type="button" class="btn ghost sm" data-act="rs.never" data-id="${esc(m.id)}">No lo compro más</button></div>`).join('')}</section>`;
 }
 globalThis.__restock = () => ((!globalThis.__modOn || globalThis.__modOn('cocina')) ? restockCard() : '');
 const stU = { open: false, per: 'mes' };
@@ -6569,6 +6603,9 @@ globalThis.__markLost = markLost;
 reg({
   'pst.per'(el) { stU.per = el.dataset.v; store.emit({ ui: true }); },
   'rs.add'(el) { const m = store.get('prodmem', el.dataset.id); if (!m) return; addToShopping(m.name, { price: m.price, store: m.store }); toast(`«${m.name}» en la lista.`, { emoji: '🛒' }); },
+  'rs.never'(el) { const m = store.get('prodmem', el.dataset.id); if (!m) return; learn(m.name, { re: 'no' }); toast(`«${m.name}» no vuelve solo a la lista.`, { emoji: '🛒', undo: () => learn(m.name, { re: m.re || '' }) }); },
+  're.back'(el) { const m = store.get('prodmem', el.dataset.id); if (!m) return; learn(m.name, { re: 'si' }); globalThis.__reopenSet('cocina'); toast(`«${m.name}», otra vez a la lista cuando se acabe.`, { emoji: '🛒' }); },
+  'shop.quit'(el) { const x = store.get('shopping', el.dataset.id); if (!x) return; store.del('shopping', x.id); toast(`«${x.name}» fuera de la lista.`, { emoji: '🛒', undo: () => store.put('shopping', x) }); },
   'rs.no'(el) { store.patch('prodmem', el.dataset.id, { snooze: addDays(today(), 3) }); toast('Vale, te lo recuerdo en 3 días.'); },
 });
 globalThis.__shopFill = (inp) => { const m = store.get('prodmem', norm(inp.value)), f = inp.form; if (!m || !f) return; if (m.price && f.price && !f.price.value) f.price.value = m.price; if (m.store && f.store) f.store.value = m.store; };
@@ -6595,8 +6632,12 @@ globalThis.__cocinaSet = () => {
   const c = revChore(), n = c ? Number(c.every) || 0 : 0, own = c && (c.mode === 'weekdays' || !REV_OPT.some(([v]) => v === n));
   return globalThis.__setSec('Revisar la despensa', `<div class="chips">${REV_OPT.map(([v, l]) => { const on = !own && n === v; return `<button type="button" class="chip-btn ${on ? 'on' : ''}" aria-pressed="${on}" data-act="pan.rev" data-v="${v}">${l}</button>`; }).join('')}</div>
     ${c ? `${own ? `<p class="small">Ahora: ${esc(m_core.freqLabel(c))}.</p>` : ''}${field('Próxima revisión', `<input type="date" value="${esc(c.nextDue || today())}" min="${today()}" data-change="pan.revday">`)}` : ''}
-    <small class="hint">${c ? `Sale como tarea de ${esc(globalThis.__name('hogar'))} el día que toca y, al hacerla, vuelve sola.` : `Si eliges una, saldrá como tarea de ${esc(globalThis.__name('hogar'))} cuando toque.`} Lo que caduca va aparte: te aviso tres días antes y sale en ${esc(globalThis.__name('hogar'))} el día que caduca.</small>`);
+    <small class="hint">${c ? `Sale como tarea de ${esc(globalThis.__name('hogar'))} el día que toca y, al hacerla, vuelve sola.` : `Si eliges una, saldrá como tarea de ${esc(globalThis.__name('hogar'))} cuando toque.`} Lo que caduca va aparte: te aviso tres días antes y sale en ${esc(globalThis.__name('hogar'))} el día que caduca.</small>`) + neverSet();
 };
+function neverSet() {
+  const l = store.all('prodmem', (m) => m.re === 'no').sort((x, y) => x.name.localeCompare(y.name, 'es'));
+  return l.length ? globalThis.__setSec('Lo que no vuelves a comprar', `<div class="list compact">${l.map((m) => `<div class="row mini"><span class="row-title">${esc(m.name)}</span><button type="button" class="btn ghost sm" data-act="re.back" data-id="${esc(m.id)}">Volver a comprarlo</button></div>`).join('')}</div><small class="hint">No vuelve solo a la lista al acabarse. Puedes apuntarlo a mano cuando quieras.</small>`) : '';
+}
 reg({
   'pan.rev'(el) {
     const v = Number(el.dataset.v), cur = store.get('chores', REV), on = revChore();
@@ -6769,7 +6810,7 @@ function shopTab() {
       <div class="nbk shop-nb"><h3>Lista de la compra</h3>${groups.map((g) => { const sub = g.list.reduce((a, s) => a + num(s.price), 0); return `<section class="shop-sec"><h4>${g.l}${bySuper && sub ? ` <span class="muted small">· ${fmtMoney(sub)}</span>` : ''}</h4><div class="list compact">${g.list.map((s) => `<div class="row mini ${s.bought ? 'is-done' : ''}">
         <label class="check-wrap"><input type="checkbox" ${s.sp ? `data-change="sh.buy" ${X().at(s)} ${s.can ? '' : 'disabled'}` : `data-change="shop.toggle" data-id="${s.id}"`} ${s.bought ? 'checked' : ''} aria-label="Comprado"><span class="check ${s.bought ? 'on' : ''}"></span></label>
         <button class="row-main" ${s.sp ? (s.can ? `data-act="sh.shop" ${X().at(s)}` : 'disabled') : `data-act="shop.edit" data-id="${s.id}"`}><span class="row-title">${esc(s.name)}${s.qty ? ` <span class="muted">· ${esc(s.qty)}</span>` : ''}</span>${s.sp || (!bySuper && s.store) ? `<span class="row-meta">${[s.sp && X().tag(s), !bySuper && s.store && `🏪 ${esc(s.store)}`].filter(Boolean).join(' · ')}</span>` : ''}</button>
-        ${s.sp && !s.can ? '' : s.bought ? (s.sp ? `<button type="button" class="icon-btn sm" data-act="sh.del" ${X().at(s, 'shopping')} aria-label="Quitar ${esc(s.name)}">${svg('x')}</button>` : '') : `<span class="sh-n">${[['-1', 'Uno menos', '−'], ['1', 'Uno más', '+']].map(([n, l, t]) => `<button type="button" class="icon-btn sm" ${s.sp ? `data-act="sh.n" ${X().at(s)}` : `data-act="shop.n" data-id="${s.id}"`} data-d="${n}" aria-label="${l}">${t}</button>`).join(`<b>${globalThis.__units(s.qty)}</b>`)}</span>`}${s.price ? `<span class="small muted">${fmtMoney(num(s.price))}${globalThis.__units(s.qty) > 1 ? `<br>${fmtMoney(num(globalThis.__one(s.price, s.qty)))} c/u` : ''}</span>` : ''}
+        ${s.sp && !s.can ? '' : s.bought ? (s.sp ? `<button type="button" class="icon-btn sm" data-act="sh.del" ${X().at(s, 'shopping')} aria-label="Quitar ${esc(s.name)}">${svg('x')}</button>` : '') : `<span class="sh-n">${[['-1', 'Uno menos', '−'], ['1', 'Uno más', '+']].map(([n, l, t]) => `<button type="button" class="icon-btn sm" ${s.sp ? `data-act="sh.n" ${X().at(s)}` : `data-act="shop.n" data-id="${s.id}"`} data-d="${n}" aria-label="${l}">${t}</button>`).join(`<b>${globalThis.__units(s.qty)}</b>`)}</span><button type="button" class="icon-btn sm sh-x" data-act="${s.sp ? 'sh.quit' : 'shop.quit'}" ${s.sp ? X().at(s, 'shopping') : `data-id="${s.id}"`} aria-label="Quitar ${esc(s.name)} de la lista" title="Quitar">${svg('x')}</button>`}${s.price ? `<span class="small muted">${fmtMoney(num(s.price))}${globalThis.__units(s.qty) > 1 ? `<br>${fmtMoney(num(globalThis.__one(s.price, s.qty)))} c/u` : ''}</span>` : ''}
         ${s.bought ? '' : priceLine(s.name)}
       </div>`).join('')}</div></section>`; }).join('')}</div>
       ${mineBought ? `<button class="btn primary wide sticky-cta" data-act="shop.toPantry">🥫 Pasar ${plural(mineBought, 'comprado', 'comprados')} a la despensa</button>` : ''}`
@@ -7147,7 +7188,7 @@ const prodKey = (n) => norm(n).split(/\s+/).filter((w) => w && !/^(de|del|la|el|
 function takeOne(name) {
   const pan = store.all('pantry', (p) => prodKey(p.name) === prodKey(name))[0]; if (!pan) return false;
   const q = parseQ(pan.qty); if (!q || q.k !== 'u') return false;
-  if (q.v <= 1) { store.del('pantry', pan.id); addToShopping(pan.name, { section: pan.section }); } else store.patch('pantry', pan.id, { qty: String(pan.qty).replace(/^[\d.,]+/, fmtQ(q.v - 1, 'u')) });
+  if (q.v <= 1) { store.del('pantry', pan.id); addToShopping(pan.name, { section: pan.section, auto: true }); } else store.patch('pantry', pan.id, { qty: String(pan.qty).replace(/^[\d.,]+/, fmtQ(q.v - 1, 'u')) });
   return true;
 }
 function takeFromPantry(ing, factor = 1) {
@@ -7155,7 +7196,7 @@ function takeFromPantry(ing, factor = 1) {
   const need = ing.amount ? parseQ(`${ing.amount} ${ing.unit || ''}`) : null, hv = pan ? parseQ(pan.qty) : null;
   if (!pan || !need || !hv || need.k !== hv.k) return false;
   const left = hv.v - need.v * factor, unit = hv.k === 'u' ? ` ${String(pan.qty).replace(/^[\d.,\s]+/, '')}` : '';
-  if (left <= 0) { store.del('pantry', pan.id); addToShopping(pan.name, { section: pan.section }); } else store.patch('pantry', pan.id, { qty: `${fmtQ(left, hv.k)}${unit}`.trim() });
+  if (left <= 0) { store.del('pantry', pan.id); addToShopping(pan.name, { section: pan.section, auto: true }); } else store.patch('pantry', pan.id, { qty: `${fmtQ(left, hv.k)}${unit}`.trim() });
   return true;
 }
 reg({
@@ -7297,17 +7338,20 @@ reg({
     const since = p.addedAt || isoOf(p.createdAt), days = Math.max(1, diffDays(since, today())), mem = store.get('prodmem', norm(p.name));
     learn(p.name, { durs: [...(mem?.durs || []), days].slice(-8) });
     store.del('pantry', p.id);
-    addToShopping(p.name, { section: p.section, price: p.price, store: p.store });
-    toast(`«${p.name}» pasa a la lista de la compra.`, { emoji: '🛒', undo: () => { store.put('pantry', p); const s2 = store.all('shopping', (x) => norm(x.name) === norm(p.name) && !x.bought)[0]; if (s2) store.del('shopping', s2.id); } });
+    const re = again(p.name), added = addToShopping(p.name, { section: p.section, price: p.price, store: p.store, auto: true });
+    const drop = () => { const s2 = added && store.all('shopping', (x) => norm(x.name) === norm(p.name) && !x.bought)[0]; if (s2) store.del('shopping', s2.id); }, undo = () => { store.put('pantry', p); drop(); };
+    if (re === 'no') toast(`«${p.name}», fuera de la despensa. No lo pongo en la compra.`, { emoji: '🥫', undo });
+    else if (re || !added) toast(`«${p.name}» pasa a la lista de la compra.`, { emoji: '🛒', undo });
+    else askAgain(p.name, drop, undo);
   },
   'pantry.edit'(el) {
     const p = store.get('pantry', el.dataset.id); if (!p) return;
     const mem = store.get('prodmem', norm(p.name));
     openSheet({
       title: `${p.name}: tienda y precio`,
-      body: `${field('Supermercado', storeSel('store', p.store || mem?.store || ''))}${field('Precio (€)', `<input name="price" inputmode="decimal" value="${esc(p.price || mem?.price || '')}">`)}`,
+      body: `${field('Supermercado', storeSel('store', p.store || mem?.store || ''))}${field('Precio (€)', `<input name="price" inputmode="decimal" value="${esc(p.price || mem?.price || '')}">`)}${againToggle(p.name)}`,
       submit: 'Guardar',
-      onSubmit(o) { store.patch('pantry', p.id, { price: o.price || '', store: o.store || '' }); learn(p.name, { price: o.price || '', store: o.store || '' }); },
+      onSubmit(o) { store.patch('pantry', p.id, { price: o.price || '', store: o.store || '' }); learn(p.name, { price: o.price || '', store: o.store || '' }); saveAgain(p.name, o); },
     });
   },
   'shop.by'(el) { ui.shopBy = el.dataset.v; store.emit({ ui: true }); },
@@ -7327,10 +7371,10 @@ reg({
       body: `${field('Producto', `<input name="name" value="${esc(s2.name)}" required>`)}
         <div class="grid2">${field('Cantidad', `<input name="qty" value="${esc(s2.qty || '')}">`)}${field('Precio de 1 (€)', `<input name="price" inputmode="decimal" value="${esc(globalThis.__one(s2.price, s2.qty))}">`)}</div>
         ${field('Supermercado', storeSel('store', s2.store || ''))}
-        ${field('Sección', `<select name="section">${SECTIONS.map((x) => `<option value="${x.id}" ${x.id === s2.section ? 'selected' : ''}>${x.l}</option>`).join('')}</select>`)}`,
+        ${field('Sección', `<select name="section">${SECTIONS.map((x) => `<option value="${x.id}" ${x.id === s2.section ? 'selected' : ''}>${x.l}</option>`).join('')}</select>`)}${againToggle(s2.name)}`,
       footer: '<button type="button" class="btn ghost danger-text" data-act="shop.del">Quitar</button>',
       onAction(act) { if (act === 'shop.del') { store.del('shopping', s2.id); closeSheet(); return true; } return false; },
-      onSubmit(o) { store.patch('shopping', s2.id, { name: o.name, qty: o.qty, price: globalThis.__total(o.price, o.qty), store: o.store || '', section: o.section }); learn(o.name, { store: o.store || '', price: o.price || '' }); },
+      onSubmit(o) { store.patch('shopping', s2.id, { name: o.name, qty: o.qty, price: globalThis.__total(o.price, o.qty), store: o.store || '', section: o.section }); learn(o.name, { store: o.store || '', price: o.price || '' }); saveAgain(o.name, o); },
     });
   },
   'shop.toPantry'() {
@@ -7849,7 +7893,7 @@ const m_fichas = (() => {
 const { esc } = m_utils;
 const { svg } = m_icons;
 const OL = 'https://openlibrary.org';
-const EMO = { serie: '📺', libro: '📖', peli: '🎬' };
+const EMO = { serie: '📺', libro: '📖', peli: '🎬', anime: '🍥', juego: '🎮' };
 const isCover = (c) => /^ol:\d{1,12}$/.test(c || '');
 const coverUrl = (c) => (isCover(c) ? `https://covers.openlibrary.org/b/id/${c.slice(3)}-M.jpg?default=false` : '');
 // Sin portada, o sin internet, queda el dibujo de siempre
@@ -7927,7 +7971,7 @@ const { isOpen, newTask } = m_core;
 const { reg, regChange, regSubmit, openSheet, closeSheet, toast, tabs, field, chips, bar, empty, confirmSheet } = m_ui;
 const { icon, svg } = m_icons;
 const { taskRow } = m_editors;
-// Proyectos, Ocio (series/libros/pelis y planes) y Objetivos anuales.
+// Proyectos, Ocio (series, pelis, animes, libros, videojuegos y planes) y Objetivos anuales.
 
 
 
@@ -8013,11 +8057,14 @@ regSubmit({
 });
 
 // ======================= OCIO =======================
-const MTYPE = { serie: '📺 Serie', libro: '📖 Libro', peli: '🎬 Película' };
+const MTYPE = { serie: '📺 Serie', peli: '🎬 Película', anime: '🍥 Anime', libro: '📖 Libro', juego: '🎮 Videojuego' };
+// Lo que se ve va en minutos (se guarda en horas), lo que se lee en páginas y lo que se juega en horas
+const UNIT = { libro: { k: 1, u: 'págs' }, juego: { k: 1, u: 'h' } }, unitOf = (m) => UNIT[m.type] || { k: 60, u: 'min' };
+const isVideo = (m) => !UNIT[m.type];
 const MSTATUS = { pendiente: 'Pendiente', encurso: 'En curso', visto: 'Terminado' };
-const PLATFORMS = ['Netflix', 'Prime Video', 'Disney+', 'Max', 'Filmin'];
+const PLATFORMS = ['Netflix', 'Prime Video', 'Disney+', 'Max', 'Filmin', 'Crunchyroll'], CONSOLES = ['PC', 'Switch', 'PlayStation', 'Xbox', 'Móvil'];
 const WHERE = { cine: '🍿 Cine', casa: '🛋️ Casa' };
-const platformsNow = () => [...new Set([...PLATFORMS, ...store.all('media').map((m) => m.platform).filter(Boolean)])];
+const platformsNow = (game = false) => [...new Set([...(game ? CONSOLES : PLATFORMS), ...store.all('media', (m) => (m.type === 'juego') === game).map((m) => m.platform).filter(Boolean)])];
 const ui = { mtype: 'todos' };
 let ficha = null; // la portada elegida en el editor abierto
 
@@ -8025,9 +8072,9 @@ let ficha = null; // la portada elegida en el editor abierto
 const { diffDays: _dd, addDays: _ad, fmtDur: _fd } = m_utils;
 const f1n = (n) => (Math.round(n * 10) / 10).toString().replace('.', ',');
 function mediaForecast(m) {
-  const book = m.type === 'libro';
-  const k = book ? 1 : 60, total = Math.round(num(m.total) * k), used = Math.round(num(m.used) * k);
-  const f = { book, unit: book ? 'págs' : 'min', total, used, remaining: Math.max(0, total - used) };
+  const book = m.type === 'libro', { k, u } = unitOf(m), r1 = (n) => (u === 'h' ? Math.round(n * 10) / 10 : Math.round(n));
+  const total = r1(num(m.total) * k), used = r1(num(m.used) * k);
+  const f = { book, unit: u, total, used, remaining: Math.max(0, total - used) };
   if (!total) return f;
   if (m.startDate && used > 0) {
     const days = Math.max(1, _dd(m.startDate, today()) + 1);
@@ -8074,23 +8121,27 @@ function mediaEditor(m = null) {
       <div class="ocio-ficha" data-fichas></div>
       ${field('Estado', chips('status', Object.entries(MSTATUS).map(([k, l]) => ({ v: k, l })), v.status))}
       <div class="grid2">${field('Fecha de inicio', `<input type="date" name="startDate" value="${esc(v.startDate || '')}">`)}${field('Fecha final (prevista o real)', `<input type="date" name="endDate" value="${esc(v.endDate || '')}">`)}</div>
-      <div class="grid2 ocio-video">${field('Minutos totales', `<input name="totalH" inputmode="numeric" value="${v.type !== 'libro' && v.total ? Math.round(num(v.total) * 60) : ''}" placeholder="Ej.: 120">`)}${field('Minutos ya vistos', `<input name="usedH" inputmode="numeric" value="${v.type !== 'libro' && v.used ? Math.round(num(v.used) * 60) : ''}" placeholder="Ej.: 45">`)}</div>
+      <div class="grid2 ocio-video">${field('Minutos totales', `<input name="totalH" inputmode="numeric" value="${isVideo(v) && v.total ? Math.round(num(v.total) * 60) : ''}" placeholder="Ej.: 120">`)}${field('Minutos ya vistos', `<input name="usedH" inputmode="numeric" value="${isVideo(v) && v.used ? Math.round(num(v.used) * 60) : ''}" placeholder="Ej.: 45">`)}</div>
       <div class="ocio-libro">${field('Autor', `<input name="author" maxlength="120" value="${esc(v.author || '')}" placeholder="Opcional">`)}<div class="grid2">${field('Páginas totales', `<input name="totalP" inputmode="numeric" value="${v.type === 'libro' ? esc(v.total || '') : ''}" placeholder="Ej.: 320">`)}${field('Páginas leídas', `<input name="usedP" inputmode="numeric" value="${v.type === 'libro' ? esc(v.used || '') : ''}" placeholder="Ej.: 80">`)}</div>
       ${field('Minutos que tardo en leer 10 páginas', `<input name="min10" inputmode="decimal" value="${esc(rm)}" placeholder="Ej.: 15">`, 'Se guarda para todos tus libros.')}</div>
+      <div class="ocio-juego"><div class="grid2">${field('Horas que dura (aprox.)', `<input name="totalG" inputmode="decimal" value="${v.type === 'juego' ? esc(f1n(num(v.total)) || '') : ''}" placeholder="Ej.: 30">`)}${field('Horas jugadas', `<input name="usedG" inputmode="decimal" value="${v.type === 'juego' && v.used ? esc(f1n(num(v.used))) : ''}" placeholder="Ej.: 4,5">`)}</div>
+      ${field('¿Dónde juegas?', chips('consola', platformsNow(true).map((x) => ({ v: x, l: esc(x) })), v.type === 'juego' ? v.platform || '' : '') + '<input name="consolaOther" maxlength="30" placeholder="Otra" autocomplete="off">')}</div>
       <div class="ocio-where">${field('¿Dónde?', chips('where', Object.entries(WHERE).map(([k, l]) => ({ v: k, l })), v.where || ''))}
-      <div class="ocio-platform">${field('Plataforma', chips('platform', platformsNow().map((x) => ({ v: x, l: esc(x) })), v.platform || '') + '<input name="platformOther" maxlength="30" placeholder="Otra plataforma" autocomplete="off">')}</div></div>
+      <div class="ocio-platform">${field('Plataforma', chips('platform', platformsNow().map((x) => ({ v: x, l: esc(x) })), v.type === 'juego' ? '' : v.platform || '') + '<input name="platformOther" maxlength="30" placeholder="Otra plataforma" autocomplete="off">')}</div></div>
       ${m ? `<div class="hint-card calm" id="ocio-prev">${mediaLines(m).map((x) => esc(x)).join('<br>') || 'Rellena total, inicio y avance para ver la previsión.'}</div>` : ''}
       ${field('Valoración', chips('rating', [0, 1, 2, 3, 4, 5].map((n) => ({ v: n, l: n ? '★'.repeat(n) : '—' })), v.rating || 0))}
-      ${field('Notas', `<input name="notes" value="${esc(v.notes || '')}" placeholder="Temporada, dónde verla, quién la recomendó…">`)}`,
+      ${field('Notas', `<input name="notes" value="${esc(v.notes || '')}" placeholder="Por dónde voy, quién me lo recomendó…">`)}`,
     footer: m ? '<button type="button" class="btn ghost danger-text" data-act="media.del">Quitar</button>' : '',
     onAction(act) { if (act === 'media.del') { store.del('media', m.id); closeSheet(); return true; } return false; },
     onOpen(form) {
       const sync = () => {
-        const book = form.querySelector('[name=type]:checked')?.value === 'libro';
+        const type = form.querySelector('[name=type]:checked')?.value, book = type === 'libro', game = type === 'juego';
+        const cr = form.querySelector('[name=platform][value=Crunchyroll]'); if (cr) cr.closest('label').hidden = type !== 'anime' && !cr.checked;
+        form.querySelector('.ocio-juego').hidden = !game;
         form.querySelector('.ocio-libro').hidden = !book;
         form.querySelector('.ocio-ficha').hidden = !book;
-        form.querySelector('.ocio-video').hidden = book;
-        form.querySelector('.ocio-where').hidden = book;
+        form.querySelector('.ocio-video').hidden = book || game;
+        form.querySelector('.ocio-where').hidden = book || game;
         form.querySelector('.ocio-platform').hidden = form.querySelector('[name=where]:checked')?.value === 'cine';
       };
       form.addEventListener('change', sync);
@@ -8099,18 +8150,17 @@ function mediaEditor(m = null) {
     },
     onSubmit(o) {
       if (!o.title) return false;
-      const book = (o.type || 'serie') === 'libro';
+      const book = (o.type || 'serie') === 'libro', game = o.type === 'juego', clean = (x) => String(x || '').replace(/[<>"`]/g, '').trim().slice(0, 30);
       if (book && num(o.min10)) store.setSettings({ readMin10: num(o.min10) });
-      const where = book ? '' : o.where || '';
-      const typed = String(o.platformOther || '').replace(/[<>"`]/g, '').trim().slice(0, 30);
-      const platform = book || where === 'cine' ? '' : typed || o.platform || '';
+      const where = book || game ? '' : o.where || '';
+      const platform = game ? clean(o.consolaOther) || o.consola || '' : book || where === 'cine' ? '' : clean(o.platformOther) || o.platform || '';
       const justDone = o.status === 'visto' && m?.status !== 'visto';
       store.put('media', {
         ...(m || {}), type: o.type || 'serie', title: o.title, status: o.status || 'pendiente', rating: Number(o.rating) || 0, notes: o.notes,
-        where: where || (platform ? 'casa' : ''), platform,
+        where: where || (platform && !game ? 'casa' : ''), platform,
         ...(book ? { author: String(o.author || '').trim(), ...ficha.data() } : m ? { author: '', year: '', cover: '' } : {}),
         startDate: o.startDate || null, endDate: o.endDate || (justDone ? today() : null),
-        total: book ? num(o.totalP) || '' : num(o.totalH) / 60 || '', used: book ? num(o.usedP) || '' : num(o.usedH) / 60 || '',
+        total: game ? num(o.totalG) || '' : book ? num(o.totalP) || '' : num(o.totalH) / 60 || '', used: game ? num(o.usedG) || '' : book ? num(o.usedP) || '' : num(o.usedH) / 60 || '',
       });
     },
   });
@@ -8119,16 +8169,16 @@ reg({
   'media.log'(el) {
     const m = store.get('media', el.dataset.id);
     if (!m) return;
-    const book = m.type === 'libro';
+    const { k, u } = unitOf(m);
     openSheet({
       title: `Avance: ${m.title}`,
       size: 'compact',
-      body: `${field(book ? 'Páginas leídas hoy' : 'Minutos vistos hoy', '<input name="add" inputmode="decimal" required autofocus>')}<p class="small muted">Se suma a lo que ya llevas (${book ? `${f1n(num(m.used))} págs` : `${Math.round(num(m.used) * 60)} min`}).</p>`,
+      body: `${field({ 'págs': 'Páginas leídas hoy', h: 'Horas jugadas hoy', min: 'Minutos vistos hoy' }[u], '<input name="add" inputmode="decimal" required autofocus>')}<p class="small muted">Se suma a lo que ya llevas (${u === 'min' ? Math.round(num(m.used) * 60) : f1n(num(m.used))} ${u}).</p>`,
       submit: 'Sumar',
       onSubmit(o) {
         const add = num(o.add);
         if (!add) return false;
-        store.patch('media', m.id, { used: num(m.used) + (book ? add : add / 60), startDate: m.startDate || today() });
+        store.patch('media', m.id, { used: num(m.used) + add / k, startDate: m.startDate || today() });
         toast('Avance apuntado.', { emoji: '📈' });
       },
     });
@@ -8160,7 +8210,7 @@ function leisureStats() {
   const all = store.all('media');
   const done = all.filter((m) => m.status === 'visto' && dayOf(m).startsWith(key));
   const active = today().startsWith(key) ? all.filter((m) => m.status === 'encurso') : [];
-  const seen = [...done, ...active].filter((m) => m.type !== 'libro');
+  const seen = [...done, ...active].filter(isVideo), played = [...done, ...active].filter((m) => m.type === 'juego');
   const hours = (l) => Math.round(l.reduce((a, m) => a + num(m.used), 0) * 60);
   const label = ost.by === 'mes' ? fmtMonth(at) : at.slice(0, 4);
   const bar = (name, l, max) => `<div class="row"><span class="row-main"><span class="row-title">${esc(name)}</span><progress max="${max}" value="${l.length}" style="width:100%"></progress><span class="row-meta">${plural(l.length, 'título', 'títulos')} · ${hours(l)} min</span></span></div>`;
@@ -8176,13 +8226,14 @@ function leisureStats() {
   const none = (t) => `<p class="muted small">${t}</p>`;
   return `<div class="seg small">${[['mes', 'Por mes'], ['año', 'Por año']].map(([k, l]) => `<button type="button" class="${ost.by === k ? 'on' : ''}" data-act="ocio.by" data-v="${k}">${l}</button>`).join('')}</div>
     <div class="week-nav"><button type="button" class="icon-btn" data-act="ocio.move" data-v="-1" aria-label="Anterior">‹</button><strong>${label}</strong><button type="button" class="icon-btn" data-act="ocio.move" data-v="1" aria-label="Siguiente">›</button></div>
-    ${sec('Terminado', `<div class="list"><div class="row"><span class="row-main">📺 Series</span><strong>${count('serie').length} · ${hours(count('serie'))} min</strong></div><div class="row"><span class="row-main">🎬 Películas</span><strong>${count('peli').length} · ${hours(count('peli'))} min</strong></div><div class="row"><span class="row-main">📖 Libros</span><strong>${count('libro').length} · ${f1n(count('libro').reduce((a, m) => a + num(m.used), 0))} págs</strong></div></div>`)}
+    ${sec('Terminado', `<div class="list"><div class="row"><span class="row-main">📺 Series</span><strong>${count('serie').length} · ${hours(count('serie'))} min</strong></div><div class="row"><span class="row-main">🎬 Películas</span><strong>${count('peli').length} · ${hours(count('peli'))} min</strong></div><div class="row"><span class="row-main">🍥 Animes</span><strong>${count('anime').length} · ${hours(count('anime'))} min</strong></div><div class="row"><span class="row-main">🎮 Videojuegos</span><strong>${count('juego').length} · ${f1n(count('juego').reduce((a, m) => a + num(m.used), 0))} h</strong></div><div class="row"><span class="row-main">📖 Libros</span><strong>${count('libro').length} · ${f1n(count('libro').reduce((a, m) => a + num(m.used), 0))} págs</strong></div></div>`)}
     ${sec('Pelis: cine o casa', places.some(([, l]) => l.length) ? `<div class="list">${places.map(([n, l]) => bar(n, l, Math.max(1, ...places.map((x) => x[1].length)))).join('')}</div>` : none('Marca «¿Dónde?» en tus pelis para verlo aquí.'))}
     ${noPlace ? none(`${plural(noPlace, 'peli sin', 'pelis sin')} indicar dónde.`) : ''}
-    ${sec('Plataformas', plats.length ? `<div class="list">${plats.map(([n, l]) => bar(n, l, plats[0][1].length)).join('')}</div>` : none('Elige la plataforma al apuntar una serie o peli.'))}
+    ${sec('Plataformas', plats.length ? `<div class="list">${plats.map(([n, l]) => bar(n, l, plats[0][1].length)).join('')}</div>` : none('Elige la plataforma al apuntar una serie, una peli o un anime.'))}
+    ${played.some((m) => m.platform) ? sec('Dónde juegas', `<div class="list">${Object.entries(played.filter((m) => m.platform).reduce((a, m) => { (a[m.platform] ||= []).push(m); return a; }, {})).sort((a, b) => b[1].length - a[1].length).map(([n, l]) => `<div class="row"><span class="row-main">${esc(n)}</span><strong>${l.length} · ${f1n(l.reduce((a, m) => a + num(m.used), 0))} h</strong></div>`).join('')}</div>`) : ''}
     ${plats.length && unused.length ? none(`Sin usar en este periodo: ${esc(unused.join(', '))}.`) : ''}
     ${sec('Lo mejor valorado', best.length ? `<div class="list">${best.map((m) => `<div class="row"><span class="row-main">${MTYPE[m.type].split(' ')[0]} ${esc(m.title)}</span><span>${'★'.repeat(m.rating)}</span></div>`).join('')}</div>` : none('Aún no hay nada con 4 o 5 estrellas en este periodo.'))}
-    ${none('Los minutos y páginas cuentan en la fecha en que terminas cada título; lo que está en curso suma en el periodo actual.')}`;
+    ${none('Los minutos, páginas y horas cuentan en la fecha en que terminas cada título; lo que está en curso suma en el periodo actual.')}`;
 }
 reg({
   'ocio.by'(el) { ost.by = el.dataset.v; store.emit({ ui: true }); },
@@ -8222,12 +8273,12 @@ const Leisure = {
     }
     return `
       <header class="page-head"><div><p class="eyebrow"><a href="#/inicio">Mi espacio</a></p><h1>${icon('ocio')} Ocio</h1></div></header>
-      ${tabs([{ id: 'cultura', label: 'Series, libros y pelis' }, { id: 'planes', label: 'Planes' }, { id: 'stats', label: 'Estadísticas' }], tab, 'ocio.tab')}
+      ${tabs([{ id: 'cultura', label: 'Mi lista' }, { id: 'planes', label: 'Planes' }, { id: 'stats', label: 'Estadísticas' }], tab, 'ocio.tab')}
       <div class="tab-body">${body}</div>${tab === 'cultura' ? forecastCard() : ''}`;
   },
 };
 function chipsFilter() {
-  return `<div class="seg small">${[['todos', 'Todo'], ['serie', 'Series'], ['libro', 'Libros'], ['peli', 'Pelis']].map(([k, l]) => `<button type="button" class="${ui.mtype === k ? 'on' : ''}" data-act="media.filter" data-v="${k}">${l}</button>`).join('')}</div>`;
+  return `<div class="seg small">${[['todos', 'Todo'], ['serie', 'Series'], ['peli', 'Pelis'], ['anime', 'Animes'], ['libro', 'Libros'], ['juego', 'Juegos']].map(([k, l]) => `<button type="button" class="${ui.mtype === k ? 'on' : ''}" data-act="media.filter" data-v="${k}">${l}</button>`).join('')}</div>`;
 }
 
 reg({
@@ -8238,7 +8289,7 @@ reg({
   'media.next'(el) {
     const m = store.get('media', el.dataset.id);
     store.patch('media', m.id, { status: m.status === 'pendiente' ? 'encurso' : 'visto', ...(m.status === 'pendiente' ? { startDate: m.startDate || today() } : { endDate: today(), ...(num(m.total) ? { used: num(m.total) } : {}) }) });
-    if (m.status === 'encurso') toast('¡Terminado! ¿Qué te pareció? Puedes valorarlo.', { emoji: '🎬' });
+    if (m.status === 'encurso') toast('¡Terminado! ¿Qué te pareció? Puedes valorarlo.', { emoji: MTYPE[m.type]?.split(' ')[0] || '🎬' });
   },
   'plan.new'() { planEditor(); },
   'plan.edit'(el) { const p = store.get('plans', el.dataset.id); if ((p?.pair && globalThis.__pairPlan?.(p.id)) || (p?.amigos && globalThis.__friendPlan?.(p.id))) return; planEditor(p); },
@@ -8419,7 +8470,9 @@ const SKIN_ART = {
   jardin: '<rect width="96" height="60" fill="#d6e8f4"/><rect width="96" height="34" y="14" fill="#fbe9dd"/><circle cx="70" cy="22" r="9" fill="#fff6d8"/><path d="M0 40q20-9 46-5t50-5v30H0z" fill="#cfdfc0"/><path d="M0 47q28-7 52-2t44-3v18H0z" fill="#a9c78f"/><path d="M0 7q18 8 38 1M16 12q6 5 13 5" fill="none" stroke="#a4705a" stroke-width="1.6" stroke-linecap="round"/><circle cx="7" cy="7.6" r="2.2" fill="#f3a9bd"/><circle cx="9.280000000000001" cy="9.25" r="2.2" fill="#f3a9bd"/><circle cx="8.41" cy="11.95" r="2.2" fill="#f3a9bd"/><circle cx="5.59" cy="11.95" r="2.2" fill="#f3a9bd"/><circle cx="4.72" cy="9.25" r="2.2" fill="#f3a9bd"/><circle cx="7" cy="10" r="1.5" fill="#fff3c4"/><circle cx="17" cy="10.6" r="2.2" fill="#f3a9bd"/><circle cx="19.28" cy="12.25" r="2.2" fill="#f3a9bd"/><circle cx="18.41" cy="14.95" r="2.2" fill="#f3a9bd"/><circle cx="15.59" cy="14.95" r="2.2" fill="#f3a9bd"/><circle cx="14.719999999999999" cy="12.25" r="2.2" fill="#f3a9bd"/><circle cx="17" cy="13" r="1.5" fill="#fff3c4"/><circle cx="27" cy="13.6" r="2.2" fill="#f3a9bd"/><circle cx="29.28" cy="15.25" r="2.2" fill="#f3a9bd"/><circle cx="28.41" cy="17.95" r="2.2" fill="#f3a9bd"/><circle cx="25.59" cy="17.95" r="2.2" fill="#f3a9bd"/><circle cx="24.72" cy="15.25" r="2.2" fill="#f3a9bd"/><circle cx="27" cy="16" r="1.5" fill="#fff3c4"/><circle cx="33" cy="5.6" r="2.2" fill="#f3a9bd"/><circle cx="35.28" cy="7.25" r="2.2" fill="#f3a9bd"/><circle cx="34.41" cy="9.95" r="2.2" fill="#f3a9bd"/><circle cx="31.59" cy="9.95" r="2.2" fill="#f3a9bd"/><circle cx="30.72" cy="7.25" r="2.2" fill="#f3a9bd"/><circle cx="33" cy="8" r="1.5" fill="#fff3c4"/><circle cx="24" cy="5.6" r="2.2" fill="#f3a9bd"/><circle cx="26.28" cy="7.25" r="2.2" fill="#f3a9bd"/><circle cx="25.41" cy="9.95" r="2.2" fill="#f3a9bd"/><circle cx="22.59" cy="9.95" r="2.2" fill="#f3a9bd"/><circle cx="21.72" cy="7.25" r="2.2" fill="#f3a9bd"/><circle cx="24" cy="8" r="1.5" fill="#fff3c4"/><g stroke="#5c8a52" stroke-width="1.3" fill="none"><path d="M16 60q1-8-1-14M33 60q-1-5 1-10M55 60q1-6-1-11M74 60q-1-7 1-13M88 60q0-4 1-8"/></g><circle cx="15.0" cy="42.44" r="2.3" fill="#e9828f"/><circle cx="17.432000000000002" cy="44.2" r="2.3" fill="#e9828f"/><circle cx="16.504" cy="47.08" r="2.3" fill="#e9828f"/><circle cx="13.496" cy="47.08" r="2.3" fill="#e9828f"/><circle cx="12.568" cy="44.2" r="2.3" fill="#e9828f"/><circle cx="15" cy="45" r="1.6" fill="#fff3c4"/><circle cx="34.0" cy="46.44" r="2.3" fill="#b79ad8"/><circle cx="36.432" cy="48.2" r="2.3" fill="#b79ad8"/><circle cx="35.504" cy="51.08" r="2.3" fill="#b79ad8"/><circle cx="32.496" cy="51.08" r="2.3" fill="#b79ad8"/><circle cx="31.567999999999998" cy="48.2" r="2.3" fill="#b79ad8"/><circle cx="34" cy="49" r="1.6" fill="#fff3c4"/><circle cx="54.0" cy="45.44" r="2.3" fill="#f6c453"/><circle cx="56.432" cy="47.2" r="2.3" fill="#f6c453"/><circle cx="55.504" cy="50.08" r="2.3" fill="#f6c453"/><circle cx="52.496" cy="50.08" r="2.3" fill="#f6c453"/><circle cx="51.568" cy="47.2" r="2.3" fill="#f6c453"/><circle cx="54" cy="48" r="1.6" fill="#fff3c4"/><circle cx="75.0" cy="43.44" r="2.3" fill="#ffffff"/><circle cx="77.432" cy="45.2" r="2.3" fill="#ffffff"/><circle cx="76.504" cy="48.08" r="2.3" fill="#ffffff"/><circle cx="73.496" cy="48.08" r="2.3" fill="#ffffff"/><circle cx="72.568" cy="45.2" r="2.3" fill="#ffffff"/><circle cx="75" cy="46" r="1.6" fill="#fff3c4"/><circle cx="89.0" cy="48.44" r="2.3" fill="#e9828f"/><circle cx="91.432" cy="50.2" r="2.3" fill="#e9828f"/><circle cx="90.504" cy="53.08" r="2.3" fill="#e9828f"/><circle cx="87.496" cy="53.08" r="2.3" fill="#e9828f"/><circle cx="86.568" cy="50.2" r="2.3" fill="#e9828f"/><circle cx="89" cy="51" r="1.6" fill="#fff3c4"/>',
 };
 const SKIN_INFO = [['clasica', 'Clásica', 'Sobria y clara'], ['griega', 'Griega', 'Dioses, mar y olivos'], ['espacial', 'Espacial', 'Tu nave y las estrellas'], ['jardin', 'Jardín', 'Una mañana de primavera']];
-globalThis.__skinCards = (cur) => `<div class="skin-cards" role="group" aria-label="Temática">${SKIN_INFO.map(([v, l, d]) => `<button type="button" class="skin-card ${v === cur ? 'on' : ''}" aria-pressed="${v === cur}" data-act="skin.set" data-v="${v}"><svg viewBox="0 0 96 60" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${SKIN_ART[v]}</svg><strong>${l}</strong><small>${d}</small></button>`).join('')}</div>`;
+// En la bienvenida (first), además, dejarlo al azar desde el principio
+const AZAR = `<span class="azar-art" aria-hidden="true">${SKIN_INFO.map(([v]) => `<i><svg viewBox="0 0 96 60" preserveAspectRatio="xMidYMid slice">${SKIN_ART[v]}</svg></i>`).join('')}</span>`;
+globalThis.__skinCards = (cur, first = false, azar = false) => `<div class="skin-cards" role="group" aria-label="Temática">${SKIN_INFO.map(([v, l, d]) => `<button type="button" class="skin-card ${v === cur && !azar ? 'on' : ''}" aria-pressed="${v === cur && !azar}" data-act="skin.set" data-v="${v}" ${first ? 'data-first="1"' : ''}><svg viewBox="0 0 96 60" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${SKIN_ART[v]}</svg><strong>${l}</strong><small>${d}</small></button>`).join('')}${first ? `<button type="button" class="skin-card skin-azar ${azar ? 'on' : ''}" aria-pressed="${azar}" data-act="skin.set" data-v="azar" data-first="1">${AZAR}<span><strong>Sorpréndeme</strong><small>Una distinta cada día, al azar</small></span></button>` : ''}</div>`;
 const ui = { server: null };
 // Una temática distinta cada día (m_theme: drawn)
 regChange({ 'set.navTheme'(el) { store.setSettings({ navPlain: !el.checked }); } });
@@ -8439,8 +8492,6 @@ const isStandalone = () => !!MOVIL || matchMedia('(display-mode: standalone)').m
 // ¿Están llegando los avisos con la app cerrada? Cuándo se mandó la lista, cuándo llegó el último y qué mirar en el móvil
 function pushState() {
   if (permission() !== 'granted') return '';
-  if (MOVIL) return `<p class="small muted push-line">El móvil los enseña a su hora, aunque la app esté cerrada y sin internet. Ábrela al menos una vez a la semana, para que apunte los siguientes.</p>
-        <details class="howto"><summary class="small">¿No te llegan?</summary><ol class="small"><li>Toca <strong>Probar un aviso</strong>. Si no lo ves, mira si está puesto <strong>No molestar</strong> o el <strong>ahorro de batería</strong>.</li><li>En los ajustes del móvil: Aplicaciones › esta app › Notificaciones, permitidas. Y en Batería, <strong>Sin restricciones</strong>.</li><li>Si te llegan dos veces, es que también los tienes puestos en la web: quítale el permiso en Chrome.</li></ol></details>`;
   const f = (t) => new Date(t).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), sent = store.getLocal('pushSent'), got = store.getLocal('pushGot'), err = store.getLocal('pushErr');
   const l = !store.getLocal('push') ? [err && `⚠️ ${esc(err)}`] : [sent && (sent.ok ? `Lista enviada al servidor: ${f(sent.at)}` : `⚠️ El servidor no ha aceptado la lista (${sent.status || 'sin conexión'}). Lo intento otra vez yo solo.`), got ? `Último aviso con la app cerrada: ${f(got)}` : 'Con la app cerrada aún no ha llegado ninguno.'];
   return `${l.filter(Boolean).map((x) => `<p class="small muted push-line">${x}</p>`).join('')}
@@ -8461,6 +8512,7 @@ const __default = {
     return `
       <header class="page-head"><div><p class="eyebrow">Hazla tuya</p><h1>${icon('ajustes')} Personalización</h1></div></header>
 
+      ${m_faro.guide()}
       ${group('look', 'sparkle', 'Apariencia', 'Temática, colores y tamaño del texto', `
       ${section('', `
         ${globalThis.__skinCards(m_theme.skin())}
@@ -8529,9 +8581,9 @@ const __default = {
         ${store.getLocal('push') ? ' · 📡 también con la app cerrada' : ''}</p>
         <div class="quick-row">
           ${perm !== 'granted' ? '<button class="btn primary sm" data-act="set.notif">Activar avisos</button>' : '<button class="btn soft sm" data-act="set.testNotif">Probar un aviso</button>'}
-          ${perm === 'granted' && (srv || location.protocol === 'https:') ? `<button class="btn soft sm" data-act="set.push">${store.getLocal('push') ? 'Volver a conectar' : 'Avisos con la app cerrada'}</button>` : ''}
+          ${!MOVIL && perm === 'granted' && (srv || location.protocol === 'https:') ? `<button class="btn soft sm" data-act="set.push">${store.getLocal('push') ? 'Volver a conectar' : 'Avisos con la app cerrada'}</button>` : ''}
         </div>
-        ${pushState()}
+        ${MOVIL ? m_avisos.settings() : pushState()}
         <div class="list compact">
           <div class="row mini"><span class="row-title">Por defecto en tareas</span><span class="small muted">${(s.defaultReminders || []).map(fmtOffset).join(' · ') || '—'}</span><button class="btn ghost sm" data-act="set.rems" data-k="defaultReminders">Cambiar</button></div>
           <div class="row mini"><span class="row-title">Pagos</span><span class="small muted">${(s.paymentReminders || []).map(fmtOffset).join(' · ')}</span><button class="btn ghost sm" data-act="set.rems" data-k="paymentReminders">Cambiar</button></div>
@@ -8578,7 +8630,7 @@ const __default = {
         <button class="btn ghost sm" data-act="welcome.sample">Cargar datos de ejemplo</button>
         <button class="btn ghost sm danger-text" data-act="data.reset">Borrar todos mis datos</button></div>`)}`)}
 
-      <footer class="bh-foot">${m_logo.full()}<p class="center small muted">BrainHouse · V3.1.0.0 · Hecha con cariño, sin culpa 💛</p><p class="center small muted">Portadas y datos de los libros: <a href="https://openlibrary.org" target="_blank" rel="noopener noreferrer">Open Library</a></p></footer>`;
+      <footer class="bh-foot">${m_logo.full()}<p class="center small muted">BrainHouse · V3.2.0.0 · Hecha con cariño, sin culpa 💛</p><p class="center small muted">Portadas y datos de los libros: <a href="https://openlibrary.org" target="_blank" rel="noopener noreferrer">Open Library</a></p></footer>`;
   },
 };
 
@@ -8859,6 +8911,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V3.2.0.0', 'El faro te enseña la app: cinco primeros pasos y una Guía en Personalización · En Android, avisos que resisten aunque el móvil cierre la app, con una prueba para comprobarlo · Ocio: animes y videojuegos · Compra: quita cosas con la ✕ y elige qué no vuelves a comprar · Al empezar, la temática puede ser al azar'],
   ['V3.1.0.0', 'Tus libros, con portada: busca por el título y se rellenan solos el autor, el año y las páginas. Y «Configuración» pasa a llamarse «Personalización» y está en Hoy, junto a la Bandeja y el Cuaderno'],
   ['V3.0.0.0', 'BrainHouse 3: el widget te deja iniciar el día por la mañana y terminarlo por la noche, con sus preguntas. En Vidrieras, el unicornio en Mi espacio. Y adiós al último «App TDAH»'],
   ['V2.77.0.0', 'Dos widgets para la pantalla de inicio en la app de Android, con tu temática: «Ahora toca» y uno pequeño para apuntar o ir a Rescate'],
@@ -8996,7 +9049,7 @@ const CHANGELOG = [
 const linkedNow = () => store.settings.linkBoard !== false;
 globalThis.__avisosSet = () => { const linked = linkedNow; return globalThis.__setSec('Avisos y Agenda', `<label class="toggle board-switch"><input type="checkbox" data-change="board.link" ${linked() ? 'checked' : ''}><span class="switch"></span>
         <span class="toggle-text">Avisos y Agenda se reflejan<small>${linked() ? 'Aquí ves también lo de tu agenda, y tus avisos aparecen en ella.' : 'Separados: aquí solo ves tus avisos y la agenda no los muestra.'}</small></span></label>`) + globalThis.__setSec('Filtrar por categorías', `<div class="chips">${[['cats', 'Varias a la vez'], ['dos', `«Todo» y «${esc(globalThis.__eris.name())}»`]].map(([v, l]) => { const on = (store.settings.rdMode === 'dos' ? 'dos' : 'cats') === v; return `<button type="button" class="chip-btn ${on ? 'on' : ''}" aria-pressed="${on}" data-act="rd.mode" data-v="${v}">${l}</button>`; }).join('')}</div><small class="hint">${store.settings.rdMode === 'dos' ? `Solo esos dos botones${rdSplit() ? '' : '. Ahora ese módulo está desactivado'}.` : `Marca las que quieras ver juntas. ${rdSplit() ? `«Todo» son todas menos ${esc(globalThis.__eris.name())}, que va en su propio botón.` : '«Todo» las quita todas.'}`}</small>`) + globalThis.__setSec('Radar', `<label class="toggle"><input type="checkbox" data-change="rd.notif" ${store.settings.rdNotify !== false ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">Notificaciones a las 15h y 21h<small>Si hay avisos nuevos sin mirar. Necesita las notificaciones permitidas y la app abierta o en segundo plano.</small></span></label>`) + globalThis.__setSec('Con la app cerrada', `<p class="small muted">Avisos con la app cerrada: <strong>${store.getLocal('push') ? 'activados en este móvil' : 'sin activar'}</strong>${store.getLocal('pushErr') ? ` · ${esc(store.getLocal('pushErr'))}` : ''}</p>
-      <button class="btn primary sm" data-act="set.push">${store.getLocal('push') ? 'Volver a conectar' : 'Activar avisos con la app cerrada'}</button>`); };
+      <button class="btn primary sm" data-act="${MOVIL ? 'av.open' : 'set.push'}">${MOVIL ? 'Que los avisos suenen' : store.getLocal('push') ? 'Volver a conectar' : 'Activar avisos con la app cerrada'}</button>`); };
 const novedades = () => `<details class="card" ${globalThis.__newsOpen ? 'open' : ''} ontoggle="globalThis.__newsOpen=this.open"><summary class="section-title">🆕 Novedades</summary>${CHANGELOG.slice(0, 3).map(([v, t], i) => `<details ${i === 0 ? 'open' : ''}><summary><strong>${v}</strong></summary><p class="small">${esc(t)}</p></details>`).join('')}</details>`;
 const catOf = (kind, ref) => {
   if (kind === 'task' || kind === 'step') return { hogar: 'hogar', estudio: 'estudio', salud: 'salud', ocio: 'plan' }[ref?.area] || 'tarea';
@@ -9226,6 +9279,129 @@ function shelf(l) {
 }
 const epigraph = (ks) => { const [n, t] = of(ks.length === 1 ? ks[0] : 'todo'); return `<p class="ol-god">${mark(ks.length === 1 ? ks[0] : 'todo')}<span><strong>${n}</strong><small>${t}</small></span></p>`; };
 return { shelf, epigraph, mark };
+})();
+// ===== js/avisos_movil.js · Que los avisos suenen en la app de Android (V3.2) =====
+// Muchos móviles cierran las apps y borran sus alarmas para ahorrar batería. Aquí se mira cómo trata este a la app, se abre justo
+// la pantalla de ajustes que hace falta y se comprueba con un aviso de verdad. En la web no sale nada de esto.
+const m_avisos = (() => {
+const { store } = m_store;
+const { esc, plural, today, addDays } = m_utils;
+const { reg, regChange, openSheet, closeSheet, toast, isSheetOpen } = m_ui;
+const { svg } = m_icons;
+const read = () => m_movil.state();
+const can = () => !!MOVIL?.estado; // una apk anterior a la V3.2 no lo sabe
+// Marcas que piden permiso aparte para arrancar solas
+const AUTO = /xiaomi|redmi|poco|huawei|honor|oppo|realme|vivo|oneplus/, XIAOMI = /xiaomi|redmi|poco/;
+const past = () => store.getLocal('avPasos', {});
+const granted = () => m_notify.permission() === 'granted';
+const meds = () => store.all('health', (h) => !h.noAlert && h.times?.length).length;
+
+function steps(s = read()) {
+  const p = past(), x = XIAOMI.test(s.marca || '');
+  return [
+    { id: 'avisos', t: 'Permiso para avisarte', d: granted() && s.canal === 0 ? 'Están silenciados en los ajustes del móvil.' : 'Sin él, el móvil no enseña nada.', ok: granted() && s.canal !== 0, b: 'Permitir' },
+    { id: 'bateria', t: x ? 'Batería: «Sin restricciones»' : 'Batería sin límites', d: 'Para que el móvil no duerma la app.', ok: !!s.bateria || !!p.bateria, b: 'Abrir', mine: true },
+    AUTO.test(s.marca || '') && { id: 'inicio', t: 'Inicio automático', d: 'Busca BrainHouse en la lista y enciéndelo. Sin esto, al cerrar la app se borran sus alarmas.', ok: s.inicio === 1 || !!p.inicio, b: 'Abrir', mine: true },
+  ].filter(Boolean);
+}
+const missing = (s) => steps(s).filter((x) => !x.ok).length;
+
+// ---------- La prueba: un aviso de verdad dentro de un minuto, con la app cerrada ----------
+const test = () => store.getLocal('avPrueba');
+function result() {
+  const t = test(); if (!t) return null;
+  const shown = m_movil.got().keys[`pr:${t.at}`];
+  if (shown) return shown - t.at > 90000 ? { k: 'tarde', min: Math.round((shown - t.at) / 60000) } : t.open ? { k: 'abierta' } : { k: 'bien' };
+  return Date.now() < t.at + 45000 ? { k: 'espera', left: Math.max(0, Math.ceil((t.at - Date.now()) / 1000)) } : { k: 'no' };
+}
+const SAY = {
+  bien: ['✅ Ha sonado a su hora', 'Con la app cerrada. Ya puedes fiarte de los avisos.'],
+  abierta: ['Ha sonado, pero con la app abierta', 'Repítela y esta vez ciérrala del todo: es lo que queremos comprobar.'],
+  no: ['No ha sonado', 'El móvil la ha frenado. Repasa los pasos de arriba y repite la prueba.'],
+};
+function testBox() {
+  const r = result();
+  if (!r) return `<p class="small muted">Te mando un aviso dentro de un minuto. Cierra la app del todo (sácala de las recientes) y espera.</p><button type="button" class="btn primary" data-act="av.test">Probar ahora</button>`;
+  if (r.k === 'espera') return `<p><strong>${r.left ? `Suena en <span id="av-left">${r.left}</span> s` : 'Tiene que estar al caer…'}</strong></p><p class="small muted">Cierra ya la app del todo, sacándola de las recientes. Cuando suene, tócalo para volver.</p>`;
+  const [t, d] = r.k === 'tarde' ? [`Ha sonado ${plural(r.min, 'minuto', 'minutos')} tarde`, SAY.no[1]] : SAY[r.k];
+  return `<p><strong>${t}</strong></p><p class="small muted">${d}</p><button type="button" class="btn ${r.k === 'bien' ? 'ghost' : 'primary'}" data-act="av.test">Repetir la prueba</button>`;
+}
+function body() {
+  const s = read(), l = steps(s), x = XIAOMI.test(s.marca || ''), seen = store.getLocal('avIdo', {});
+  return `<p class="muted">Algunos móviles cierran las apps para ahorrar batería y se llevan por delante sus avisos. Se arregla una vez y ya está.</p>
+    <ol class="av-steps">${l.map((i, n) => `<li class="${i.ok ? 'ok' : ''}"><span class="av-n">${i.ok ? svg('check') : n + 1}</span><span class="av-t"><strong>${i.t}</strong>${i.ok ? '' : `<small>${i.d}</small>`}</span>
+      ${i.ok ? (i.mine ? `<button type="button" class="btn ghost sm" data-act="av.go" data-v="${i.id}" aria-label="Abrir otra vez: ${esc(i.t)}">Ver</button>` : '') : `<span class="av-b"><button type="button" class="btn ${seen[i.id] && i.mine ? 'soft' : 'primary'} sm" data-act="av.go" data-v="${i.id}">${i.b}</button>${seen[i.id] && i.mine ? `<button type="button" class="btn primary sm" data-act="av.ok" data-v="${i.id}">Ya está</button>` : ''}</span>`}</li>`).join('')}</ol>
+    ${s.frenada ? '<p class="hint-card">El móvil tiene esta app como <strong>restringida</strong>. En «Batería», cámbialo.</p>' : ''}
+    <section class="av-test"><h3>La prueba de verdad</h3>${testBox()}</section>
+    ${x ? `<details class="howto"><summary class="small">¿No encuentras alguna pantalla?</summary><p class="small">Está todo junto en la ficha de la app: mantén pulsado el icono de BrainHouse en la pantalla de inicio y toca <strong>Información de la aplicación</strong>. Ahí están <strong>Inicio automático</strong> y <strong>Ahorro de batería</strong>. En <strong>Notificaciones</strong>, enciende también <strong>Flotantes</strong> y <strong>Pantalla de bloqueo</strong> para verlas sin buscar.</p><button type="button" class="btn soft sm" data-act="av.go" data-v="ficha">Abrir la ficha</button></details>` : ''}`;
+}
+let timer = 0;
+const isOpen = () => !!document.querySelector('.av-steps');
+function repaint() { const b = document.querySelector('.sheet-body:has(.av-steps)'); if (b) { const y = b.scrollTop; b.innerHTML = body(); b.scrollTop = y; } }
+function openGuide() {
+  if (!can()) { openSheet({ title: 'Que los avisos suenen', body: `<p>${OLD}</p>` }); return; }
+  openSheet({ title: 'Que los avisos suenen', body: body() });
+  clearInterval(timer);
+  timer = setInterval(() => {
+    if (!isOpen()) { clearInterval(timer); return; }
+    const r = result(), e = document.getElementById('av-left');
+    if (e && r?.k === 'espera' && r.left) e.textContent = r.left; else if (r && r.k !== last) repaint();
+    last = r?.k;
+  }, 1000);
+}
+let last = '';
+const OLD = 'En muchos móviles los avisos fallaban con la app cerrada. Está arreglado en la última versión de la app de Android: instálala encima de esta, sin quitarla, y no pierdes nada.';
+
+// ---------- En Hoy, arriba: solo si hay algo que arreglar ----------
+const box = (t, d, btns) => `<section class="card av-card"><p class="eyebrow">Avisos</p><h2>${t}</h2><p>${d}</p><div class="quick-row">${btns}</div></section>`;
+const later = '<button type="button" class="btn ghost sm" data-act="av.later">Ahora no</button>';
+function card() {
+  if (!MOVIL) return '';
+  const r = result(), t = test();
+  if (r && r.k !== 'espera' && !t.seen) return box(r.k === 'tarde' ? `La prueba ha sonado ${plural(r.min, 'minuto', 'minutos')} tarde` : r.k === 'bien' ? 'La prueba ha sonado a su hora' : SAY[r.k][0], r.k === 'tarde' ? SAY.no[1] : SAY[r.k][1], r.k === 'bien' ? '<button type="button" class="btn primary sm" data-act="av.seen">Perfecto</button>' : '<button type="button" class="btn primary sm" data-act="av.open">Ver los pasos</button>');
+  if ((store.getLocal('avLuego') || '') > today()) return '';
+  const n = meds(), what = n ? 'Ahora mismo no te avisaría ni de la medicación.' : 'Ahora mismo no puede recordarte nada.';
+  if (!granted()) return store.getLocal('notifNo') && !n ? '' : box('Los avisos están apagados en este móvil', what, `<button type="button" class="btn primary sm" data-act="av.on">Activarlos</button>${later}`);
+  if (!can()) return box('Hay una app nueva para los avisos', OLD, later);
+  const s = read();
+  if (s.tarde) return box(`Tu móvil ha frenado ${plural(s.tarde, 'aviso', 'avisos')}`, 'Han salido tarde, al abrir la app. Se arregla en un momento.', `<button type="button" class="btn primary sm" data-act="av.open">Arreglarlo</button>${later}`);
+  const q = missing(s);
+  return q ? box('Que suenen con la app cerrada', `${q === 1 ? 'Falta un ajuste' : `Faltan ${q} ajustes`} del móvil. Te abro cada uno y luego lo probamos.`, `<button type="button" class="btn primary sm" data-act="av.open">Vamos</button>${later}`) : '';
+}
+// En Personalización › Avisos
+function settings() {
+  if (!can()) return `<p class="hint-card">${OLD}</p>`;
+  const s = read(), q = missing(s);
+  return `<p class="small muted push-line">${granted() ? `El móvil los enseña a su hora, aunque la app esté cerrada y sin internet.${s.puestas ? ` Tiene ${plural(s.puestas, 'alarma puesta', 'alarmas puestas')}.` : ''} Abre la app al menos una vez a la semana, para que apunte los siguientes.` : 'Aún no puede avisarte.'}</p>
+    <button type="button" class="btn ${q ? 'primary' : 'soft'} sm" data-act="av.open">${q ? `Que suenen: ${plural(q, 'ajuste pendiente', 'ajustes pendientes')}` : 'Comprobar que suenan'}</button>
+    <label class="toggle"><input type="checkbox" data-change="av.clock" ${s.despertador ? 'checked' : ''}><span class="switch"></span><span class="toggle-text">La medicación, como un despertador<small>Es lo que el móvil menos retrasa. Verás arriba el iconito de una alarma.</small></span></label>`;
+}
+
+reg({
+  'av.open'() { openGuide(); },
+  async 'av.on'() { const ok = await m_notify.requestPermission(); store.emit({ ui: true }); if (ok && can() && missing(read())) openGuide(); },
+  async 'av.go'(el) {
+    const v = el.dataset.v; store.setLocal('avIdo', { ...store.getLocal('avIdo', {}), [v]: 1 }, { silent: true });
+    if (v === 'avisos' && !granted()) { await m_notify.requestPermission(); repaint(); store.emit({ ui: true }); return; }
+    MOVIL.ajuste(v); setTimeout(repaint, 400);
+  },
+  'av.ok'(el) { store.setLocal('avPasos', { ...past(), [el.dataset.v]: 1 }, { silent: true }); repaint(); store.emit({ ui: true }); },
+  'av.test'() {
+    if (!granted()) { toast('Antes hace falta el permiso para avisarte.', { emoji: '🔔' }); return; }
+    store.setLocal('avPrueba', { at: Date.now() + 60000 }, { silent: true }); MOVIL.olvidarTarde(); m_notify.sendNow(); last = ''; repaint();
+  },
+  'av.seen'() { store.setLocal('avPrueba', { ...test(), seen: 1 }, { silent: true }); store.emit({ ui: true }); },
+  'av.later'() { store.setLocal('avLuego', addDays(today(), 3), { silent: true }); store.emit({ ui: true }); toast('Vale. También está en Personalización › Avisos.'); },
+});
+regChange({ 'av.clock'(el) { MOVIL.despertador(el.checked); toast(el.checked ? 'La medicación irá como un despertador.' : 'La medicación irá como los demás avisos.', { emoji: '💊' }); } });
+
+if (MOVIL) {
+  // Al volver de los ajustes del móvil, o de la prueba
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (isOpen()) repaint(); else if (test() && !test().seen && !isSheetOpen()) store.emit({ ui: true }); });
+  // Si suena con la app delante, no demuestra nada
+  setInterval(() => { const t = test(); if (t && !t.open && !document.hidden && Date.now() >= t.at && Date.now() < t.at + 3000) store.setLocal('avPrueba', { ...t, open: 1 }, { silent: true }); }, 1000);
+}
+return { card, settings, openGuide, steps, missing };
 })();
 // ===== js/extra.js · V2.1 =====
 const m_extra = (() => {
@@ -14229,7 +14405,7 @@ const F = (k, label, type = 'text') => ({ k, label, type });
 const KINDS = {
   events: { title: 'Eventos y citas', fields: [F('title', 'Nombre'), F('date', 'Día', 'date'), F('time', 'Hora', 'time'), F('duration', 'Duración (min)', 'number'), F('location', 'Lugar'), F('notes', 'Notas', 'area')], need: ['title', 'date'], label: (r) => r.title, meta: (r) => [r.date && fmtShort(r.date), r.time, r.location].filter(Boolean).join(' · '), sort: (r) => `${r.date} ${r.time || ''}` },
   recipes: { title: 'Recetas', fields: [F('name', 'Nombre'), F('servings', 'Raciones', 'number'), F('minutes', 'Tiempo (minutos)', 'number'), F('ingText', 'Ingredientes (uno por línea)', 'area'), F('notes', 'Preparación y notas', 'area')], need: ['name'], label: (r) => r.name, meta: (r) => `${r.minutes ? `${r.minutes} min · ` : ''}${r.servings} raciones`, sort: (r) => r.name },
-  media: { title: 'Series, libros y pelis', fields: [F('title', 'Título'), F('type', 'Tipo', { serie: 'Serie', libro: 'Libro', peli: 'Peli' }), F('status', 'Estado', MSTAT), F('notes', 'Notas', 'area')], need: ['title'], label: (r) => r.title, meta: (r) => [MSTAT[r.status], r.notes].filter(Boolean).join(' · '), sort: (r) => r.title },
+  media: { title: 'Ocio', fields: [F('title', 'Título'), F('type', 'Tipo', { serie: 'Serie', peli: 'Peli', anime: 'Anime', libro: 'Libro', juego: 'Videojuego' }), F('status', 'Estado', MSTAT), F('notes', 'Notas', 'area')], need: ['title'], label: (r) => r.title, meta: (r) => [MSTAT[r.status], r.notes].filter(Boolean).join(' · '), sort: (r) => r.title },
   plans: { title: 'Planes', fields: [F('title', 'Plan'), F('date', 'Día (opcional)', 'date'), F('time', 'Hora', 'time'), F('notes', 'Notas', 'area'), F('done', 'Estado', { '': 'Por hacer', 1: 'Hecho' })], need: ['title'], label: (r) => `${r.done ? '✓ ' : ''}${r.title}`, meta: (r) => [r.date ? fmtShort(r.date) : 'Sin día', r.time, r.pair && 'En pareja', r.done && 'Hecho'].filter(Boolean).join(' · '), sort: (r) => `${r.done ? 1 : 0}${r.date || '9'}` },
 };
 const plusDays = (d, n) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
@@ -14498,6 +14674,7 @@ reg({
     if (!(await confirmSheet('Dejarás de ver este espacio. Para volver necesitarás el código.', { ok: 'Salir' }))) return;
     keepMine(spaceById(sid)); saveSpaces(spaces().filter((s) => s.sid !== sid)); dropCache(sid); location.hash = '#/compartido';
   },
+  'sh.quit'(el) { const { s, c, id } = el.dataset, old = recOf(s, c, id); if (!old) return; edit(s, c, id, { deleted: true }); toast(`«${old.name}» fuera de la lista.`, { emoji: '🛒', undo: () => edit(s, c, id, { ...old, deleted: false }) }); },
   'sh.del'(el) { edit(el.dataset.s, el.dataset.c, el.dataset.id, { deleted: true }); },
   'sh.done'(el) {
     const c = recOf(el.dataset.s, 'chores', el.dataset.id);
@@ -14534,8 +14711,14 @@ reg({
   'sh.panout'(el) {
     const { s, id } = el.dataset, p = recOf(s, 'pantry', id); if (!p) return;
     edit(s, 'pantry', id, { deleted: true });
+    const re = globalThis.__buyAgain.of(p.name);
+    if (re === 'no') { toast(`«${p.name}», fuera de la despensa. No lo pongo en la compra.`, { emoji: '🥫' }); return; }
     if (flagOn(spaceById(s), 'shop')) globalThis.__shared.add(s, 'shopping', { name: p.name, price: p.price, store: p.store }); else m_core.addToShopping(p.name, { price: p.price, store: p.store });
-    toast(`«${p.name}» pasa a la lista de la compra.`, { emoji: '🛒' });
+    if (re) { toast(`«${p.name}» pasa a la lista de la compra.`, { emoji: '🛒' }); return; }
+    globalThis.__buyAgain.ask(p.name, () => {
+      const same = (x) => m_utils.norm(x.name) === m_utils.norm(p.name) && !x.bought, y = globalThis.__shared.list('shopping').find((x) => x.sp === s && same(x)), mine = store.all('shopping', same)[0];
+      if (y) edit(s, 'shopping', y.id, { deleted: true }); else if (mine) store.del('shopping', mine.id);
+    });
   },
   'sh.mnext'(el) { const { s, id } = el.dataset, m = recOf(s, 'media', id); if (!m) return; const go = m.status === 'pendiente'; edit(s, 'media', id, { ...m, status: go ? 'encurso' : 'visto', ...(go ? { startDate: m.startDate || today() } : { endDate: today() }) }); if (!go) toast('¡Terminado!', { emoji: '🎬' }); },
 });
@@ -16963,8 +17146,8 @@ function openWelcome() {
   openSheet({
     title: 'Empecemos a tu ritmo',
     body: `<div class="bh-hello">${m_logo.full()}</div>${m_store.noSave ? `<p class="hint-card">${m_store.noSave}</p>` : ''}<p class="muted">Aquí no hay prisa ni culpa. Puedes cambiarlo cuando quieras en Personalización.</p>
-      <p class="label">¿Qué aspecto te gusta más?</p>${globalThis.__skinCards(globalThis.__skin())}
-<div class="navq" ${globalThis.__skin() === 'clasica' ? 'hidden' : ''}><p class="label">¿Qué nombres quieres en los menús?</p><div class="chips">${[['', 'Con nombres de la temática'], ['1', 'Con nombres normales']].map(([v, l]) => `<button type="button" class="chip-btn ${!!store.settings.navPlain === !!v ? 'on' : ''}" aria-pressed="${!!store.settings.navPlain === !!v}" data-act="nav.names" data-v="${v}">${l}</button>`).join('')}</div><p class="muted small">Los iconos son los de la temática en los dos casos. Puedes cambiarlo en Personalización.</p></div>
+      <p class="label">¿Qué aspecto te gusta más?</p>${globalThis.__skinCards(globalThis.__skin(), true, m_theme.daily())}
+<div class="navq" ${globalThis.__skin() === 'clasica' && !m_theme.daily() ? 'hidden' : ''}><p class="label">¿Qué nombres quieres en los menús?</p><div class="chips">${[['', 'Con nombres de la temática'], ['1', 'Con nombres normales']].map(([v, l]) => `<button type="button" class="chip-btn ${!!store.settings.navPlain === !!v ? 'on' : ''}" aria-pressed="${!!store.settings.navPlain === !!v}" data-act="nav.names" data-v="${v}">${l}</button>`).join('')}</div><p class="muted small">Los iconos son los de la temática en los dos casos. Puedes cambiarlo en Personalización.</p></div>
       <p class="label">¿Con cuánto empezamos?</p>
       ${card('minimo', 'heart', 'Lo mínimo', 'Con una rutina pequeña')}
       ${card('ritmo', 'plus', 'A mi ritmo', 'Voy sumando cosas poco a poco (sugerido)', true)}
@@ -16994,17 +17177,20 @@ reg({
     const q = document.querySelector('.navq'); if (q) q.hidden = el.dataset.v === 'clasica';
     // Con el sorteo diario puesto, la que se toca es solo para hoy
     const v = el.dataset.v, dia = store.settings.skinDia;
-    if (dia?.on) { store.setSettings({ skinDia: { ...dia, d: today(), v } }); toast('Solo por hoy. Mañana, otra vez al azar.', { emoji: '🎲' }); }
+    if (v === 'azar') store.setSettings({ skinDia: { ...dia, on: true, d: '', v: '' } });
+    else if (el.dataset.first) store.setSettings({ skin: v, eris: v === 'espacial', skinDia: { ...dia, on: false, d: '', v: '' } }); // en la bienvenida se elige para todos los días
+    else if (dia?.on) { store.setSettings({ skinDia: { ...dia, d: today(), v } }); toast('Solo por hoy. Mañana, otra vez al azar.', { emoji: '🎲' }); }
     else store.setSettings({ skin: v, eris: v === 'espacial' });
     el.parentElement.querySelectorAll('.skin-card').forEach((c) => { c.classList.toggle('on', c === el); c.setAttribute('aria-pressed', c === el); });
   },
   'rt.start'(el) {
     const v = el.dataset.v; closeSheet();
+    m_faro.begin();
     if (v === 'todo') { setMods(true); setRt({ mode: 'todo', start: today(), a: rt()?.a || {} }); toast('Todo activado. Las rutinas pequeñas las tienes en Personalización.', { emoji: '🌱' }); return; }
     setMods(true); setRt({ mode: v, start: today(), a: { ...(rt()?.a || {}), ...startAreas(['manana']) } });
     toast('Listo. Empezamos con una rutina pequeña.', { emoji: '🌱' }); location.hash = '#/hoy';
   },
-  'rt.later'() { closeSheet(); setRt({ mode: 'later', start: today() }); },
+  'rt.later'() { closeSheet(); setRt({ mode: 'later', start: today() }); m_faro.begin(false); },
   'rt.bring'() { closeSheet(); setTimeout(openBring, 60); },
   'rt.check'(el) { const a = A(el.dataset.a), i = Number(el.dataset.i); markDone(a.id, i, !isDone(a, i)); },
   'rt.first'() { actives().forEach((a) => { if (shown(a).includes(0)) markDone(a.id, 0, true); }); toast('Con eso ya cuenta. Lo demás es un extra.', { emoji: '🌱' }); },
@@ -17232,7 +17418,7 @@ const E = {
   tema: ['Tema', () => svg('list'), () => focusIn('topic-in', `#/estudio/${parts()[1]}/temas`)],
   gastos: ['Gasto', () => icon('gastos'), () => globalThis.__eris.add('gasto')],
   otros: ['Otra cosa', () => svg('more'), () => openBox(true)],
-  media: ['Serie, libro o peli', () => icon('ocio'), () => run('media.new')],
+  media: ['Serie, peli, anime, libro o juego', () => icon('ocio'), () => run('media.new')],
   plan: ['Plan', () => svg('heart'), () => run('plan.new')],
   proyectos: ['Proyecto', () => icon('proyectos'), () => run('proj.new')],
   paso: ['Siguiente paso', () => svg('list'), () => focusIn('proj-step')],
@@ -17344,6 +17530,242 @@ globalThis.__openAdd = openAdd;
 return { openAdd };
 })();
 
+// ===== js/faro.js · El tutorial: el faro ilumina el botón del que habla (V3.2) =====
+// Tres piezas: cinco «primeros pasos» que se hacen de verdad, una tarjeta la primera vez en cada módulo (solo en una instalación nueva)
+// y la Guía de Personalización, para repetir cualquiera. Siempre se puede dejar para luego, y nada insiste.
+// `settings.faro`: { nuevo, pasos (por cuál va; 5, acabados), no (1: no lo quiere en Hoy), visto: { id: 1 } }
+const m_faro = (() => {
+const { store } = m_store;
+const { esc, today } = m_utils;
+const { reg, isSheetOpen, toast } = m_ui;
+const { svg } = m_icons;
+const F = () => store.settings.faro || {};
+const setF = (o) => store.setSettings({ faro: { ...F(), ...o } });
+const seen = (id) => setF({ visto: { ...(F().visto || {}), [id]: 1 } });
+const on = (id) => !globalThis.__modOn || globalThis.__modOn(id);
+const basic = () => !!globalThis.__isBasic?.();
+const A = (act, v) => `#view [data-act="${act}"]${v ? `[data-v="${v}"]` : ''}`;
+const written = () => ['tasks', 'notes', 'events', 'notices', 'shopping', 'media', 'plans', 'ideas', 'people', 'cosas'].reduce((a, c) => a + store.count(c), 0);
+const finished = () => store.count('tasks', (t) => t.status === 'done');
+
+// ---------- Qué se enseña ----------
+// r: pantalla · s: qué ilumina (el primero que se vea) · t y d: lo que dice · hecho: cuándo se da por hecho solo · b: el botón
+const PASOS = [
+  { r: 'hoy', s: '#fab', t: 'Suelta aquí lo que tengas en la cabeza', d: 'Una idea, un recado, lo que sea. Ya lo ordenaremos.', base: written, hecho: (b) => written() > b },
+  { r: 'hoy', s: A('day.start'), t: 'Por la mañana, empieza por aquí', d: 'Un par de preguntas para saber con qué energía vas. Así el día se ajusta a ti.', hecho: () => !!m_core.day().started, si: () => new Date().getHours() < 20 },
+  { r: 'hoy', s: `#view .now-card [data-act="task.done"], ${A('task.done')}`, t: 'Cuando hagas algo, márcalo', d: 'Lo de «Ahora toca» es solo una propuesta: una cosa cada vez.', base: finished, hecho: (b) => finished() > b },
+  { r: 'hoy', s: '.rescue-btn', t: 'Para cuando todo es demasiado', d: 'El salvavidas está siempre arriba, en cualquier pantalla. Tócalo.', hecho: () => location.hash.startsWith('#/rescate') },
+  { r: 'rescate', s: `${A('rescue.houston')}, #view a[href="#/rescate/urgente"]`, t: 'Elige cómo estás y te acompaño', d: 'Ahora no hace falta que hagas nada. Solo recuerda que está aquí.', b: 'Entendido', junto: true },
+  { r: 'hoy', s: A('day.end'), t: 'Y por la noche, ciérralo', d: 'Cómo ha ido, sin notas ni reproches. Lo que quede, para otro día.', hecho: () => !!m_core.day().end, b: 'Entendido' },
+];
+const TOURS = {
+  rescate: { n: 'Un mal día: Rescate', p: [
+    { r: 'rescate', s: `${A('rescue.houston')}, #view a[href="#/rescate/urgente"]`, t: 'Elige lo que más se parezca', d: 'No hace falta saber explicarlo. Cada opción te lleva paso a paso.' },
+    { r: 'rescate', s: A('energy.open'), t: 'Baja el día a tu energía', d: 'Con «Ahorro de batería» se queda solo lo imprescindible. Lo demás espera.' }] },
+  medicacion: { n: 'La medicación y sus avisos', mod: 'salud', p: [
+    { r: 'salud', s: A('hl.new'), t: 'Añade aquí cada medicina', d: 'Con su hora. Si son varias tomas, pon todas las horas.' },
+    { r: 'salud', t: 'Cuando suene, márcala', d: MOVIL ? 'Desde el aviso, el widget o aquí. Comprueba también que tu móvil deja sonar los avisos.' : 'Desde el aviso o aquí. Al marcarla, deja de avisarte.', extra: MOVIL && ['av.open', 'Comprobarlo'] }] },
+  compra: { n: 'La compra y la despensa', mod: 'cocina', p: [
+    { r: 'cocina/compra', s: '#shop-in', t: 'Escribe lo que falta', d: 'Se ordena solo por secciones. Con la ✕ lo quitas.' },
+    { r: 'cocina/compra', s: '#view .shop-tabs', t: 'Para el día de la compra', d: '«Comprar hoy» hace una lista para llevar. «Subir ticket» lo apunta todo de una foto.' },
+    { r: 'cocina/compra', s: A('food.tab', 'despensa'), t: 'Lo comprado pasa a la despensa', d: 'Cuando algo se acabe, te pregunto si lo vuelves a comprar.' }] },
+  compartir: { n: 'Compartir con alguien', p: [
+    { r: 'compartido', s: A('sh.new'), t: 'Crea un espacio y pasa el código', d: 'Tú eliges qué se comparte: la compra, la casa, los planes…' },
+    { r: 'compartido', s: A('sh.join'), t: '¿Te han dado un código?', d: 'Escríbelo aquí y lo suyo aparecerá en tus pantallas de siempre.' }] },
+  agenda: { n: 'La Agenda', card: ['Tu mes de un vistazo', 'Toca un día y verás lo que hay. Deslizando cambias de mes.'], p: [
+    { r: 'agenda', s: A('ag.sel'), t: 'Toca un día', d: 'Debajo sale lo que hay ese día. Deslizando a los lados, cambias de mes.' },
+    { r: 'agenda', s: A('ag.fopen'), t: '¿Demasiado junto?', d: 'Elige aquí qué quieres ver y qué no.' }] },
+  avisos: { n: 'Los avisos', card: ['Lo que no quieres que se te pase', 'Trámites, plazos y recados que conviene tener a la vista.'], p: [
+    { r: 'avisos', s: A('notice.new'), t: 'Apunta algo importante', d: 'Con su día. Te aviso una semana antes y el día de antes.' },
+    { r: 'avisos', s: `${A('rd.two', 'dinero')}, ${A('rd.two')}`, t: 'El dinero va aparte', d: 'Así los pagos no se mezclan con lo demás.' }] },
+  bandeja: { n: 'La Bandeja', p: [{ r: 'bandeja', s: '#inbox-input', t: 'Aquí cae lo que aún no tiene día', d: 'Suéltalo y míralo cuando puedas. No caduca ni se queja.' }] },
+  cuaderno: { n: 'El Cuaderno', p: [{ r: 'bandeja/cuaderno', s: A('bk.new'), t: 'Un cuaderno para cada tema', d: 'Dentro, apartados y notas. Puedes compartir uno entero o una sola nota.' }] },
+  hogar: { n: 'Las tareas de casa', mod: 'hogar', card: ['Tareas que vuelven solas', 'Dices cada cuánto tocan y salen en Hoy cuando les llega el día.'], p: [
+    { r: 'hogar', s: A('chore.quick'), t: 'Empieza con varias de golpe', d: 'Elige de una lista ya hecha. Luego cambias lo que quieras.' },
+    { r: 'hogar', s: A('chore.new'), t: 'O añade la tuya', d: 'Con cada cuánto toca y, si te ayuda, sus pasos.' }] },
+  cocina: { n: 'El menú de la semana', mod: 'cocina', card: ['Lo que hay, lo que falta y qué comer', 'Menú, recetas, despensa y compra, unidos entre sí.'], p: [
+    { r: 'cocina', s: A('menu.edit'), t: 'Apunta qué vais a comer', d: 'Solo lo que te sirva. Un hueco vacío no pasa nada.' },
+    { r: 'cocina', s: A('menu.toShop'), t: 'Los ingredientes, a la compra', d: 'Miro lo que ya hay en la despensa y añado lo que falte.' },
+    { r: 'cocina', s: A('food.tab', 'compra'), t: 'Y aquí tienes la lista', d: 'Cuando compres, pasa a la despensa.' }] },
+  gastos: { n: 'Mi dinero', mod: 'gastos', card: ['Saber cuánto te queda, sin agobios', 'Empieza por lo que entra al mes. Lo demás, poco a poco.'], p: [
+    { r: 'gastos', s: '#fab', t: 'Apunta un gasto en dos toques', d: 'Con el «+», desde cualquier pantalla.' },
+    { r: 'gastos', s: A('sim.open'), t: 'Deja listos los meses que vienen', d: 'Tus gastos fijos ya salen puestos. Solo repasas.' }] },
+  salud: { n: 'Salud', oculto: true, mod: 'salud', card: ['Medicación, citas y cuidarte', 'Te recuerdo cada toma a su hora y te ayudo a ver cómo vas.'], de: 'medicacion' },
+  ejercicio: { n: 'El ejercicio', mod: 'salud', card: ['Cada vez cuenta, aunque sea un rato', 'Lo que te mueves va formando un dibujo, mes a mes.'], p: [
+    { r: 'ejercicio', s: A('ex.new'), t: 'Anota lo que hayas hecho', d: 'Actividad, rato e intensidad. Todas las del día cuentan.' },
+    { r: 'ejercicio', s: A('ex.view', 'anio'), t: 'Y el año, en una imagen', d: 'Toca cualquier trozo para ver qué hiciste.' }] },
+  estudio: { n: 'El estudio', mod: 'estudio', card: ['Temas, repasos y cuenta atrás', 'Te digo qué toca y cuándo repasar para que no se olvide.'], p: [
+    { r: 'estudio', s: A('opo.mode'), t: 'Dime qué estudias', d: 'Clases, oposiciones o las dos cosas.' },
+    { r: 'estudio', s: A('subj.new'), t: 'Añade lo primero', d: 'Con sus temas. Los repasos se programan solos.' }] },
+  gente: { n: 'Mi gente', mod: 'gente', card: ['Que no se te pase nadie', 'Cumpleaños, cosas que le gustan y un empujoncito para escribir.'], p: [{ r: 'gente', s: A('gt.new'), t: 'Añade a quien quieras tener cerca', d: 'Con su cumpleaños y cada cuánto te gusta hablar.' }] },
+  donde: { n: '¿Dónde puse…?', mod: 'donde', card: ['Para encontrar las cosas', 'Apunta dónde guardas algo y pregúntamelo cuando no aparezca.'], p: [{ r: 'donde', s: A('dp.open'), t: 'Busca o guarda, en el mismo sitio', d: 'Escribe qué es. Si no está apuntado, lo guardas ahí mismo.' }] },
+  proyectos: { n: 'Los proyectos', mod: 'proyectos', card: ['Para lo que lleva muchos pasos', 'Lo partes en trozos y solo miras el siguiente.'], p: [{ r: 'proyectos', s: A('proj.new'), t: 'Empieza por ponerle nombre', d: 'Los pasos, después. Con uno basta para arrancar.' }] },
+  ocio: { n: 'El ocio', mod: 'ocio', card: ['Lo que ves, lees y juegas', 'Y los planes que te apetecen, para cuando no se te ocurra nada.'], p: [
+    { r: 'ocio', s: A('media.new'), t: 'Apunta lo que te recomienden', d: 'Series, pelis, animes, libros y juegos. De los libros, busco la portada.' },
+    { r: 'ocio', s: A('ocio.tab', 'planes'), t: 'Aquí, los planes', d: 'Con día o como idea para más adelante.' }] },
+  objetivos: { n: 'Los objetivos del año', mod: 'objetivos', card: ['Pocos y sin prisa', 'Lo que te gustaría haber hecho al acabar el año.'], p: [{ r: 'objetivos', s: A('goal.new'), t: 'Añade uno', d: 'Con un número o con pasos, para ver cómo avanza.' }] },
+  crono: { n: 'El cronómetro', mod: 'crono', p: [{ r: 'crono', s: '#view .seg:has([data-act="crono.mode"])', t: 'Cuatro formas de medir el rato', d: 'Libre, con descansos, para frenar el hiperfoco o con cuenta atrás.' }] },
+};
+const stepsOf = (id) => (id === 'pasos' ? PASOS : TOURS[id]?.p || TOURS[TOURS[id]?.de]?.p || []);
+
+// ---------- El dibujo ----------
+let now = null; // { id, i, base, go }
+let root = null, loop = 0, drawn = '';
+const calm = () => store.settings.reduceMotion || matchMedia('(prefers-reduced-motion:reduce)').matches;
+const findTarget = (s) => (s ? [...document.querySelectorAll(s)].find((e) => e.offsetParent !== null || getComputedStyle(e).position === 'fixed') || null : null);
+// Parte de la pantalla que no tapan la barra de arriba ni el menú
+function clear() {
+  const t = document.getElementById('top'), n = document.getElementById('nav'), nr = n?.getBoundingClientRect(), low = nr && nr.width > innerWidth * .6;
+  return { a: t && !t.hidden ? t.getBoundingClientRect().bottom : 0, b: low ? nr.top : innerHeight };
+}
+function place(el, again = false) {
+  const W = innerWidth, H = innerHeight, c = clear(), free = el && (el.closest('#top') || el.id === 'fab');
+  let r = el?.getBoundingClientRect();
+  if (r && !free && (r.top < c.a + 8 || r.bottom > c.b - 8)) { scrollBy({ top: r.top - (c.a + (c.b - c.a) * (H < 680 ? .04 : .3)), behavior: 'instant' }); r = el.getBoundingClientRect(); }
+  const box = root.querySelector('.fa-box'), m = 16, wide = Math.min(420, W - m * 2), L = 64;
+  box.style.width = `${wide}px`;
+  const bh = box.offsetHeight;
+  if (!r) { // sin nada que señalar: en el centro
+    const y = Math.max(c.a + 90, (H - bh) / 2 + 20);
+    return { h: null, box: { x: (W - wide) / 2, y }, lamp: { x: W / 2, y: y - 52 } };
+  }
+  const round = r.width < 90 && Math.abs(r.width - r.height) < 26, p = round ? 9 : 7;
+  const h = { x: Math.max(4, r.left - p), y: Math.max(4, r.top - p), r: Math.min(W - 4, r.right + p), b: Math.min(r.bottom + p, r.top + H * .36) };
+  h.rx = round ? (h.r - h.x) / 2 : Math.min(18, (h.b - h.y) / 2);
+  const cx = (h.x + h.r) / 2, below = (h.y + h.b) / 2 < H * .47, left = cx > W * .42;
+  // Entre el faro y lo que ilumina, 46 px. Si no cabe todo (móvil pequeño, letra grande), se acercan; y si aún no, se ilumina un trozo
+  const need = L + 14 + bh + 8, room = below ? H - h.b - need : h.y - need, gap = Math.max(12, Math.min(46, room));
+  if (room < 12 && !free && !again) { scrollBy({ top: r.top - c.a - 12, behavior: 'instant' }); return place(el, true); }
+  if (room < 12) { if (below) h.b = Math.max(h.y + 40, H - need - 12); else h.y = Math.min(h.b - 40, need + 12); h.rx = Math.min(h.rx, (h.b - h.y) / 2); }
+  let by = below ? h.b + gap + L + 14 : h.y - gap - L - 14 - bh;
+  by = Math.max(8, Math.min(H - bh - 8, by));
+  const bx = Math.max(m, Math.min(W - wide - m, cx - wide / 2)), ly = below ? by - 14 - L / 2 : by + bh + 14 + L / 2;
+  return { h, tight: room < 12, box: { x: bx, y: by }, lamp: { x: left ? bx + L / 2 + 2 : bx + wide - L / 2 - 2, y: ly } };
+}
+function paint(el) {
+  const q = place(el), W = innerWidth, H = innerHeight, key = JSON.stringify(q) + W + H;
+  if (key === drawn) return;
+  drawn = key;
+  const { h, box, lamp } = q, art = root.querySelector('.fa-art'), b = root.querySelector('.fa-box'), l = root.querySelector('.fa-lamp');
+  b.style.left = `${box.x}px`; b.style.top = `${box.y}px`; l.style.left = `${lamp.x - 32}px`; l.style.top = `${lamp.y - 32}px`;
+  let beam = '';
+  l.hidden = !!q.tight; // sin sitio para el faro, al menos se ve lo iluminado
+  if (h && !q.tight) { // del faro a los dos bordes de lo iluminado
+    const o = { x: lamp.x, y: lamp.y - 10 }, mid = Math.atan2((h.y + h.b) / 2 - o.y, (h.x + h.r) / 2 - o.x);
+    const pts = [[h.x, h.y], [h.r, h.y], [h.x, h.b], [h.r, h.b]].map(([x, y]) => { let a = Math.atan2(y - o.y, x - o.x) - mid; a = Math.atan2(Math.sin(a), Math.cos(a)); return { x, y, a }; }).sort((x, y) => x.a - y.a);
+    const [p, z] = [pts[0], pts.at(-1)];
+    beam = `<defs><linearGradient id="fa-g" gradientUnits="userSpaceOnUse" x1="${o.x}" y1="${o.y}" x2="${(h.x + h.r) / 2}" y2="${(h.y + h.b) / 2}"><stop offset="0" stop-color="#ffd466" stop-opacity=".8"/><stop offset="1" stop-color="#ffd466" stop-opacity=".1"/></linearGradient></defs><path class="fa-beam" d="M${o.x} ${o.y}L${p.x} ${p.y}L${z.x} ${z.y}Z" fill="url(#fa-g)"/>`;
+  }
+  const hole = h ? `<rect x="${h.x}" y="${h.y}" width="${h.r - h.x}" height="${h.b - h.y}" rx="${h.rx}"` : '';
+  art.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  art.innerHTML = `<mask id="fa-m"><rect width="${W}" height="${H}" fill="#fff"/>${h ? `${hole} fill="#000"/>` : ''}</mask><rect width="${W}" height="${H}" fill="#070d1c" opacity=".74" mask="url(#fa-m)"/>${beam}${h ? `${hole} fill="none" stroke="#ffcf5c" stroke-width="3"/>` : ''}`;
+  // Solo se puede tocar lo iluminado; lo demás no hace nada
+  const B = root.querySelectorAll('.fa-off'), set = (e, x, y, w, t) => { e.style.cssText = `left:${x}px;top:${y}px;width:${Math.max(0, w)}px;height:${Math.max(0, t)}px`; };
+  if (h && now.id === 'pasos') { set(B[0], 0, 0, W, h.y); set(B[1], 0, h.b, W, H - h.b); set(B[2], 0, h.y, h.x, h.b - h.y); set(B[3], h.r, h.y, W - h.r, h.b - h.y); } else { set(B[0], 0, 0, W, H); [1, 2, 3].forEach((i) => set(B[i], 0, 0, 0, 0)); }
+}
+
+// ---------- El paseo ----------
+const usable = (x) => !x.si || x.si();
+function build() {
+  const l = stepsOf(now.id), x = l[now.i], pasos = now.id === 'pasos', last = now.i === l.length - 1;
+  const shown = pasos ? l.filter((y) => !y.junto) : l, pos = pasos ? shown.indexOf(x.junto ? l[now.i - 1] : x) : now.i;
+  if (!root) { root = document.createElement('div'); root.id = 'faro'; document.body.append(root); }
+  root.className = calm() ? 'still' : '';
+  root.innerHTML = `<svg class="fa-art" aria-hidden="true"></svg><i class="fa-off"></i><i class="fa-off"></i><i class="fa-off"></i><i class="fa-off"></i>
+    <div class="fa-lamp" aria-hidden="true">${m_logo.mark()}</div>
+    <div class="fa-box" role="dialog" aria-labelledby="fa-t" aria-describedby="fa-d" tabindex="-1">
+      <small>${pasos ? `Primeros pasos · ${pos + 1} de ${shown.length}` : esc(TOURS[now.id].n)}</small><strong id="fa-t">${esc(x.t)}</strong><p id="fa-d">${esc(x.d)}</p>
+      ${x.extra ? `<button type="button" class="fa-x" data-act="faro.extra" data-v="${x.extra[0]}">${esc(x.extra[1])}</button>` : ''}
+      <div class="fa-row"><span class="fa-dots" aria-hidden="true">${shown.length > 1 ? shown.map((_, i) => `<u class="${i === pos ? 'on' : ''}"></u>`).join('') : ''}</span>
+        <span>${last && !pasos ? '' : '<button type="button" class="fa-q" data-act="faro.stop">Ahora no</button>'}<button type="button" class="${x.hecho && !x.b ? 'fa-q' : 'fa-ok'}" data-act="faro.next">${x.b || (x.hecho ? 'Saltar' : last ? 'Entendido' : 'Siguiente')}</button></span></div></div>`;
+  drawn = ''; now.base = x.base?.(); now.moved = 0;
+  setTimeout(() => root?.querySelector('.fa-box')?.focus({ preventScroll: true }), 30);
+}
+function tick() {
+  if (!now) return;
+  const x = stepsOf(now.id)[now.i], here = location.hash.replace(/^#\/?/, '').split('?')[0];
+  if (isSheetOpen() || document.querySelector('.add-fan, .add-box') || here.startsWith('enfoque')) { // mientras se hace el paso, el faro se aparta
+    if (root) root.hidden = true; return;
+  }
+  if (x.hecho?.(now.base)) { next(true); return; }
+  if (here !== x.r) { // va a la pantalla del paso; si ya estaba en ella, es que la persona se ha ido a otra: se deja
+    if (now.at === now.i) { stop(); return; }
+    if (now.moved++ > 12) { stop(); return; }
+    if (now.moved % 4 === 1) location.hash = `#/${x.r}`;
+    if (root) root.hidden = true; return;
+  }
+  now.moved = 0; now.at = now.i;
+  if (!root || root.dataset.k !== `${now.id}${now.i}`) { build(); root.dataset.k = `${now.id}${now.i}`; }
+  root.hidden = false;
+  paint(findTarget(x.s));
+}
+function next(done) {
+  const l = stepsOf(now.id); let i = now.i + 1;
+  while (i < l.length && (!usable(l[i]) || (now.id === 'pasos' && !l[i].base && l[i].hecho?.()))) i++;
+  if (now.id === 'pasos') setF({ pasos: Math.min(i, l.length) });
+  if (i >= l.length) { finish(); return; }
+  now.i = i; if (done) m_ui.buzz?.(12);
+  tick();
+}
+function close() { clearInterval(loop); now = null; root?.remove(); root = null; drawn = ''; }
+function stop() {
+  const id = now?.id; close();
+  if (id === 'pasos') toast('Cuando quieras. Está en Personalización › Guía.', { emoji: '🗼' }); else if (id) seen(id);
+  store.emit({ ui: true });
+}
+function finish() {
+  const id = now.id; close();
+  if (id === 'pasos') { setF({ pasos: PASOS.length }); toast('Ya sabes lo básico. El resto te lo enseño cuando llegues a cada sitio.', { emoji: '🎉', ms: 6000 }); } else seen(id);
+  store.emit({ ui: true });
+}
+function start(id) {
+  const l = stepsOf(id); if (!l.length || basic()) return;
+  m_ui.closeSheet(); if (now) close();
+  let i = id === 'pasos' ? F().pasos || 0 : 0; if (i >= l.length) i = 0;
+  while (i < l.length - 1 && !usable(l[i])) i++;
+  if (id === 'pasos' && i > 0 && l[i].junto) i++;
+  now = { id, i, moved: 0 }; store.emit({ ui: true }); clearInterval(loop); loop = setInterval(tick, 250); tick();
+}
+
+// ---------- Dónde se ofrece ----------
+const total = PASOS.filter((x) => !x.junto).length, doneN = () => PASOS.slice(0, F().pasos || 0).filter((x) => !x.junto).length;
+const offer = (t, d, go, no) => `<section class="card fa-card"><span class="fa-ico" aria-hidden="true">${m_logo.mark()}</span><div><h2>${t}</h2><p>${d}</p><div class="quick-row"><button type="button" class="btn primary sm" data-act="faro.go" data-v="pasos">${go}</button><button type="button" class="btn ghost sm" data-act="faro.no">${no}</button></div></div></section>`;
+// En Hoy: seguir donde se dejó o, a quien ya usaba la app, una sola vez
+function card() {
+  const f = F(); if (now || basic() || f.no || !store.settings.rt) return '';
+  if (f.pasos >= PASOS.length) return '';
+  if (f.pasos !== undefined) return doneN() ? offer('Seguimos donde lo dejaste', `Primeros pasos: ${doneN()} de ${total}.`, 'Seguir', 'Ya no hace falta') : offer('Primeros pasos', 'Son cinco, de uno en uno. El faro te va señalando dónde está cada cosa.', 'Empezar', 'No hace falta');
+  return f.nuevo ? '' : offer('El faro te enseña la app', 'Un minuto y cinco pasos. También lo tienes en Personalización, para repasar lo que quieras.', 'Enséñame', 'No hace falta');
+}
+// La primera vez en cada módulo, solo en una instalación nueva
+function greet(view, r) {
+  const id = r.name, t = TOURS[id];
+  if (now || basic() || !F().nuevo || !t?.card || F().visto?.[id] || r.params.length) return;
+  const head = view.querySelector('.page-head, .er-top'); if (!head) return;
+  head.insertAdjacentHTML('afterend', `<section class="card fa-card fa-first"><span class="fa-ico" aria-hidden="true">${m_logo.mark()}</span><div><p class="eyebrow">Primera vez aquí</p><h2>${esc(t.card[0])}</h2><p>${esc(t.card[1])}</p><div class="quick-row"><button type="button" class="btn primary sm" data-act="faro.go" data-v="${id}">Enséñame</button><button type="button" class="btn ghost sm" data-act="faro.seen" data-v="${id}">Ya lo veo yo</button></div></div></section>`);
+}
+function guide() {
+  const f = F(), row = (id, n, sub, done, go) => `<button type="button" class="fa-g" data-act="faro.go" data-v="${id}"><span><strong>${esc(n)}</strong>${sub ? `<small>${sub}</small>` : ''}</span><b>${done ? svg('check') : go}</b></button>`;
+  const can = (id) => { const t = TOURS[id]; return !t.oculto && (!t.mod || on(t.mod)); }, first = ['rescate', 'medicacion', 'compra', 'compartir'].filter(can), rest = Object.keys(TOURS).filter((id) => can(id) && !first.includes(id));
+  const r = (id) => row(id, TOURS[id].n, f.visto?.[id] ? 'Vista' : '', f.visto?.[id], 'Ver'), end = f.pasos >= PASOS.length;
+  return `<section class="card fa-guide"><div class="fa-gh"><span class="fa-ico" aria-hidden="true">${m_logo.mark()}</span><div><h2>Guía</h2><p class="small muted">Te llevo al sitio y te lo señalo</p></div></div>
+    ${row('pasos', 'Primeros pasos', end ? 'Hechos' : `${doneN()} de ${total} · cuando quieras`, end, f.pasos ? 'Seguir' : 'Empezar')}${first.map(r).join('')}
+    <details><summary class="small">Ver lo demás (${rest.length})</summary>${rest.map(r).join('')}</details></section>`;
+}
+reg({
+  'faro.go'(el) { const v = el.dataset.v; if (v === 'pasos' && (F().pasos || 0) >= PASOS.length) setF({ pasos: 0 }); start(v); },
+  'faro.next'() { if (now) next(false); },
+  'faro.stop'() { stop(); },
+  'faro.no'() { setF({ no: 1 }); toast('Vale. Lo tienes en Personalización › Guía.', { emoji: '🗼' }); },
+  'faro.seen'(el) { seen(el.dataset.v); },
+  'faro.extra'(el) { const v = el.dataset.v; finish(); m_ui.actions[v]?.(el); },
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && now && !isSheetOpen()) stop(); });
+for (const ev of ['resize', 'scroll']) addEventListener(ev, () => { if (now && root && !root.hidden) tick(); }, { passive: true });
+// Al acabar la bienvenida, en una instalación nueva
+const begin = (go = true) => { if (!store.getLocal('skinNew') || store.settings.faro) return; setF({ nuevo: true, pasos: 0 }); if (go) setTimeout(() => { if (!isSheetOpen() && !now) start('pasos'); }, 900); };
+return { start, stop, card, greet, guide, begin, active: () => !!now, TOURS, PASOS, stepsOf };
+})();
 const m_v217 = (() => {
 const { store } = m_store;
 const { esc, today, norm } = m_utils;
@@ -17524,7 +17946,7 @@ const ART = {
 };
 const SHIP = { 'wi-espacial_noche': [0.5, 0.4], 'wi-espacial_alba': [0.44, 0.26], 'wi-espacial_dia': [0.33, 0.46], 'wi-espacial_ocaso': [0.56, 0.3] }; // dónde va tu nave en cada cielo
 const style = (cls) => { const e = document.createElement('i'); e.className = cls; e.style.cssText = 'position:absolute;width:0;height:0'; document.body.append(e); const u = getComputedStyle(e).backgroundImage.match(/^url\(["']?(.*?)["']?\)$/)?.[1] || ''; e.remove(); return u; };
-const stamp = (u) => (u.match(/\?v=(\w+)/)?.[1] || 'V3.1.0.0'.replace(/\W/g, '')).slice(0, 12);
+const stamp = (u) => (u.match(/\?v=(\w+)/)?.[1] || 'V3.2.0.0'.replace(/\W/g, '')).slice(0, 12);
 const ship = () => { const c = globalThis.__hangar?.() || {}; return [c.hull, c.fins, c.trail].join('').replace(/\W/g, ''); };
 const nameOf = (cls) => `${cls}-${stamp(style(cls))}${SHIP[cls] ? `-${ship()}` : ''}`;
 function look(skin) {
@@ -17736,6 +18158,7 @@ function render(fresh = false) {
   try {
     root.innerHTML = view.render({ ...r, fresh: fresh || routeChanged }) + (globalThis.__modSetBtn?.(r) || '');
     unifyHead(root, r);
+    m_faro.greet(root, r);
     view.mount?.(root, r);
   } catch (e) {
     console.error(e);

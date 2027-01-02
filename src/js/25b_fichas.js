@@ -5,7 +5,7 @@ const m_fichas = (() => {
 const { esc } = m_utils;
 const { svg } = m_icons;
 const OL = 'https://openlibrary.org';
-const EMO = { serie: '📺', libro: '📖', peli: '🎬' };
+const EMO = { serie: '📺', libro: '📖', peli: '🎬', anime: '🍥', juego: '🎮' };
 const isCover = (c) => /^ol:\d{1,12}$/.test(c || '');
 const coverUrl = (c) => (isCover(c) ? `https://covers.openlibrary.org/b/id/${c.slice(3)}-M.jpg?default=false` : '');
 // Sin portada, o sin internet, queda el dibujo de siempre

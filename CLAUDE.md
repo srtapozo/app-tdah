@@ -44,7 +44,12 @@
 ## La app de Android (V2.73, `tools/android`)
 - `bash tools/android/construir.sh` deja la apk en `para probar/`. Sin Gradle ni librerías: solo herramientas de Ubuntu (las dice el propio archivo). Android 10 o más. El nombre que se ve sale de `nombre.txt`; el identificador (`io.github.srtapozo.app`) no se cambia nunca, o sería otra app.
 - Es la misma web, en su misma dirección, dentro de una app. Lleva una copia dentro: se abre sin internet. `Web.java` mira si hay versión nueva, comprueba la huella de cada pieza y la usa la próxima vez: **publicar en `main` ya la pone al día**; una apk nueva solo hace falta si cambia `tools/android`.
-- Los avisos los da el móvil, sin servidor (`Avisos.java`): la app le deja la lista de siete días y hay una sola alarma, la del siguiente. `entregados` tiene el mismo formato que en `sw.js`.
+- Los avisos los da el móvil, sin servidor (`Avisos.java`): la app le deja la lista de siete días. `entregados` tiene el mismo formato que en `sw.js`.
+  - Cada hora lleva su alarma (60 como mucho; V3.2). Antes había una sola, la del siguiente, y si el móvil se la saltaba se perdían todas. La medicación va como despertador (`setAlarmClock`; se quita en Avisos) y con su canal. `Ronda.java` pasa cada cuarto de hora: saca lo que no sonó y repone las alarmas.
+  - Xiaomi, Redmi, POCO y otras marcas borran las alarmas al cerrar la app si no tienen «Inicio automático» y batería «Sin restricciones». La app no puede ponérselo: lo mira (`estado`), abre la pantalla justa (`ajuste`) y lo prueba con un aviso de verdad a un minuto (`pr:`, `m_avisos`, `29d_avisos.js`). Solo vale si suena con la app cerrada.
+  - Lo que sale tarde se cuenta (`tarde`) y se dice en Hoy. Sin permiso, no se apunta como enseñado.
+  - La lista se manda al momento y al salir de la app: el móvil puede congelarla enseguida.
+  - Sin probar en un Android de verdad: aquí solo hay un móvil simulado.
 - La app habla con el móvil por `MOVIL` (`01b_movil.js`; en la web es `null`): avisos, Descargas, compartir, copiar y color de las barras. Algo nuevo que el navegador haga solo (descargas, permisos…) hay que mirarlo también ahí.
 - Firma: la definitiva existe desde la V2.75 y la guarda la persona, **nunca en el repositorio**: pedírsela antes de hacer otra apk (`CLAVE=<archivo> CLAVE_PASE=<contraseña>`). Sin `CLAVE` sale una de prueba, que no se instala encima. Una apk con otra firma no se instala encima: hay que quitar la anterior, y sus datos se van con ella salvo lo sincronizado.
 - Los datos del móvil van aparte de los de Chrome: se juntan con el código de sincronización.
@@ -70,6 +75,7 @@
   - Claridad: nebulosa solo arriba, paneles casi opacos y estrellas que no crucen el texto. Movimiento suave (motor, estrellas, radar, destello al completar), sin él con «Reducir animaciones».
   - Menú de abajo: los cuatro objetos de siempre con un solo trazo.
 - Nombres normales (V2.63, `settings.navPlain`): se pregunta al empezar y se cambia en Ajustes › Apariencia. Vale para todos los menús; los iconos no cambian (`plainify`, `07_theme.js`).
+- En la bienvenida, «Sorpréndeme» (V3.2) deja el sorteo puesto desde el principio.
 - Una distinta cada día (V2.57, `settings.skinDia`: `on`, `pool`, `d`, `v`): de serie apagado y sin la Clásica en el sorteo. Sale cada una una vez antes de repetir, nunca dos días seguidos la misma, y la misma en todos los dispositivos (`drawn`). Con el sorteo puesto, tocar una temática la cambia solo por hoy.
 - La cabecera (atrás circular y título) la unifica `unifyHead` en `41_app_arranque.js`. El icono grande del «+» sale de `third()` en `39_boton_mas.js`.
 
@@ -129,7 +135,8 @@
 - Hitos (V2.55, colección `hitos`, `#/gente/pareja/hitos`): «Hitos», «Hitos de la misión» y «Hitos en flor». Los ven los dos. El nombre de una idea o un hito de la app nunca supone el género de nadie.
 - Pasos de una cita (V2.51, `plans.steps`): día, hora y `who` (`o` = quien creó el espacio, `g` = la otra persona, vacío = los dos). Los ven los dos en Pareja; en Hoy, Agenda y avisos solo salen a quien se encarga (`__pairSteps`, `__pairSchedule`).
 
-## Ocio: portadas y datos (V3.1, `25b_fichas.js`)
+## Ocio (`26_v_personal.js`; portadas, V3.1, `25b_fichas.js`)
+- Cinco tipos (V3.2): serie, peli, anime, libro y juego. Lo que se ve va en minutos, lo que se lee en páginas y lo que se juega en horas (`UNIT`). Las consolas no se mezclan con las plataformas.
 - Libros: Open Library, sin clave y desde el propio dispositivo (`search`): sale solo el texto buscado, al tocar el botón, nunca al escribir. Prefiere la edición en español. Crédito al pie de Personalización.
 - `media.cover` es «origen:número» (`ol:123`), nunca una dirección; `isCover` lo comprueba también en lo compartido. La portada se enlaza, no se guarda: sin internet queda el dibujo.
 - Lo ya escrito no se toca: solo se rellena lo vacío. En algo ya apuntado, tampoco el título.
@@ -159,6 +166,12 @@
 - En Hoy, al lado del botón, «Muebles» lleva a todos los muebles (`#/donde/muebles`, V2.55). Solo sale si hay alguno.
 - Para después, si se usa: fotos (cuando haya otro servidor).
 
+## El faro: tutorial (V3.2, `39c_faro.js`, `15_faro.css`)
+- El faro del logo ilumina el botón del que habla. Azul noche en todas las temáticas.
+- Primeros pasos (`PASOS`): cinco, haciéndolos de verdad; cada uno se da por hecho solo (`hecho`). Solo se puede tocar lo iluminado. Mientras hay una hoja o el menú del «+» abiertos, el faro se aparta.
+- Paseos (`TOURS`): dos o tres paradas por módulo. En una instalación nueva, una tarjeta la primera vez que se entra. A quien ya usaba la app se le ofrece una vez en Hoy; después, solo en la Guía de Personalización.
+- Siempre se puede dejar para luego. Un módulo nuevo necesita su paseo, y si cambia un botón señalado (`s`), cambiarlo también aquí.
+
 ## Mi dinero (V2.50, `31_eris.js`)
 - No se presupuesta a más de 12 meses vista (`lastKey`).
 - La ✕ (tarjetas y «Preparar próximos meses», V2.64.1, `removeBudgeted`) quita desde ese mes; lo anterior y lo pagado se quedan, y lo gastado pasa a «Sin presupuesto». «Este mes no» solo apaga ese mes (`plans.off`) y limpia lo que el mes tuviera guardado.
@@ -177,6 +190,7 @@
 - Revisar la despensa: en Ajustes de La nevera, apagada hasta que se elige. Es una tarea del hogar más (`rev-despensa`).
 - Caducidades (V2.56.1, `23b_v_caduca.js`): la tarjeta es de Hogar y sale, ahí y en Hoy, **solo el día en que caduca** (si no se abrió la app, el primero que se abra después, dos como mucho). Notificación tres días antes y ese día. En Avisos y Radar, desde siete días antes, con la categoría de Hogar; en la Agenda, en su día; en La nevera, toda la semana. No se guarda ninguna tarea: sale de la despensa (las `cad-…` de antes se borran solas). «Ideas»: primero sus recetas y platos, luego `IDEAS`; se ponen en el menú el día que se elija. De lo ya caducado no se propone nada.
 - Ya no se pregunta por los rollos de papel.
+- Lo que no se vuelve a comprar (V3.2): la primera vez que algo se acaba, pregunta (`askAgain`) y lo recuerda en `prodmem.re` (`si` o `no`). Con `no`, no vuelve solo a la lista (`auto` en `addToShopping`) ni sale en «Toca reponer»; a mano, siempre. Se recupera en Ajustes de La nevera.
 - `late` significa dos cosas: en un pago, que ya venció (tiene `due`); en una tarea, que pasó sola a la Bandeja (`rollover`; no tiene `due` y la marca se queda al ponerle otro día). Mirar siempre `kind` antes. Confundirlas dejaba Avisos sin abrir hasta la V2.57. En Avisos, un aviso con datos raros sale sencillo (`corkItem`) y no tumba la pantalla.
 - Leer tickets (V2.55, `23_v_food.js`): admite varias fotos o capturas del mismo ticket (`mergeTickets`: lo que se repite cuenta una vez). Se lee de dos formas, por renglones y por el sitio de cada palabra (`ticketRows`), y se queda la que cuadra con el total. Dia: «Total sin promociones» va antes de los productos, los nombres ocupan dos líneas y la lectura pierde la coma de los precios en gris («190 €»). Al terminar dice si cuadra. Para probarlo de verdad, el mismo motor está en npm (`tesseract.js` y `@tesseract.js-data/spa`).
 - «¿Sacar del Radar?» (V2.52): «Todavía no» lo deja a la vista; «Revisar mañana» lo quita solo por hoy (`restOn`). En los dos casos, al día siguiente pregunta otra vez.
@@ -221,11 +235,13 @@
 - Acuarelas y rocas: `http://localhost:8797/app-tdah/tools/acuarela/index.html` (`pintarTodo()`; las rocas salen ahora de `tools/espacio`) → `src/img/*.webp`. Llevan la transparencia simplificada (pasos de 12 a 17): si se vuelven a pintar, hay que repetirlo, o pesan el doble.
 
 ## Pendiente
-- **Para la próxima versión** (pedido el 2-ene-2027, sin programar):
-  - Compra: quitar cosas de la lista a la vista (ahora hay que entrar en cada una) y que no todo lo que se acaba vuelva solo: hay cosas que no se compran otra vez. Hoy entra solo desde «Se acabó», al gastar lo último cocinando (`23_v_food.js`) y desde `restockCard` como propuesta.
-  - Bienvenida (`openWelcome`, `38_rutinas.js`): al elegir temática, poder dejarlo al azar desde el principio (`skinDia`).
-  - Tutorial, con boceto por aprobar: el faro ilumina el botón del que habla; cinco primeros pasos, una tarjeta la primera vez en cada módulo y una guía en Personalización. Siempre se puede dejar para luego.
-- Repositorio privado: sin un plan de pago de GitHub, al cerrarlo se despublica la web (y con ella la app, la apk deja de ponerse al día y la dirección de siempre también cae). Primero el plan; después, cerrarlo.
+- **Antes de hacerla pública, venderla o subirla a una tienda**: si la persona lo plantea, recordarle esta lista (lo pidió el 2-ene-2027; por ahora es de uso personal).
+  - TheTVDB: la clave gratuita es para quien ingresa menos de 50.000 $ al año y obliga a citarla con un enlace. Revisar el tramo.
+  - Open Library no quiere ser la base de un servicio comercial con mucho tráfico. Las bases de videojuegos suelen ser gratis solo sin ánimo de lucro.
+  - Portadas y carteles: esas bases no son dueñas de las imágenes. Consultarlo con un profesional.
+  - Cerrar el repositorio. Sin un plan de pago de GitHub, al ponerlo privado se despublica la web (y caen la app, la puesta al día de la apk y la dirección de siempre). Primero el plan; después, cerrarlo.
+  - Google Play pone condiciones al permiso de batería (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`) y al de alarmas exactas: mirar las normas de ese momento.
+- Series, pelis y animes con cartel: falta la clave de TheTVDB (`TVDB_KEY`, secreto en Cloudflare). Videojuegos: sin base elegida.
 - No se añaden más temáticas: la Griega es la última.
 - Fotos en las notas: cuando haya un servidor mejor (GitHub guarda la app, no lo que escribe cada persona).
 - Ideas sin decidir: abrir la app sin internet, e instalarla con su icono (ahora hay archivos sueltos donde ponerlo).

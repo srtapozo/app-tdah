@@ -1333,6 +1333,24 @@ body.eris-space .badge { background:#ffc24d; color:#1b1030; }
   .page-head:has(> .head-stack) :is(h1,.pm-hi) { grid-column:1 / -1; }
 }
 .skin-espacial .perso-btn { color:#d9ccff !important; border-color:#8f7bff99 !important; }
+
+/* ---------- Que los avisos suenen (V3.2) ---------- */
+.av-card { border:2px solid color-mix(in srgb,var(--primary) 55%,transparent); margin:12px 0; }
+.av-card h2 { margin:2px 0 4px; font-size:var(--t4); } .av-card p { margin:0 0 10px; } .av-card .eyebrow { margin:0; }
+.av-steps { list-style:none; margin:14px 0; padding:0; display:grid; gap:8px; }
+.av-steps li { display:flex; align-items:center; gap:12px; padding:12px; border:1px solid var(--border); border-radius:var(--r-item); background:var(--surface); }
+.av-n { flex:none; width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-weight:700; background:var(--primary-soft); color:color-mix(in srgb,var(--primary) 78%,var(--text)); } .av-n svg { width:17px; height:17px; }
+.av-t { flex:1; min-width:0; } .av-t small { display:block; color:var(--muted); font-size:var(--t1); line-height:1.35; margin-top:2px; }
+.av-b { display:flex; flex-direction:column; gap:6px; align-items:stretch; }
+.av-steps li.ok .av-t { color:var(--muted); }
+.av-test { border-top:1px solid var(--border); padding-top:12px; } .av-test h3 { margin:0 0 6px; font-size:var(--t3); } .av-test p { margin:0 0 10px; }
+
+/* ---------- «Sorpréndeme», en la bienvenida (V3.2) ---------- */
+.skin-azar { grid-column:1 / -1; flex-direction:row; align-items:center; gap:14px; text-align:left; padding:12px 14px; }
+.skin-azar > span:last-child { flex:1; min-width:0; } .skin-azar strong, .skin-azar small { display:block; }
+.azar-art { display:flex; flex:none; padding-left:6px; } .azar-art i { width:38px; height:50px; margin-left:-12px; border-radius:9px; overflow:hidden; border:2px solid var(--surface); box-shadow:0 2px 6px #0003; } .azar-art i:first-child { margin-left:0; }
+.azar-art i:nth-child(1) { transform:rotate(-9deg); } .azar-art i:nth-child(2) { transform:rotate(-3deg); } .azar-art i:nth-child(3) { transform:rotate(3deg); } .azar-art i:nth-child(4) { transform:rotate(9deg); }
+.skin-azar .azar-art svg { width:100%; height:100%; aspect-ratio:auto; margin:0; border-radius:0; display:block; }
 /* =========================================================
    Temática Jardín: una mañana de primavera. Cielo en acuarela,
    rama en flor y prado; papel claro, salvia, rosa y lavanda.
@@ -1629,7 +1647,7 @@ body.eris-space .set-group { background:rgba(255,255,255,.07); border-color:rgba
 /* Compra: el nombre, entero; debajo, comparar precios y cantidad */
 .shop-nb .row { gap:0 var(--e3); padding-top:var(--e2); padding-bottom:var(--e2); }
 .shop-nb .row > .check-wrap { order:1; } .shop-nb .row > .row-main { order:2; flex:1 1 calc(100% - 130px); }
-.shop-nb .row > .small { order:3; text-align:right; } .shop-nb .row > .price-l { order:4; flex:1 1 auto; } .shop-nb .row > .sh-n { order:5; margin-left:auto; }
+.shop-nb .row > .small { order:3; text-align:right; } .shop-nb .row > .price-l { order:4; flex:1 1 auto; } .shop-nb .row > .sh-n { order:5; margin-left:auto; } .shop-nb .row > .sh-x { order:6; margin-left:-4px; color:var(--muted); }
 .skin-jardin .view :is(.ck,.nbk,.set-group,.settings-sec,.space-list,.packets) { text-shadow:none; }
 .ck-n .rd-kw { display:flex; align-items:center; gap:var(--e2); padding:0 12px 12px; }
 .ck-n .rd-kw select { flex:1; min-width:0; min-height:44px; padding:6px 10px; font-size:var(--t2); }
@@ -2310,3 +2328,24 @@ body.eris-space .view { overflow-x:clip; }
 @media (min-width:700px) { body.eris-space::before { background:linear-gradient(rgba(6,8,20,.45),rgba(6,8,20,.45)),#060814 url(img/nebulosa.webp?v=a1b25f6b23) center top/100% auto no-repeat; } }
 /* Dibujos del widget de Android (tools/widget, 40b_widget.js) */
 .wi-griega_alba{background-image:url(img/wi_griega_alba.webp?v=43bfb33982)}.wi-griega_dia{background-image:url(img/wi_griega_dia.webp?v=6e5bc50473)}.wi-griega_tarde{background-image:url(img/wi_griega_tarde.webp?v=b024bfc6be)}.wi-griega_ocaso{background-image:url(img/wi_griega_ocaso.webp?v=5606ef22f0)}.wi-griega_noche{background-image:url(img/wi_griega_noche.webp?v=1768bfdb83)}.wi-jardin_alba{background-image:url(img/wi_jardin_alba.webp?v=5980f4b609)}.wi-jardin_dia{background-image:url(img/wi_jardin_dia.webp?v=583f188af9)}.wi-jardin_tarde{background-image:url(img/wi_jardin_tarde.webp?v=1d2f54e7da)}.wi-jardin_noche{background-image:url(img/wi_jardin_noche.webp?v=4f526cdeab)}.wi-espacial_alba{background-image:url(img/wi_espacial_alba.webp?v=3321eced79)}.wi-espacial_dia{background-image:url(img/wi_espacial_dia.webp?v=6e6e4286d3)}.wi-espacial_ocaso{background-image:url(img/wi_espacial_ocaso.webp?v=b3f49453a6)}.wi-espacial_noche{background-image:url(img/wi_espacial_noche.webp?v=4de8db0c7d)}.wi-estelas{background-image:url(img/estelas.webp?v=26b1875820)}
+/* ---------- El faro: tutorial (V3.2, 39c_faro.js). Siempre en el azul noche del logo, igual en todas las temáticas ---------- */
+#faro { position:fixed; inset:0; z-index:60; pointer-events:none; } .fa-off, .fa-box { pointer-events:auto; } #faro[hidden] { display:none; }
+.fa-art { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; animation:fa-in .25s ease-out; }
+.fa-off { position:absolute; touch-action:none; }
+.fa-lamp { position:absolute; width:64px; height:64px; pointer-events:none; } .fa-lamp svg { width:64px; height:64px; display:block; border-radius:18px; box-shadow:0 0 0 3px #ffcf5c,0 6px 18px #0009; }
+.fa-box { position:absolute; box-sizing:border-box; background:#14203a; color:#fff; border:1px solid #ffc44d66; border-radius:20px; padding:16px 18px 12px; box-shadow:0 14px 40px #0008; animation:fa-in .25s ease-out; outline:none; text-shadow:none; }
+.fa-box small { display:block; color:#ffcf6b; font-weight:600; font-size:var(--t1); } .fa-box strong { display:block; font-size:var(--t4); line-height:1.25; margin:3px 0 5px; color:#fff; } .fa-box p { margin:0; font-size:var(--t3); line-height:1.4; color:#dfe6f5; }
+.fa-row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:8px; } .fa-row > span:last-child { display:flex; align-items:center; gap:4px; margin-left:auto; }
+.fa-dots { display:flex; gap:6px; } .fa-dots u { width:8px; height:8px; border-radius:9px; background:#ffffff3d; } .fa-dots u.on { width:22px; background:#ffc44d; }
+.fa-box button { font:inherit; font-weight:600; font-size:var(--t2); min-height:44px; border:0; border-radius:12px; cursor:pointer; }
+.fa-q { background:none; color:#c3cde4; padding:0 12px; } .fa-ok { background:#ffc44d; color:#14203a; padding:0 18px; } .fa-x { background:#ffffff1f; color:#fff; padding:0 16px; margin-top:12px; width:100%; }
+.fa-box button:focus-visible { outline:3px solid #ffcf5c; outline-offset:2px; }
+@keyframes fa-in { from { opacity:0; } } #faro.still * { animation:none; }
+/* Tarjetas */
+.fa-card { display:flex; gap:12px; align-items:flex-start; margin:12px 0; border:2px solid color-mix(in srgb,#e9a52f 70%,transparent); } .fa-card > div { flex:1; min-width:0; }
+.fa-ico { flex:none; width:44px; height:44px; } .fa-ico svg { width:44px; height:44px; display:block; border-radius:12px; }
+.fa-card h2 { margin:0 0 4px; font-size:var(--t4); } .fa-card p { margin:0 0 10px; } .fa-card .eyebrow { margin:0 0 2px; }
+.fa-guide { margin:0 0 14px; } .fa-gh { display:flex; gap:12px; align-items:center; margin-bottom:6px; } .fa-gh h2 { margin:0; font-size:var(--t4); } .fa-gh p { margin:0; }
+.fa-g { display:flex; align-items:center; gap:10px; width:100%; min-height:52px; padding:8px 0; border:0; border-top:1px solid var(--border); background:none; color:var(--text); font:inherit; text-align:left; cursor:pointer; }
+.fa-g > span { flex:1; min-width:0; } .fa-g strong { display:block; font-size:var(--t3); } .fa-g small { display:block; color:var(--muted); font-size:var(--t1); } .fa-g b { color:color-mix(in srgb,var(--primary) 78%,var(--text)); font-size:var(--t2); } .fa-g b svg { width:18px; height:18px; display:block; }
+.fa-guide details { border-top:1px solid var(--border); } .fa-guide summary { min-height:44px; display:flex; align-items:center; cursor:pointer; color:var(--muted); font-weight:600; }

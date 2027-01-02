@@ -6,7 +6,7 @@ const { isOpen, newTask } = m_core;
 const { reg, regChange, regSubmit, openSheet, closeSheet, toast, tabs, field, chips, bar, empty, confirmSheet } = m_ui;
 const { icon, svg } = m_icons;
 const { taskRow } = m_editors;
-// Proyectos, Ocio (series/libros/pelis y planes) y Objetivos anuales.
+// Proyectos, Ocio (series, pelis, animes, libros, videojuegos y planes) y Objetivos anuales.
 
 
 
@@ -92,11 +92,14 @@ regSubmit({
 });
 
 // ======================= OCIO =======================
-const MTYPE = { serie: '📺 Serie', libro: '📖 Libro', peli: '🎬 Película' };
+const MTYPE = { serie: '📺 Serie', peli: '🎬 Película', anime: '🍥 Anime', libro: '📖 Libro', juego: '🎮 Videojuego' };
+// Lo que se ve va en minutos (se guarda en horas), lo que se lee en páginas y lo que se juega en horas
+const UNIT = { libro: { k: 1, u: 'págs' }, juego: { k: 1, u: 'h' } }, unitOf = (m) => UNIT[m.type] || { k: 60, u: 'min' };
+const isVideo = (m) => !UNIT[m.type];
 const MSTATUS = { pendiente: 'Pendiente', encurso: 'En curso', visto: 'Terminado' };
-const PLATFORMS = ['Netflix', 'Prime Video', 'Disney+', 'Max', 'Filmin'];
+const PLATFORMS = ['Netflix', 'Prime Video', 'Disney+', 'Max', 'Filmin', 'Crunchyroll'], CONSOLES = ['PC', 'Switch', 'PlayStation', 'Xbox', 'Móvil'];
 const WHERE = { cine: '🍿 Cine', casa: '🛋️ Casa' };
-const platformsNow = () => [...new Set([...PLATFORMS, ...store.all('media').map((m) => m.platform).filter(Boolean)])];
+const platformsNow = (game = false) => [...new Set([...(game ? CONSOLES : PLATFORMS), ...store.all('media', (m) => (m.type === 'juego') === game).map((m) => m.platform).filter(Boolean)])];
 const ui = { mtype: 'todos' };
 let ficha = null; // la portada elegida en el editor abierto
 
@@ -104,9 +107,9 @@ let ficha = null; // la portada elegida en el editor abierto
 const { diffDays: _dd, addDays: _ad, fmtDur: _fd } = m_utils;
 const f1n = (n) => (Math.round(n * 10) / 10).toString().replace('.', ',');
 function mediaForecast(m) {
-  const book = m.type === 'libro';
-  const k = book ? 1 : 60, total = Math.round(num(m.total) * k), used = Math.round(num(m.used) * k);
-  const f = { book, unit: book ? 'págs' : 'min', total, used, remaining: Math.max(0, total - used) };
+  const book = m.type === 'libro', { k, u } = unitOf(m), r1 = (n) => (u === 'h' ? Math.round(n * 10) / 10 : Math.round(n));
+  const total = r1(num(m.total) * k), used = r1(num(m.used) * k);
+  const f = { book, unit: u, total, used, remaining: Math.max(0, total - used) };
   if (!total) return f;
   if (m.startDate && used > 0) {
     const days = Math.max(1, _dd(m.startDate, today()) + 1);
@@ -153,23 +156,27 @@ function mediaEditor(m = null) {
       <div class="ocio-ficha" data-fichas></div>
       ${field('Estado', chips('status', Object.entries(MSTATUS).map(([k, l]) => ({ v: k, l })), v.status))}
       <div class="grid2">${field('Fecha de inicio', `<input type="date" name="startDate" value="${esc(v.startDate || '')}">`)}${field('Fecha final (prevista o real)', `<input type="date" name="endDate" value="${esc(v.endDate || '')}">`)}</div>
-      <div class="grid2 ocio-video">${field('Minutos totales', `<input name="totalH" inputmode="numeric" value="${v.type !== 'libro' && v.total ? Math.round(num(v.total) * 60) : ''}" placeholder="Ej.: 120">`)}${field('Minutos ya vistos', `<input name="usedH" inputmode="numeric" value="${v.type !== 'libro' && v.used ? Math.round(num(v.used) * 60) : ''}" placeholder="Ej.: 45">`)}</div>
+      <div class="grid2 ocio-video">${field('Minutos totales', `<input name="totalH" inputmode="numeric" value="${isVideo(v) && v.total ? Math.round(num(v.total) * 60) : ''}" placeholder="Ej.: 120">`)}${field('Minutos ya vistos', `<input name="usedH" inputmode="numeric" value="${isVideo(v) && v.used ? Math.round(num(v.used) * 60) : ''}" placeholder="Ej.: 45">`)}</div>
       <div class="ocio-libro">${field('Autor', `<input name="author" maxlength="120" value="${esc(v.author || '')}" placeholder="Opcional">`)}<div class="grid2">${field('Páginas totales', `<input name="totalP" inputmode="numeric" value="${v.type === 'libro' ? esc(v.total || '') : ''}" placeholder="Ej.: 320">`)}${field('Páginas leídas', `<input name="usedP" inputmode="numeric" value="${v.type === 'libro' ? esc(v.used || '') : ''}" placeholder="Ej.: 80">`)}</div>
       ${field('Minutos que tardo en leer 10 páginas', `<input name="min10" inputmode="decimal" value="${esc(rm)}" placeholder="Ej.: 15">`, 'Se guarda para todos tus libros.')}</div>
+      <div class="ocio-juego"><div class="grid2">${field('Horas que dura (aprox.)', `<input name="totalG" inputmode="decimal" value="${v.type === 'juego' ? esc(f1n(num(v.total)) || '') : ''}" placeholder="Ej.: 30">`)}${field('Horas jugadas', `<input name="usedG" inputmode="decimal" value="${v.type === 'juego' && v.used ? esc(f1n(num(v.used))) : ''}" placeholder="Ej.: 4,5">`)}</div>
+      ${field('¿Dónde juegas?', chips('consola', platformsNow(true).map((x) => ({ v: x, l: esc(x) })), v.type === 'juego' ? v.platform || '' : '') + '<input name="consolaOther" maxlength="30" placeholder="Otra" autocomplete="off">')}</div>
       <div class="ocio-where">${field('¿Dónde?', chips('where', Object.entries(WHERE).map(([k, l]) => ({ v: k, l })), v.where || ''))}
-      <div class="ocio-platform">${field('Plataforma', chips('platform', platformsNow().map((x) => ({ v: x, l: esc(x) })), v.platform || '') + '<input name="platformOther" maxlength="30" placeholder="Otra plataforma" autocomplete="off">')}</div></div>
+      <div class="ocio-platform">${field('Plataforma', chips('platform', platformsNow().map((x) => ({ v: x, l: esc(x) })), v.type === 'juego' ? '' : v.platform || '') + '<input name="platformOther" maxlength="30" placeholder="Otra plataforma" autocomplete="off">')}</div></div>
       ${m ? `<div class="hint-card calm" id="ocio-prev">${mediaLines(m).map((x) => esc(x)).join('<br>') || 'Rellena total, inicio y avance para ver la previsión.'}</div>` : ''}
       ${field('Valoración', chips('rating', [0, 1, 2, 3, 4, 5].map((n) => ({ v: n, l: n ? '★'.repeat(n) : '—' })), v.rating || 0))}
-      ${field('Notas', `<input name="notes" value="${esc(v.notes || '')}" placeholder="Temporada, dónde verla, quién la recomendó…">`)}`,
+      ${field('Notas', `<input name="notes" value="${esc(v.notes || '')}" placeholder="Por dónde voy, quién me lo recomendó…">`)}`,
     footer: m ? '<button type="button" class="btn ghost danger-text" data-act="media.del">Quitar</button>' : '',
     onAction(act) { if (act === 'media.del') { store.del('media', m.id); closeSheet(); return true; } return false; },
     onOpen(form) {
       const sync = () => {
-        const book = form.querySelector('[name=type]:checked')?.value === 'libro';
+        const type = form.querySelector('[name=type]:checked')?.value, book = type === 'libro', game = type === 'juego';
+        const cr = form.querySelector('[name=platform][value=Crunchyroll]'); if (cr) cr.closest('label').hidden = type !== 'anime' && !cr.checked;
+        form.querySelector('.ocio-juego').hidden = !game;
         form.querySelector('.ocio-libro').hidden = !book;
         form.querySelector('.ocio-ficha').hidden = !book;
-        form.querySelector('.ocio-video').hidden = book;
-        form.querySelector('.ocio-where').hidden = book;
+        form.querySelector('.ocio-video').hidden = book || game;
+        form.querySelector('.ocio-where').hidden = book || game;
         form.querySelector('.ocio-platform').hidden = form.querySelector('[name=where]:checked')?.value === 'cine';
       };
       form.addEventListener('change', sync);
@@ -178,18 +185,17 @@ function mediaEditor(m = null) {
     },
     onSubmit(o) {
       if (!o.title) return false;
-      const book = (o.type || 'serie') === 'libro';
+      const book = (o.type || 'serie') === 'libro', game = o.type === 'juego', clean = (x) => String(x || '').replace(/[<>"`]/g, '').trim().slice(0, 30);
       if (book && num(o.min10)) store.setSettings({ readMin10: num(o.min10) });
-      const where = book ? '' : o.where || '';
-      const typed = String(o.platformOther || '').replace(/[<>"`]/g, '').trim().slice(0, 30);
-      const platform = book || where === 'cine' ? '' : typed || o.platform || '';
+      const where = book || game ? '' : o.where || '';
+      const platform = game ? clean(o.consolaOther) || o.consola || '' : book || where === 'cine' ? '' : clean(o.platformOther) || o.platform || '';
       const justDone = o.status === 'visto' && m?.status !== 'visto';
       store.put('media', {
         ...(m || {}), type: o.type || 'serie', title: o.title, status: o.status || 'pendiente', rating: Number(o.rating) || 0, notes: o.notes,
-        where: where || (platform ? 'casa' : ''), platform,
+        where: where || (platform && !game ? 'casa' : ''), platform,
         ...(book ? { author: String(o.author || '').trim(), ...ficha.data() } : m ? { author: '', year: '', cover: '' } : {}),
         startDate: o.startDate || null, endDate: o.endDate || (justDone ? today() : null),
-        total: book ? num(o.totalP) || '' : num(o.totalH) / 60 || '', used: book ? num(o.usedP) || '' : num(o.usedH) / 60 || '',
+        total: game ? num(o.totalG) || '' : book ? num(o.totalP) || '' : num(o.totalH) / 60 || '', used: game ? num(o.usedG) || '' : book ? num(o.usedP) || '' : num(o.usedH) / 60 || '',
       });
     },
   });
@@ -198,16 +204,16 @@ reg({
   'media.log'(el) {
     const m = store.get('media', el.dataset.id);
     if (!m) return;
-    const book = m.type === 'libro';
+    const { k, u } = unitOf(m);
     openSheet({
       title: `Avance: ${m.title}`,
       size: 'compact',
-      body: `${field(book ? 'Páginas leídas hoy' : 'Minutos vistos hoy', '<input name="add" inputmode="decimal" required autofocus>')}<p class="small muted">Se suma a lo que ya llevas (${book ? `${f1n(num(m.used))} págs` : `${Math.round(num(m.used) * 60)} min`}).</p>`,
+      body: `${field({ 'págs': 'Páginas leídas hoy', h: 'Horas jugadas hoy', min: 'Minutos vistos hoy' }[u], '<input name="add" inputmode="decimal" required autofocus>')}<p class="small muted">Se suma a lo que ya llevas (${u === 'min' ? Math.round(num(m.used) * 60) : f1n(num(m.used))} ${u}).</p>`,
       submit: 'Sumar',
       onSubmit(o) {
         const add = num(o.add);
         if (!add) return false;
-        store.patch('media', m.id, { used: num(m.used) + (book ? add : add / 60), startDate: m.startDate || today() });
+        store.patch('media', m.id, { used: num(m.used) + add / k, startDate: m.startDate || today() });
         toast('Avance apuntado.', { emoji: '📈' });
       },
     });
@@ -239,7 +245,7 @@ function leisureStats() {
   const all = store.all('media');
   const done = all.filter((m) => m.status === 'visto' && dayOf(m).startsWith(key));
   const active = today().startsWith(key) ? all.filter((m) => m.status === 'encurso') : [];
-  const seen = [...done, ...active].filter((m) => m.type !== 'libro');
+  const seen = [...done, ...active].filter(isVideo), played = [...done, ...active].filter((m) => m.type === 'juego');
   const hours = (l) => Math.round(l.reduce((a, m) => a + num(m.used), 0) * 60);
   const label = ost.by === 'mes' ? fmtMonth(at) : at.slice(0, 4);
   const bar = (name, l, max) => `<div class="row"><span class="row-main"><span class="row-title">${esc(name)}</span><progress max="${max}" value="${l.length}" style="width:100%"></progress><span class="row-meta">${plural(l.length, 'título', 'títulos')} · ${hours(l)} min</span></span></div>`;
@@ -255,13 +261,14 @@ function leisureStats() {
   const none = (t) => `<p class="muted small">${t}</p>`;
   return `<div class="seg small">${[['mes', 'Por mes'], ['año', 'Por año']].map(([k, l]) => `<button type="button" class="${ost.by === k ? 'on' : ''}" data-act="ocio.by" data-v="${k}">${l}</button>`).join('')}</div>
     <div class="week-nav"><button type="button" class="icon-btn" data-act="ocio.move" data-v="-1" aria-label="Anterior">‹</button><strong>${label}</strong><button type="button" class="icon-btn" data-act="ocio.move" data-v="1" aria-label="Siguiente">›</button></div>
-    ${sec('Terminado', `<div class="list"><div class="row"><span class="row-main">📺 Series</span><strong>${count('serie').length} · ${hours(count('serie'))} min</strong></div><div class="row"><span class="row-main">🎬 Películas</span><strong>${count('peli').length} · ${hours(count('peli'))} min</strong></div><div class="row"><span class="row-main">📖 Libros</span><strong>${count('libro').length} · ${f1n(count('libro').reduce((a, m) => a + num(m.used), 0))} págs</strong></div></div>`)}
+    ${sec('Terminado', `<div class="list"><div class="row"><span class="row-main">📺 Series</span><strong>${count('serie').length} · ${hours(count('serie'))} min</strong></div><div class="row"><span class="row-main">🎬 Películas</span><strong>${count('peli').length} · ${hours(count('peli'))} min</strong></div><div class="row"><span class="row-main">🍥 Animes</span><strong>${count('anime').length} · ${hours(count('anime'))} min</strong></div><div class="row"><span class="row-main">🎮 Videojuegos</span><strong>${count('juego').length} · ${f1n(count('juego').reduce((a, m) => a + num(m.used), 0))} h</strong></div><div class="row"><span class="row-main">📖 Libros</span><strong>${count('libro').length} · ${f1n(count('libro').reduce((a, m) => a + num(m.used), 0))} págs</strong></div></div>`)}
     ${sec('Pelis: cine o casa', places.some(([, l]) => l.length) ? `<div class="list">${places.map(([n, l]) => bar(n, l, Math.max(1, ...places.map((x) => x[1].length)))).join('')}</div>` : none('Marca «¿Dónde?» en tus pelis para verlo aquí.'))}
     ${noPlace ? none(`${plural(noPlace, 'peli sin', 'pelis sin')} indicar dónde.`) : ''}
-    ${sec('Plataformas', plats.length ? `<div class="list">${plats.map(([n, l]) => bar(n, l, plats[0][1].length)).join('')}</div>` : none('Elige la plataforma al apuntar una serie o peli.'))}
+    ${sec('Plataformas', plats.length ? `<div class="list">${plats.map(([n, l]) => bar(n, l, plats[0][1].length)).join('')}</div>` : none('Elige la plataforma al apuntar una serie, una peli o un anime.'))}
+    ${played.some((m) => m.platform) ? sec('Dónde juegas', `<div class="list">${Object.entries(played.filter((m) => m.platform).reduce((a, m) => { (a[m.platform] ||= []).push(m); return a; }, {})).sort((a, b) => b[1].length - a[1].length).map(([n, l]) => `<div class="row"><span class="row-main">${esc(n)}</span><strong>${l.length} · ${f1n(l.reduce((a, m) => a + num(m.used), 0))} h</strong></div>`).join('')}</div>`) : ''}
     ${plats.length && unused.length ? none(`Sin usar en este periodo: ${esc(unused.join(', '))}.`) : ''}
     ${sec('Lo mejor valorado', best.length ? `<div class="list">${best.map((m) => `<div class="row"><span class="row-main">${MTYPE[m.type].split(' ')[0]} ${esc(m.title)}</span><span>${'★'.repeat(m.rating)}</span></div>`).join('')}</div>` : none('Aún no hay nada con 4 o 5 estrellas en este periodo.'))}
-    ${none('Los minutos y páginas cuentan en la fecha en que terminas cada título; lo que está en curso suma en el periodo actual.')}`;
+    ${none('Los minutos, páginas y horas cuentan en la fecha en que terminas cada título; lo que está en curso suma en el periodo actual.')}`;
 }
 reg({
   'ocio.by'(el) { ost.by = el.dataset.v; store.emit({ ui: true }); },
@@ -301,12 +308,12 @@ const Leisure = {
     }
     return `
       <header class="page-head"><div><p class="eyebrow"><a href="#/inicio">Mi espacio</a></p><h1>${icon('ocio')} Ocio</h1></div></header>
-      ${tabs([{ id: 'cultura', label: 'Series, libros y pelis' }, { id: 'planes', label: 'Planes' }, { id: 'stats', label: 'Estadísticas' }], tab, 'ocio.tab')}
+      ${tabs([{ id: 'cultura', label: 'Mi lista' }, { id: 'planes', label: 'Planes' }, { id: 'stats', label: 'Estadísticas' }], tab, 'ocio.tab')}
       <div class="tab-body">${body}</div>${tab === 'cultura' ? forecastCard() : ''}`;
   },
 };
 function chipsFilter() {
-  return `<div class="seg small">${[['todos', 'Todo'], ['serie', 'Series'], ['libro', 'Libros'], ['peli', 'Pelis']].map(([k, l]) => `<button type="button" class="${ui.mtype === k ? 'on' : ''}" data-act="media.filter" data-v="${k}">${l}</button>`).join('')}</div>`;
+  return `<div class="seg small">${[['todos', 'Todo'], ['serie', 'Series'], ['peli', 'Pelis'], ['anime', 'Animes'], ['libro', 'Libros'], ['juego', 'Juegos']].map(([k, l]) => `<button type="button" class="${ui.mtype === k ? 'on' : ''}" data-act="media.filter" data-v="${k}">${l}</button>`).join('')}</div>`;
 }
 
 reg({
@@ -317,7 +324,7 @@ reg({
   'media.next'(el) {
     const m = store.get('media', el.dataset.id);
     store.patch('media', m.id, { status: m.status === 'pendiente' ? 'encurso' : 'visto', ...(m.status === 'pendiente' ? { startDate: m.startDate || today() } : { endDate: today(), ...(num(m.total) ? { used: num(m.total) } : {}) }) });
-    if (m.status === 'encurso') toast('¡Terminado! ¿Qué te pareció? Puedes valorarlo.', { emoji: '🎬' });
+    if (m.status === 'encurso') toast('¡Terminado! ¿Qué te pareció? Puedes valorarlo.', { emoji: MTYPE[m.type]?.split(' ')[0] || '🎬' });
   },
   'plan.new'() { planEditor(); },
   'plan.edit'(el) { const p = store.get('plans', el.dataset.id); if ((p?.pair && globalThis.__pairPlan?.(p.id)) || (p?.amigos && globalThis.__friendPlan?.(p.id))) return; planEditor(p); },

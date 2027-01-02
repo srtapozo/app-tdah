@@ -86,6 +86,9 @@ function computeSchedule(from = Date.now() - 60000, to = Date.now() + 7 * 864000
     if (t >= from && t <= to) out.push({ key: `n:${n.id}:${n.remind}`, at: t, title: `📓 Revisar nota: ${n.title || 'sin título'}`, body: 'Cuando quieras, échale un vistazo.', url: '#/bandeja/cuaderno' });
   }
   for (const m of [...(globalThis.__loveSchedule?.() || []), ...(globalThis.__pairSchedule?.() || []), ...(globalThis.__findSchedule?.() || []), ...(globalThis.__caduca?.schedule() || [])]) if (m.at >= from && m.at <= to) out.push(m);
+  // La prueba de «Que los avisos suenen» (m_avisos): un aviso de verdad dentro de un minuto
+  const pr = MOVIL && store.getLocal('avPrueba')?.at;
+  if (pr && pr >= from && pr <= to) out.push({ key: `pr:${pr}`, at: pr, title: '🔔 Ha sonado a su hora', body: 'Toca aquí para volver a la app.', url: '#/hoy' });
   const dd0 = store.get('days', today());
   if (s.remEndOn === false && dd0?.rescue && !dd0.moodEnd) { const t0 = at(today(), '21:00'); if (t0 >= from && t0 <= to) out.push({ key: `me:${today()}`, at: t0, title: '🌙 ¿Cómo cierras el día?', body: 'Un momento para anotar cómo te sientes ahora.', url: '#/hoy' }); }
   // Recordatorios de iniciar y terminar el día (se activan y se eligen las horas en Ajustes)
@@ -129,7 +132,7 @@ async function delivered() {
   try { return (await (await (await caches.open('avisos')).match('entregados'))?.json()) || null; } catch { return null; }
 }
 // Al volver a abrir la app: lo que tocó mientras estaba cerrada y nadie enseñó. Uno, tal cual; varios, en un solo aviso
-const LOUD = /^(ds|de|me|nq|love):/;
+const LOUD = /^(ds|de|me|nq|love|pr):/;
 async function catchUp(from, now, keep) {
   const got = await delivered(); if (store.getLocal('push') && !got) return;
   const fired = store.getLocal('fired', {}), l = computeSchedule(Math.max(from, now - 12 * 3600000), now - 10 * 60000).filter((x) => !fired[x.key] && !got?.keys?.[x.key] && !LOUD.test(x.key) && keep(x));
@@ -162,7 +165,7 @@ function tick() {
   if (last && now - last > 11 * 60000) catchUp(last, now, (x) => !dayNow?.battery || basicKeep(x));
   for (const it of computeSchedule(now - 10 * 60000, now + (MOVIL ? -5000 : 1000))) { // en Android los enseña el móvil a su hora; esto es por si alguno se escapa
     if (dayNow?.battery && !basicKeep(it)) continue;
-    if (fired[it.key]) continue;
+    if (fired[it.key] || it.key.startsWith('pr:')) continue; // la prueba solo vale si la enseña el móvil
     fired[it.key] = now;
     showNow(it.title, it.body, it.url, it.key);
   }
@@ -239,7 +242,11 @@ async function sendSchedule(force = false) {
     note({ ok: r.ok, status: r.status, sig, space: spaceId() });
   } catch { note({ ok: false, status: 0 }); }
 }
-const uploadSchedule = debounce(sendSchedule, 4000);
+const uploadSchedule = debounce(sendSchedule, MOVIL ? 500 : 4000);
+if (MOVIL) document.addEventListener('visibilitychange', () => {
+  // Al salir, la lista se guarda ya: el móvil puede congelar la app antes de que acabe la espera. Al volver, puede que se haya dado el permiso en los ajustes
+  if (document.hidden) sendSchedule(); else if (permission() === 'granted' && !store.getLocal('push')) subscribePush();
+});
 // Al marcar una toma: se avisa al servidor al momento y se retiran sus notificaciones ya mostradas
 async function doseDone(hid, d, time) {
   const h = store.get('health', hid), own = `h:${hid}:${d}:`;
@@ -271,6 +278,6 @@ function chime() {
     setTimeout(() => ctx.close(), 1800);
   } catch {}
 }
-return { diffDays, permission, computeSchedule, showNow, tick, requestPermission, subscribePush, uploadSchedule, chime };
+return { diffDays, permission, computeSchedule, showNow, tick, requestPermission, subscribePush, uploadSchedule, sendNow: () => sendSchedule(true), chime };
 })();
 

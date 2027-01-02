@@ -3,6 +3,7 @@ package app.tdah;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
+import android.content.ComponentName;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -25,7 +26,9 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.json.JSONObject;
 
@@ -81,7 +84,8 @@ public class Principal extends Activity {
 
   @Override protected void onStart() {
     super.onStart();
-    Avisos.repasar(this);
+    Avisos.repasar(this, Avisos.ABRIR);
+    Ronda.poner(this);
     Widget.pintar(this);
     if (lista) w.evaluateJavascript("globalThis.__movilVuelve && __movilVuelve()", null); // lo marcado en el widget
     // Tras un rato fuera, si ha llegado una versión nueva se pone sin molestar
@@ -105,6 +109,30 @@ public class Principal extends Activity {
   }
   @Override public void onRequestPermissionsResult(int n, String[] p, int[] r) { if (n == PERMISO) contestar(); }
   private void contestar() { if (w != null) w.evaluateJavascript("globalThis.__movilPermiso && __movilPermiso(" + JSONObject.quote(permiso()) + ")", null); }
+
+  // ---- Abrir justo la pantalla de ajustes del móvil que hace falta ----
+  // «Inicio automático» en cada marca. Si no está, la ficha de la app, que lo lleva todo
+  private static final String[][] INICIO = {
+    { "com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity" },
+    { "com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity" },
+    { "com.hihonor.systemmanager", "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity" },
+    { "com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity" },
+    { "com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity" },
+    { "com.oneplus.security", "com.oneplus.security.chainlaunch.view.ChainLaunchAppListActivity" },
+  };
+  void ajuste(String que) {
+    String yo = getPackageName();
+    Uri u = Uri.parse("package:" + yo);
+    List<Intent> l = new ArrayList<>();
+    if ("inicio".equals(que)) for (String[] x : INICIO) l.add(new Intent().setComponent(new ComponentName(x[0], x[1])));
+    if ("bateria".equals(que)) {
+      l.add(new Intent().setComponent(new ComponentName("com.miui.powerkeeper", "com.miui.powerkeeper.ui.HiddenAppsConfigActivity")).putExtra("package_name", yo).putExtra("package_label", getString(R.string.nombre)));
+      l.add(new Intent("android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", u));
+    }
+    if ("avisos".equals(que)) l.add(new Intent("android.settings.APP_NOTIFICATION_SETTINGS").putExtra("android.provider.extra.APP_PACKAGE", yo));
+    l.add(new Intent("android.settings.APPLICATION_DETAILS_SETTINGS", u));
+    for (Intent i : l) try { startActivity(i); return; } catch (RuntimeException e) { android.util.Log.i("Principal", "no está: " + i); }
+  }
 
   void teclado() {
     w.postDelayed(new Runnable() { @Override public void run() { if (w == null) return; w.requestFocus(); ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(w, 0); } }, 250);

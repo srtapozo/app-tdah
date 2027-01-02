@@ -1,0 +1,21 @@
+/* ---------- El faro: tutorial (V3.2, 39c_faro.js). Siempre en el azul noche del logo, igual en todas las temáticas ---------- */
+#faro { position:fixed; inset:0; z-index:60; pointer-events:none; } .fa-off, .fa-box { pointer-events:auto; } #faro[hidden] { display:none; }
+.fa-art { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; animation:fa-in .25s ease-out; }
+.fa-off { position:absolute; touch-action:none; }
+.fa-lamp { position:absolute; width:64px; height:64px; pointer-events:none; } .fa-lamp svg { width:64px; height:64px; display:block; border-radius:18px; box-shadow:0 0 0 3px #ffcf5c,0 6px 18px #0009; }
+.fa-box { position:absolute; box-sizing:border-box; background:#14203a; color:#fff; border:1px solid #ffc44d66; border-radius:20px; padding:16px 18px 12px; box-shadow:0 14px 40px #0008; animation:fa-in .25s ease-out; outline:none; text-shadow:none; }
+.fa-box small { display:block; color:#ffcf6b; font-weight:600; font-size:var(--t1); } .fa-box strong { display:block; font-size:var(--t4); line-height:1.25; margin:3px 0 5px; color:#fff; } .fa-box p { margin:0; font-size:var(--t3); line-height:1.4; color:#dfe6f5; }
+.fa-row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:8px; } .fa-row > span:last-child { display:flex; align-items:center; gap:4px; margin-left:auto; }
+.fa-dots { display:flex; gap:6px; } .fa-dots u { width:8px; height:8px; border-radius:9px; background:#ffffff3d; } .fa-dots u.on { width:22px; background:#ffc44d; }
+.fa-box button { font:inherit; font-weight:600; font-size:var(--t2); min-height:44px; border:0; border-radius:12px; cursor:pointer; }
+.fa-q { background:none; color:#c3cde4; padding:0 12px; } .fa-ok { background:#ffc44d; color:#14203a; padding:0 18px; } .fa-x { background:#ffffff1f; color:#fff; padding:0 16px; margin-top:12px; width:100%; }
+.fa-box button:focus-visible { outline:3px solid #ffcf5c; outline-offset:2px; }
+@keyframes fa-in { from { opacity:0; } } #faro.still * { animation:none; }
+/* Tarjetas */
+.fa-card { display:flex; gap:12px; align-items:flex-start; margin:12px 0; border:2px solid color-mix(in srgb,#e9a52f 70%,transparent); } .fa-card > div { flex:1; min-width:0; }
+.fa-ico { flex:none; width:44px; height:44px; } .fa-ico svg { width:44px; height:44px; display:block; border-radius:12px; }
+.fa-card h2 { margin:0 0 4px; font-size:var(--t4); } .fa-card p { margin:0 0 10px; } .fa-card .eyebrow { margin:0 0 2px; }
+.fa-guide { margin:0 0 14px; } .fa-gh { display:flex; gap:12px; align-items:center; margin-bottom:6px; } .fa-gh h2 { margin:0; font-size:var(--t4); } .fa-gh p { margin:0; }
+.fa-g { display:flex; align-items:center; gap:10px; width:100%; min-height:52px; padding:8px 0; border:0; border-top:1px solid var(--border); background:none; color:var(--text); font:inherit; text-align:left; cursor:pointer; }
+.fa-g > span { flex:1; min-width:0; } .fa-g strong { display:block; font-size:var(--t3); } .fa-g small { display:block; color:var(--muted); font-size:var(--t1); } .fa-g b { color:color-mix(in srgb,var(--primary) 78%,var(--text)); font-size:var(--t2); } .fa-g b svg { width:18px; height:18px; display:block; }
+.fa-guide details { border-top:1px solid var(--border); } .fa-guide summary { min-height:44px; display:flex; align-items:center; cursor:pointer; color:var(--muted); font-weight:600; }

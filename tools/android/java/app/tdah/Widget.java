@@ -90,7 +90,7 @@ final class Widget {
     JSONArray l = hechos(c), q = new JSONArray();
     for (int i = 0; i < l.length(); i++) if (!l.optJSONObject(i).optString("k").equals(k)) q.put(l.optJSONObject(i));
     caja(c).edit().putString("hechos", q.toString()).remove("recien").apply();
-    Avisos.repasar(c);
+    Avisos.repasar(c, Avisos.LISTA);
     pintar(c);
   }
 

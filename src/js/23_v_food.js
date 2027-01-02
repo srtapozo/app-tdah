@@ -3,7 +3,7 @@ const m_views_food = (() => {
 const { store } = m_store;
 const { esc, today, addDays, weekday, weekStart, fmtShort, fmtDate, cap, DAYS_LONG, WEEK_ORDER, diffDays, fmtMoney, num, norm, plural, relDay } = m_utils;
 const { SECTIONS, guessSection, addToShopping, inPantry, ensureGenerated } = m_core;
-const { actions, reg, regChange, regSubmit, openSheet, closeSheet, toast, tabs, field, empty, confirmSheet } = m_ui;
+const { actions, reg, regChange, regSubmit, openSheet, closeSheet, toast, tabs, field, empty, confirmSheet, toggle } = m_ui;
 const { icon, svg } = m_icons;
 // Menú semanal, Despensa y Compra conectados entre sí.
 
@@ -98,6 +98,28 @@ function learn(name, patch) {
   if (patch.store && num(patch.price)) patch = { ...patch, prices: { ...(cur.prices || {}), [patch.store]: num(patch.price) } };
   store.put('prodmem', { ...cur, ...patch });
 }
+// ¿Se vuelve a comprar cuando se acaba? `prodmem.re`: 'si', 'no' o sin contestar. Se pregunta la primera vez y se recuerda (V3.2).
+// Se apunta antes de preguntar: si se cierra sin contestar, no se pierde nada.
+const again = (name) => store.get('prodmem', norm(name))?.re || '';
+function askAgain(name, drop, undo) {
+  const opt = (v, t, s) => `<button type="button" class="energy-opt" data-act="re.${v}"><span><strong>${t}</strong><small>${s}</small></span></button>`;
+  openSheet({
+    title: `¿Vuelves a comprar «${name}»?`,
+    body: `<p class="muted">Lo he puesto en la lista de la compra. Te lo pregunto solo esta vez.</p>${opt('si', 'Sí, siempre', 'Cada vez que se acabe, a la lista')}${opt('hoy', 'Esta vez no', 'Lo quito de la lista y ya te preguntaré')}${opt('no', 'No lo compro más', 'No vuelve solo a la lista')}${undo ? '<div class="stack"><button type="button" class="btn ghost" data-act="re.undo">Aún queda: a la despensa otra vez</button></div>' : ''}`,
+    onAction(act) {
+      if (!act.startsWith('re.')) return false;
+      const v = act.slice(3); closeSheet();
+      if (v === 'undo') { undo(); return true; }
+      if (v !== 'hoy') learn(name, { re: v });
+      if (v !== 'si') drop();
+      toast(v === 'si' ? `«${name}», siempre a la lista cuando se acabe.` : v === 'no' ? `Vale, «${name}» no vuelve solo. Se cambia en Ajustes de La nevera.` : 'Vale, esta vez no.', { emoji: '🛒' });
+      return true;
+    },
+  });
+}
+globalThis.__buyAgain = { of: again, ask: askAgain };
+const againToggle = (name) => toggle('re', 'Volver a comprarlo cuando se acabe', again(name) !== 'no', 'Si lo apagas, no vuelve solo a la lista');
+const saveAgain = (name, o) => { const v = o.re ? 'si' : 'no'; if (v === 'no' || again(name) === 'no') learn(name, { re: v }); };
 function expired() { return store.all('pantry', (p) => p.expiry && p.expiry < today()); }
 const parseQ = (txt) => { const m = String(txt || '').replace(',', '.').match(/(\d+(?:\.\d+)?)\s*([a-zA-ZáéíóúñÁÉÍÓÚ]*)/); if (!m) return null; const u = norm(m[2] || ''), f = { kg: 1000, g: 1, l: 1000, ml: 1, cl: 10 }[u]; return f ? { v: parseFloat(m[1]) * f, k: u === 'kg' || u === 'g' ? 'm' : 'v' } : { v: parseFloat(m[1]), k: 'u' }; };
 const fmtQ = (v, k) => (k === 'm' ? (v >= 1000 ? `${Math.round(v / 100) / 10} kg` : `${Math.round(v)} g`) : k === 'v' ? (v >= 1000 ? `${Math.round(v / 100) / 10} l` : `${Math.round(v)} ml`) : `${Math.round(v * 10) / 10}`);
@@ -127,7 +149,7 @@ function lasts(m) {
 function suggestions() {
   const t = today(), out = [];
   for (const m of store.all('prodmem')) {
-    const avg = lasts(m); if (!avg || !m.lastIn || (m.snooze && m.snooze > t)) continue;
+    const avg = lasts(m); if (m.re === 'no' || !avg || !m.lastIn || (m.snooze && m.snooze > t)) continue;
     const due = addDays(m.lastIn, avg), left = diffDays(t, due);
     if (left > (avg >= 7 ? 2 : 1) || left < -Math.max(14, avg)) continue;
     if (store.all('shopping', (x) => prodKey(x.name) === prodKey(m.name)).length || store.all('pantry', (x) => prodKey(x.name) === prodKey(m.name)).length) continue;
@@ -138,7 +160,7 @@ function suggestions() {
 function restockCard() {
   const l = suggestions();
   if (!l.length) return '';
-  return `<section class="card restock"><h3 class="section-title">🔁 Toca reponer</h3>${l.map(({ m, avg, left }) => `<div class="row mini"><span class="row-main"><span class="row-title">${esc(m.name)}</span><span class="row-meta">Te dura unos ${plural(avg, 'día', 'días')} · ${left > 1 ? `quedarían ${left}` : left === 1 ? 'quedaría 1' : left === 0 ? 'toca hoy' : 'puede que ya no quede'}</span></span><button type="button" class="btn soft sm" data-act="rs.add" data-id="${esc(m.id)}">+ Lista</button><button type="button" class="btn ghost sm" data-act="rs.no" data-id="${esc(m.id)}">Aún queda</button><button type="button" class="btn ghost sm" data-act="rs.have" data-id="${esc(m.id)}">Ya está comprado</button></div>`).join('')}</section>`;
+  return `<section class="card restock"><h3 class="section-title">🔁 Toca reponer</h3>${l.map(({ m, avg, left }) => `<div class="row mini"><span class="row-main"><span class="row-title">${esc(m.name)}</span><span class="row-meta">Te dura unos ${plural(avg, 'día', 'días')} · ${left > 1 ? `quedarían ${left}` : left === 1 ? 'quedaría 1' : left === 0 ? 'toca hoy' : 'puede que ya no quede'}</span></span><button type="button" class="btn soft sm" data-act="rs.add" data-id="${esc(m.id)}">+ Lista</button><button type="button" class="btn ghost sm" data-act="rs.no" data-id="${esc(m.id)}">Aún queda</button><button type="button" class="btn ghost sm" data-act="rs.have" data-id="${esc(m.id)}">Ya está comprado</button><button type="button" class="btn ghost sm" data-act="rs.never" data-id="${esc(m.id)}">No lo compro más</button></div>`).join('')}</section>`;
 }
 globalThis.__restock = () => ((!globalThis.__modOn || globalThis.__modOn('cocina')) ? restockCard() : '');
 const stU = { open: false, per: 'mes' };
@@ -167,6 +189,9 @@ globalThis.__markLost = markLost;
 reg({
   'pst.per'(el) { stU.per = el.dataset.v; store.emit({ ui: true }); },
   'rs.add'(el) { const m = store.get('prodmem', el.dataset.id); if (!m) return; addToShopping(m.name, { price: m.price, store: m.store }); toast(`«${m.name}» en la lista.`, { emoji: '🛒' }); },
+  'rs.never'(el) { const m = store.get('prodmem', el.dataset.id); if (!m) return; learn(m.name, { re: 'no' }); toast(`«${m.name}» no vuelve solo a la lista.`, { emoji: '🛒', undo: () => learn(m.name, { re: m.re || '' }) }); },
+  're.back'(el) { const m = store.get('prodmem', el.dataset.id); if (!m) return; learn(m.name, { re: 'si' }); globalThis.__reopenSet('cocina'); toast(`«${m.name}», otra vez a la lista cuando se acabe.`, { emoji: '🛒' }); },
+  'shop.quit'(el) { const x = store.get('shopping', el.dataset.id); if (!x) return; store.del('shopping', x.id); toast(`«${x.name}» fuera de la lista.`, { emoji: '🛒', undo: () => store.put('shopping', x) }); },
   'rs.no'(el) { store.patch('prodmem', el.dataset.id, { snooze: addDays(today(), 3) }); toast('Vale, te lo recuerdo en 3 días.'); },
 });
 globalThis.__shopFill = (inp) => { const m = store.get('prodmem', norm(inp.value)), f = inp.form; if (!m || !f) return; if (m.price && f.price && !f.price.value) f.price.value = m.price; if (m.store && f.store) f.store.value = m.store; };
@@ -193,8 +218,12 @@ globalThis.__cocinaSet = () => {
   const c = revChore(), n = c ? Number(c.every) || 0 : 0, own = c && (c.mode === 'weekdays' || !REV_OPT.some(([v]) => v === n));
   return globalThis.__setSec('Revisar la despensa', `<div class="chips">${REV_OPT.map(([v, l]) => { const on = !own && n === v; return `<button type="button" class="chip-btn ${on ? 'on' : ''}" aria-pressed="${on}" data-act="pan.rev" data-v="${v}">${l}</button>`; }).join('')}</div>
     ${c ? `${own ? `<p class="small">Ahora: ${esc(m_core.freqLabel(c))}.</p>` : ''}${field('Próxima revisión', `<input type="date" value="${esc(c.nextDue || today())}" min="${today()}" data-change="pan.revday">`)}` : ''}
-    <small class="hint">${c ? `Sale como tarea de ${esc(globalThis.__name('hogar'))} el día que toca y, al hacerla, vuelve sola.` : `Si eliges una, saldrá como tarea de ${esc(globalThis.__name('hogar'))} cuando toque.`} Lo que caduca va aparte: te aviso tres días antes y sale en ${esc(globalThis.__name('hogar'))} el día que caduca.</small>`);
+    <small class="hint">${c ? `Sale como tarea de ${esc(globalThis.__name('hogar'))} el día que toca y, al hacerla, vuelve sola.` : `Si eliges una, saldrá como tarea de ${esc(globalThis.__name('hogar'))} cuando toque.`} Lo que caduca va aparte: te aviso tres días antes y sale en ${esc(globalThis.__name('hogar'))} el día que caduca.</small>`) + neverSet();
 };
+function neverSet() {
+  const l = store.all('prodmem', (m) => m.re === 'no').sort((x, y) => x.name.localeCompare(y.name, 'es'));
+  return l.length ? globalThis.__setSec('Lo que no vuelves a comprar', `<div class="list compact">${l.map((m) => `<div class="row mini"><span class="row-title">${esc(m.name)}</span><button type="button" class="btn ghost sm" data-act="re.back" data-id="${esc(m.id)}">Volver a comprarlo</button></div>`).join('')}</div><small class="hint">No vuelve solo a la lista al acabarse. Puedes apuntarlo a mano cuando quieras.</small>`) : '';
+}
 reg({
   'pan.rev'(el) {
     const v = Number(el.dataset.v), cur = store.get('chores', REV), on = revChore();
@@ -367,7 +396,7 @@ function shopTab() {
       <div class="nbk shop-nb"><h3>Lista de la compra</h3>${groups.map((g) => { const sub = g.list.reduce((a, s) => a + num(s.price), 0); return `<section class="shop-sec"><h4>${g.l}${bySuper && sub ? ` <span class="muted small">· ${fmtMoney(sub)}</span>` : ''}</h4><div class="list compact">${g.list.map((s) => `<div class="row mini ${s.bought ? 'is-done' : ''}">
         <label class="check-wrap"><input type="checkbox" ${s.sp ? `data-change="sh.buy" ${X().at(s)} ${s.can ? '' : 'disabled'}` : `data-change="shop.toggle" data-id="${s.id}"`} ${s.bought ? 'checked' : ''} aria-label="Comprado"><span class="check ${s.bought ? 'on' : ''}"></span></label>
         <button class="row-main" ${s.sp ? (s.can ? `data-act="sh.shop" ${X().at(s)}` : 'disabled') : `data-act="shop.edit" data-id="${s.id}"`}><span class="row-title">${esc(s.name)}${s.qty ? ` <span class="muted">· ${esc(s.qty)}</span>` : ''}</span>${s.sp || (!bySuper && s.store) ? `<span class="row-meta">${[s.sp && X().tag(s), !bySuper && s.store && `🏪 ${esc(s.store)}`].filter(Boolean).join(' · ')}</span>` : ''}</button>
-        ${s.sp && !s.can ? '' : s.bought ? (s.sp ? `<button type="button" class="icon-btn sm" data-act="sh.del" ${X().at(s, 'shopping')} aria-label="Quitar ${esc(s.name)}">${svg('x')}</button>` : '') : `<span class="sh-n">${[['-1', 'Uno menos', '−'], ['1', 'Uno más', '+']].map(([n, l, t]) => `<button type="button" class="icon-btn sm" ${s.sp ? `data-act="sh.n" ${X().at(s)}` : `data-act="shop.n" data-id="${s.id}"`} data-d="${n}" aria-label="${l}">${t}</button>`).join(`<b>${globalThis.__units(s.qty)}</b>`)}</span>`}${s.price ? `<span class="small muted">${fmtMoney(num(s.price))}${globalThis.__units(s.qty) > 1 ? `<br>${fmtMoney(num(globalThis.__one(s.price, s.qty)))} c/u` : ''}</span>` : ''}
+        ${s.sp && !s.can ? '' : s.bought ? (s.sp ? `<button type="button" class="icon-btn sm" data-act="sh.del" ${X().at(s, 'shopping')} aria-label="Quitar ${esc(s.name)}">${svg('x')}</button>` : '') : `<span class="sh-n">${[['-1', 'Uno menos', '−'], ['1', 'Uno más', '+']].map(([n, l, t]) => `<button type="button" class="icon-btn sm" ${s.sp ? `data-act="sh.n" ${X().at(s)}` : `data-act="shop.n" data-id="${s.id}"`} data-d="${n}" aria-label="${l}">${t}</button>`).join(`<b>${globalThis.__units(s.qty)}</b>`)}</span><button type="button" class="icon-btn sm sh-x" data-act="${s.sp ? 'sh.quit' : 'shop.quit'}" ${s.sp ? X().at(s, 'shopping') : `data-id="${s.id}"`} aria-label="Quitar ${esc(s.name)} de la lista" title="Quitar">${svg('x')}</button>`}${s.price ? `<span class="small muted">${fmtMoney(num(s.price))}${globalThis.__units(s.qty) > 1 ? `<br>${fmtMoney(num(globalThis.__one(s.price, s.qty)))} c/u` : ''}</span>` : ''}
         ${s.bought ? '' : priceLine(s.name)}
       </div>`).join('')}</div></section>`; }).join('')}</div>
       ${mineBought ? `<button class="btn primary wide sticky-cta" data-act="shop.toPantry">🥫 Pasar ${plural(mineBought, 'comprado', 'comprados')} a la despensa</button>` : ''}`
@@ -745,7 +774,7 @@ const prodKey = (n) => norm(n).split(/\s+/).filter((w) => w && !/^(de|del|la|el|
 function takeOne(name) {
   const pan = store.all('pantry', (p) => prodKey(p.name) === prodKey(name))[0]; if (!pan) return false;
   const q = parseQ(pan.qty); if (!q || q.k !== 'u') return false;
-  if (q.v <= 1) { store.del('pantry', pan.id); addToShopping(pan.name, { section: pan.section }); } else store.patch('pantry', pan.id, { qty: String(pan.qty).replace(/^[\d.,]+/, fmtQ(q.v - 1, 'u')) });
+  if (q.v <= 1) { store.del('pantry', pan.id); addToShopping(pan.name, { section: pan.section, auto: true }); } else store.patch('pantry', pan.id, { qty: String(pan.qty).replace(/^[\d.,]+/, fmtQ(q.v - 1, 'u')) });
   return true;
 }
 function takeFromPantry(ing, factor = 1) {
@@ -753,7 +782,7 @@ function takeFromPantry(ing, factor = 1) {
   const need = ing.amount ? parseQ(`${ing.amount} ${ing.unit || ''}`) : null, hv = pan ? parseQ(pan.qty) : null;
   if (!pan || !need || !hv || need.k !== hv.k) return false;
   const left = hv.v - need.v * factor, unit = hv.k === 'u' ? ` ${String(pan.qty).replace(/^[\d.,\s]+/, '')}` : '';
-  if (left <= 0) { store.del('pantry', pan.id); addToShopping(pan.name, { section: pan.section }); } else store.patch('pantry', pan.id, { qty: `${fmtQ(left, hv.k)}${unit}`.trim() });
+  if (left <= 0) { store.del('pantry', pan.id); addToShopping(pan.name, { section: pan.section, auto: true }); } else store.patch('pantry', pan.id, { qty: `${fmtQ(left, hv.k)}${unit}`.trim() });
   return true;
 }
 reg({
@@ -895,17 +924,20 @@ reg({
     const since = p.addedAt || isoOf(p.createdAt), days = Math.max(1, diffDays(since, today())), mem = store.get('prodmem', norm(p.name));
     learn(p.name, { durs: [...(mem?.durs || []), days].slice(-8) });
     store.del('pantry', p.id);
-    addToShopping(p.name, { section: p.section, price: p.price, store: p.store });
-    toast(`«${p.name}» pasa a la lista de la compra.`, { emoji: '🛒', undo: () => { store.put('pantry', p); const s2 = store.all('shopping', (x) => norm(x.name) === norm(p.name) && !x.bought)[0]; if (s2) store.del('shopping', s2.id); } });
+    const re = again(p.name), added = addToShopping(p.name, { section: p.section, price: p.price, store: p.store, auto: true });
+    const drop = () => { const s2 = added && store.all('shopping', (x) => norm(x.name) === norm(p.name) && !x.bought)[0]; if (s2) store.del('shopping', s2.id); }, undo = () => { store.put('pantry', p); drop(); };
+    if (re === 'no') toast(`«${p.name}», fuera de la despensa. No lo pongo en la compra.`, { emoji: '🥫', undo });
+    else if (re || !added) toast(`«${p.name}» pasa a la lista de la compra.`, { emoji: '🛒', undo });
+    else askAgain(p.name, drop, undo);
   },
   'pantry.edit'(el) {
     const p = store.get('pantry', el.dataset.id); if (!p) return;
     const mem = store.get('prodmem', norm(p.name));
     openSheet({
       title: `${p.name}: tienda y precio`,
-      body: `${field('Supermercado', storeSel('store', p.store || mem?.store || ''))}${field('Precio (€)', `<input name="price" inputmode="decimal" value="${esc(p.price || mem?.price || '')}">`)}`,
+      body: `${field('Supermercado', storeSel('store', p.store || mem?.store || ''))}${field('Precio (€)', `<input name="price" inputmode="decimal" value="${esc(p.price || mem?.price || '')}">`)}${againToggle(p.name)}`,
       submit: 'Guardar',
-      onSubmit(o) { store.patch('pantry', p.id, { price: o.price || '', store: o.store || '' }); learn(p.name, { price: o.price || '', store: o.store || '' }); },
+      onSubmit(o) { store.patch('pantry', p.id, { price: o.price || '', store: o.store || '' }); learn(p.name, { price: o.price || '', store: o.store || '' }); saveAgain(p.name, o); },
     });
   },
   'shop.by'(el) { ui.shopBy = el.dataset.v; store.emit({ ui: true }); },
@@ -925,10 +957,10 @@ reg({
       body: `${field('Producto', `<input name="name" value="${esc(s2.name)}" required>`)}
         <div class="grid2">${field('Cantidad', `<input name="qty" value="${esc(s2.qty || '')}">`)}${field('Precio de 1 (€)', `<input name="price" inputmode="decimal" value="${esc(globalThis.__one(s2.price, s2.qty))}">`)}</div>
         ${field('Supermercado', storeSel('store', s2.store || ''))}
-        ${field('Sección', `<select name="section">${SECTIONS.map((x) => `<option value="${x.id}" ${x.id === s2.section ? 'selected' : ''}>${x.l}</option>`).join('')}</select>`)}`,
+        ${field('Sección', `<select name="section">${SECTIONS.map((x) => `<option value="${x.id}" ${x.id === s2.section ? 'selected' : ''}>${x.l}</option>`).join('')}</select>`)}${againToggle(s2.name)}`,
       footer: '<button type="button" class="btn ghost danger-text" data-act="shop.del">Quitar</button>',
       onAction(act) { if (act === 'shop.del') { store.del('shopping', s2.id); closeSheet(); return true; } return false; },
-      onSubmit(o) { store.patch('shopping', s2.id, { name: o.name, qty: o.qty, price: globalThis.__total(o.price, o.qty), store: o.store || '', section: o.section }); learn(o.name, { store: o.store || '', price: o.price || '' }); },
+      onSubmit(o) { store.patch('shopping', s2.id, { name: o.name, qty: o.qty, price: globalThis.__total(o.price, o.qty), store: o.store || '', section: o.section }); learn(o.name, { store: o.store || '', price: o.price || '' }); saveAgain(o.name, o); },
     });
   },
   'shop.toPantry'() {
