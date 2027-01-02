@@ -221,6 +221,11 @@
 - Acuarelas y rocas: `http://localhost:8797/app-tdah/tools/acuarela/index.html` (`pintarTodo()`; las rocas salen ahora de `tools/espacio`) → `src/img/*.webp`. Llevan la transparencia simplificada (pasos de 12 a 17): si se vuelven a pintar, hay que repetirlo, o pesan el doble.
 
 ## Pendiente
+- **Para la próxima versión** (pedido el 2-ene-2027, sin programar):
+  - Compra: quitar cosas de la lista a la vista (ahora hay que entrar en cada una) y que no todo lo que se acaba vuelva solo: hay cosas que no se compran otra vez. Hoy entra solo desde «Se acabó», al gastar lo último cocinando (`23_v_food.js`) y desde `restockCard` como propuesta.
+  - Bienvenida (`openWelcome`, `38_rutinas.js`): al elegir temática, poder dejarlo al azar desde el principio (`skinDia`).
+  - Tutorial, con boceto por aprobar: el faro ilumina el botón del que habla; cinco primeros pasos, una tarjeta la primera vez en cada módulo y una guía en Personalización. Siempre se puede dejar para luego.
+- Repositorio privado: sin un plan de pago de GitHub, al cerrarlo se despublica la web (y con ella la app, la apk deja de ponerse al día y la dirección de siempre también cae). Primero el plan; después, cerrarlo.
 - No se añaden más temáticas: la Griega es la última.
 - Fotos en las notas: cuando haya un servidor mejor (GitHub guarda la app, no lo que escribe cada persona).
 - Ideas sin decidir: abrir la app sin internet, e instalarla con su icono (ahora hay archivos sueltos donde ponerlo).
