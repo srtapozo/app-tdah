@@ -20,7 +20,11 @@ Siguiente número: V3.8.
   - Cuatro pasadas (en blanco y negro y en gris, con más y menos margen). Con los precios dudosos, los que sumen el total, que sale varias veces en el ticket. Si no cuadra, decirlo y señalar la fila dudosa, nunca inventar.
   - La forma de leer de ahora se queda para capturas y tickets lisos (Dia): gana la que cuadre. Tarda más: que se vea por dónde va.
 - **Aportar al bote, cada mes** (Estación, «Ahorro en común»): en «Aportar al bote», si es una vez o cada mes, y qué día. Ese día pregunta si se han hecho los ingresos, persona por persona («Ya está», «Todavía no»: vuelve al día siguiente). Al decir que sí queda apuntado en el bote, y a la otra persona ya no le pregunta por ese. La parte propia cuenta como prevista en Control, igual que ahora lo ya aportado.
-  - Entendido así, a la espera de que lo confirme: la misma pregunta vale para lo que cada parte ingresa en la cuenta común (`reparto`, `contrib`), que hoy no tiene día: habría que pedirlo también ahí.
+  - La misma pregunta vale para lo que cada parte ingresa en la cuenta común (`reparto`, `contrib`), que hoy no tiene día: pedirlo también ahí (propuesto; no dijo que no).
+- **El reparto de lo compartido, con el sueldo de cada cual** (`splitForm`, `34b_previsto.js`; en todas las temáticas). Lo que se calcula es qué parte del sueldo supone. Quien lo pone dice tres cosas: cuánto hace falta en total (ya viene lo previsto), su sueldo y qué % del total pone. La app dice cuánto es en euros, qué % de su sueldo supone y cuánto le queda. Ej.: 1.200 € en total, el 60 %, 720 €; con un sueldo de 1.800 €, el 40 %.
+  - La otra parte pone el resto y no elige nada: en su dispositivo ve su % y sus euros, se le pide solo el sueldo y confirma. Si no le cuadra, propone otro % y vuelve a quien lo puso.
+  - Cada cual escribe solo su sueldo, y no sale de su dispositivo: la otra persona ve el % del total y los euros. Sobra, pues, «Según lo que gana cada uno», donde una persona ponía los dos sueldos. «A medias» se queda como atajo.
+  - Hasta que confirme, cuenta igual y se ve «pendiente de confirmar». Se vuelve a pedir si cambia el %, no si cambia el total de un mes.
 - **La Estación, al poner pagos y hacer previsiones**: el mensaje llegó cortado («me gustaría que a la hora de poner pagos, hacer previsiones, etc, se…»). Falta saber el final: no suponerlo.
 
 ## Quien llega nuevo (otra persona u otro ordenador)
