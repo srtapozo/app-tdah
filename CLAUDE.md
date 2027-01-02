@@ -12,7 +12,12 @@
 - Volver a una versión: `git revert`, o traer los archivos de su etiqueta (`git checkout v2.48.1.0 -- src`), y publicar como versión nueva. Nunca reescribir `main`.
 
 ## Para la próxima versión (apuntado, sin programar)
-Siguiente número: V3.7. Nada apuntado todavía.
+Siguiente número: V3.7.
+- **Mi gente y Hoy**: a semana vista, de hoy al mismo día de la semana siguiente (ahora corta en el domingo: `sunday`, `35_gente.js`). «Esta semana» y «Dentro de poco» se juntan en un solo bloque; los cumpleaños con más antelación, en «Más adelante», con su «Ya está» (en Hoy siguen saliendo, con cuánto falta). «Cuando te apetezca» se queda.
+  - Título con el nombre de la temática (ahora es igual en todas), en Hoy y dentro: «Los próximos días con mi gente», «… con la tripulación», «… en mi enredadera» y «… en el ágora». Con «nombres normales», el primero: añadirlos a `MAP` (`07_theme.js`).
+- **El menú**: «Repetir en esta semana» (`repeatHTML`, `23_v_food.js`) va de lunes a domingo: pasarlo a semana vista. Agenda, Avisos, el menú y Mi semana ya van así.
+- **Ocio compartido: una valoración por persona** (confirmado). Ahora hay una sola (`media.rating`) y quien la cambia, la cambia para los dos. Cada cual pone la suya y se ven las dos, con el nombre de quién es; en «Lo mejor valorado» cuenta la propia. La que ya haya vale para los dos hasta que cada uno ponga la suya. Campo nuevo en lo compartido: `SHAPE` y subir `v` en `syncSpace`.
+- **Leer tickets**: vuelve a leer, pero reconoce mal algunos. A la espera de dos tickets de ejemplo; se prueban en el ordenador y no se suben.
 
 ## Quien llega nuevo (otra persona u otro ordenador)
 - Hace falta Git y Node 24, nada más. Clonar `https://github.com/srtapozo/app-tdah.git` en una carpeta propia y abrir **esa carpeta** como proyecto: así estas notas se leen solas en cada sesión.
@@ -101,6 +106,7 @@ Siguiente número: V3.7. Nada apuntado todavía.
 - En el Jardín nada se marchita: lo pendiente es un brote y lo hecho, una flor. El fondo tiene que hacer sentir la primavera al abrir. Corcho (Avisos) y libreta (Cuaderno y Compra), solo ahí.
 - Espacial: «Mi espacio» es «Puente de mando» y «Hoy» es «Órbita».
 - Avisos de una tarea: un solo interruptor (`task.avisos`) para la tarea y sus pasos; suena si tiene fecha y hora. Las tareas anteriores sin ese campo siguen como antes.
+- Semana vista, siempre literal (V2.69.1; repetido el 2-ene-2027): de hoy al mismo día de la semana siguiente, los dos incluidos. Nunca de lunes a domingo ni «hasta el domingo».
 - Lo que no se comenta de una lista, se da por bueno.
 - Avisos en la clásica (V2.56, `29b_olimpo.js`): cada categoría es un libro con su dios. Manda el nombre de siempre; el dios acompaña. Los libros son los mismos botones (`cork.f`, `rd.two`) que en el Jardín son píldoras. Una categoría nueva necesita su dios en `DIOS`.
 - Cesta de semillas (V2.56, `15b_semillero.js`): cada idea crece sola con los días (0, 1, 4 y 10) y siempre es la misma planta. Lo más viejo es lo más bonito: nunca se marchita. Ocho macetas como mucho; todas, en la lista. En la maceta va una palabra clave (`task.kw` o la que sale del título, `word`; V2.69.2), que se cambia al tocarla; la misma en las ánforas y en el cinturón (V2.70). Dibujos: `semillero.webp` (`pintarTodo(['semillero'])`).
