@@ -5,11 +5,19 @@
 ## Sincronizar con GitHub (norma pedida el 27-dic-2026)
 - Repositorio `srtapozo/app-tdah`, rama `main`: el mismo para todas las personas y ordenadores.
 - **Al empezar**: `git pull --ff-only` y `node tools/publicar.mjs --estado`. Si falta algún ajuste, decirlo.
-- **Al terminar cada petición que cambie algo**: subir la versión si cambia la app (`src/version.txt` y `CHANGELOG` en `29_v_board.js`), actualizar estas notas si hace falta y `node tools/publicar.mjs "Qué cambia" "<línea de coautoría>"`, sin pedir permiso cada vez. Construye, prueba, mira que no se cuele nada privado, sube con su etiqueta y espera a verlo en la web. Contar lo que diga que falta.
+- **Al terminar una versión** (cuando la persona ha dicho que se programe; las notas solas se pueden subir en cualquier momento): subir la versión si cambia la app (`src/version.txt` y `CHANGELOG` en `29_v_board.js`), actualizar estas notas si hace falta y `node tools/publicar.mjs "Qué cambia" "<línea de coautoría>"`, sin pedir permiso cada vez. Construye, prueba, mira que no se cuele nada privado, sube con su etiqueta y espera a verlo en la web. Contar lo que diga que falta.
 - En `main` solo va lo que funciona: cada subida sale en uno o dos minutos en la web que usa todo el mundo.
 - El inicio de sesión de GitHub lo hace la persona en su ventana, una vez por ordenador. Claude nunca escribe contraseñas ni claves.
 - **Si alguien ha subido algo mientras tanto**, `publicar.mjs` se para. Entonces: `git checkout -- index.html web sw.js` (se generan solos), `git stash`, `git pull --ff-only`, `git stash pop`, arreglar lo que choque sin perder lo de nadie, poner el número de versión siguiente y publicar.
 - Volver a una versión: `git revert`, o traer los archivos de su etiqueta (`git checkout v2.48.1.0 -- src`), y publicar como versión nueva. Nunca reescribir `main`.
+
+## Para la próxima versión (apuntado, sin programar)
+Siguiente número: V3.5. Apuntado el 2-ene-2027:
+1. **Estación compartida: planificar hasta 12 meses**, como «Preparar próximos meses» en Control. Ahora lo compartido (`moneyView`, `34_compartido.js`) solo apunta facturas e ingresos mes a mes, y «Presupuesto de casa» (`homeBudget`, `31_eris.js`) es solo de quien lo lleva. En todas las temáticas. Por confirmar: si lo planificado lo ven y lo cambian los dos (propuesta: sí; con código de lector, solo ver).
+2. **Estación, «Mi ingreso a la cuenta» con «% de mi sueldo»: no salen el sueldo ni el %.** Fallo encontrado: en `sh.contrib` (`34_compartido.js`) hay un `+ +` de más delante de `field(…)`, que convierte los dos campos en `NaN`. El sueldo y el % no salen nunca del dispositivo: solo se comparte el importe.
+3. **Compra: tamaño del envase, aparte de la cantidad** (500 g, 1 L, 6 uds) y precio por kilo, litro o unidad, para saber dónde es más barato. Ahora `prodmem.prices` guarda un solo precio por supermercado y «Más barato» compara el precio a secas, sin saber cuánto trae. Enseñarlo como en las etiquetas del súper (€/kg, €/L, €/ud), comparar solo lo comparable y que lo ya apuntado sin tamaño siga valiendo. Si el ticket dice el tamaño («1KG»), cogerlo de ahí. También en lo compartido.
+4. **Leer ticket: «Leer» en gris y bloqueado mientras lee**, con «Leyendo…» en el propio botón; si falla, vuelve a estar disponible. Ahora los toques de más no hacen nada (`busy`, `ticketStart`), pero no se nota.
+5. **Solo en la Espacial: «Constelación» pasa a «Escuadrón»** (y «Constelaciones», a «Escuadrones»): `circulos` y `circulo` en `07_theme.js`. Ojo con el género: `fem()` en `35a_circulos.js` lo trata como femenino. Las demás temáticas no cambian.
 
 ## Quien llega nuevo (otra persona u otro ordenador)
 - Hace falta Git y Node 24, nada más. Clonar `https://github.com/srtapozo/app-tdah.git` en una carpeta propia y abrir **esa carpeta** como proyecto: así estas notas se leen solas en cada sesión.
@@ -21,6 +29,7 @@
 - No está en GitHub: la cuenta de Cloudflare (solo quien la lleva puede poner un servidor nuevo), los datos de cada persona ni `original/`.
 
 ## Cómo se trabaja
+- **Primero apuntar, programar cuando lo diga** (norma pedida el 2-ene-2027): lo que se pida se apunta en «Para la próxima versión», aquí abajo, y no se toca la app hasta que la persona diga que se programe. Así van varios cambios juntos en una sola versión. Al apuntar: mirar en el código qué pasa, decir cómo se ha entendido y preguntar solo lo que de verdad falte. Al programar: hacer toda la lista, vaciarla y publicar.
 - Lo estructural se aplica siempre a todas las temáticas. Si piden algo muy concreto de una sola pero es estructural, preguntar si va en todas o solo en esa. Ante la duda, primero preguntar.
 - Los cambios se firman siempre como `srtapozo`, con su correo oculto de GitHub: `git config user.name` y `user.email`, antes de subir nada. Al publicar una petición de cambios desde Claude, avanzar `main` hasta la rama (`git push origin rama:main`, sin forzar) en vez de aceptarla con el botón: el botón firma con la cuenta que lo pulsa.
 - Editar `src/` y construir con `node tools/construir.mjs`. Genera `index.html`, `web/` y `sw.js` (lo que se publica, por piezas) y `App-TDAH.html` (todo en un archivo, no se sube). Los generados no se editan.
