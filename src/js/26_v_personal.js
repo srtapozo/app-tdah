@@ -174,7 +174,6 @@ function mediaEditor(m = null) {
         const cr = form.querySelector('[name=platform][value=Crunchyroll]'); if (cr) cr.closest('label').hidden = type !== 'anime' && !cr.checked;
         form.querySelector('.ocio-juego').hidden = !game;
         form.querySelector('.ocio-libro').hidden = !book;
-        form.querySelector('.ocio-ficha').hidden = !book;
         form.querySelector('.ocio-video').hidden = book || game;
         form.querySelector('.ocio-where').hidden = book || game;
         form.querySelector('.ocio-platform').hidden = form.querySelector('[name=where]:checked')?.value === 'cine';
@@ -193,7 +192,7 @@ function mediaEditor(m = null) {
       store.put('media', {
         ...(m || {}), type: o.type || 'serie', title: o.title, status: o.status || 'pendiente', rating: Number(o.rating) || 0, notes: o.notes,
         where: where || (platform && !game ? 'casa' : ''), platform,
-        ...(book ? { author: String(o.author || '').trim(), ...ficha.data() } : m ? { author: '', year: '', cover: '' } : {}),
+        ...(m ? { author: '', src: '', temp: 0, fd: '' } : {}), ...ficha.data(), ...(book ? { author: String(o.author || '').trim() } : {}),
         startDate: o.startDate || null, endDate: o.endDate || (justDone ? today() : null),
         total: game ? num(o.totalG) || '' : book ? num(o.totalP) || '' : num(o.totalH) / 60 || '', used: game ? num(o.usedG) || '' : book ? num(o.usedP) || '' : num(o.usedH) / 60 || '',
       });
@@ -280,6 +279,7 @@ const Leisure = {
   render({ params }) {
     const tab = params[0] || 'cultura';
     let body = '';
+    setTimeout(m_fichas.renew, 1500);
     if (tab === 'stats') {
       body = leisureStats();
     } else if (tab === 'planes') {
@@ -309,7 +309,7 @@ const Leisure = {
     return `
       <header class="page-head"><div><p class="eyebrow"><a href="#/inicio">Mi espacio</a></p><h1>${icon('ocio')} Ocio</h1></div></header>
       ${tabs([{ id: 'cultura', label: 'Mi lista' }, { id: 'planes', label: 'Planes' }, { id: 'stats', label: 'Estadísticas' }], tab, 'ocio.tab')}
-      <div class="tab-body">${body}</div>${tab === 'cultura' ? forecastCard() : ''}`;
+      <div class="tab-body">${body}</div>${tab === 'cultura' ? forecastCard() : ''}${tab === 'planes' ? '' : m_fichas.credits([...store.all('media'), ...globalThis.__shared.list('media')])}`;
   },
 };
 function chipsFilter() {

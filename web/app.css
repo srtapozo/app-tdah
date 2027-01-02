@@ -1318,6 +1318,18 @@ body.eris-space .badge { background:#ffc24d; color:#1b1030; }
 .fi-list { display:grid; gap:8px; margin:10px 0 6px; }
 .fi-opt { width:100%; padding:8px; border-radius:var(--r-item); border:1px solid var(--border); background:var(--surface); color:var(--text); font:inherit; cursor:pointer; }
 .fi-opt:active { background:var(--surface-2); }
+.cov.big.wide { width:132px; height:88px; }
+.fi-more { display:grid; gap:10px; margin:12px 0 0; } .fi-more p { margin:0; }
+.fi-more .chip-btn { min-height:44px; }
+.fi-temps { max-height:236px; overflow-y:auto; }
+.fi-sin summary { min-height:44px; display:flex; align-items:center; font-size:var(--t2); font-weight:600; cursor:pointer; }
+.fi-from { margin:8px 0 0; }
+.sheet .grid2 > * { min-width:0; } .sheet .grid2 input { min-width:0; max-width:100%; } /* en un móvil de 320, las fechas se salían */
+.fi-credit { margin:var(--e4) 0 0; } @media (max-width:899px) { .fi-credit { margin-bottom:76px; } } /* que el «+» no tape los enlaces */
+.fi-credit a, .fi-from a, .fi-more a, .fi-about a { color:inherit; text-decoration:underline; text-underline-offset:3px; }
+.fi-about { display:grid; gap:10px; max-width:440px; padding:12px 14px; border-radius:var(--r-item); background:#0d253f; }
+.bh-foot .fi-about p { color:#eaf6fb; background:none; box-shadow:none; padding:0; text-shadow:none; }
+.fi-tmdb { display:grid; grid-template-columns:auto 1fr; align-items:center; gap:14px; } .fi-tmdb .tmdb { width:44px; height:44px; display:block; }
 
 /* ---------- Personalización, en la cabecera de Hoy (V3.1) ---------- */
 .perso-btn { background:var(--primary-soft) !important; border-color:color-mix(in srgb,var(--primary) 45%,transparent) !important; color:color-mix(in srgb,var(--primary) 78%,var(--text)) !important; }

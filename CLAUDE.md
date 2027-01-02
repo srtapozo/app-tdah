@@ -34,9 +34,9 @@
 
 ## La web y el servidor
 - **La web**: GitHub Pages desde `main` (raíz), `https://srtapozo.github.io/app-tdah/`. Solo sirve archivos: no guarda datos ni manda avisos.
-- **El servidor**: Worker de Cloudflare `agenda-tdah`, `https://agenda-tdah.pozocomunicacion.workers.dev`, con una base de datos D1 (`DB`) y dos secretos (`SETUP_CODE`, `VAPID_JWK`). Sincroniza (`/api/sync`), comparte (`/api/share`), avisa (`/api/push/*`) y lee las páginas vigiladas (`/api/watch`).
+- **El servidor**: Worker de Cloudflare `agenda-tdah`, `https://agenda-tdah.pozocomunicacion.workers.dev`, con una base de datos D1 (`DB`) y cuatro secretos (`SETUP_CODE`, `VAPID_JWK`, `TMDB_KEY` y `RAWG_KEY`). Sincroniza (`/api/sync`), comparte (`/api/share`), avisa (`/api/push/*`) lee las páginas vigiladas (`/api/watch`) y busca las fichas de Ocio (`/api/fichas`, V3.3).
 - Desde GitHub y desde un archivo suelto, la app llama a ese servidor (`HOME` en `08_sync.js`). En cualquier otra dirección, al de la propia dirección.
-- `servidor/worker.txt` (`cf-2.4`): además, la dirección de siempre enseña lo que haya en GitHub, para que los móviles que ya la usan no pierdan datos ni avisos (los datos del navegador van por dirección). Si GitHub no contesta, lo dice; no enseña una versión antigua. Puesto en Cloudflare el 1-ene-2027. Se cambia solo el contenido (con el conector de Cloudflare, si la persona lo pide, o pegándolo a mano): la base de datos y los secretos no se tocan.
+- `servidor/worker.txt` (`cf-2.5`): además, la dirección de siempre enseña lo que haya en GitHub, para que los móviles que ya la usan no pierdan datos ni avisos (los datos del navegador van por dirección). Si GitHub no contesta, lo dice; no enseña una versión antigua. Puesto en Cloudflare el 2-ene-2027. Se cambia solo el contenido (con el conector de Cloudflare, si la persona lo pide, o pegándolo a mano): la base de datos y los secretos no se tocan.
 - Los móviles guardan cada pieza con su huella (`?v=`). GitHub hace guardar todo 10 minutos: una versión nueva puede tardar eso en verse.
 - Nunca probar contra el servidor real: solo leer (`/api/health`).
 - GitHub admite archivos de hasta 100 MB y una web de hasta 1 GB. Lo que escribe cada persona no va ahí: va al servidor, con piezas de hasta 2 MB.
@@ -135,12 +135,17 @@
 - Hitos (V2.55, colección `hitos`, `#/gente/pareja/hitos`): «Hitos», «Hitos de la misión» y «Hitos en flor». Los ven los dos. El nombre de una idea o un hito de la app nunca supone el género de nadie.
 - Pasos de una cita (V2.51, `plans.steps`): día, hora y `who` (`o` = quien creó el espacio, `g` = la otra persona, vacío = los dos). Los ven los dos en Pareja; en Hoy, Agenda y avisos solo salen a quien se encarga (`__pairSteps`, `__pairSchedule`).
 
-## Ocio (`26_v_personal.js`; portadas, V3.1, `25b_fichas.js`)
+## Ocio (`26_v_personal.js`; portadas y datos, V3.1 y V3.3, `25b_fichas.js`)
 - Cinco tipos (V3.2): serie, peli, anime, libro y juego. Lo que se ve va en minutos, lo que se lee en páginas y lo que se juega en horas (`UNIT`). Las consolas no se mezclan con las plataformas.
-- Libros: Open Library, sin clave y desde el propio dispositivo (`search`): sale solo el texto buscado, al tocar el botón, nunca al escribir. Prefiere la edición en español. Crédito al pie de Personalización.
-- `media.cover` es «origen:número» (`ol:123`), nunca una dirección; `isCover` lo comprueba también en lo compartido. La portada se enlaza, no se guarda: sin internet queda el dibujo.
+- Tres bases: libros, Open Library (sin clave, desde el propio dispositivo); series, pelis y animes, TMDB; videojuegos, RAWG. Las dos últimas piden clave: pregunta el servidor (`/api/fichas`), que las tiene como secretos. Nunca en el código ni en una respuesta.
+- Sale solo el texto buscado, al tocar el botón, nunca al escribir ni al abrir una ficha. El servidor no apunta las búsquedas.
+- Series: la duración es la suma de sus capítulos, sin los especiales. Se apunta entera o por temporada (`temp`). Anime: animación, primero la japonesa.
+- De qué va y dónde verla (JustWatch, España; solo suscripción o gratis) se piden al tocarlo y no se guardan.
+- `media.cover` es «origen:archivo» (`ol:`, `tm:`, `rw:`), nunca una dirección; `isCover` lo comprueba también en lo compartido, y cada tipo solo enseña las de su base. `media.src` es el número de la ficha. La imagen se enlaza, no se guarda: sin internet queda el dibujo.
+- **Lo que piden a cambio, no quitarlo**: el logo de TMDB sin cambiar y más pequeño que el nuestro, su aviso en inglés y los enlaces, al pie de Personalización (`about`); y el nombre con enlace en cada pantalla donde se vean sus datos (`credits`; RAWG lo exige en todas).
+- TMDB no deja guardar sus datos más de seis meses: `renew` los vuelve a pedir a los cinco (`media.fd`) y, si no puede, los quita antes de cumplirlos. El título y los minutos son de la persona: se quedan.
 - Lo ya escrito no se toca: solo se rellena lo vacío. En algo ya apuntado, tampoco el título.
-- Google Books, descartado: sus condiciones no encajan. Series y películas, pendientes: su base de datos pide clave, que irá como secreto en el servidor, nunca aquí.
+- Descartadas: Google Books (sus condiciones no encajan) y TheTVDB (la persona prefirió TMDB).
 
 ## Mi gente (V2.52, `35_gente.js`)
 - Cada ficha tiene notas (`people.notas`: le gusta, no le gusta, regalo, otra) y aniversario (`anniv`). Salen donde los cumpleaños. No se comparten nunca.
@@ -236,14 +241,14 @@
 
 ## Pendiente
 - **Antes de hacerla pública, venderla o subirla a una tienda**: si la persona lo plantea, recordarle esta lista (lo pidió el 2-ene-2027; por ahora es de uso personal).
-  - TheTVDB: la clave gratuita es para quien ingresa menos de 50.000 $ al año y obliga a citarla con un enlace. Revisar el tramo.
-  - Open Library no quiere ser la base de un servicio comercial con mucho tráfico. Las bases de videojuegos suelen ser gratis solo sin ánimo de lucro.
+  - TMDB: la clave es para uso personal. Para ganar dinero con la app hace falta un acuerdo por escrito con ellos: pedir la licencia antes.
+  - RAWG: gratis para uso personal, hasta 20.000 búsquedas al mes. Mirar sus planes y condiciones de ese momento. Lo mismo con JustWatch (dónde ver cada cosa).
+  - Open Library no quiere ser la base de un servicio comercial con mucho tráfico.
   - Portadas y carteles: esas bases no son dueñas de las imágenes. Consultarlo con un profesional.
   - Cerrar el repositorio. Sin un plan de pago de GitHub, al ponerlo privado se despublica la web (y caen la app, la puesta al día de la apk y la dirección de siempre). Primero el plan; después, cerrarlo.
   - Google Play pone condiciones al permiso de batería (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`) y al de alarmas exactas: mirar las normas de ese momento.
-- Series, pelis y animes con cartel: falta la clave de TheTVDB (`TVDB_KEY`, secreto en Cloudflare). Videojuegos: sin base elegida.
 - No se añaden más temáticas: la Griega es la última.
 - Fotos en las notas: cuando haya un servidor mejor (GitHub guarda la app, no lo que escribe cada persona).
 - Ideas sin decidir: abrir la app sin internet, e instalarla con su icono (ahora hay archivos sueltos donde ponerlo).
 - Gamificación, cerrada por ahora.
-- Sin probar: móvil de verdad, avisos reales y sincronización con el servidor real. La web y el servidor, comprobados en sus direcciones reales el 27-dic-2026 (solo mirando).
+- Sin probar: móvil de verdad, avisos reales, sincronización con el servidor real y una búsqueda de verdad en TMDB y RAWG (desde aquí no se llega: la prueba la persona en Ocio). La web y el servidor, comprobados en sus direcciones reales el 27-dic-2026 (solo mirando).

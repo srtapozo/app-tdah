@@ -137,6 +137,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V3.3.0.0', 'Ocio: series, pelis, animes y videojuegos también se rellenan solos. Escribe el título, toca «Buscar cartel y datos» y elige: pone el cartel, el año y cuánto dura. En las series puedes apuntar la serie entera o una temporada, y te dice de qué va y en qué plataformas está en España. Lo que ya tenías escrito no se toca.'],
   ['V3.2.0.0', 'El faro te enseña la app: cinco primeros pasos y una Guía en Personalización · En Android, avisos que resisten aunque el móvil cierre la app, con una prueba para comprobarlo · Ocio: animes y videojuegos · Compra: quita cosas con la ✕ y elige qué no vuelves a comprar · Al empezar, la temática puede ser al azar'],
   ['V3.1.0.0', 'Tus libros, con portada: busca por el título y se rellenan solos el autor, el año y las páginas. Y «Configuración» pasa a llamarse «Personalización» y está en Hoy, junto a la Bandeja y el Cuaderno'],
   ['V3.0.0.0', 'BrainHouse 3: el widget te deja iniciar el día por la mañana y terminarlo por la noche, con sus preguntas. En Vidrieras, el unicornio en Mi espacio. Y adiós al último «App TDAH»'],

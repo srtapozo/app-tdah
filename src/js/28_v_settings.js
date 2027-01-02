@@ -194,7 +194,7 @@ const __default = {
         <button class="btn ghost sm" data-act="welcome.sample">Cargar datos de ejemplo</button>
         <button class="btn ghost sm danger-text" data-act="data.reset">Borrar todos mis datos</button></div>`)}`)}
 
-      <footer class="bh-foot">${m_logo.full()}<p class="center small muted">BrainHouse · V__VERSION__ · Hecha con cariño, sin culpa 💛</p><p class="center small muted">Portadas y datos de los libros: <a href="https://openlibrary.org" target="_blank" rel="noopener noreferrer">Open Library</a></p></footer>`;
+      <footer class="bh-foot">${m_logo.full()}<p class="center small muted">BrainHouse · V__VERSION__ · Hecha con cariño, sin culpa 💛</p>${m_fichas.about()}</footer>`;
   },
 };
 
