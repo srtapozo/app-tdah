@@ -12,18 +12,7 @@
 - Volver a una versión: `git revert`, o traer los archivos de su etiqueta (`git checkout v2.48.1.0 -- src`), y publicar como versión nueva. Nunca reescribir `main`.
 
 ## Para la próxima versión (apuntado, sin programar)
-Siguiente número: V3.5. Apuntado el 2-ene-2027:
-1. **Estación compartida: planificar hasta 12 meses**, como «Preparar próximos meses» en Control. Ahora lo compartido (`moneyView`, `34_compartido.js`) solo apunta facturas e ingresos mes a mes, y «Presupuesto de casa» (`homeBudget`, `31_eris.js`) es solo de quien lo lleva. En todas las temáticas. Lo planificado lo ven y lo cambian los dos (con código de lector, solo ver).
-2. **Estación, «Mi ingreso a la cuenta» con «% de mi sueldo»: no salen el sueldo ni el %.** Fallo encontrado: en `sh.contrib` (`34_compartido.js`) hay un `+ +` de más delante de `field(…)`, que convierte los dos campos en `NaN`. El sueldo y el % no salen nunca del dispositivo: solo se comparte el importe.
-3. **Compra: tamaño del envase, aparte de la cantidad** (500 g, 1 L, 6 uds) y precio por kilo, litro o unidad, para saber dónde es más barato. Ahora `prodmem.prices` guarda un solo precio por supermercado y «Más barato» compara el precio a secas, sin saber cuánto trae. Enseñarlo como en las etiquetas del súper (€/kg, €/L, €/ud), comparar solo lo comparable y que lo ya apuntado sin tamaño siga valiendo. Si el ticket dice el tamaño («1KG»), cogerlo de ahí. También en lo compartido.
-4. **Leer ticket: «Leer» en gris y bloqueado mientras lee**, con «Leyendo…» en el propio botón; si falla, vuelve a estar disponible. Ahora los toques de más no hacen nada (`busy`, `ticketStart`), pero no se nota.
-5. **Solo en la Espacial: «Constelación» pasa a «Escuadrón»** (y «Constelaciones», a «Escuadrones»): `circulos` y `circulo` en `07_theme.js`. Ojo con el género: `fem()` en `35a_circulos.js` lo trata como femenino. Las demás temáticas no cambian.
-6. **Ocio compartido: elegir peli entre los dos** («un Tinder de películas», pero sin usar ese nombre en la app). Con las pelis pendientes que hay en lo compartido: cada persona las va pasando, una a una, y dice si le apetece o no; salen las que apetecen a los dos y se elige cuál se ve. Antes se puede elegir género (acción, comedia, romcom = romance y comedia a la vez, terror…). En todas las temáticas.
-   - Cada cual vota en su móvil y cuando pueda. Lo que no apetece no se enseña nunca a la otra persona: solo las coincidencias. Se puede deslizar o usar botones.
-   - Propuesto, sin comentar todavía: un «ahora no» descansa un mes y vuelve solo, sin que nadie lo pida; botón «Elegid por nosotros» que saca una al azar entre las coincidencias; nombre «¿La vemos?»; con series y animes, como opción.
-   - Falta ahora: el género no se guarda. TMDB lo da, pero hay que pedirlo en `/api/fichas` (servidor nuevo, cf-2.6) y guardarlo en `media`; en lo apuntado a mano, poder ponerlo. Lo ya apuntado con ficha (`src`) se completa solo.
-   - Falta ahora: quien entra con código añade pelis con una hoja sencilla (`sh.item2`, `KINDS.media`), sin buscar cartel ni datos. Tiene que poder buscarlas igual que quien creó el espacio.
-   - El voto, por persona (`o` y `g`, como en `plans.rate`), dentro de lo compartido. Con código de lector, solo mirar.
+Siguiente número: V3.6. Nada apuntado todavía.
 
 ## Quien llega nuevo (otra persona u otro ordenador)
 - Hace falta Git y Node 24, nada más. Clonar `https://github.com/srtapozo/app-tdah.git` en una carpeta propia y abrir **esa carpeta** como proyecto: así estas notas se leen solas en cada sesión.
@@ -51,7 +40,7 @@ Siguiente número: V3.5. Apuntado el 2-ene-2027:
 - **La web**: GitHub Pages desde `main` (raíz), `https://srtapozo.github.io/app-tdah/`. Solo sirve archivos: no guarda datos ni manda avisos.
 - **El servidor**: Worker de Cloudflare `agenda-tdah`, `https://agenda-tdah.pozocomunicacion.workers.dev`, con una base de datos D1 (`DB`) y cuatro secretos (`SETUP_CODE`, `VAPID_JWK`, `TMDB_KEY` y `RAWG_KEY`). Sincroniza (`/api/sync`), comparte (`/api/share`), avisa (`/api/push/*`) lee las páginas vigiladas (`/api/watch`) y busca las fichas de Ocio (`/api/fichas`, V3.3).
 - Desde GitHub y desde un archivo suelto, la app llama a ese servidor (`HOME` en `08_sync.js`). En cualquier otra dirección, al de la propia dirección.
-- `servidor/worker.txt` (`cf-2.5`): además, la dirección de siempre enseña lo que haya en GitHub, para que los móviles que ya la usan no pierdan datos ni avisos (los datos del navegador van por dirección). Si GitHub no contesta, lo dice; no enseña una versión antigua. Puesto en Cloudflare el 2-ene-2027. Se cambia solo el contenido (con el conector de Cloudflare, si la persona lo pide, o pegándolo a mano): la base de datos y los secretos no se tocan.
+- `servidor/worker.txt` (`cf-2.6`): además, la dirección de siempre enseña lo que haya en GitHub, para que los móviles que ya la usan no pierdan datos ni avisos (los datos del navegador van por dirección). Si GitHub no contesta, lo dice; no enseña una versión antigua. Puesto en Cloudflare el 2-ene-2027. Se cambia solo el contenido (con el conector de Cloudflare, si la persona lo pide, o pegándolo a mano): la base de datos y los secretos no se tocan.
 - Los móviles guardan cada pieza con su huella (`?v=`). GitHub hace guardar todo 10 minutos: una versión nueva puede tardar eso en verse.
 - Nunca probar contra el servidor real: solo leer (`/api/health`).
 - GitHub admite archivos de hasta 100 MB y una web de hasta 1 GB. Lo que escribe cada persona no va ahí: va al servidor, con piezas de hasta 2 MB.
@@ -134,6 +123,7 @@ Siguiente número: V3.5. Apuntado el 2-ene-2027:
 - Una colección nueva: añadirla a `COLLECTIONS` (`02_store.js`). El servidor admite cualquier nombre en minúsculas de hasta 20 letras.
 
 ## Cuadernos, Pareja y compartir (V2.48)
+- Colecciones que viven solo en el espacio, no en los datos de nadie (`MONEY`, `putMoney`): el dinero, `previsto` y `votos`. Una colección o un campo nuevo en lo compartido: añadirlo a `SHAPE` y subir el número de `v` en `syncSpace` (6 desde la V3.5), o quien tenía una versión anterior no lo recibiría nunca.
 - Cuadernos (`33_cuaderno.js`, estilo Notejoy): cuaderno → apartados → notas, los tres con nombre. Colecciones `notebooks` y `sections`; cada nota lleva `nbId` y `secId`. Las notas de antes, sin `nbId`, salen en «Mis notas». Rutas `#/bandeja/cuaderno/<libro>/<nota>`.
 - Se comparte el cuaderno, el apartado o la nota suelta (`shareId`, se hereda hacia dentro: `inScope`, `34_compartido.js`). Las notas del psicólogo (`psi`) no se comparten nunca, tampoco dentro de un cuaderno compartido.
 - Lo compartido se ve solo en su módulo (V2.52), mezclado con lo propio y con la marca «Con …» (`__shared`, `34_compartido.js`): Hogar, La nevera, Ocio, Cuadernos, Mi dinero, Pareja, Agenda, Hoy y Avisos. En Compartido no hay contenido: con quién, qué se comparte, los códigos y, si falta algún módulo por activar, el botón para activarlo.
@@ -160,6 +150,11 @@ Siguiente número: V3.5. Apuntado el 2-ene-2027:
 - **Lo que piden a cambio, no quitarlo**: el logo de TMDB sin cambiar y más pequeño que el nuestro, su aviso en inglés y los enlaces, al pie de Personalización (`about`); y el nombre con enlace en cada pantalla donde se vean sus datos (`credits`; RAWG lo exige en todas).
 - TMDB no deja guardar sus datos más de seis meses: `renew` los vuelve a pedir a los cinco (`media.fd`) y, si no puede, los quita antes de cumplirlos. El título y los minutos son de la persona: se quedan.
 - Lo ya escrito no se toca: solo se rellena lo vacío. En algo ya apuntado, tampoco el título.
+- Género (V3.5, `media.gen`, `GEN`): lo da TMDB (el servidor lo traduce a los nombres de la app) o se pone a mano (`genMine`, que TMDB ya no cambia). Lo apuntado antes se completa solo (`renew`). «Romcom» no se guarda: es romance y comedia a la vez.
+- Quien entra con código usa el mismo editor y buscador (`media.shared`), y se guarda en lo compartido.
+- **¿La vemos?** (V3.5, `34c_vemos.js`, `#/ocio/vemos`): las pelis pendientes de lo compartido, una a una. La puerta sale en «Mi lista» solo si se comparte el ocio y hay algo pendiente.
+  - Un «no» no sale nunca de los datos de quien lo dice (`settings.vemos.no`) y descansa un mes. Al espacio solo viajan los síes (`votos/<peli>-<o|g>`, uno por persona: en el mismo registro, dos votos a la vez se pisarían). En pantalla, solo las coincidencias: nunca enseñar lo que ha dicho la otra persona ni cuántas le quedan.
+  - `votos/hoy` es la elegida para esa noche: la ven los dos. Con código de lector, solo mirar.
 - Descartadas: Google Books (sus condiciones no encajan) y TheTVDB (la persona prefirió TMDB).
 
 ## Mi gente (V2.52, `35_gente.js`)
@@ -170,7 +165,7 @@ Siguiente número: V3.5. Apuntado el 2-ene-2027:
 - Son privados: `scopeOn` los deja fuera de lo compartido aunque esté «Compartir todo» (podría ser una fiesta sorpresa).
 - Sugiere uno en Hoy a los 14 días sin planes (se cambia en Ajustes). La idea y la persona son las mismas todo el día (`seed`).
 
-- Círculos (V2.55, `35a_circulos.js`): «Círculos», «Constelaciones» y «Ramos». Colección `circulos` (nombre y dibujo); cada persona guarda en `people.circ` en cuáles está, y puede estar en varios. En Mi gente, las personas salen por ramas. El selector «¿Con quién?» (`picker` y `bind`) busca por nombre o por grupo: al tocar un grupo sale solo su gente y se marca quién viene. Son privados: no se comparten.
+- Círculos (V2.55, `35a_circulos.js`): «Círculos», «Escuadrones» (hasta la V3.4, «Constelaciones») y «Ramos». Colección `circulos` (nombre y dibujo); cada persona guarda en `people.circ` en cuáles está, y puede estar en varios. En Mi gente, las personas salen por ramas. El selector «¿Con quién?» (`picker` y `bind`) busca por nombre o por grupo: al tocar un grupo sale solo su gente y se marca quién viene. Son privados: no se comparten.
 
 ## ¿Dónde puse…? (V2.53, `35d_donde.js`)
 - Módulo propio (`donde`): «¿Dónde puse…?» en la clásica, «Baliza» en la espacial y «El escondite de la ardilla» en el Jardín. Viene apagado (`OFF`, `32_basic.js`) y se ofrece una vez (`settings.donde.visto`). Apagado desaparecen botones y avisos, y no se borra nada.
@@ -203,6 +198,11 @@ Siguiente número: V3.5. Apuntado el 2-ene-2027:
 - Mes en negativo (`shortCard`): lo primero es decir si tirando de misiones se llega a todo el mes. Solo las propias y en euros; nunca las compartidas. Lo sacado entra como ingreso con `pull`: si se borra, vuelve a su misión.
 - Sobrante (`leftInfo`): se pregunta los primeros 15 días del mes siguiente, en Mi dinero y en Avisos. La respuesta se guarda en `erisLeft`.
 
+- Estación compartida (V3.5, `34b_previsto.js`, `m_previsto`): lo previsto en la cuenta común, hasta 12 meses. Lo ven y lo cambian los dos. `previsto`: ingreso (`in`), factura (`bill`) o presupuesto (`pot`), con `from`, `to`, `every` (1 o 12), `ov` (un mes), `steps` (desde un mes) y `off`.
+  - Lo de verdad sigue en `bills` y `contrib`. «Ya está» lo apunta allí con `pid`; lo que se llama igual también cuenta como llegado. Así nada suma dos veces. En los meses pasados no se enseña lo que no se confirmó.
+  - Lo que una persona tiene previsto ingresar cuenta en su Control (`myPlan`, `houseOf`).
+  - El sueldo y el % no salen del dispositivo (`shareMoney`): solo viaja el importe.
+
 ## Avisos, Salud y La nevera (V2.51)
 - Radar y Avisos: el dinero nunca va en «Todo», en las tres temáticas (V2.54.1): mezclado, confirmar pagos agobiaba. Tiene su propio botón, junto a «Todo», y no se combina con las demás categorías. Su número (`toConfirm`) cuenta solo lo que hay que confirmar ya. En Ajustes, cada persona elige si además salen las otras categorías, varias a la vez (marcarlas todas es «Todo»), o solo esos dos botones (`rdMode`). Lo marcado se recuerda en cada dispositivo.
 - Comprar medicación (`compra`, 🛍️) no se confunde con tomarla (💊). También se reconoce por el nombre (`isBuy`, `06_core.js`): el icono sale siempre de `healthIcon`, no de `HEALTH_KINDS`.
@@ -212,9 +212,10 @@ Siguiente número: V3.5. Apuntado el 2-ene-2027:
 - Ya no se pregunta por los rollos de papel.
 - Lo que no se vuelve a comprar (V3.2): la primera vez que algo se acaba, pregunta (`askAgain`) y lo recuerda en `prodmem.re` (`si` o `no`). Con `no`, no vuelve solo a la lista (`auto` en `addToShopping`) ni sale en «Toca reponer»; a mano, siempre. Se recupera en Ajustes de La nevera.
 - «Comprar hoy» (V3.4, `todayTab`): se escribe ahí mismo o se marca, y la foto (`showTicket`) sale con un toque, sin hoja de por medio. Es la misma lista que «Necesito» con una marca de un solo día (`shopping.today`), que viaja en lo compartido; con código de lector, se queda en el dispositivo (`shopHoy`). Sin nada marcado, la foto es de toda la lista: nunca se queda en nada. Una sección desconocida cuenta como «Otros» (`secOf`): antes ese producto desaparecía.
+- Cuánto trae el envase (V3.5, `22b_envase.js`, `m_envase`): `size` («500 g», «6 x 1 L», «12 uds»), aparte de la cantidad. El precio de la lista es el de todo; el que se recuerda (`prodmem.prices`), el de uno, con su tamaño por supermercado (`prodmem.sizes`). Solo se compara lo comparable (`compare`): kilos con kilos y litros con litros. Sin ningún tamaño, se compara el precio, como antes. Del ticket, el tamaño sale del nombre; al peso, es lo que pesa.
 - La foto, en la app de Android, va a la galería, álbum BrainHouse (`galeria` en `Puente.java`, apk V3.4; con una anterior, a Descargas).
 - `late` significa dos cosas: en un pago, que ya venció (tiene `due`); en una tarea, que pasó sola a la Bandeja (`rollover`; no tiene `due` y la marca se queda al ponerle otro día). Mirar siempre `kind` antes. Confundirlas dejaba Avisos sin abrir hasta la V2.57. En Avisos, un aviso con datos raros sale sencillo (`corkItem`) y no tumba la pantalla.
-- Leer tickets (V2.55, `23_v_food.js`): admite varias fotos o capturas del mismo ticket (`mergeTickets`: lo que se repite cuenta una vez). Se lee de dos formas, por renglones y por el sitio de cada palabra (`ticketRows`), y se queda la que cuadra con el total. Dia: «Total sin promociones» va antes de los productos, los nombres ocupan dos líneas y la lectura pierde la coma de los precios en gris («190 €»). Al terminar dice si cuadra. Para probarlo de verdad, el mismo motor está en npm (`tesseract.js` y `@tesseract.js-data/spa`).
+- Leer tickets (V2.55, `23_v_food.js`): admite varias fotos o capturas del mismo ticket (`mergeTickets`: lo que se repite cuenta una vez). Se lee de dos formas, por renglones y por el sitio de cada palabra (`ticketRows`), y se queda la que cuadra con el total. Dia: «Total sin promociones» va antes de los productos, los nombres ocupan dos líneas y la lectura pierde la coma de los precios en gris («190 €»). Al terminar dice si cuadra. Mientras lee, el botón se bloquea y dice «Leyendo…» (V3.5). Para probarlo de verdad, el mismo motor está en npm (`tesseract.js` y `@tesseract.js-data/spa`).
 - «¿Sacar del Radar?» (V2.52): «Todavía no» lo deja a la vista; «Revisar mañana» lo quita solo por hoy (`restOn`). En los dos casos, al día siguiente pregunta otra vez.
 
 - «Hecho» en Avisos (V2.67, `doneBtn`, `29_v_board.js`): avisos sueltos, tareas, pasos, citas y planes, recogida de medicación, pagos (todos) y la gente. Eventos, calendario, exámenes y lo compartido no. Un aviso hecho queda `done` y `radarOff`; si se le cambia el día, vuelve.

@@ -521,10 +521,12 @@ function annualForm(a) {
 // ---------- Lo de casa: qué parte sale de mi dinero ----------
 // parte = mi parte de cada gasto · cuenta = solo lo que ingreso en la cuenta común · nada = no lo descuento
 const myJoint = (key) => spaces().flatMap((sp) => gx().listOf(sp.sid, 'contrib').filter((c) => c.month === key && (isMe(c.who) || nk(c.who) === nk(get('shareMoney', {}).who || '-'))).map((c) => ({ ...c, sid: sp.sid })));
-const homeMode = () => store.settings.erisHome || (myJoint(now()).length || myJoint(addMonths(now(), -1)).length ? 'cuenta' : 'parte');
+// Lo que he previsto ingresar en la cuenta común también cuenta (34b_previsto.js)
+const myPlan = (key) => memo(`myplan:${key}`, () => m_previsto.mine(key));
+const homeMode = (key = now()) => store.settings.erisHome || (myJoint(now()).length || myJoint(addMonths(now(), -1)).length || myPlan(key).some((p) => p.kind === 'in') ? 'cuenta' : 'parte');
 function houseOf(key) {
   return memo(`house:${key}`, () => {
-    const mode = homeMode(), out = [];
+    const mode = homeMode(key), out = [];
     if (mode === 'nada') return out;
     const push = (name, full, mine, g, done = true) => { if (r2(mine)) out.push({ name, full: r2(full), mine: r2(mine), g, done }); };
     const joint = (x) => x?.payer === JOINT;
@@ -554,10 +556,13 @@ function houseOf(key) {
       push(x.name || 'Gasto de casa', x.amount, shareOf(x), 'sv');
     }
     if (store.settings.billsMode === 'who') for (const sp of spaces()) for (const b of gx().listOf(sp.sid, 'bills')) if (b.month === key && b.who && (isMe(b.who) || nk(b.who) === nk(get('shareMoney', {}).who || '-'))) push(b.name, b.amount, b.amount, 'sv');
+    myPlan(key).filter((p) => p.kind === 'bill').forEach((p) => push(p.name, p.v, p.v, 'sv', false));
     if (mode === 'cuenta') {
       const mine = myJoint(key);
       mine.forEach((c) => push('Mi ingreso a la cuenta común', c.amount, c.amount, 'sv'));
-      if (!mine.length && key >= now()) myJoint(addMonths(now(), -1)).forEach((c) => push('Mi ingreso a la cuenta común', c.amount, c.amount, 'sv', false));
+      const plan = myPlan(key).filter((p) => p.kind === 'in');
+      plan.forEach((p) => push('Mi ingreso a la cuenta común', p.v, p.v, 'sv', false));
+      if (!mine.length && !plan.length && key >= now()) myJoint(addMonths(now(), -1)).forEach((c) => push('Mi ingreso a la cuenta común', c.amount, c.amount, 'sv', false));
     }
     // Lo que aporto al ahorro en común (si no viene ya de la cuota de una misión)
     const own = new Set(mrec('personal', key).savings.map((x) => x.sv).filter(Boolean));
@@ -1977,10 +1982,10 @@ function avatarForm() {
   });
 }
 globalThis.__crew = () => crew();
-globalThis.__erisFund = (bills, contrib) => {
+globalThis.__erisFund = (bills, contrib, plan = 0) => {
   if (!eris()) return '';
   const who = store.settings.billsMode === 'who', total = (l) => r2(l.reduce((t, x) => t + (Number(x.amount) || 0), 0));
-  const goal = total(bills), have = r2(total(contrib) + (who ? total(bills.filter((b) => b.who && b.who !== 'Cuenta conjunta')) : 0));
+  const goal = Math.max(total(bills), plan), have = r2(total(contrib) + (who ? total(bills.filter((b) => b.who && b.who !== 'Cuenta conjunta')) : 0));
   const sums = new Map(); contrib.forEach((c) => sums.set(c.who, r2((sums.get(c.who) || 0) + (Number(c.amount) || 0))));
   return `<section class="card er-fund"><div class="er-line"><h3>Fondo común</h3><b class="er-green">${money(have)}</b></div>${goal ? meter((have / goal) * 100, 'fuel', `Fondo común: ${money(have)} de ${money(goal)}`) : ''}<p class="small muted">${goal ? `de ${money(goal)} para este mes` : 'Aún no hay facturas este mes'}</p></section>
     ${!who && sums.size ? `<section class="card er-fund"><h3>Aportaciones</h3>${[...sums].map(([n, v]) => `<div class="er-line"><span><span data-noemo>${(store.settings.erisAvatars || [])[(globalThis.__crew?.() || []).indexOf(n)] || '🧑‍🚀'}</span> ${esc(n)}</span><b>${money(v)}</b></div>`).join('')}</section>` : ''}`;

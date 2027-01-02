@@ -96,8 +96,11 @@ function learn(name, patch) {
     patch = { ...patch, buys: [...buys, { d: patch.lastIn, p: num(patch.price ?? prev?.p ?? cur.price) || 0 }].slice(-60), snooze: '' };
   }
   if (patch.store && num(patch.price)) patch = { ...patch, prices: { ...(cur.prices || {}), [patch.store]: num(patch.price) } };
+  // El tamaño se recuerda por supermercado: en cada uno puede ser distinto
+  if (patch.store && 'size' in patch) patch = { ...patch, sizes: { ...(cur.sizes || {}), [patch.store]: patch.size || '' } };
   store.put('prodmem', { ...cur, ...patch });
 }
+globalThis.__shopLearn = (...a) => learn(...a);
 // ¿Se vuelve a comprar cuando se acaba? `prodmem.re`: 'si', 'no' o sin contestar. Se pregunta la primera vez y se recuerda (V3.2).
 // Se apunta antes de preguntar: si se cierra sin contestar, no se pierde nada.
 const again = (name) => store.get('prodmem', norm(name))?.re || '';
@@ -194,7 +197,7 @@ reg({
   'shop.quit'(el) { const x = store.get('shopping', el.dataset.id); if (!x) return; store.del('shopping', x.id); toast(`«${x.name}» fuera de la lista.`, { emoji: '🛒', undo: () => store.put('shopping', x) }); },
   'rs.no'(el) { store.patch('prodmem', el.dataset.id, { snooze: addDays(today(), 3) }); toast('Vale, te lo recuerdo en 3 días.'); },
 });
-globalThis.__shopFill = (inp) => { const m = store.get('prodmem', norm(inp.value)), f = inp.form; if (!m || !f) return; if (m.price && f.price && !f.price.value) f.price.value = m.price; if (m.store && f.store) f.store.value = m.store; };
+globalThis.__shopFill = (inp) => { const m = store.get('prodmem', norm(inp.value)), f = inp.form; if (!m || !f) return; if (m.price && f.price && !f.price.value) f.price.value = m.price; if (m.store && f.store) f.store.value = m.store; const z = m_envase.parse(m.sizes?.[m.store] || m.size); if (z && f.sizeN && !f.sizeN.value) { f.sizeN.value = z.n > 1 ? `${z.n} x ${z.one}` : String(z.one).replace('.', ','); f.sizeU.value = z.u; } };
 const storeSel = (name, val) => `<select name="${name}" aria-label="Supermercado" class="sm-input"><option value="">Súper…</option>${stores().map((x) => `<option ${x === val ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
 
 function pantryCards(items, groups) {
@@ -283,7 +286,7 @@ function ticketCanvas(list, head) {
     text(g.l.toUpperCase(), 24, { b: true }); y += 40;
     for (const it of g.items) {
       const price = num(it.price) ? fmtMoney(num(it.price)) : '';
-      const lines = wrap(`${it.name}${it.qty ? ` x ${it.qty}` : ''}`, W - P * 2 - 46 - (price ? 150 : 0), `30px ${F}`);
+      const lines = wrap(`${it.name}${it.size ? ` ${m_envase.canon(it.size)}` : ''}${it.qty ? ` x ${it.qty}` : ''}`, W - P * 2 - 46 - (price ? 150 : 0), `30px ${F}`);
       ops.push({ box: y - 23 });
       lines.forEach((l, i) => { text(l, 30, { x: P + 46 }); if (!i && price) text(price, 26, { x: W - P, right: true }); y += 40; });
       y += 6;
@@ -343,7 +346,7 @@ function markHoy(x, on) {
 function todayTab() {
   const list = pendingShop(), n = list.filter(isHoy).length, sp = globalThis.__space();
   const row = (x) => { const on = isHoy(x), at = x.sp ? X().at(x, 'shopping') : `data-id="${x.id}"`, mine = !x.sp || x.can;
-    return `<div class="row mini hoy-row"><label class="hoy-l"><input type="checkbox" id="hoy-${x.id}" data-change="shop.hoy" ${at} ${on ? 'checked' : ''}><span class="row-main"><span class="row-title">${esc(x.name)}${x.qty && !(on && mine) ? ` <span class="muted">· ${esc(x.qty)}</span>` : ''}</span>${x.sp ? `<span class="row-meta">${X().tag(x)}</span>` : ''}</span></label>
+    return `<div class="row mini hoy-row"><label class="hoy-l"><input type="checkbox" id="hoy-${x.id}" data-change="shop.hoy" ${at} ${on ? 'checked' : ''}><span class="row-main"><span class="row-title">${esc(x.name)}${((t) => (t ? ` <span class="muted">· ${esc(t)}</span>` : ''))(m_envase.both(on && mine ? '' : x.qty, x.size))}</span>${x.sp ? `<span class="row-meta">${X().tag(x)}</span>` : ''}</span></label>
       ${mine ? `<span class="hoy-r">${on ? `<span class="sh-n">${[['-1', 'Uno menos', '−'], ['1', 'Uno más', '+']].map(([d, l, t]) => `<button type="button" class="icon-btn sm" data-act="${x.sp ? 'sh.n' : 'shop.n'}" ${at} data-d="${d}" aria-label="${l}: ${esc(x.name)}">${t}</button>`).join(`<b>${globalThis.__units(x.qty)}</b>`)}</span>` : ''}<button type="button" class="icon-btn sm sh-x" data-act="${x.sp ? 'sh.quit' : 'shop.quit'}" ${at} aria-label="Quitar ${esc(x.name)} de la lista" title="Quitar">${svg('x')}</button></span>` : ''}</div>`; };
   return `<form class="add-form add-one" data-submit="shop.addHoy">
       <input id="hoy-in" name="name" list="shop-names" placeholder="¿Qué compras hoy?" required aria-label="Añadir a lo de hoy" autocomplete="off" enterkeyhint="done">
@@ -379,8 +382,8 @@ regSubmit({
 });
 reg({ 'rs.have'(el) { const m = store.get('prodmem', el.dataset.id); if (m) { learn(m.name, { lastIn: today() }); toast('Anotado.'); } } });
 function priceLine(name) {
-  const l = Object.entries(store.get('prodmem', norm(name))?.prices || {}).sort((a, b) => a[1] - b[1]);
-  return `<button type="button" class="link price-l" data-act="shop.price" data-n="${esc(name)}">${l.length ? l.map(([t, p], n) => `${n === 0 && l.length > 1 ? '✅ Más barato: ' : ''}${esc(t)} ${fmtMoney(p)}`).join(', ') : '+ Comparar precios'}</button>`;
+  const c = m_envase.compare(store.get('prodmem', norm(name))), one = (x) => `${esc(x.store)} ${x.per ? `${x.per.txt}<small> (${esc(x.size)}, ${fmtMoney(x.price)})</small>` : fmtMoney(x.price)}`;
+  return `<button type="button" class="link price-l" data-act="shop.price" data-n="${esc(name)}">${c.list.length ? c.list.map((x) => `${x === c.best ? '✅ Más barato: ' : ''}${one(x)}`).join(', ') : '+ Comparar precios'}</button>`;
 }
 reg({ 'shop.n'(el) {
   const x = store.get('shopping', el.dataset.id); if (!x) return;
@@ -388,9 +391,13 @@ reg({ 'shop.n'(el) {
   store.patch('shopping', x.id, { qty: q, price: globalThis.__total(globalThis.__one(x.price, x.qty), q) });
 } });
 reg({ 'shop.price'(el) {
-  const name = el.dataset.n;
-  openSheet({ title: `Precio de ${name}`, body: `${field('Supermercado', storeSel('store', ''))}${field('Precio (€)', '<input name="price" inputmode="decimal" required>')}`, submit: 'Guardar',
-    onSubmit(o) { if (!o.store || !num(o.price)) { toast('Elige supermercado y precio.'); return false; } learn(name, { store: o.store, price: o.price }); } });
+  const name = el.dataset.n, mem = store.get('prodmem', norm(name)), c = m_envase.compare(mem);
+  openSheet({ title: `Precio de ${name}`, submit: 'Guardar',
+    body: `${c.list.length ? `<div class="list compact">${c.list.map((x) => `<div class="row mini pr-row"><span class="row-main"><span class="row-title">${x === c.best ? '✅ ' : ''}${esc(x.store)}</span><span class="row-meta">${[fmtMoney(x.price), esc(x.size)].filter(Boolean).join(' · ')}</span></span><strong>${x.per ? x.per.txt : ''}</strong><button type="button" class="icon-btn sm" data-act="pr.del" data-v="${esc(x.store)}" aria-label="Quitar el precio de ${esc(x.store)}">${svg('x')}</button></div>`).join('')}</div>${c.some ? '<p class="small muted">Para comparar bien, pon también cuánto trae cada envase.</p>' : ''}<p class="label">Apuntar otro</p>` : ''}
+      ${field('Supermercado', storeSel('store', ''))}${field('Precio de un envase (€)', '<input name="price" inputmode="decimal" required>')}${m_envase.fields(mem?.size || '')}`,
+    onOpen: m_envase.live,
+    onAction(act, el2) { if (act !== 'pr.del') return false; const k = el2.dataset.v, m = store.get('prodmem', norm(name)), drop = (o) => Object.fromEntries(Object.entries(o || {}).filter(([x]) => x !== k)); store.put('prodmem', { ...m, prices: drop(m.prices), sizes: drop(m.sizes) }); closeSheet(); toast(`Quitado el precio de ${k}.`, { undo: () => store.put('prodmem', m) }); return true; },
+    onSubmit(o) { if (!o.store || !num(o.price)) { toast('Elige supermercado y precio.'); return false; } learn(name, { store: o.store, price: o.price, size: m_envase.read(o) }); } });
 }, 'shop.sub'(el) { ui.sub = el.dataset.v; store.emit({ ui: true }); } });
 function shopTab() {
   const all = store.all('shopping'), old = all.filter((x) => x.bought && x.boughtAt && x.boughtAt < today());
@@ -415,14 +422,14 @@ function shopTab() {
     <form class="add-form add-one" data-submit="shop.add">
       <input id="shop-in" name="name" list="shop-names" oninput="globalThis.__shopFill(this)" placeholder="¿Qué hace falta?" required aria-label="Producto" autocomplete="off">
       <button class="btn primary" type="submit" aria-label="Añadir a la lista">${svg('plus')}</button>
-      <details class="add-more"><summary>Precio y supermercado (opcional)</summary><div><input name="price" inputmode="decimal" placeholder="€ aprox." class="xs-input" aria-label="Precio aproximado (opcional)">${storeSel('store', '')}</div></details>
+      <details class="add-more"><summary>Precio, tamaño y supermercado (opcional)</summary><div><input name="price" inputmode="decimal" placeholder="€ aprox." class="xs-input" aria-label="Precio aproximado (opcional)">${storeSel('store', '')}${m_envase.fields('', { label: false })}</div></details>
     </form>${X().destChips('shopping')}
     <div class="quick-row"><button class="chip-btn ${!bySuper ? 'on' : ''}" data-act="shop.by" data-v="seccion">Por sección</button><button class="chip-btn ${bySuper ? 'on' : ''}" data-act="shop.by" data-v="super">Por supermercado</button><button class="btn ghost sm" data-act="shop.stores">🏪 Mis supermercados</button></div>
     ${items.length ? `
       <p class="small muted">${plural(pending.length, 'pendiente', 'pendientes')}${total ? ` · Estimado: <strong>${fmtMoney(total)}</strong>${inCart ? ` · En el carro: ${fmtMoney(inCart)}` : ''}` : ''}${items.some((s) => !num(s.price)) ? ` · ${items.filter((s) => !num(s.price)).length} sin precio` : ''}</p>
       <div class="nbk shop-nb"><h3>Lista de la compra</h3>${groups.map((g) => { const sub = g.list.reduce((a, s) => a + num(s.price), 0); return `<section class="shop-sec"><h4>${g.l}${bySuper && sub ? ` <span class="muted small">· ${fmtMoney(sub)}</span>` : ''}</h4><div class="list compact">${g.list.map((s) => `<div class="row mini ${s.bought ? 'is-done' : ''}">
         <label class="check-wrap"><input type="checkbox" ${s.sp ? `data-change="sh.buy" ${X().at(s)} ${s.can ? '' : 'disabled'}` : `data-change="shop.toggle" data-id="${s.id}"`} ${s.bought ? 'checked' : ''} aria-label="Comprado"><span class="check ${s.bought ? 'on' : ''}"></span></label>
-        <button class="row-main" ${s.sp ? (s.can ? `data-act="sh.shop" ${X().at(s)}` : 'disabled') : `data-act="shop.edit" data-id="${s.id}"`}><span class="row-title">${esc(s.name)}${s.qty ? ` <span class="muted">· ${esc(s.qty)}</span>` : ''}</span>${s.sp || (!bySuper && s.store) ? `<span class="row-meta">${[s.sp && X().tag(s), !bySuper && s.store && `🏪 ${esc(s.store)}`].filter(Boolean).join(' · ')}</span>` : ''}</button>
+        <button class="row-main" ${s.sp ? (s.can ? `data-act="sh.shop" ${X().at(s)}` : 'disabled') : `data-act="shop.edit" data-id="${s.id}"`}><span class="row-title">${esc(s.name)}${s.qty || s.size ? ` <span class="muted">· ${esc(m_envase.both(s.qty, s.size))}</span>` : ''}</span>${s.sp || (!bySuper && s.store) ? `<span class="row-meta">${[s.sp && X().tag(s), !bySuper && s.store && `🏪 ${esc(s.store)}`].filter(Boolean).join(' · ')}</span>` : ''}</button>
         ${s.sp && !s.can ? '' : s.bought ? (s.sp ? `<button type="button" class="icon-btn sm" data-act="sh.del" ${X().at(s, 'shopping')} aria-label="Quitar ${esc(s.name)}">${svg('x')}</button>` : '') : `<span class="sh-n">${[['-1', 'Uno menos', '−'], ['1', 'Uno más', '+']].map(([n, l, t]) => `<button type="button" class="icon-btn sm" ${s.sp ? `data-act="sh.n" ${X().at(s)}` : `data-act="shop.n" data-id="${s.id}"`} data-d="${n}" aria-label="${l}">${t}</button>`).join(`<b>${globalThis.__units(s.qty)}</b>`)}</span><button type="button" class="icon-btn sm sh-x" data-act="${s.sp ? 'sh.quit' : 'shop.quit'}" ${s.sp ? X().at(s, 'shopping') : `data-id="${s.id}"`} aria-label="Quitar ${esc(s.name)} de la lista" title="Quitar">${svg('x')}</button>`}${s.price ? `<span class="small muted">${fmtMoney(num(s.price))}${globalThis.__units(s.qty) > 1 ? `<br>${fmtMoney(num(globalThis.__one(s.price, s.qty)))} c/u` : ''}</span>` : ''}
         ${s.bought ? '' : priceLine(s.name)}
       </div>`).join('')}</div></section>`; }).join('')}</div>
@@ -710,20 +717,21 @@ function ticketStart() {
       const files = [...form.querySelector('[name=photo]').files].slice(0, 8), status = form.querySelector('[data-status]');
       if (!files.length) { status.textContent = 'Elige o haz una foto primero.'; return false; }
       if (busy) return false;
-      busy = true; status.textContent = 'Leyendo el ticket… puede tardar un poco.';
+      const go = form.querySelector('.sheet-foot [type=submit]'), lock = (on) => { busy = on; if (go) { go.disabled = on; go.classList.toggle('is-busy', on); go.textContent = on ? 'Leyendo…' : 'Leer'; } form.querySelectorAll('input, select').forEach((x) => { x.disabled = on; }); };
+      lock(true); status.textContent = 'Leyendo el ticket… puede tardar un poco.';
       (async () => {
         try {
           const T = await loadOcr(), w = await T.createWorker('spa');
           const read = []; let text = '';
           for (const [i, file] of files.entries()) {
-            if (files.length > 1) status.textContent = `Leyendo ${i + 1} de ${files.length}…`;
+            if (files.length > 1) { status.textContent = `Leyendo ${i + 1} de ${files.length}…`; if (go) go.textContent = `Leyendo ${i + 1} de ${files.length}…`; }
             const { data } = await w.recognize(await ticketImage(file)); read.push(readTicket(data)); text += `\n${data.text}`;
           }
           await w.terminate();
           if (!form.isConnected) return;
           const t = mergeTickets(read), shop = o.store || stores().find((x) => norm(x) && ` ${norm(text).replace(/[^a-z0-9]+/g, ' ')} `.includes(` ${norm(x).replace(/[^a-z0-9]+/g, ' ').trim()} `)) || '';
           closeSheet(); setTimeout(() => ticketReview(t, shop), 250);
-        } catch { busy = false; status.textContent = 'No se ha podido leer. Revisa la conexión o prueba con otra foto.'; }
+        } catch { lock(false); status.textContent = 'No se ha podido leer. Revisa la conexión o prueba con otra foto.'; }
       })();
       return false;
     },
@@ -740,9 +748,9 @@ function tkLearn(raw, name) {
 }
 const similar = (n) => (n && !store.all('shopping', (x) => prodKey(x.name) === prodKey(n)).length ? store.all('shopping', (x) => words(x.name).some((w) => words(n).includes(w)))[0] : null);
 const tkAsk = (p) => { const x = similar(p.name); return x ? `<label class="tk-same"><input type="checkbox" class="tk-is" data-id="${esc(x.id)}"> ¿Es «${esc(x.name)}» de tu lista?</label>` : ''; };
-const tkRow = (p) => `<div class="tk-row" data-raw="${esc(p.raw || '')}"><input class="tk-name" value="${esc(p.name || '')}" placeholder="Producto" aria-label="Producto"><button type="button" data-tk-del aria-label="Borrar">×</button><input class="tk-qty" value="${esc(p.qty || '')}" placeholder="Cant." aria-label="Cantidad"><input class="tk-price" inputmode="decimal" value="${esc(p.price || '')}" placeholder="€" aria-label="Precio"><input class="tk-exp" type="date" aria-label="Caducidad (opcional)">${tkAsk(p)}</div>`;
+const tkRow = (p) => `<div class="tk-row" data-raw="${esc(p.raw || '')}"><input class="tk-name" value="${esc(p.name || '')}" placeholder="Producto" aria-label="Producto"><input class="tk-size" value="${esc(p.size || '')}" placeholder="Trae: 1 kg" aria-label="Cuánto trae el envase (opcional)"><button type="button" data-tk-del aria-label="Borrar">×</button><input class="tk-qty" value="${esc(p.qty || '')}" placeholder="Cant." aria-label="Cantidad"><input class="tk-price" inputmode="decimal" value="${esc(p.price || '')}" placeholder="€" aria-label="Precio"><input class="tk-exp" type="date" aria-label="Caducidad (opcional)">${tkAsk(p)}</div>`;
 function ticketReview({ items, total, day = '' }, shop) {
-  items = items.map((p) => ({ ...p, raw: p.name, name: tkFix(p.name) }));
+  items = items.map((p) => ({ ...p, raw: p.name, name: tkFix(p.name), size: m_envase.parse(p.qty) && !/^\d+$/.test(p.qty) ? '' : m_envase.canon(p.name) }));
   let form;
   const adds = tkSum({ items }), off = items.reduce((a, p) => a + num(p.off || 0), 0), sum = total || TK.out(adds);
   const check = !items.length || !total ? '' : tkFits({ items, total }) ? `Cuadra con el total del ticket${off ? `, contando ${TK.out(off)} € de ofertas` : ''}.` : `Los productos suman ${TK.out(adds)} € y el ticket dice ${total} €: mira si falta alguno o si hay un precio mal leído.`;
@@ -777,11 +785,13 @@ function ticketReview({ items, total, day = '' }, shop) {
         if (v('.tk-price')) data.price = v('.tk-price');
         if (v('.tk-exp')) data.expiry = v('.tk-exp');
         if (o.store) data.store = o.store;
+        const loose = m_envase.parse(data.qty), size = m_envase.canon(v('.tk-size')); // al peso, lo que pesa es lo que trae
+        if (size) data.size = size;
         // Si ya había existencias de otro día, las unidades se suman; si es de hoy, no se duplica
         const num1 = /^\d+$/;
         if (old && old.addedAt !== today() && num1.test(old.qty || '') && num1.test(data.qty || '')) data.qty = String(Number(old.qty) + Number(data.qty));
         if (old) store.patch('pantry', old.id, data); else store.put('pantry', { name, section, loc: guessLoc(section), qty: '', price: '', store: '', expiry: null, ...data });
-        learn(name, { lastIn: today(), ...(data.price ? { price: data.price } : {}), ...(data.store ? { store: data.store } : {}) });
+        learn(name, { lastIn: today(), ...(data.price ? { price: loose ? data.price : globalThis.__one(data.price, v('.tk-qty')) || data.price } : {}), ...(data.store ? { store: data.store } : {}), ...(size || loose ? { size: size || m_envase.canon(data.qty) } : {}) });
         store.all('shopping', (x) => x.id === listed?.id || prodKey(x.name) === prodKey(name)).forEach((x) => store.del('shopping', x.id));
         n++;
       }
@@ -951,7 +961,7 @@ reg({
     const since = p.addedAt || isoOf(p.createdAt), days = Math.max(1, diffDays(since, today())), mem = store.get('prodmem', norm(p.name));
     learn(p.name, { durs: [...(mem?.durs || []), days].slice(-8) });
     store.del('pantry', p.id);
-    const re = again(p.name), added = addToShopping(p.name, { section: p.section, price: p.price, store: p.store, auto: true });
+    const re = again(p.name), added = addToShopping(p.name, { section: p.section, price: p.price, store: p.store, size: p.size, auto: true });
     const drop = () => { const s2 = added && store.all('shopping', (x) => norm(x.name) === norm(p.name) && !x.bought)[0]; if (s2) store.del('shopping', s2.id); }, undo = () => { store.put('pantry', p); drop(); };
     if (re === 'no') toast(`«${p.name}», fuera de la despensa. No lo pongo en la compra.`, { emoji: '🥫', undo });
     else if (re || !added) toast(`«${p.name}» pasa a la lista de la compra.`, { emoji: '🛒', undo });
@@ -983,26 +993,28 @@ reg({
       title: 'Editar producto',
       body: `${field('Producto', `<input name="name" value="${esc(s2.name)}" required>`)}
         <div class="grid2">${field('Cantidad', `<input name="qty" value="${esc(s2.qty || '')}">`)}${field('Precio de 1 (€)', `<input name="price" inputmode="decimal" value="${esc(globalThis.__one(s2.price, s2.qty))}">`)}</div>
+        ${m_envase.fields(s2.size || '')}
         ${field('Supermercado', storeSel('store', s2.store || ''))}
         ${field('Sección', `<select name="section">${SECTIONS.map((x) => `<option value="${x.id}" ${x.id === s2.section ? 'selected' : ''}>${x.l}</option>`).join('')}</select>`)}${againToggle(s2.name)}`,
       footer: '<button type="button" class="btn ghost danger-text" data-act="shop.del">Quitar</button>',
       onAction(act) { if (act === 'shop.del') { store.del('shopping', s2.id); closeSheet(); return true; } return false; },
-      onSubmit(o) { store.patch('shopping', s2.id, { name: o.name, qty: o.qty, price: globalThis.__total(o.price, o.qty), store: o.store || '', section: o.section }); learn(o.name, { store: o.store || '', price: o.price || '' }); saveAgain(o.name, o); },
+      onOpen: m_envase.live,
+      onSubmit(o) { const size = m_envase.read(o); store.patch('shopping', s2.id, { name: o.name, qty: o.qty, size, price: globalThis.__total(o.price, o.qty), store: o.store || '', section: o.section }); learn(o.name, { store: o.store || '', price: o.price || '', size }); saveAgain(o.name, o); },
     });
   },
   'shop.toPantry'() {
     const bought = store.all('shopping', (x) => x.bought);
     for (const x of bought) {
-      const loc = guessLoc(x.section);
-      if (!inPantry(x.name)) store.put('pantry', { name: x.name, qty: x.qty || '', section: x.section, loc, expiry: null, addedAt: today(), price: x.price || '', store: x.store || '' });
-      else { const pan = store.all('pantry', (p) => norm(p.name) === norm(x.name))[0]; if (pan) store.patch('pantry', pan.id, { addedAt: today(), ...(x.price ? { price: x.price } : {}), ...(x.store ? { store: x.store } : {}) }); }
-      learn(x.name, { lastIn: today(), ...(x.store ? { store: x.store } : {}), ...(x.price ? { price: x.price } : {}) });
+      const loc = guessLoc(x.section), price1 = x.price ? globalThis.__one(x.price, x.qty) : '';
+      if (!inPantry(x.name)) store.put('pantry', { name: x.name, qty: x.qty || '', section: x.section, loc, expiry: null, addedAt: today(), price: price1, store: x.store || '', ...(x.size ? { size: x.size } : {}) });
+      else { const pan = store.all('pantry', (p) => norm(p.name) === norm(x.name))[0]; if (pan) store.patch('pantry', pan.id, { addedAt: today(), ...(x.price ? { price: price1 } : {}), ...(x.store ? { store: x.store } : {}), ...(x.size ? { size: x.size } : {}) }); }
+      learn(x.name, { lastIn: today(), ...(x.store ? { store: x.store } : {}), ...(x.price ? { price: price1 } : {}), ...(x.size ? { size: x.size } : {}) });
       store.del('shopping', x.id);
     }
     toast(`${plural(bought.length, 'producto guardado', 'productos guardados')} en la despensa.`, { emoji: '🥫' });
   },
 });
-regChange({ 'shop.toggle'(el) { const x = store.get('shopping', el.dataset.id); store.patch('shopping', el.dataset.id, { bought: el.checked, boughtAt: el.checked ? today() : '' }); if (el.checked && x) learn(x.name, { ...(x.store ? { store: x.store } : {}), ...(x.price ? { price: globalThis.__one(x.price, x.qty) } : {}) }); } });
+regChange({ 'shop.toggle'(el) { const x = store.get('shopping', el.dataset.id); store.patch('shopping', el.dataset.id, { bought: el.checked, boughtAt: el.checked ? today() : '' }); if (el.checked && x) learn(x.name, { ...(x.store ? { store: x.store } : {}), ...(x.price ? { price: globalThis.__one(x.price, x.qty) } : {}), ...(x.size ? { size: x.size } : {}) }); } });
 regSubmit({
   'pantry.add'(o, form) {
     if (!o.name) return;

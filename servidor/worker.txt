@@ -236,8 +236,11 @@ const anyo = (f) => Number(String(f || '').slice(0, 4)) || '';
 const cartel = (x) => (/^\/[A-Za-z0-9]{10,60}\.(jpg|png)$/.test(x || '') ? 'tm:' + x.slice(1) : '');
 const captura = (x) => { const m = String(x || '').match(/^https:\/\/media\.rawg\.io\/media\/((?:games|screenshots)\/[a-z0-9]{2,4}\/[A-Za-z0-9_-]{6,80}\.(?:jpe?g|png))$/); return m ? 'rw:' + m[1] : ''; };
 const limpio = (x, n) => String(x || '').replace(/[<>"`]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
-const deTv = (x) => ({ id: 'tm:t:' + x.id, title: limpio(x.name || x.original_name, 160), year: anyo(x.first_air_date), cover: cartel(x.poster_path) });
-const deCine = (x) => ({ id: 'tm:m:' + x.id, title: limpio(x.title || x.original_title, 160), year: anyo(x.release_date), cover: cartel(x.poster_path) });
+// Los géneros de TMDB, con los nombres de la app. En series vienen juntos algunos: «Acción y aventura», «Ciencia ficción y fantasía»
+const GENEROS = { 28: 'accion', 12: 'aventura', 16: 'animacion', 35: 'comedia', 80: 'crimen', 99: 'documental', 18: 'drama', 10751: 'familia', 14: 'fantasia', 36: 'historia', 27: 'terror', 10402: 'musica', 9648: 'misterio', 10749: 'romance', 878: 'scifi', 53: 'suspense', 10752: 'belica', 37: 'western', 10759: 'accion aventura', 10762: 'familia', 10765: 'scifi fantasia', 10768: 'belica' };
+const generos = (x) => [...new Set((x.genre_ids || (x.genres || []).map((g) => g && g.id) || []).flatMap((g) => (GENEROS[g] || '').split(' ')).filter(Boolean))].slice(0, 6);
+const deTv = (x) => ({ id: 'tm:t:' + x.id, title: limpio(x.name || x.original_name, 160), year: anyo(x.first_air_date), cover: cartel(x.poster_path), gen: generos(x) });
+const deCine = (x) => ({ id: 'tm:m:' + x.id, title: limpio(x.title || x.original_title, 160), year: anyo(x.release_date), cover: cartel(x.poster_path), gen: generos(x) });
 const deJuego = (x) => ({ id: 'rw:' + x.id + ':' + String(x.slug || '').replace(/[^a-z0-9-]/g, '').slice(0, 80), title: limpio(x.name, 160), year: anyo(x.released), cover: captura(x.background_image), horas: Number(x.playtime) || 0, en: (x.platforms || []).map((p) => limpio(p.platform && p.platform.name, 30)).filter(Boolean).slice(0, 4) });
 async function buscaFichas(env, t, q) {
   const l = (r) => (r.results || []).filter((x) => x && x.id);
@@ -424,7 +427,7 @@ export default {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     try {
-      if (url.pathname === '/api/health') { let ver = null; if (env.DB) { await init(env.DB); const r = await getRow(env.DB, 'index'); ver = r ? r.updated : null; } return json({ ok: true, version: 'cf-2.5', db: !!env.DB, fichas: { tmdb: !!env.TMDB_KEY, rawg: !!env.RAWG_KEY }, appUploaded: ver, web: env.WEB || WEB }); }
+      if (url.pathname === '/api/health') { let ver = null; if (env.DB) { await init(env.DB); const r = await getRow(env.DB, 'index'); ver = r ? r.updated : null; } return json({ ok: true, version: 'cf-2.6', db: !!env.DB, fichas: { tmdb: !!env.TMDB_KEY, rawg: !!env.RAWG_KEY }, appUploaded: ver, web: env.WEB || WEB }); }
       if (url.pathname === '/api/sync' && req.method === 'POST') return await sync(req, env);
       if (url.pathname === '/sw.js') return new Response(SW, { headers: { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-cache' } });
       if (url.pathname === '/api/watch' && req.method === 'POST') return await watch(req);

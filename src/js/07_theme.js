@@ -107,7 +107,7 @@ const N = {
   donde: ['¿Dónde puse…?', 'Baliza', 'El escondite de la ardilla', 'Los cien ojos de Argos'],
   amigos: ['Planes con amigos', 'Salidas de la tripulación', 'Tardes en el jardín', 'Los argonautas'],
   hitos: ['Hitos', 'Hitos de la misión', 'Hitos en flor', 'Nuestra epopeya'],
-  circulos: ['Círculos', 'Constelaciones', 'Ramos', 'Las polis'], circulo: ['Círculo', 'Constelación', 'Ramo', 'Polis'],
+  circulos: ['Círculos', 'Escuadrones', 'Ramos', 'Las polis'], circulo: ['Círculo', 'Escuadrón', 'Ramo', 'Polis'],
 };
 // Nombre de siempre, en pequeño, bajo el nombre de la temática
 const P = { hoy: 'Hoy', amigos: 'Planes con amigos', hitos: 'Hitos', circulos: 'Grupos de gente', mensajitos: 'Mensajitos', pareja: 'Pareja', donde: '¿Dónde puse…?', bandeja: 'Bandeja', cuaderno: 'Cuadernos', crono: 'Cronómetro', hogar: 'Hogar', cocina: 'Cocina', gastos: 'Dinero', salud: 'Salud', estudio: 'Estudio', proyectos: 'Proyectos', objetivos: 'Objetivos', gente: 'Mi gente', ocio: 'Ocio', ejercicio: 'Ejercicio', rescate: 'Rescate', ajustes: 'Personalización', perfil: 'Perfil', agenda: 'Agenda', avisos: 'Avisos', inicio: 'Mi espacio', archivo: 'Archivo', compartido: 'Compartido' };

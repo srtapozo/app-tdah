@@ -78,7 +78,7 @@ const DETAIL = ['estudio', 'proyectos', 'rescate', 'gente', 'compartido', 'enfoq
 const inBook = (r) => r.name === 'bandeja' && r.params[0] === 'cuaderno'; // la estantería, un cuaderno y una nota son pantallas distintas
 const inNotes = (r) => r.name === 'gente' && r.params[0] === 'pareja' && !!r.params[1]; // los mensajitos, dentro de Pareja
 const inPast = (r) => r.name === 'hoy' && !!r.params[0]; // un día que ya pasó
-const isDetail = (r) => inPast(r) || (DETAIL.includes(r.name) && !!r.params[0] && r.params[0] !== 'pareja') || (inBook(r) && !!r.params[1]) || inNotes(r);
+const isDetail = (r) => inPast(r) || (DETAIL.includes(r.name) && !!r.params[0] && r.params[0] !== 'pareja') || (inBook(r) && !!r.params[1]) || inNotes(r) || (r.name === 'ocio' && r.params[0] === 'vemos');
 const trail = [];
 function track(r) {
   const key = r.name + (inBook(r) ? `/${r.params.join('/')}` : inNotes(r) ? `/pareja/${r.params[1]}` : inPast(r) ? '/dia' : isDetail(r) ? `/${r.params[0]}` : ''), hash = location.hash || '#/hoy';
@@ -163,7 +163,7 @@ function render(fresh = false) {
   renderNav(NAV_OF[r.name] || r.name);
   document.body.classList.toggle('basic-mode', !!globalThis.__isBasic?.());
   renderTop(r.name);
-  document.getElementById('fab').hidden = ['enfoque', 'ajustes', 'perfil'].includes(r.name) || !!globalThis.__isBasic?.();
+  document.getElementById('fab').hidden = ['enfoque', 'ajustes', 'perfil'].includes(r.name) || (r.name === 'ocio' && r.params[0] === 'vemos') || !!globalThis.__isBasic?.();
   document.title = `${m_names.name(pageId(r)) || view.title || 'Hoy'} · BrainHouse`;
   updatePill();
 }

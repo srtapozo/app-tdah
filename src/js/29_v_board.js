@@ -137,6 +137,7 @@ function openNotice(n = null, def = {}) {
 }
 
 const CHANGELOG = [
+  ['V3.5.0.0', 'Ocio compartido: «¿La vemos?» Cada cual dice qué pelis le apetecen y salen las que os apetecen a los dos, por géneros · La cuenta común se planifica entre los dos, hasta 12 meses, y ya sale el % del sueldo · La compra: cuánto trae cada envase y a cómo sale el kilo, el litro o la unidad · Leer ticket: el botón se bloquea mientras lee · En la Espacial, «Escuadrón» en vez de «Constelación»'],
   ['V3.4.0.0', 'La compra: en «Comprar hoy» escribes directamente lo de hoy, o lo marcas, y la foto de la lista sale con un toque · Si no marcas nada, la foto es de toda la lista · Lo marcado para hoy lo veis los dos si compartís la compra · En la app de Android, la foto se guarda en la galería'],
   ['V3.3.0.0', 'Ocio: series, pelis, animes y videojuegos también se rellenan solos. Escribe el título, toca «Buscar cartel y datos» y elige: pone el cartel, el año y cuánto dura. En las series puedes apuntar la serie entera o una temporada, y te dice de qué va y en qué plataformas está en España. Lo que ya tenías escrito no se toca.'],
   ['V3.2.0.0', 'El faro te enseña la app: cinco primeros pasos y una Guía en Personalización · En Android, avisos que resisten aunque el móvil cierre la app, con una prueba para comprobarlo · Ocio: animes y videojuegos · Compra: quita cosas con la ✕ y elige qué no vuelves a comprar · Al empezar, la temática puede ser al azar'],

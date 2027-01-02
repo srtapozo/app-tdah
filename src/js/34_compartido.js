@@ -29,7 +29,7 @@ const int = (v) => (Number(v) > 0 ? Math.round(Number(v)) : null);
 const eurNum = (v) => { const n = Number(v); return Number.isFinite(n) ? Math.round(Math.max(-1e9, Math.min(1e9, n)) * 100) / 100 : 0; };
 const face = (v) => (int(v) >= 1 && int(v) <= 5 ? int(v) : 0);
 const ym = (v) => (/^\d{4}-\d{2}$/.test(v) ? v : null);
-const MONEY = ['bills', 'contrib', 'saving', 'goal', 'members', 'gpay', 'gplan'];
+const MONEY = ['bills', 'contrib', 'saving', 'goal', 'members', 'gpay', 'gplan', 'previsto', 'votos'];
 const long = (v, n) => String(v || '').slice(0, n);
 const MEALKEYS = ['desayuno', 'almuerzo', 'comida', 'merienda', 'cena'];
 const menuDays = (d) => {
@@ -42,6 +42,7 @@ const menuDays = (d) => {
 };
 const names = (l) => (Array.isArray(l) ? l : []).slice(0, 12).map((x) => str(x, 30)).filter(Boolean);
 const nums = (o) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).slice(0, 40).map(([k, v]) => [str(k, 30), eurNum(v)]));
+const months = (o) => Object.fromEntries(Object.entries(nums(o)).filter(([k]) => ym(k)));
 const SHAPE = {
   members: (r) => ({ name: str(r.name, 30) }),
   gpay: (r) => ({ kind: r.kind === 'settle' ? 'settle' : 'pay', planId: word(r.planId), month: ym(r.month), ...(r.due ? { due: date(r.due) } : {}), ...(r.hand ? { hand: true } : {}), name: str(r.name, 60), amount: eurNum(r.amount), date: date(r.date), payer: str(r.payer, 30), method: str(r.method, 20), shares: nums(r.shares) }),
@@ -55,10 +56,14 @@ const SHAPE = {
   events: (r) => ({ ...by(r), title: str(r.title), date: date(r.date), endDate: date(r.endDate), time: time(r.time), duration: int(r.duration), important: !!r.important, location: str(r.location, 120), notes: long(r.notes, 4000) }),
   menus: (r) => ({ days: menuDays(r.days) }),
   recipes: (r) => ({ name: str(r.name, 120), servings: int(r.servings) || 2, minutes: int(r.minutes) || 0, ingText: long(r.ingText, 5000), notes: long(r.notes, 5000) }),
-  media: (r) => ({ where: r.where === 'cine' || r.where === 'casa' ? r.where : '', platform: str(r.platform, 30), type: word(r.type), title: str(r.title), ...(r.author ? { author: str(r.author, 120) } : {}), ...(int(r.year) ? { year: int(r.year) } : {}), ...(m_fichas.isCover(r.cover) ? { cover: r.cover } : {}), ...(m_fichas.SRC.test(r.src || '') ? { src: r.src } : {}), status: word(r.status), rating: Math.min(5, int(r.rating) || 0), notes: long(r.notes, 2000), startDate: date(r.startDate), endDate: date(r.endDate), total: str(r.total, 12), used: str(r.used, 12) }),
+  media: (r) => ({ where: r.where === 'cine' || r.where === 'casa' ? r.where : '', platform: str(r.platform, 30), type: word(r.type), title: str(r.title), ...(r.author ? { author: str(r.author, 120) } : {}), ...(int(r.year) ? { year: int(r.year) } : {}), ...(m_fichas.isCover(r.cover) ? { cover: r.cover } : {}), ...(m_fichas.SRC.test(r.src || '') ? { src: r.src } : {}), ...(int(r.temp) ? { temp: int(r.temp) } : {}), ...(Array.isArray(r.gen) ? { gen: m_fichas.gens(r.gen) } : {}), ...(r.genMine ? { genMine: true } : {}), status: word(r.status), rating: Math.min(5, int(r.rating) || 0), notes: long(r.notes, 2000), startDate: date(r.startDate), endDate: date(r.endDate), total: str(r.total, 12), used: str(r.used, 12) }),
   plans: (r) => ({ title: str(r.title), date: date(r.date), time: time(r.time), notes: long(r.notes, 2000), done: !!r.done, ...(r.pair ? { pair: true, idea: word(r.idea), by: str(r.by, 30), ...(int(r.num) ? { num: Math.min(99999, int(r.num)) } : {}), ...(face(r.rate?.o) || face(r.rate?.g) ? { rate: { ...(face(r.rate.o) ? { o: face(r.rate.o) } : {}), ...(face(r.rate.g) ? { g: face(r.rate.g) } : {}) } } : {}), ...(Array.isArray(r.steps) ? { steps: r.steps.slice(0, 30).map((x) => ({ id: word(x?.id), text: str(x?.text, 120), day: date(x?.day) || '', time: time(x?.time) || '', who: ['o', 'g'].includes(x?.who) ? x.who : '', done: !!x?.done })) } : {}) } : {}) }),
   meta: (r) => ({ name: str(r.name, 40), ...(Array.isArray(r.on) ? { on: r.on.slice(0, 20).map(word) } : {}) }),
-  bills: (r) => ({ ...(r.who ? { who: str(r.who, 30) } : {}), name: str(r.name, 60), amount: eurNum(r.amount), month: ym(r.month) }),
+  bills: (r) => ({ ...(r.who ? { who: str(r.who, 30) } : {}), name: str(r.name, 60), amount: eurNum(r.amount), month: ym(r.month), ...(r.pid ? { pid: word(r.pid) } : {}) }),
+  // «¿La vemos?» (34c_vemos.js): solo viajan los síes, uno por persona y peli, y cuál toca hoy
+  votos: (r) => ({ m: word(r.m), d: date(r.d) || '', by: str(r.by, 30) }),
+  // Lo previsto en la cuenta común (34b_previsto.js)
+  previsto: (r) => ({ kind: ['in', 'bill', 'pot'].includes(r.kind) ? r.kind : 'bill', name: str(r.name, 60), who: str(r.who, 30), amount: eurNum(r.amount), from: ym(r.from) || '2000-01', to: ym(r.to) || '', every: int(r.every) === 12 ? 12 : 1, ov: months(r.ov), steps: months(r.steps), off: (Array.isArray(r.off) ? r.off : []).filter((k) => ym(k)).slice(-40) }),
   contrib: (r) => ({ who: str(r.who, 30), amount: eurNum(r.amount), month: ym(r.month) }),
   saving: (r) => ({ who: str(r.who, 30), amount: eurNum(r.amount), date: date(r.date), ...(r.g ? { g: word(r.g) } : {}) }),
   goal: (r) => ({ name: str(r.name, 60), amount: eurNum(r.amount), ...(r.term ? { term: word(r.term) } : {}), ...(r.review ? { review: true } : {}), ...Object.fromEntries(['deadline', 'snooze', 'done'].filter((k) => date(r[k])).map((k) => [k, r[k]])) }),
@@ -66,8 +71,8 @@ const SHAPE = {
   cosas: (r) => ({ ...by(r), title: str(r.title, 120), place: str(r.place), aka: (Array.isArray(r.aka) ? r.aka : []).slice(0, 12).map((x) => str(x, 40)).filter(Boolean), todo: !!r.todo }),
   notes: (r) => ({ ...by(r), ...('nbId' in r ? { nbId: word(r.nbId), secId: word(r.secId) } : {}), title: str(r.title), kind: r.kind === 'list' ? 'list' : 'text', body: String(r.body || '').slice(0, 20000), items: (Array.isArray(r.items) ? r.items : []).slice(0, 300).map((i) => ({ t: str(i?.t, 300), done: !!i?.done })), links: (Array.isArray(r.links) ? r.links : []).slice(0, 30).map((l) => str(l, 500)) }),
   chores: (r) => ({ ...by(r), ...(r.rota?.every ? { rota: { every: int(r.rota.every), start: date(r.rota.start), people: names(r.rota.people) } } : {}), ...(r.hist?.length ? { hist: r.hist.slice(-40).map((h) => ({ id: word(h.id), give: !!h.give, by: str(h.by, 30), min: int(h.min), diff: Math.min(3, Number(h.diff) || 0), at: date(h.at) })) } : {}), title: str(r.title), emoji: str(r.emoji, 8), who: str(r.who, 30), steps: (Array.isArray(r.steps) ? r.steps : []).slice(0, 40).map((x) => ({ id: word(x?.id), text: str(x?.text, 120) })), prog: { due: date(r.prog?.due), done: (Array.isArray(r.prog?.done) ? r.prog.done : []).slice(0, 40).map(word) }, mode: r.mode === 'weekdays' ? 'weekdays' : 'every', every: int(r.every) || 7, days: (Array.isArray(r.days) ? r.days : []).map(Number).filter((d) => d >= 0 && d <= 7), nextDue: date(r.nextDue), time: time(r.time), duration: int(r.duration), lastDone: date(r.lastDone), archived: !!r.archived }),
-  shopping: (r) => ({ name: str(r.name), section: word(r.section), qty: str(r.qty, 40), price: str(r.price, 20), store: str(r.store, 60), bought: !!r.bought, ...('today' in r ? { today: date(r.today) || '' } : {}) }),
-  pantry: (r) => ({ price: str(r.price, 20), store: str(r.store, 60), name: str(r.name), section: word(r.section), qty: str(r.qty, 40), loc: word(r.loc), expiry: date(r.expiry), addedAt: date(r.addedAt) }),
+  shopping: (r) => ({ name: str(r.name), section: word(r.section), qty: str(r.qty, 40), price: str(r.price, 20), store: str(r.store, 60), ...(r.size ? { size: str(r.size, 20) } : {}), bought: !!r.bought, ...('today' in r ? { today: date(r.today) || '' } : {}) }),
+  pantry: (r) => ({ price: str(r.price, 20), store: str(r.store, 60), ...(r.size ? { size: str(r.size, 20) } : {}), name: str(r.name), section: word(r.section), qty: str(r.qty, 40), loc: word(r.loc), expiry: date(r.expiry), addedAt: date(r.addedAt) }),
 };
 const shape = (c, r) => (r?.deleted ? { deleted: true, ...(r.unshared ? { unshared: true } : {}) } : SHAPE[c](r || {}));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -94,7 +99,7 @@ function merge(c, records) {
 // ---------- Quien creó el espacio: sus datos <-> espacio ----------
 // Lo que se elige pieza a pieza (LIVE) puede compartirlo cualquiera que pueda cambiar cosas; lo demás son listas enteras de quien creó el espacio
 const LIVE = ['notebooks', 'sections', 'notes', 'chores', 'events', 'cosas'];
-const NEWER = ['notebooks', 'sections', 'dates', 'mensajes', 'cosas', 'hitos']; // colecciones nuevas (V2.48 y V2.49): van en un envío aparte
+const NEWER = ['notebooks', 'sections', 'dates', 'mensajes', 'cosas', 'hitos', 'previsto', 'votos']; // colecciones nuevas (V2.48 y V2.49): van en un envío aparte
 const FLAG = { dates: 'pair', mensajes: 'pair', hitos: 'pair', shopping: 'shop', pantry: 'pantry', menus: 'menus', recipes: 'recipes', media: 'leisure', plans: 'leisure' };
 const collOn = (sp, c) => !!sp[FLAG[c]];
 // Los planes en pareja viajan solo con «Pareja»: quien ve tu ocio no ve tus citas
@@ -218,7 +223,7 @@ async function send(sp, since, changes) {
 }
 async function syncSpace(sp) {
   const before = JSON.stringify(cacheOf(sp.sid));
-  if (cacheOf(sp.sid).v !== 5) putCache(sp.sid, { ...cacheOf(sp.sid), seq: 0, v: 5 }); // con colecciones nuevas, se pide todo una vez
+  if (cacheOf(sp.sid).v !== 6) putCache(sp.sid, { ...cacheOf(sp.sid), seq: 0, v: 6 }); // con colecciones nuevas, se pide todo una vez
   try {
     publishMine(spaceById(sp.sid) || sp);
     if (sp.role === 'reader') {
@@ -356,12 +361,17 @@ function moneyView(sp) {
   const row = (title, meta, amount, c, id) => `<div class="row"><span class="row-main"><span class="row-title">${esc(title)}</span>${meta ? `<span class="row-meta">${esc(meta)}</span>` : ''}</span><strong>${money(amount)}</strong>${del(c, id)}</div>`;
   const btn = (act, label, cls = 'soft', g = '') => (can ? `<button class="btn ${cls} sm" data-act="${act}" data-s="${sid}" data-g="${g}">${label}</button>` : '');
   const list = (rows) => (rows ? `<div class="list">${rows}</div>` : '<p class="muted small">Nada por aquí todavía.</p>');
-  return `${globalThis.__erisFund?.(bills, contrib) || ''}<section class="block"><h3 class="section-title">Cuenta común</h3>
+  const pv = m_previsto.month(sid, m), wait = (k) => pv.wait.filter((p) => p.kind === k).map(m_previsto.waitRow(sid, m, can)).join('');
+  const sums = pv.any ? `<p><b>${pv.left < 0 ? `Faltan ${money(-pv.left)}` : `Sobran ${money(pv.left)}`}</b> <span class="muted">${pv.wait.length || pv.pots.length ? 'contando lo previsto' : ''}</span></p><p class="muted small">Entran ${money(pv.inn)} · Salen ${money(pv.out)}${pv.wait.length && sumOf(contrib) + sumOf(bills) ? ` · Ya apuntado: ${money(sumOf(contrib))} de ingresos y ${money(sumOf(bills))} de gastos` : ''}</p>`
+    : `<p class="muted small">Facturas: ${money(sumOf(bills))} · Ingresado: ${money(sumOf(contrib))} · ${diff < 0 ? `Faltan ${money(-diff)}` : `Sobran ${money(diff)}`}</p>`;
+  return `${globalThis.__erisFund?.(bills, contrib, pv.any ? pv.out : 0) || ''}<section class="block pv-top"><h3 class="section-title">Cuenta común</h3>
       <div class="quick-row"><button class="btn ghost sm" data-act="sh.month" data-d="-1" aria-label="Mes anterior">‹</button><strong>${monthName(m)}</strong><button class="btn ghost sm" data-act="sh.month" data-d="1" aria-label="Mes siguiente">›</button></div>
-      <p class="muted small">Facturas: ${money(sumOf(bills))} · Ingresado: ${money(sumOf(contrib))} · ${diff < 0 ? `Faltan ${money(-diff)}` : `Sobran ${money(diff)}`}</p>
-      <p class="label">Cargos en la cuenta (facturas)</p>${list(bills.map((b) => row(b.name, store.settings.billsMode === 'who' && b.who ? `Paga ${b.who}` : '', b.amount, 'bills', b.id)).join(''))}
-      ${partsView(bills, contrib)}<p class="label">Ingresos a la cuenta</p>${list(contrib.map((c) => row(c.who, '', c.amount, 'contrib', c.id)).join(''))}
-      <div class="quick-row">${btn('sh.bill', 'Añadir factura')}${btn('sh.contrib', 'Mi ingreso a la cuenta', 'primary')}${!bills.length && listOf(sid, 'bills').some((b) => b.month === addMonth(m, -1)) ? btn('sh.copym', 'Copiar mes anterior', 'ghost') : ''}</div></section>
+      ${sums}
+      <p class="label">Cargos en la cuenta (facturas)</p>${list(pv.bills.map((b) => row(b.name, store.settings.billsMode === 'who' && b.who ? `Paga ${b.who}` : '', b.amount, 'bills', b.id)).join('') + wait('bill'))}
+      ${pv.pots.length ? `<p class="label">Presupuestos</p><div class="list">${pv.pots.map(m_previsto.potCard(sid, m, can, del)).join('')}</div>` : ''}
+      ${partsView(bills, contrib)}<p class="label">Ingresos a la cuenta</p>${list(contrib.map((c) => row(c.who, '', c.amount, 'contrib', c.id)).join('') + wait('in'))}
+      <div class="quick-row">${btn('sh.bill', 'Añadir factura')}${btn('sh.contrib', 'Mi ingreso a la cuenta')}${!pv.any && !bills.length && listOf(sid, 'bills').some((b) => b.month === addMonth(m, -1)) ? btn('sh.copym', 'Copiar mes anterior', 'ghost') : ''}</div>
+      ${m_previsto.prepBtn(sid, m, can)}</section>${m_previsto.ahead(sid, can)}
     <section class="block"><h3 class="section-title">Ahorro en común</h3>${goals.map((g) => `
       <p><strong>${money(g.pot)}</strong>${g.amount > 0 ? ` de ${money(g.amount)}${g.name ? ` · ${esc(g.name)}` : ''}` : ''}</p>
       ${g.amount > 0 ? `<div class="er-bar" role="progressbar" aria-label="${esc(g.name || 'Ahorro en común')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(Math.max(0, Math.min(100, (g.pot / g.amount) * 100)))}"><i style="width:${Math.max(0, Math.min(100, (g.pot / g.amount) * 100))}%;background:var(--er-mis)"></i></div>` : ''}
@@ -390,8 +400,12 @@ reg({
       body: field('Tu nombre', inp('who', my.who || store.settings.name, 'maxlength="30"'))
         + field('Cuánto ingresas', `<select name="mode"><option value="fixed">Cantidad fija</option><option value="pct" ${my.mode === 'pct' ? 'selected' : ''}>% de mi sueldo</option></select>`)
         + '<div data-m="fixed">' + field('Cantidad fija (€)', inp('fixed', my.fixed, dec)) + '</div><div data-m="pct">'
-        + + field('Ingresos (€) y porcentaje a aportar', inp('salary', my.salary, `${dec} placeholder="Sueldo"`) + inp('pct', my.pct, `${dec} placeholder="%"`), 'El sueldo y el % se quedan en este dispositivo. Solo se comparte el importe.') + '</div>',
-    onOpen(form) { const sel = form.elements.mode, draw = () => form.querySelectorAll('[data-m]').forEach((d) => { d.hidden = d.dataset.m !== sel.value; }); sel.addEventListener('change', draw); draw(); },
+        + '<div class="grid2">' + field('Mi sueldo (€)', inp('salary', my.salary, `${dec} placeholder="Ej.: 1500"`)) + field('% que aporto', inp('pct', my.pct, `${dec} placeholder="Ej.: 40"`)) + '</div><p class="small" data-pctout aria-live="polite"></p><small class="hint">El sueldo y el % se quedan en este dispositivo. Solo se comparte el importe.</small></div>',
+    onOpen(form) {
+      const sel = form.elements.mode, out = form.querySelector('[data-pctout]');
+      const draw = () => { form.querySelectorAll('[data-m]').forEach((d) => { d.hidden = d.dataset.m !== sel.value; }); const v = Math.round(parseEur(form.elements.salary.value) * parseEur(form.elements.pct.value)) / 100; out.textContent = v > 0 ? `Ingresas ${money(v)}.` : ''; };
+      form.addEventListener('input', draw); sel.addEventListener('change', draw); draw();
+    },
       onSubmit(o) {
         const who = String(o.who || '').trim();
         const amount = o.mode === 'pct' ? Math.round(parseEur(o.salary) * parseEur(o.pct)) / 100 : parseEur(o.fixed);
@@ -434,6 +448,7 @@ reg({
   'sh.item2'(el) {
     const { s: sid, c, id } = el.dataset, k = KINDS[c], old = (id && recOf(sid, c, id)) || {};
     if (c === 'plans' && old.pair && globalThis.__pairPlan?.(id)) return;
+    if (c === 'media') { m_ui.actions['media.shared']({ dataset: { s: sid, id: id || '' } }); return; }
     const control = (f) => {
       const v = f.k === 'done' ? (old.done ? '1' : '') : old[f.k];
       if (typeof f.type === 'object') return `<select name="${f.k}">${options(f.type, v)}</select>`;
@@ -473,7 +488,7 @@ const guests = () => spaces().filter((sp) => sp.role !== 'owner');
 // Cada cosa compartida, en su módulo: [interruptor, colecciones, módulo]
 const ZONES = [
   ['menus', ['menus'], 'cocina'], ['recipes', ['recipes'], 'cocina'], ['pantry', ['pantry'], 'cocina'], ['shop', ['shopping'], 'cocina'], ['allChores', ['chores'], 'hogar'], ['allEvents', ['events'], 'agenda'],
-  ['leisure', ['media', 'plans'], 'ocio'], ['pair', ['dates', 'mensajes', 'hitos'], 'gente'], ['', ['bills', 'contrib', 'saving', 'goal', 'gpay', 'gplan'], 'gastos'], ['', ['cosas'], 'donde'],
+  ['leisure', ['media', 'plans'], 'ocio'], ['pair', ['dates', 'mensajes', 'hitos'], 'gente'], ['', ['bills', 'contrib', 'saving', 'goal', 'gpay', 'gplan', 'previsto'], 'gastos'], ['', ['cosas'], 'donde'],
 ];
 const flagsOf = (sp) => (sp.role === 'owner' ? null : cacheOf(sp.sid).recs['meta/space']?.r?.on);
 const flagOn = (sp, k) => !!k && (sp.role === 'owner' ? !!sp[k] : !!flagsOf(sp)?.includes(k));
@@ -524,7 +539,7 @@ window.__sharedChores = (d) => {
     return [{ ...base, key: `sc-${c.id}-${d}`, title: c.title, duration: c.duration, emoji: c.emoji || '🏠', shared: share('') }];
   }));
 };
-window.__gx = { spaces, listOf, seen, putMoney, nameOf, soon, moneyView, goalsOf, addHist: (sid, id, h) => { const c = recOf(sid, 'chores', id); if (c) edit(sid, 'chores', id, { ...c, hist: [...(c.hist || []), h] }); } };
+window.__gx = { parseEur, slug, partnerOf: (sid) => spaceById(sid)?.partner || '', setMonth: (k) => { monthShown = k; store.emit({ ui: true }); }, spaces, listOf, seen, putMoney, nameOf, soon, moneyView, goalsOf, addHist: (sid, id, h) => { const c = recOf(sid, 'chores', id); if (c) edit(sid, 'chores', id, { ...c, hist: [...(c.hist || []), h] }); } };
 // ---------- Pantallas ----------
 const linkify = (t) => esc(t).replace(/(https?:\/\/[^\s<]+)/g, (u) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
 const head = (title, back, backLabel, actions = '') => `<header class="page-head"><div><p class="eyebrow"><a href="${back}">${backLabel}</a></p><h1>${title}</h1></div>${actions}</header>`;
@@ -723,10 +738,11 @@ reg({
   'sh.shop'(el) {
     const { s: sid, id } = el.dataset, p = recOf(sid, 'shopping', id); if (!p) return;
     const f = (l, n, x = '') => field(l, `<input name="${n}" value="${esc(p[n] || '')}" ${x}>`);
-    openSheet({ title: 'Producto', submit: 'Guardar', body: `<p class="muted small">En la lista con ${esc(whoOf(sid))}.</p>${f('Nombre', 'name', 'required')}<div class="grid2">${f('Cantidad', 'qty')}${f('Precio (€)', 'price', 'inputmode="decimal"')}</div>${f('Supermercado', 'store')}`,
+    openSheet({ title: 'Producto', submit: 'Guardar', body: `<p class="muted small">En la lista con ${esc(whoOf(sid))}.</p>${f('Nombre', 'name', 'required')}<div class="grid2">${f('Cantidad', 'qty')}${f('Precio (€)', 'price', 'inputmode="decimal"')}</div>${m_envase.fields(p.size || '')}${f('Supermercado', 'store')}`,
+      onOpen: m_envase.live,
       footer: '<button type="button" class="btn ghost danger-text" data-act="shop.gone">Quitar</button>',
       onAction(act) { if (act !== 'shop.gone') return false; edit(sid, 'shopping', id, { deleted: true }); closeSheet(); return true; },
-      onSubmit(o) { if (!o.name) return false; edit(sid, 'shopping', id, { ...p, ...o, section: norm(o.name) === norm(p.name) ? p.section : guessSection(o.name) }); return true; } });
+      onSubmit({ sizeN, sizeU, ...o }) { if (!o.name) return false; edit(sid, 'shopping', id, { ...p, ...o, size: m_envase.read({ sizeN, sizeU }), section: norm(o.name) === norm(p.name) ? p.section : guessSection(o.name) }); return true; } });
   },
   // «Se acabó»: sale de la despensa de los dos y pasa a la compra de los dos o, si no se comparte, a la mía
   'sh.panout'(el) {
@@ -734,7 +750,7 @@ reg({
     edit(s, 'pantry', id, { deleted: true });
     const re = globalThis.__buyAgain.of(p.name);
     if (re === 'no') { toast(`«${p.name}», fuera de la despensa. No lo pongo en la compra.`, { emoji: '🥫' }); return; }
-    if (flagOn(spaceById(s), 'shop')) globalThis.__shared.add(s, 'shopping', { name: p.name, price: p.price, store: p.store }); else m_core.addToShopping(p.name, { price: p.price, store: p.store });
+    if (flagOn(spaceById(s), 'shop')) globalThis.__shared.add(s, 'shopping', { name: p.name, price: p.price, store: p.store, ...(p.size ? { size: p.size } : {}) }); else m_core.addToShopping(p.name, { price: p.price, store: p.store, size: p.size });
     if (re) { toast(`«${p.name}» pasa a la lista de la compra.`, { emoji: '🛒' }); return; }
     globalThis.__buyAgain.ask(p.name, () => {
       const same = (x) => m_utils.norm(x.name) === m_utils.norm(p.name) && !x.bought, y = globalThis.__shared.list('shopping').find((x) => x.sp === s && same(x)), mine = store.all('shopping', same)[0];

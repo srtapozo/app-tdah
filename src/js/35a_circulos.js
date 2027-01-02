@@ -14,7 +14,7 @@ const all = () => store.all('circulos').sort((a, b) => (a.createdAt || 0) - (b.c
 const of = (p) => all().filter((c) => p.circ?.includes(c.id));
 const members = (id) => m_gente.people().filter((p) => p.circ?.includes(id));
 const one = () => globalThis.__name('circulo');
-const fem = () => !!globalThis.__space(); // «constelación» es femenino
+const fem = () => !!globalThis.__greek(); // «polis» es femenino; «círculo», «escuadrón» y «ramo», no
 
 // ---------- Elegir personas, buscando por nombre o por grupo ----------
 const pickList = () => m_gente.people();

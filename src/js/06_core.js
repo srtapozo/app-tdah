@@ -485,7 +485,7 @@ function addToShopping(name, extra = {}) {
   if (exists) return false;
   const mem = store.get('prodmem', n);
   if (extra.auto && mem?.re === 'no') return false; // lo que se acaba solo no vuelve si se dijo que no se compra más
-  store.put('shopping', { name: name.trim(), section: extra.section || guessSection(name), qty: extra.qty || '', price: extra.price || mem?.price || '', store: extra.store || mem?.store || '', bought: false, ...(extra.today ? { today: extra.today } : {}) });
+  store.put('shopping', { name: name.trim(), section: extra.section || guessSection(name), qty: extra.qty || '', price: extra.price || mem?.price || '', store: extra.store || mem?.store || '', size: extra.size || mem?.sizes?.[extra.store || mem?.store] || mem?.size || '', bought: false, ...(extra.today ? { today: extra.today } : {}) });
   return true;
 }
 const inPantry = (name) => store.all('pantry', (p) => norm(p.name) === norm(name)).length > 0;

@@ -6,6 +6,9 @@ const m_fichas = (() => {
 const { esc } = m_utils;
 const { svg } = m_icons;
 const OL = 'https://openlibrary.org';
+// Géneros de lo que se ve: los pone TMDB o la persona. «Romcom» es romance y comedia a la vez
+const GEN = { accion: 'Acción', aventura: 'Aventura', comedia: 'Comedia', romance: 'Romance', drama: 'Drama', suspense: 'Suspense', terror: 'Terror', scifi: 'Ciencia ficción', fantasia: 'Fantasía', animacion: 'Animación', misterio: 'Misterio', crimen: 'Crimen', familia: 'Familiar', historia: 'Histórica', belica: 'Bélica', musica: 'Musical', western: 'Western', documental: 'Documental' };
+const gens = (l) => (Array.isArray(l) ? [...new Set(l.filter((g) => GEN[g]))].slice(0, 8) : []);
 const EMO = { serie: '📺', libro: '📖', peli: '🎬', anime: '🍥', juego: '🎮' };
 const COVER = { ol: /^ol:\d{1,12}$/, tm: /^tm:[A-Za-z0-9]{10,60}\.(jpg|png)$/, rw: /^rw:(games|screenshots)\/[a-z0-9]{2,4}\/[A-Za-z0-9_-]{6,80}\.(jpe?g|png)$/ };
 const SRC = /^(tm:[mt]:\d{1,10}|rw:\d{1,10}(:[a-z0-9-]{0,80})?)$/;
@@ -57,7 +60,7 @@ async function ask(body) {
     return d;
   } finally { clearTimeout(t); }
 }
-const clean = (f) => ({ id: SRC.test(f?.id) ? f.id : '', title: txt(f?.title, 160), year: int(f?.year) || '', cover: isCover(f?.cover) ? f.cover : '', author: txt(f?.author, 120), sinop: txt(f?.sinop, 600), min: int(f?.min), ep: int(f?.ep), horas: int(f?.horas), en: (Array.isArray(f?.en) ? f.en : []).map((x) => txt(x, 30)).filter(Boolean).slice(0, 6), seasons: (Array.isArray(f?.seasons) ? f.seasons : []).slice(0, 60).map((x) => ({ n: int(x?.n), name: txt(x?.name, 60), ep: int(x?.ep), min: int(x?.min), cover: isCover(x?.cover) ? x.cover : '' })).filter((x) => x.n) });
+const clean = (f) => ({ id: SRC.test(f?.id) ? f.id : '', title: txt(f?.title, 160), year: int(f?.year) || '', cover: isCover(f?.cover) ? f.cover : '', gen: gens(f?.gen), author: txt(f?.author, 120), sinop: txt(f?.sinop, 600), min: int(f?.min), ep: int(f?.ep), horas: int(f?.horas), en: (Array.isArray(f?.en) ? f.en : []).map((x) => txt(x, 30)).filter(Boolean).slice(0, 6), seasons: (Array.isArray(f?.seasons) ? f.seasons : []).slice(0, 60).map((x) => ({ n: int(x?.n), name: txt(x?.name, 60), ep: int(x?.ep), min: int(x?.min), cover: isCover(x?.cover) ? x.cover : '' })).filter((x) => x.n) });
 const find = async (type, q) => ((await ask({ t: type, q })).items || []).map(clean).filter((f) => f.title && f.id);
 const detail = async (id) => clean((await ask({ id })).ficha);
 
@@ -90,6 +93,10 @@ function mount(form, m) {
   let list = null, more = null, state = '', turn = 0;
   const auto = {};
   const fill = (name, v) => { const el = by(name); if (!el || !v || (el.value.trim() && el.value !== auto[name])) return; el.value = auto[name] = String(v); };
+  // Los géneros se marcan solos si no había ninguno puesto a mano
+  const boxes = () => [...form.querySelectorAll('[name="gen[]"]')], marked = () => boxes().filter((x) => x.checked).map((x) => x.value).sort().join();
+  let autoGen = m && !m.genMine ? gens(m.gen).slice().sort().join() : '';
+  const genre = (l) => { if (!l?.length || (marked() && marked() !== autoGen)) return; boxes().forEach((x) => { x.checked = l.includes(x.value); }); autoGen = marked(); form.dispatchEvent(new Event('gen')); };
   const title = (t, now) => { if ((now && !m) || by('title').value === auto.title) by('title').value = auto.title = t; }; // en uno ya apuntado, el título es el suyo
   const say = (t) => `<p class="small muted">${t}</p>`;
   const meta = (f, o) => [byline(f), o === 'ol' && f.pages && `${f.pages} págs`, o === 'ol' && f.es && 'en español', o === 'rw' && f.horas && `unas ${f.horas} h`, o === 'rw' && f.en?.length && esc(f.en.join(', '))].filter(Boolean).join(' · ');
@@ -123,7 +130,7 @@ function mount(form, m) {
   const DO = {
     off() { curs[org()] = none(); more = null; state = ''; },
     close() { list = null; state = ''; },
-    async more(b, me) { const c = curs[org()], f = await busyMore(c.src, me); if (f) minutes(c); },
+    async more(b, me) { const c = curs[org()], f = await busyMore(c.src, me); if (f) { minutes(c); genre(f.gen); } },
     temp(b) {
       const c = curs.tm, n = +b.dataset.n, s = more.seasons.find((x) => x.n === n);
       c.temp = n; c.cover = s?.cover || more.cover; title(more.title + (s ? ` · Temporada ${n}` : '')); minutes(c);
@@ -146,7 +153,7 @@ function mount(form, m) {
       if (o === 'rw') fill('totalG', f.horas);
       const d = await busyMore(f.id, me); if (!d) return;
       const c = curs[o]; c.author = d.author; if (d.cover) c.cover = d.cover; c.year = d.year || c.year;
-      if (o === 'tm') minutes(c); else fill('totalG', d.horas);
+      if (o === 'tm') { minutes(c); genre(d.gen); } else fill('totalG', d.horas);
       paint(); box.scrollIntoView({ block: 'nearest' });
     },
     async go(b, me) {
@@ -164,17 +171,20 @@ function mount(form, m) {
   let was = kind();
   form.addEventListener('change', (e) => { if (e.target.name !== 'type' || kind() === was) return; was = kind(); turn++; list = null; state = ''; paint(); });
   paint();
-  return { data: () => { const o = org(), c = curs[o]; return o === 'ol' ? { cover: c.cover, year: c.year } : c.src || c.cover || m ? { ...c } : {}; } };
+  return { known: () => !!more && more.id === curs[org()].src, genMine: () => !!marked() && marked() !== autoGen, data: () => { const o = org(), c = curs[o]; return o === 'ol' ? { cover: c.cover, year: c.year } : c.src || c.cover || m ? { ...c } : {}; } };
 }
 
 // TMDB no deja guardar sus datos más de seis meses: a los cinco se vuelven a pedir, y si no se puede, antes de cumplirlos se quitan (vuelven solos)
-let renewed = false;
+// También completa el género de lo que se apuntó antes de la V3.5. Cada cosa se intenta una vez por sesión
+const tried = new Set(); let renewing = false;
 async function renew() {
-  if (renewed) return; renewed = true;
-  const { store } = m_store, { today, addDays } = m_utils, old = store.all('media', (x) => /^tm:/.test(x.src || '') && SRC.test(x.src) && (x.fd || '') < addDays(today(), -150)).slice(0, 8);
+  if (renewing) return; renewing = true;
+  const { store } = m_store, { today, addDays } = m_utils, old = store.all('media', (x) => !tried.has(x.id) && /^tm:/.test(x.src || '') && SRC.test(x.src) && ((x.fd || '') < addDays(today(), -150) || !Array.isArray(x.gen))).slice(0, 25);
   for (const x of old) {
-    try { const f = await detail(x.src), s = f.seasons.find((t) => t.n === x.temp); if (f.id) store.patch('media', x.id, { cover: s?.cover || f.cover, year: f.year, author: f.author, fd: today() }); } catch { if (x.cover && (x.fd || '') < addDays(today(), -178)) store.patch('media', x.id, { cover: '', year: '', author: '', fd: '' }); }
+    tried.add(x.id);
+    try { const f = await detail(x.src), s = f.seasons.find((t) => t.n === x.temp); if (f.id) store.patch('media', x.id, { cover: s?.cover || f.cover, year: f.year, author: f.author, ...(x.genMine ? {} : { gen: f.gen }), fd: today() }); } catch { if (x.cover && (x.fd || '') < addDays(today(), -178)) store.patch('media', x.id, { cover: '', year: '', author: '', ...(x.genMine ? {} : { gen: null }), fd: '' }); }
   }
+  renewing = false;
 }
-return { cover, byline, isCover, mount, toFicha, credits, about, renew, SRC };
+return { cover, byline, isCover, mount, toFicha, credits, about, renew, detail, hm, SRC, GEN, gens };
 })();

@@ -1,6 +1,6 @@
 const m_v217 = (() => {
 const { store } = m_store;
-const { esc, today, norm } = m_utils;
+const { esc, today, norm, num } = m_utils;
 const { actions, reg, regSubmit, openSheet, closeSheet, toast, field, chips, confirmSheet } = m_ui;
 const { newTask, inboxTasks, addToShopping, guessSection, hlogId } = m_core;
 globalThis.__more = (q, add) => {
@@ -14,12 +14,13 @@ regSubmit({
   async 'shop.add'(o, form) {
     if (!o.name) return;
     form.reset();
-    const to = globalThis.__shared.destOf('shopping'); // en la lista de los dos o solo en la mía
-    if (to) { globalThis.__shared.add(to, 'shopping', { name: o.name, price: o.price || '', store: o.store || '' }); return; }
+    const to = globalThis.__shared.destOf('shopping'), size = m_envase.read(o); // en la lista de los dos o solo en la mía
+    if (o.store && (o.price || size)) globalThis.__shopLearn(o.name, { store: o.store, ...(o.price ? { price: o.price } : {}), ...(size ? { size } : {}) });
+    if (to) { globalThis.__shared.add(to, 'shopping', { name: o.name, price: o.price || '', store: o.store || '', size }); return; }
     const d = same('shopping', o.name, (x) => !x.bought);
     if (d) { const q = globalThis.__more(d.qty); store.patch('shopping', d.id, { qty: q, price: globalThis.__total(globalThis.__one(d.price, d.qty), q) }); toast('Ya estaba en la lista: he sumado uno.'); return; }
     if (same('pantry', o.name) && !(await confirmSheet(`Ya tienes «${o.name}» en la despensa. ¿Lo apunto igualmente?`, { ok: 'Apuntar' }))) return;
-    addToShopping(o.name, { price: o.price, store: o.store });
+    addToShopping(o.name, { price: o.price, store: o.store, size });
   },
   'pantry.add'(o, form) {
     if (!o.name) return;
@@ -34,8 +35,9 @@ regSubmit({
 reg({ 'pantry.edit'(el) {
   const p = store.get('pantry', el.dataset.id); if (!p) return;
   const f = (l, n, t = 'text') => field(l, `<input type="${t}" name="${n}" value="${esc(p[n] || '')}">`);
-  openSheet({ title: 'Editar producto', submit: 'Guardar', body: f('Nombre', 'name') + f('Cantidad', 'qty') + f('Precio (€)', 'price') + f('Supermercado', 'store') + f('Caducidad', 'expiry', 'date'),
-    onSubmit(o) { if (!o.name) return false; store.patch('pantry', p.id, { ...o, expiry: o.expiry || null }); } });
+  openSheet({ title: 'Editar producto', submit: 'Guardar', body: f('Nombre', 'name') + f('Cantidad', 'qty') + f('Precio (€)', 'price') + m_envase.fields(p.size || '') + f('Supermercado', 'store') + f('Caducidad', 'expiry', 'date'),
+    onOpen: m_envase.live,
+    onSubmit({ sizeN, sizeU, ...o }) { if (!o.name) return false; const size = m_envase.read({ sizeN, sizeU }); store.patch('pantry', p.id, { ...o, size, expiry: o.expiry || null }); if (o.store && num(o.price)) globalThis.__shopLearn(o.name, { store: o.store, price: o.price, size }); } });
 } });
 
 // Bandeja espacial: el cinturón va arriba en la página de la Bandeja. Las 8 primeras ideas giran; todas salen además en la lista
